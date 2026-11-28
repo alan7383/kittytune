@@ -10,6 +10,8 @@ KittyTune is an open-source SoundCloud player for Android. Log in to see your li
 
 KittyTune runs on Android 8.0 and up. There’s a Wear OS companion for playback controls and support for Android Auto. The screenshots here are from a development build.
 
+[Say hi on Discord](https://discord.gg/thyHQH9jV9) · [Leave a tip on Ko-fi](https://ko-fi.com/alan7383)
+
 ## Find something to play
 
 MyWave is a radio that changes as you listen. Stick to your favorites, try Discover, or leave it on Balanced. You can browse the Discover and Following feeds, find releases and clips on artist pages, or use Shazam to catch whatever's playing across the room.
@@ -74,6 +76,6 @@ Thanks to everyone who has worked on the app, sent in bugs or helped with transl
 
 </details>
 
-Found something broken? [Open an issue](https://github.com/alan7383/kittytune/issues). If KittyTune is on your phone a lot, you can [buy me a coffee](https://ko-fi.com/alan7383).
+Found something broken? [Open an issue](https://github.com/alan7383/kittytune/issues).
 
 KittyTune is [GPL-3.0](LICENSE). The font has its own [SIL Open Font License 1.1](wear-common/src/main/assets/OFL-KittyTuneFlex.txt).
