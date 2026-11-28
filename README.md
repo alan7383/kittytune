@@ -6,7 +6,7 @@ KittyTune is an open-source SoundCloud player for Android. Log in to see your li
 
 ## Get KittyTune
 
-[Get the APK](https://github.com/alan7383/kittytune/releases/latest) · [Releases and changelog](https://github.com/alan7383/kittytune/releases) · [KittyTune for desktop](https://github.com/alan7383/KittyTuneDesktop)
+[Download KittyTune](https://alan7383.github.io/kittytune-website/download) · [Android APKs on GitHub](https://github.com/alan7383/kittytune/releases/latest) · [Releases and changelog](https://github.com/alan7383/kittytune/releases) · [KittyTune for desktop](https://github.com/alan7383/KittyTuneDesktop)
 
 KittyTune runs on Android 8.0 and up. There’s a Wear OS companion for playback controls and support for Android Auto. The screenshots here are from a development build.
 
