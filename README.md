@@ -1,278 +1,79 @@
-<p align="center">
-  <a href="https://alan7383.github.io/kittytune-website/download" title="Download KittyTune"><img src="images/banner.png" alt="KittyTune - click to download"></a>
-</p>
+# KittyTune
 
-<p align="center">
-  <img src=".github/assets/badges.svg" alt="Android | Kotlin | Material Design | Jetpack Compose" width="100%"/>
-</p>
-<p align="center">
-  <a href="https://alan7383.github.io/kittytune-website/download" title="Download KittyTune"><img src=".github/assets/download-kittytune.svg" alt="Download KittyTune" width="460"/></a>
-</p>
+![KittyTune, a SoundCloud player for Android, with the player open on Châtiment / sokuu.](images/banner.webp)
 
-<p align="center">
-  <sub>[!] <b>KittyTune is in active beta</b> - some features may be incomplete. Found a bug? Feel free to <a href="https://github.com/alan7383/kittytune/issues">open an issue</a>!</sub><br/>
-  <sub>[&gt;] <b>Looking for desktop?</b> KittyTune is also available for <b>Windows</b>, <b>Linux</b>, and <b>macOS</b> on <a href="https://github.com/alan7383/KittyTuneDesktop"><b>KittyTuneDesktop</b></a>.</sub>
-</p>
+KittyTune is an open-source SoundCloud player for Android. Log in to see your likes, playlists and feed, or just hop in as a guest. It plays local files too. You can search YouTube and use it as a fallback when a SoundCloud track won't play.
 
----
+## Get KittyTune
 
-### ~ what is this
+[Get the APK](https://github.com/alan7383/kittytune/releases/latest) · [Releases and changelog](https://github.com/alan7383/kittytune/releases) · [KittyTune for desktop](https://github.com/alan7383/KittyTuneDesktop)
 
-KittyTune is an open-source Android music player built around **SoundCloud**, with optional login, a real **guest mode**, and a **YouTube search / stream fallback** for tracks that are restricted, missing, or annoying to access normally.
+KittyTune runs on Android 8.0 and up. There’s a Wear OS companion for playback controls and support for Android Auto. The screenshots here are from a development build.
 
-It also pulls in the things a lot of music apps either skip or hide behind rough UX: **offline downloads**, **local folder scanning**, **lyrics**, **audio recognition**, **audio effects**, **Discord Rich Presence**, **widgets**, **listening stats**, **achievements**, and **Android Auto** support.
+## Find something to play
 
-<p align="center">
-  <img src="docs/screenshots/homescreen.png" width="31%" alt="Home Screen">
-  <img src="docs/screenshots/playerscreen.png" width="31%" alt="Player Screen">
-  <img src="docs/screenshots/lyrics.png" width="31%" alt="Synced Lyrics">
-</p>
+MyWave is a radio that changes as you listen. Stick to your favorites, try Discover, or leave it on Balanced. You can browse the Discover and Following feeds, find releases and clips on artist pages, or use Shazam to catch whatever's playing across the room.
 
----
+Download a track or a whole playlist for later, or add a folder of your own music. You can bring playlists into SoundCloud from Spotify, Apple Music, YouTube Music, Deezer, Tidal, Amazon Music or Boomplay.
 
-### * features
+![MyWave and listening recommendations on the home screen, alongside the playback queue.](images/library.webp)
 
-<details open>
-<summary><b>$ music import & transfer</b></summary>
+## Lyrics, mixes and effects
 
-* **Import your music & playlists** from 7 major platforms (**Spotify, Apple Music, YouTube Music, Deezer, Tidal, Amazon Music, BoomPlay**) straight into your SoundCloud account.
-* **Powered by the native SoundCloud mobile GraphQL API**, analyzed and integrated directly for account sync and progress tracking.
+Tap the cover to put the lyrics where the artwork was. They can follow the song line by line or word by word, with translations and separate styling for backing vocals when available. Each lyrics mode can have its own look.
 
-<p align="center">
-  <img src="docs/screenshots/transferyourgems.png" width="280" alt="Music Import & Transfer Preview">
-</p>
-</details>
+DJ Flow can line up the beats between tracks. Mix Mode lets you plan and preview a playlist's transitions. In Audio FX you can change the speed or pitch, tweak the EQ and save the whole setup as a preset. You can even export a copy with the effects baked in.
 
-<details>
-<summary><b>~ discovery & sources</b></summary>
+![In-player lyrics for Châtiment / sokuu, Audio FX with two effects enabled, and the export sheet.](images/listening.webp)
 
-* **SoundCloud-first discovery** with home feed, stream, charts, moods, genres, tags, albums, and radio/station flows.
-* **Search tracks, artists, playlists, and albums** from SoundCloud.
-* **Verified search filter** compares title, artist, cover art, and duration with Deezer, Tidal, Qobuz, and Spotify so re-uploads and mislabelled copies stay out of the way.
-* **Track recognition** built right in via ShazamKit to identify songs playing around you and find them instantly.
-* **Switch search source to YouTube** when you want direct video/audio results instead.
-* **Paste SoundCloud or YouTube links** directly into search and jump to the right track, playlist, profile, or station.
-* **Guest mode** works without connecting a SoundCloud account.
+## Together and Connect
 
-<p align="center">
-  <img src="docs/screenshots/welcomescreen.png" width="250" alt="Welcome & Guest Mode">
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/homescreen.png" width="250" alt="Home Feed & Stations">
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/shazam.png" width="250" alt="Shazam Track Recognition">
-</p>
-</details>
+Start a **Together** room, send a link or show a QR code, and your friends can listen in sync on their phone or computer. There are reactions in the room, and you can put the invite in your Discord Rich Presence.
 
-<details>
-<summary><b>> library & offline</b></summary>
+**KittyTune Connect** is for your own devices. Control your computer from your phone or hand playback over and keep listening. Paired devices can share your queue, listening history and favorites. Playback control works on your local network and can work away from home through a [relay you can run yourself](relay/README.md).
 
-* Keep **liked tracks, liked playlists, saved artists, local playlists, and downloads** in one library.
-* **Download single tracks or full playlists** for offline playback.
-* **Choose a custom download location** and keep tagged files with embedded artwork when possible.
-* **Import local music folders** and scan subfolders recursively.
-* Supports local audio formats including **MP3, FLAC, WAV, M4A, AAC, OGG, WMA, OPUS, AMR, and MP4 audio**.
-* **Backup and restore** playlists, favorites, history, stats, achievements, and app settings.
-</details>
+![The Listen Together lobby and the Sync Data settings for KittyTune Connect.](images/together.webp)
 
-<details>
-<summary><b>+ player & lyrics</b></summary>
+## An arcade and a cat
 
-* **Background playback** with notification controls, media buttons, and persistent queue restore.
-* **Autoplay radio**, **shuffle / repeat**, **stream quality selection**, and **precise speed control**.
-* **Sleep timer** with custom duration, end-of-track mode, and optional progressive fade-out.
-* **Synced or plain lyrics** with fullscreen view, inline player mode, manual search, and copy support.
-* **Live lyrics translation** to quickly understand songs in your native language.
-* **Local lyrics support** for files that already contain embedded lyrics.
-* **YouTube fallback for restricted SoundCloud tracks** when enabled in settings.
+Pick a player layout, change the colors and give the app a new icon. There's a pixel cat you can put on your home screen. It dances to the beat, and you can make it your app icon too.
 
-<p align="center">
-  <img src="docs/screenshots/playerscreen.png" width="250" alt="Expressive Player">
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/lyrics.png" width="250" alt="Synced Lyrics">
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/lyricssettings.png" width="250" alt="Lyrics Settings">
-</p>
-</details>
+There are six little games in the arcade. In Snake, you eat the covers in your queue to play the songs. Your listening stats and recaps are there when you want to see what you actually had on repeat.
 
-<details>
-<summary><b># audio & widgets</b></summary>
+![The pixel cat with its headphones, the Arcade and the Kitty app icons.](images/kitty.webp)
 
-* Built-in audio effects: **bass boost**, **8D audio**, **muffled filter**, **reverb**, **rain overlay**, and **pitch/speed control**.
-* **True loudness normalization (EBU R128)** processed natively in C++ for perfectly matched volume across all your tracks.
-* Effects are processed directly in the playback pipeline with Media3 / ExoPlayer.
-* **Configurable home widget** with playback controls, like toggle, speed shortcuts, and effect toggles.
-* **Mini player widget** for quick controls.
-* **Search widget** to jump straight into app search.
+## Our own font
 
-<p align="center">
-  <img src="docs/screenshots/audiofx.png" width="280" alt="Audio Effects & Normalization">
-</p>
-</details>
+I made KittyTune Flex for KittyTune. It starts with Google Sans Flex and adds an extended Cyrillic set that works across all six variable axes. It's in the Android and Wear OS apps, and you can play with the weight, width and roundness in the settings. [Get KittyTune Flex](https://github.com/alan7383/KittyTuneFlex)
 
-<details>
-<summary><b>% account, social & extras</b></summary>
+![A KittyTune Flex specimen in Cyrillic, with a sample for each of its six variable axes.](images/flex.webp)
 
-* When signed in, KittyTune can handle **likes sync, reposts, comments, notifications, conversations, and profile access**.
-* **Edit your SoundCloud profile**, including avatar and banner, from inside the app.
-* **Discord Rich Presence** integration with configurable status display.
-* **Listening stats** for top tracks, top artists, play history, and total listening time.
-* **47 achievements** with XP, streak tracking, and optional popup notifications.
-* **Android Auto** media support.
+## Build it
 
-<p align="center">
-  <img src="docs/screenshots/profile.png" width="280" alt="Profile & Conversations">
-</p>
-</details>
+Use JDK 21, Android SDK 37.2, NDK `27.1.12297006` and CMake `3.22.1`.
 
-<details>
-<summary><b>@ ui & customization</b></summary>
-
-* **Jetpack Compose + Material 3** interface utilizing the latest **Material 3 Expressive** shapes.
-* **Dynamic color / Material You**, light mode, dark mode, and pure black mode.
-* **Custom color palette controls** and multiple player background styles.
-* **Variable font controls** for weight, width, slant, roundness, and more.
-* Translated resources for **many locales**, with explicit in-app language switching for **French, English, German, Hungarian, Russian, and Vietnamese**.
-* Built-in **GitHub release update checker**.
-* Redesigned about screen with **Ko-fi support card** to easily tip if you like the app.
-
-<p align="center">
-  <img src="docs/screenshots/amoled.png" width="250" alt="Pure Black AMOLED Theme">
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/iconchanger.png" width="250" alt="App Icon Selector">
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/settings.png" width="250" alt="App Settings">
-</p>
-</details>
-
-<details>
-<summary><b>$ deep dive: volume normalization</b></summary>
-
-I wanted to make sure you don't get your ears blasted when an aggressively mastered rap track plays right after a quiet acoustic one. So I fully implemented **EBU R128 loudness normalization** right into the audio pipeline.
-
-Instead of just checking the "peak" volume of a song (which honestly doesn't mean much for how loud a song *feels* to human ears), the EBU R128 standard measures the **perceived loudness** in LUFS (Loudness Units relative to Full Scale). KittyTune measures this and targets a standard loudness level, smoothly applying gain so every song feels consistently loud.
-
-**why c++?**
-
-Audio DSP (Digital Signal Processing) requires manipulating tens of thousands of audio samples per second in real-time. If we did this in Kotlin/Java, it would create way too much garbage collection (GC) overhead and CPU usage, which drains your battery faster and can cause audio stuttering. 
-
-By writing this core processor in C++ using the Android NDK, we get direct memory access and blazing fast performance. We grab the raw PCM audio buffers from ExoPlayer via JNI, normalize them instantly, and hand them back with virtually zero overhead.
-
-```mermaid
-flowchart TD
-    A[ExoPlayer Decoder] -->|16-bit PCM Audio| B(JNI Bridge)
-    
-    subgraph C++ Native Audio Processor
-    B -->|Convert to float| C[EBU R128 Analyzer]
-    C -->|Short-Term LUFS & True Peak| D{Calculate Gain}
-    D -->|Target: -14 LUFS<br/>Check Peak Headroom| E[Smooth Linear Gain]
-    E --> F(Apply Gain to Sample)
-    F --> G[Look-ahead Peak Limiter]
-    G -->|Clamp & Convert to short| H(JNI Return)
-    end
-    
-    H -->|Normalized 16-bit PCM| I[Android AudioTrack]
-    
-    style C++ Native Audio Processor fill:#2d2d2d,stroke:#f5a623,stroke-width:2px,color:#fff
-```
-</details>
-
----
-
-### > install
-
-Download the latest APK from the [download page](https://alan7383.github.io/kittytune-website/download) or the [releases page](https://github.com/alan7383/kittytune/releases).
-
-KittyTune targets **Android 8.0+ (API 26+)**.
-
----
-
-### + build
-
-```bash
+```sh
 git clone https://github.com/alan7383/kittytune.git
 cd kittytune
-./gradlew assembleDebug
+./gradlew :app:assembleDebug
 ```
 
----
+On Windows, run `.\gradlew.bat :app:assembleDebug`. The APKs land in `app/build/outputs/apk/debug/`.
 
-### * under the hood
+## Credits
 
-* **Kotlin** & **C++ (NDK)**
-* **Jetpack Compose**
-* **Media3 / ExoPlayer**
-* **Room**
-* **NewPipe Extractor**
-* **InnerTune / Innertube**
-* **LrcLib**
-* **Kizzy**
-* **ShazamKit**
+Thanks to everyone who has worked on the app, sent in bugs or helped with translations. [Contributors](https://github.com/alan7383/kittytune/graphs/contributors) · [Contributing guide](CONTRIBUTING.md) · [Crowdin](https://crowdin.com/project/kittytune)
 
----
+<details>
+<summary>Projects KittyTune builds on</summary>
 
-### ☕ support
+- Playback and YouTube · [Media3](https://github.com/androidx/media), [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor), [InnerTune](https://github.com/z-huang/InnerTune), [ViMusic](https://github.com/vfsfitvnm/ViMusic), [Metrolist](https://github.com/MetrolistGroup/Metrolist), [OuterTune](https://github.com/DD3Boh/OuterTune)
+- Metadata and lyrics · [SpotifyScraper](https://github.com/AliAkhtari78/SpotifyScraper), [Spotify Canvas API](https://github.com/Paxsenix0/Spotify-Canvas-API), [LRCLIB](https://lrclib.net/), [Better Lyrics](https://better-lyrics.boidu.dev), [SimpMusic](https://github.com/maxrave-dev/SimpMusic)
+- Recognition and loudness · [SongRec](https://github.com/marin-m/SongRec), [MusicRecognizer](https://github.com/aleksey-saenko/MusicRecognizer), [libebur128](https://github.com/jiixyj/libebur128)
+- Discord and UI · [Kizzy](https://github.com/dead8309/Kizzy), [smooth-corner-rect](https://github.com/racra/smooth-corner-rect-android-compose), [AboutLibraries](https://github.com/mikepenz/AboutLibraries)
 
-If you enjoy using **KittyTune** and want to support its ongoing development, consider buying me a coffee!
+</details>
 
-<p align="center">
-  <a href="https://ko-fi.com/alan7383" target="_blank"><img src="https://storage.ko-fi.com/cdn/kofi3.png?v=3" height="42" alt="Buy Me a Coffee at ko-fi.com"></a>
-</p>
+Found something broken? [Open an issue](https://github.com/alan7383/kittytune/issues). If KittyTune is on your phone a lot, you can [buy me a coffee](https://ko-fi.com/alan7383).
 
----
-
-### ^ contributors
-
-thanks to everyone who helps make KittyTune better:
-
-<a href="https://github.com/alan7383/kittytune/graphs/contributors"><img src="https://contrib.rocks/image?repo=alan7383/kittytune" alt="Contributors" /></a>
-
----
-
-### ~ credits & license
-
-Big thanks to the open-source projects that help power KittyTune:
-
-* **Streaming & Playback**:
-  * [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) - YouTube stream extraction and audio fallback
-  * [InnerTune](https://github.com/z-huang/InnerTune) & [ViMusic](https://github.com/vfsfitvnm/ViMusic) - Innertube client architecture & player components
-  * [Metrolist](https://github.com/MetrolistGroup/Metrolist) & [OuterTune](https://github.com/DD3Boh/OuterTune) - Multi-source playback & UI inspirations
-
-* **Scrapers & Metadata**:
-  * [SpotifyScraper](https://github.com/AliAkhtari78/SpotifyScraper) - Spotify entity parsing, URL normalization & scraping
-  * [Spotify Canvas API](https://github.com/Paxsenix0/Spotify-Canvas-API) - Spotify Canvas & metadata
-
-* **Lyrics**:
-  * [LRCLIB](https://lrclib.net/) - Synced lyrics provider
-  * [Better Lyrics](https://better-lyrics.boidu.dev) - Synced & translated lyrics service
-  * [SimpMusic](https://github.com/maxrave-dev/SimpMusic) - Lyrics providers & integrations
-
-* **Audio Recognition & DSP**:
-  * [SongRec](https://github.com/marin-m/SongRec) / [MusicRecognizer](https://github.com/aleksey-saenko/MusicRecognizer) - Shazam audio fingerprinting & recognition
-  * [libebur128](https://github.com/jiixyj/libebur128) - EBU R128 loudness normalization
-
-* **Integrations & UI**:
-  * [Kizzy RPC](https://github.com/dead8309/Kizzy) - Discord Rich Presence on Android
-  * [smooth-corner-rect](https://github.com/racra/smooth-corner-rect-android-compose) - Continuous smooth rounded corners for Compose
-  * [AboutLibraries](https://github.com/mikepenz/AboutLibraries) - In-app open-source license management
-
-KittyTune is licensed under **GNU GPL v3.0**. See the [LICENSE](LICENSE) file for details.
-
----
-
-### ★ star history
-
-<p align="center">
-  <a href="https://star-history.com/#alan7383/kittytune&Date">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=alan7383/kittytune&type=Date&theme=dark" />
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=alan7383/kittytune&type=Date" />
-      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=alan7383/kittytune&type=Date" />
-    </picture>
-  </a>
-</p>
-
----
-
-<p align="center">
-  made with (=｀ω´=) and too many ideas by <a href="https://github.com/alan7383">alan7383</a>
-</p>
+KittyTune is [GPL-3.0](LICENSE). The font has its own [SIL Open Font License 1.1](wear-common/src/main/assets/OFL-KittyTuneFlex.txt).
