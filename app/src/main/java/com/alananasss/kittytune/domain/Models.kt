@@ -642,7 +642,8 @@ data class Track(
     val source: String? = "soundcloud",
     val likedAt: Long? = null,
     val playCount: Long? = null,
-    val artists: List<com.alananasss.kittytune.data.spotify.SpotifyArtistRef>? = null
+    val artists: List<com.alananasss.kittytune.data.spotify.SpotifyArtistRef>? = null,
+    @Transient val localArtworkUri: String? = null
 ) {
     val displayArtist: String
         get() = formatDeduplicatedArtists(artists, publisherMetadata?.artist, user?.username)
@@ -678,6 +679,9 @@ data class Track(
         get() = id > 0 && (source == null || source == "soundcloud") && !hasExternalIdentity(permalink, permalinkUrl)
 
     val fullResArtwork: String
+        get() = localArtworkUri ?: catalogArtwork
+
+    internal val catalogArtwork: String
         get() {
             if (!artworkUrl.isNullOrEmpty()) return artworkUrl.toHighResArtwork()
             if (user != null && !user.avatarUrl.isNullOrEmpty()) return user.avatarUrl.toHighResArtwork()
@@ -686,6 +690,7 @@ data class Track(
 
     val thumbnailUrl: String
         get() {
+            localArtworkUri?.let { return it }
             val base = artworkUrl?.takeIf { it.isNotBlank() }
                 ?: user?.avatarUrl?.takeIf { it.isNotBlank() }
             return resolveThumbnailUrl(base)

@@ -122,7 +122,7 @@ data class SharedTrack(
                 id = track.id,
                 title = track.title,
                 artist = track.displayArtist.ifBlank { track.user?.username.orEmpty() },
-                artworkUrl = if (local) null else track.fullResArtwork,
+                artworkUrl = if (local) null else track.catalogArtwork,
                 // Go+ tracks report the 30 s preview as their duration; the room plays (and shows) the whole song.
                 durationMs = track.fullDuration?.takeIf { it > 0L } ?: track.durationMs,
                 permalinkUrl = if (local) null else track.permalinkUrl,

@@ -47,6 +47,8 @@ import com.alananasss.kittytune.data.sync.SyncPlayback
 import com.alananasss.kittytune.data.sync.SyncScheduler
 import com.alananasss.kittytune.data.spotify.SpotifyArtistRef
 import com.alananasss.kittytune.data.local.AppDatabase
+import com.alananasss.kittytune.data.local.LocalTrack
+import com.alananasss.kittytune.data.local.savedArtworkUri
 import com.alananasss.kittytune.data.local.LocalPlaylist
 import com.alananasss.kittytune.data.local.RadioEligibility
 import com.alananasss.kittytune.ui.common.AchievementNotificationManager
@@ -1963,12 +1965,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 loadLyrics(finalTrack)
                 AchievementManager.checkTrackNameSecret(finalTrack.title ?: "")
 
-                if (finalTrack.isSoundCloudCatalogTrack && (finalTrack.permalinkUrl.isNullOrEmpty() || finalTrack.user?.avatarUrl.isNullOrEmpty() || finalTrack.playbackCount == 0)) {
+                if (finalTrack.localArtworkUri == null && finalTrack.isSoundCloudCatalogTrack &&
+                    (finalTrack.permalinkUrl.isNullOrEmpty() || finalTrack.user?.avatarUrl.isNullOrEmpty() || finalTrack.playbackCount == 0)
+                ) {
                     try {
                         val fullTracks = api.getTracksByIds(finalTrack.id.toString())
                         val fullTrack = fullTracks.firstOrNull()
 
-                        if (fullTrack != null) {
+                        if (fullTrack != null && currentTrack?.playbackKey() == finalTrack.playbackKey() &&
+                            currentTrack?.localArtworkUri == null
+                        ) {
                             currentTrack = fullTrack
                             MusicManager.currentTrack = fullTrack
                         }
@@ -5064,13 +5070,11 @@ query CommentsWithReactions(
         trackInitJob = viewModelScope.launch {
             var finalTrack = trackToPlay
 
-            val isLocalOrDownloaded = finalTrack.source == "local" ||
-                withContext(Dispatchers.IO) {
-                    try {
-                        val db = com.alananasss.kittytune.data.local.AppDatabase.getDatabase(context).downloadDao()
-                        db.getTrack(trackToPlay.id)?.takeIf { it.matchesPlayback(trackToPlay) }?.localAudioPath?.isNotEmpty() == true
-                    } catch (_: Exception) { false }
-                }
+            val (isDownloaded, localArtworkUri) = withContext(Dispatchers.IO) {
+                val saved = findLocalTrack(trackToPlay)
+                (saved?.localAudioPath?.isNotEmpty() == true) to saved?.savedArtworkUri()
+            }
+            val isLocalOrDownloaded = finalTrack.source == "local" || isDownloaded
 
             val needsHydration = trackToPlay.user == null ||
                 trackToPlay.user?.id == 0L ||
@@ -5113,6 +5117,10 @@ query CommentsWithReactions(
                 currentTrack?.playbackKey() != trackToPlay.playbackKey()
             ) return@launch
 
+            if (finalTrack.localArtworkUri != localArtworkUri) {
+                finalTrack = finalTrack.copy(localArtworkUri = localArtworkUri)
+                updateQueueArtwork(index, finalTrack)
+            }
             currentTrack = finalTrack
             MusicManager.currentTrack = finalTrack
             if (finalTrack.actualDurationMs > 0L && (duration <= 45000L || duration != finalTrack.actualDurationMs)) {
@@ -8129,13 +8137,36 @@ query CommentsWithReactions(
         }
     }
 
+    private suspend fun findLocalTrack(track: Track): LocalTrack? =
+        try {
+            AppDatabase.getDatabase(context).downloadDao().getTrack(track.id)?.takeIf { it.matchesPlayback(track) }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun updateQueueArtwork(index: Int, track: Track) {
+        val queued = _queue.getOrNull(index) ?: return
+        if (queued.playbackKey() != track.playbackKey() || queued.localArtworkUri == track.localArtworkUri) return
+
+        val originalIndex = matchingQueueIndex(_queue, index, _originalQueue)
+        _queue[index] = queued.copy(localArtworkUri = track.localArtworkUri)
+        if (originalIndex >= 0) {
+            _originalQueue[originalIndex] = _originalQueue[originalIndex].copy(localArtworkUri = track.localArtworkUri)
+        }
+        updateQueueState()
+    }
+
     private fun restoreSession() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val lastQueue = playerPrefs.getLastQueue()
                 val cleanQueue = BlockManager.filterBlocked(lastQueue)
-                val lastTrack = playerPrefs.getLastTrack()
-                val cleanTrack = if (lastTrack != null && !BlockManager.isBlocked(lastTrack)) lastTrack else null
+                val cleanTrack = playerPrefs.getLastTrack()?.takeUnless(BlockManager::isBlocked)?.let { lastTrack ->
+                    val artwork = findLocalTrack(lastTrack)?.savedArtworkUri()
+                    if (artwork == null) lastTrack else lastTrack.copy(localArtworkUri = artwork)
+                }
                 val lastPosition = playerPrefs.getLastPosition()
                 val lastContext = playerPrefs.getLastContext()
                 val lastShuffle = playerPrefs.getLastShuffleEnabled()
@@ -8161,6 +8192,7 @@ query CommentsWithReactions(
                                 cleanTrack
                             ); updateQueueState(); currentQueueIndex = 0
                         }
+                        if (cleanTrack.localArtworkUri != null) updateQueueArtwork(currentQueueIndex, cleanTrack)
                         val currentPlayerMediaId = MusicManager.player.currentMediaItem?.mediaId
                         if (currentPlayerMediaId == cleanTrack.id.toString()) {
                             isPlaying = MusicManager.player.isPlaying; duration =
@@ -8374,6 +8406,7 @@ query CommentsWithReactions(
         prebufferJob?.cancel()
         prebufferJob = viewModelScope.launch(Dispatchers.IO) {
             try {
+                val localTrack = findLocalTrack(nextTrack)
                 var hydratedNext = nextTrack
                 val nextNeedsHydration = hydratedNext.user == null ||
                     hydratedNext.user?.id == 0L ||
@@ -8383,7 +8416,7 @@ query CommentsWithReactions(
                     ((hydratedNext.isGoPlus || hydratedNext.isSnipped) && hydratedNext.fullDuration == null) ||
                     (hydratedNext.durationMs != null && hydratedNext.durationMs in 1..45000L && hydratedNext.fullDuration == null)
 
-                if (hydratedNext.isSoundCloudCatalogTrack && nextNeedsHydration) {
+                if (localTrack?.localAudioPath.isNullOrEmpty() && hydratedNext.isSoundCloudCatalogTrack && nextNeedsHydration) {
                     try {
                         val fullTrackList = api.getTracksByIds(hydratedNext.id.toString())
                         if (fullTrackList.isNotEmpty()) {
@@ -8404,8 +8437,8 @@ query CommentsWithReactions(
                 var offlineKeySetId: ByteArray? = null
 
                 val db = com.alananasss.kittytune.data.local.AppDatabase.getDatabase(context).downloadDao()
-                val localTrack = db.getTrack(hydratedNext.id)?.takeIf { it.matchesPlayback(hydratedNext) }
                 if (localTrack != null) {
+                    localTrack.savedArtworkUri()?.let { hydratedNext = hydratedNext.copy(localArtworkUri = it) }
                     try {
                         com.alananasss.kittytune.data.DownloadManager.updateStubTrackIfNeeded(db, localTrack, hydratedNext)
                     } catch (_: Exception) {}

@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.data.local
 
+import android.net.Uri
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
 import java.io.File
@@ -18,7 +19,7 @@ fun LocalTrack.toTrack(
     description: String? = null
 ): Track {
     val resolvedArtwork = artworkOverride
-        ?: localArtworkPath.takeIf { it.isNotEmpty() && File(it).exists() && File(it).length() > 0 }
+        ?: savedArtworkFile()?.absolutePath
         ?: artworkUrl
 
     val effectiveSource = resolvedSource()
@@ -68,6 +69,11 @@ fun LocalTrack.toTrack(
         fullDuration = if (effectiveDuration > 45000L || isFromDisk) effectiveDuration else null
     )
 }
+
+internal fun LocalTrack.savedArtworkUri(): String? = savedArtworkFile()?.let { Uri.fromFile(it).toString() }
+
+private fun LocalTrack.savedArtworkFile(): File? =
+    localArtworkPath.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isFile && it.length() > 0 }
 
 /**
  * Rows written before the source column existed carry no service name, so the old heuristics are

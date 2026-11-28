@@ -519,8 +519,8 @@ object DownloadManager {
                 needsUpdate = true
             }
         }
-        if (existingTrack.artworkUrl.isBlank() && !track.fullResArtwork.isNullOrBlank()) {
-            updated = updated.copy(artworkUrl = track.fullResArtwork)
+        if (existingTrack.artworkUrl.isBlank() && track.catalogArtwork.isNotBlank()) {
+            updated = updated.copy(artworkUrl = track.catalogArtwork)
             needsUpdate = true
         }
         if (needsUpdate) {
@@ -1763,7 +1763,7 @@ object DownloadManager {
     }
 
     private suspend fun saveArtworkForTrack(track: Track, tempImageFile: File, internalArtFile: File): String {
-        var url = track.fullResArtwork.ifBlank { track.artworkUrl ?: "" }
+        var url = track.catalogArtwork.ifBlank { track.artworkUrl ?: "" }
         if (url.startsWith("/") || url.startsWith("file://")) {
             val localFile = File(url.removePrefix("file://"))
             if (!localFile.exists() || localFile.length() == 0L) {
