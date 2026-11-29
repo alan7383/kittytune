@@ -21,7 +21,7 @@ object SyncApply {
 
     suspend fun mergeAndApply(incoming: List<SyncEvent>): List<SyncEvent> = gate.withLock {
         val events = SyncLog.merge(incoming)
-        projectListens(if (needsListenReplay) SyncLog.all() else events)
+        projectListens(if (needsListenReplay) SyncLog.ofKind(SyncKinds.LISTEN) else events)
         if (events.any { it.kind == SyncKinds.LIKE || it.kind == SyncKinds.PLAYLIST_LIKE }) {
             runCatching { SyncLikes.reconcile() }
         }
@@ -32,7 +32,7 @@ object SyncApply {
     suspend fun reconcile(): Int = withContext(Dispatchers.IO) {
         val restored = gate.withLock {
             needsListenReplay = true
-            projectListens(SyncLog.all())
+            projectListens(SyncLog.ofKind(SyncKinds.LISTEN))
         }
         val likes = if (SyncPeers.isEmpty()) 0 else runCatching { SyncLikes.reconcile() }.getOrDefault(0)
         restored + likes

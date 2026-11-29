@@ -1,0 +1,154 @@
+package com.alananasss.kittytune.data.sync
+
+import com.google.gson.Gson
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.file.Files
+
+/** The JSONL file owns payloads; this index retains only identity, kind and byte ranges. */
+internal class SyncJournal(private val file: File, private val gson: Gson = Gson()) {
+    private data class Record(
+        val deviceId: String, val seq: Long, val kind: String,
+        val offset: Long, val length: Int, val wellFormed: Boolean,
+    )
+
+    private val records = LinkedHashMap<String, Record>()
+    private val sequences = HashMap<String, Long>()
+    private var loaded = false
+    internal var payloadReads: Long = 0
+        private set
+
+    @Synchronized fun load() {
+        if (loaded) return
+        records.clear()
+        sequences.clear()
+        if (file.exists()) file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            val line = LineBuffer()
+            var position = 0L
+            var lineStart = 0L
+            var skipLf = false
+            fun accept() {
+                val event = runCatching { gson.fromJson(line.text(), SyncEvent::class.java) }.getOrNull()
+                if (event?.isWellFormed == true) index(event, lineStart, line.size())
+                line.reset()
+            }
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                var start = 0
+                for (i in 0 until count) {
+                    val value = buffer[i]
+                    if (skipLf) {
+                        skipLf = false
+                        if (value == '\n'.code.toByte()) {
+                            lineStart = position + i + 1
+                            start = i + 1
+                            continue
+                        }
+                    }
+                    if (value == '\n'.code.toByte() || value == '\r'.code.toByte()) {
+                        line.write(buffer, start, i - start)
+                        accept()
+                        lineStart = position + i + 1
+                        start = i + 1
+                        skipLf = value == '\r'.code.toByte()
+                    }
+                }
+                line.write(buffer, start, count - start)
+                position += count
+            }
+            if (line.size() > 0) accept()
+        }
+        loaded = true
+    }
+
+    private fun index(event: SyncEvent, offset: Long, length: Int) {
+        if (records.containsKey(event.id)) return
+        records[event.id] = Record(event.deviceId, event.seq, event.kind, offset, length, event.isWellFormed)
+        sequences[event.deviceId] = maxOf(sequences[event.deviceId] ?: Long.MIN_VALUE, event.seq)
+    }
+
+    @Synchronized fun contains(id: String): Boolean { load(); return records.containsKey(id) }
+    @Synchronized fun size(): Int { load(); return records.size }
+    @Synchronized fun maxSequences(): Map<String, Long> { load(); return sequences.toMap() }
+    @Synchronized fun countKinds(kinds: Set<String>): Int { load(); return records.values.count { it.kind in kinds } }
+
+    // Materialize detached snapshots while holding the lock: appends or clear cannot invalidate
+    // byte ranges while reading, and callers keep their snapshot after the file is cleared.
+    @Synchronized fun all(): List<SyncEvent> { load(); return read(records.values) }
+    @Synchronized fun ofKind(kind: String): List<SyncEvent> { load(); return read(records.values.filter { it.kind == kind }) }
+
+    @Synchronized fun eventsToSend(
+        peerMarks: Map<String, Long>, peerDeviceId: String? = null,
+        limit: Int = SyncMerge.MAX_EVENTS_PER_EXCHANGE,
+    ): List<SyncEvent> {
+        load()
+        val selected = records.values.asSequence()
+            .filter { it.wellFormed && it.deviceId != peerDeviceId && it.seq > (peerMarks[it.deviceId] ?: 0L) }
+            .sortedWith(compareBy({ it.deviceId }, { it.seq }))
+            .take(limit).toList()
+        return read(selected)
+    }
+
+    private fun read(selected: Collection<Record>): List<SyncEvent> {
+        if (selected.isEmpty()) return emptyList()
+        return RandomAccessFile(file, "r").use { input ->
+            selected.map { record ->
+                val bytes = ByteArray(record.length)
+                input.seek(record.offset)
+                input.readFully(bytes)
+                val event = gson.fromJson(String(bytes, Charsets.UTF_8), SyncEvent::class.java)
+                    ?: throw java.io.IOException("Missing sync event at ${record.offset}")
+                payloadReads++
+                event
+            }
+        }
+    }
+
+    /** Publish index entries only after the complete batch is durable. */
+    @Synchronized fun append(batch: List<SyncEvent>) {
+        if (batch.isEmpty()) return
+        load()
+        file.parentFile?.mkdirs()
+        val appended = ArrayList<Record>(batch.size)
+        RandomAccessFile(file, "rw").use { output ->
+            val originalSize = output.length()
+            try {
+                if (originalSize > 0) {
+                    output.seek(originalSize - 1)
+                    if (output.read() != '\n'.code) output.write('\n'.code)
+                }
+                for (event in batch) {
+                    val bytes = gson.toJson(event).toByteArray(Charsets.UTF_8)
+                    val offset = output.filePointer
+                    output.write(bytes)
+                    output.write('\n'.code)
+                    appended.add(Record(event.deviceId, event.seq, event.kind, offset, bytes.size, event.isWellFormed))
+                }
+                output.fd.sync()
+            } catch (failure: Exception) {
+                try { output.setLength(originalSize); output.fd.sync() }
+                catch (rollback: Exception) { loaded = false; failure.addSuppressed(rollback) }
+                throw failure
+            }
+        }
+        batch.forEachIndexed { i, event ->
+            val record = appended[i]
+            index(event, record.offset, record.length)
+        }
+    }
+
+    @Synchronized fun clear() {
+        Files.deleteIfExists(file.toPath())
+        records.clear()
+        sequences.clear()
+        loaded = true
+    }
+
+    /** Decode directly from the reusable line buffer instead of copying each complete record. */
+    private class LineBuffer : ByteArrayOutputStream() {
+        fun text(): String = String(buf, 0, count, Charsets.UTF_8)
+    }
+}
