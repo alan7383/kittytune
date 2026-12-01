@@ -152,17 +152,18 @@ class LibraryWorkerTest {
     @Test fun `work runs off caller and obsolete work is cancelled before publishing`() = runBlocking {
         withTimeout(5000) {
             Executors.newSingleThreadExecutor { Thread(it, "library-test-ui") }.asCoroutineDispatcher().use { ui ->
+                val uiThread = withContext(ui) { Thread.currentThread() }
                 val input = Channel<Int>(Channel.UNLIMITED)
                 val started = CompletableDeferred<Unit>()
                 val finished = CompletableDeferred<Int>()
                 val published = mutableListOf<Int>()
                 val collector = launch(ui) {
                     collectLibraryResults(input.receiveAsFlow(), { true }, compute = {
-                        assertFalse(Thread.currentThread().name == "library-test-ui")
+                        assertNotSame(uiThread, Thread.currentThread())
                         if (it == 1) { started.complete(Unit); awaitCancellation() }
                         it
                     }, publish = {
-                        assertEquals("library-test-ui", Thread.currentThread().name)
+                        assertSame(uiThread, Thread.currentThread())
                         published.add(it); finished.complete(it)
                     })
                 }

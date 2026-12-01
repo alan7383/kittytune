@@ -57,10 +57,11 @@ class OrderedLibraryCacheTest {
 
     @Test fun `cache work outlives caller and executes on supplied IO context`() = runBlocking {
         Executors.newSingleThreadExecutor { Thread(it, "cache-io") }.asCoroutineDispatcher().use { io ->
+            val ioThread = withContext(io) { Thread.currentThread() }
             val scope = CoroutineScope(SupervisorJob() + io)
             var disk = 0
             val cache = OrderedLibraryCache(scope, { disk }, {
-                assertEquals("cache-io", Thread.currentThread().name); disk = it
+                assertSame(ioThread, Thread.currentThread()); disk = it
             }, { throw it })
             try {
                 val caller = launch { cache.write(42) }

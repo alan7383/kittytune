@@ -66,7 +66,7 @@ def main():
     classes=output/'classes';classes.mkdir(exist_ok=True)
     classpath=os.pathsep.join(map(str,runtime))
     subprocess.run([java,'-Xmx2g','-cp',os.pathsep.join(map(str,compiler)),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-no-stdlib','-no-reflect','-jvm-target','11','-classpath',classpath,'-d',str(classes),*map(str,sources)],check=True)
-    result=subprocess.run([java,'-cp',str(classes)+os.pathsep+classpath,'org.junit.runner.JUnitCore','com.alananasss.kittytune.ui.library.LibraryWorkerTest','com.alananasss.kittytune.ui.library.OrderedLibraryCacheTest','com.alananasss.kittytune.ui.library.StoredLibraryUploadsTest','com.alananasss.kittytune.ui.library.LibraryCollectionsTest','com.alananasss.kittytune.LibraryManualOrderTest'],text=True,capture_output=True,timeout=180)
+    result=subprocess.run([java,'-ea','-Dkotlinx.coroutines.debug=on','-cp',str(classes)+os.pathsep+classpath,'org.junit.runner.JUnitCore','com.alananasss.kittytune.ui.library.LibraryWorkerTest','com.alananasss.kittytune.ui.library.OrderedLibraryCacheTest','com.alananasss.kittytune.ui.library.StoredLibraryUploadsTest','com.alananasss.kittytune.ui.library.LibraryCollectionsTest','com.alananasss.kittytune.LibraryManualOrderTest'],text=True,capture_output=True,timeout=180)
     (output/'junit.log').write_text(result.stdout+result.stderr,encoding='utf-8');print(result.stdout+result.stderr,flush=True);result.check_returncode()
     if not args.skip_benchmarks:
         for process in range(args.processes):
