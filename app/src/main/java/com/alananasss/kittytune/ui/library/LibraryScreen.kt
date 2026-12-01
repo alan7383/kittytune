@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -2105,7 +2106,7 @@ fun LibraryScreen(
                                 }
                                 LibraryShimmerGrid(isGridLayout = libraryViewModel.isGridLayout)
                             }
-                        } else if (folderId != null && libraryViewModel.displayedItems.isEmpty()) {
+                        } else if (folderId != null && !libraryViewModel.isPreparingFolder && libraryViewModel.displayedItems.isEmpty()) {
                             EmptyFolderView()
                         } else {
                             LibraryContentGrid(
@@ -2230,31 +2231,7 @@ fun LibraryContentGrid(
         }
 
         if (viewModel.selectedFilter == LibraryFilter.UPLOADS) {
-            val searched = if (viewModel.searchQuery.isBlank()) {
-                viewModel.uploadedTracks
-            } else {
-                viewModel.uploadedTracks.filter {
-                    it.title?.contains(viewModel.searchQuery, ignoreCase = true) == true ||
-                    it.user?.username?.contains(viewModel.searchQuery, ignoreCase = true) == true
-                }
-            }
-
-            val privacyFiltered = when (viewModel.uploadsPrivacyFilter) {
-                UploadsPrivacyFilter.ALL -> searched
-                UploadsPrivacyFilter.PUBLIC -> searched.filter {
-                    it.sharing?.equals("private", ignoreCase = true) != true
-                }
-                UploadsPrivacyFilter.PRIVATE -> searched.filter {
-                    it.sharing?.equals("private", ignoreCase = true) == true
-                }
-            }
-
-            val sortedTracks = when (viewModel.uploadsSortOption) {
-                UploadsSortOption.RECENTLY_ADDED -> privacyFiltered
-                UploadsSortOption.FIRST_ADDED -> privacyFiltered.reversed()
-                UploadsSortOption.TITLE -> privacyFiltered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title.orEmpty() })
-                UploadsSortOption.ARTIST -> privacyFiltered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.user?.username.orEmpty() })
-            }
+            val sortedTracks = viewModel.displayedUploads
 
             if (sortedTracks.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "empty_uploads") {
@@ -2262,16 +2239,15 @@ fun LibraryContentGrid(
                 }
             } else {
                 if (viewModel.isGridLayout) {
-                    items(
+                    itemsIndexed(
                         items = sortedTracks,
-                        key = { track -> "upload_track_${track.id}" }
-                    ) { track ->
-                        val index = sortedTracks.indexOf(track)
+                        key = { _, track -> "upload_track_${track.id}" }
+                    ) { index, track ->
                         Box(modifier = Modifier.animateItem()) {
                             UploadTrackGridCard(
                                 track = track,
                                 onClick = {
-                                    playerViewModel.playPlaylist(sortedTracks, if (index >= 0) index else 0)
+                                    playerViewModel.playPlaylist(sortedTracks, index)
                                 },
                                 onLongClick = {
                                     playerViewModel.showTrackOptions(track)
@@ -2280,12 +2256,11 @@ fun LibraryContentGrid(
                         }
                     }
                 } else {
-                    items(
+                    itemsIndexed(
                         items = sortedTracks,
-                        key = { track -> "upload_track_${track.id}" }
-                    ) { track ->
-                        val index = sortedTracks.indexOf(track)
-                        val trackIndex = if (index >= 0) index else 0
+                        key = { _, track -> "upload_track_${track.id}" }
+                    ) { index, track ->
+                        val trackIndex = index
                         val trackProgress = downloadProgress[track.id]
                         Box(modifier = Modifier.animateItem()) {
                             TrackListItem(
