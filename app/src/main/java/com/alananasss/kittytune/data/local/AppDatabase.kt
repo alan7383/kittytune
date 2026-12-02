@@ -116,6 +116,9 @@
         @Query("SELECT * FROM downloaded_playlists WHERE id = :playlistId")
         suspend fun getPlaylist(playlistId: Long): LocalPlaylist?
 
+        @Query("SELECT id, artworkUrl, localCoverPath FROM downloaded_playlists WHERE id IN (:playlistIds)")
+        suspend fun getHistoryPlaylistArtwork(playlistIds: List<Long>): List<HistoryPlaylistArtwork>
+
         @Query("SELECT * FROM downloaded_playlists WHERE id = :playlistId")
         fun getPlaylistFlow(playlistId: Long): Flow<LocalPlaylist?>
 
