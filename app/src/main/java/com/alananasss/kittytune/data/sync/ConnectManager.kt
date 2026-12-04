@@ -119,7 +119,19 @@ object ConnectManager {
         publish(null)
     }
 
+    /** Brief tail after the app leaves the screen, so a screen-off or app switch does not drop the link. */
+    @Volatile private var backgroundGrace = false
+    private var graceJob: Job? = null
+    private const val BACKGROUND_GRACE_MS = 120_000L
+
     fun setForeground(value: Boolean) {
+        graceJob?.cancel(); graceJob = null
+        backgroundGrace = !value && ConnectPlatform.mobile && foreground
+        if (backgroundGrace) graceJob = scope.launch {
+            delay(BACKGROUND_GRACE_MS)
+            backgroundGrace = false
+            refresh()
+        }
         foreground = value; _visible.value = value; refresh()
         if (!value) { automaticJob?.cancel() } else if (headphonesConnected) scheduleHeadphoneTransfer()
     }
@@ -220,14 +232,14 @@ object ConnectManager {
 
     private fun active() = ConnectPolicy.shouldConnect(
         enabled, SyncPlayback.enabled, ConnectPlatform.mobile, foreground, playing,
-        wearControlActive, remoteControl = selectedDevice.value != null, petWidget = petWidgetPresent,
+        wearControlActive, remoteControl = selectedDevice.value != null, petWidget = petWidgetPresent, grace = backgroundGrace,
     )
 
     @Synchronized fun refresh() {
         _independent.value = !SyncPlayback.enabled
         ConnectPlatform.observeHeadphones(enabled && SyncPlayback.enabled && handler != null && (foreground || playing))
         val watchForPet = petWidgetPresent && enabled && SyncPlayback.enabled && !SyncPeers.isEmpty()
-        ConnectPlatform.setActive(!ConnectPlatform.mobile || foreground || playing || wearControlActive || watchForPet ||
+        ConnectPlatform.setActive(!ConnectPlatform.mobile || foreground || playing || wearControlActive || watchForPet || backgroundGrace ||
             (enabled && SyncPlayback.enabled && selectedDevice.value != null))
         if (!active()) { closeConnections(); ConnectCloud.deactivate(); return }
         ConnectPlatform.startListener()

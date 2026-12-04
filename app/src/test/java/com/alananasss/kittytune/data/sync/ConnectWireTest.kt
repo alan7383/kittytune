@@ -89,6 +89,8 @@ class ConnectWireTest {
         assertTrue(ConnectPolicy.shouldConnect(true, true, true, true, false))
         assertTrue(ConnectPolicy.shouldConnect(true, true, true, false, true))
         assertFalse(ConnectPolicy.shouldConnect(true, false, true, true, true))
+        assertTrue(ConnectPolicy.shouldConnect(true, true, true, false, false, grace = true))
+        assertFalse(ConnectPolicy.shouldConnect(true, false, true, false, false, grace = true))
         assertTrue(ConnectPolicy.shouldConnect(true, true, false, false, false))
     }
     @Test fun remoteControlKeepsThePhoneConnectedInBackground() {

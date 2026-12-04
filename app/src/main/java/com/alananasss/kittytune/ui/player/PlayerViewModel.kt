@@ -45,6 +45,8 @@ import com.alananasss.kittytune.data.sync.ConnectMessage
 import com.alananasss.kittytune.data.sync.PlaybackSnapshot
 import com.alananasss.kittytune.data.sync.SyncPlayback
 import com.alananasss.kittytune.data.sync.SyncScheduler
+import com.alananasss.kittytune.data.sync.SyncPeers
+import kotlinx.coroutines.flow.first
 import com.alananasss.kittytune.data.spotify.SpotifyArtistRef
 import com.alananasss.kittytune.data.local.AppDatabase
 import com.alananasss.kittytune.data.local.LocalTrack
@@ -8671,6 +8673,11 @@ query CommentsWithReactions(
     /** An active local play always takes precedence over a remote restore. */
     private suspend fun restoreSyncedPlayback() {
         runCatching { SyncScheduler.syncAll("playback restore") }
+        // The links come back a moment after the app does. Restoring before then would adopt a stale register
+        // as a new session while the other device is still playing.
+        if (!isPlaying && !SyncPeers.isEmpty() && !ConnectManager.hasLivePeer()) {
+            withTimeoutOrNull(4_000L) { ConnectManager.peers.first { states -> states.values.any { it.connected } } }
+        }
         withContext(Dispatchers.Main) {
             val wasReady = syncPlaybackReady
             var appliedRemote = false
