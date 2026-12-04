@@ -40,6 +40,12 @@
             return discordWebSocket.isWebSocketConnected()
         }
     
+    suspend fun clearActivity() {
+        if (isRpcRunning()) {
+            discordWebSocket.sendActivity(Presence(activities = emptyList(), afk = false, since = null))
+        }
+    }
+
     suspend fun setActivity(
         name: String,
         state: String?,
@@ -52,6 +58,7 @@
         startTime: Long? = null,
         endTime: Long? = null,
         type: Type = Type.PLAYING,
+        statusDisplayType: Int? = null,
         streamUrl: String? = null,
         applicationId: String? = null,
         status: String? = "online",
@@ -67,6 +74,7 @@
                     state = state,
                     details = details,
                     type = type.value,
+                    statusDisplayType = statusDisplayType,
                     timestamps = if (startTime != null || endTime != null) {
                         Timestamps(start = startTime, end = endTime)
                     } else null,

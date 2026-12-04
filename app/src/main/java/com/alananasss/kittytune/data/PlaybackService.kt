@@ -38,7 +38,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
+import com.alananasss.kittytune.data.discord.DiscordBrowsingPresence
+import com.alananasss.kittytune.data.discord.DiscordPresenceOption
+import com.alananasss.kittytune.data.discord.buildDiscordBrowsingPresence
+import com.alananasss.kittytune.data.discord.buildDiscordTrackPresence
+import com.alananasss.kittytune.data.discord.summarizeDiscordEffects
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.combine
@@ -79,6 +85,7 @@ class PlaybackService : MediaLibraryService() {
     private var updateJob: Job? = null
     private var discordJob: Job? = null
     private var discordRpc: DiscordRPC? = null
+    private val discordAnonymousClock = com.alananasss.kittytune.data.discord.DiscordAnonymousClock()
     private var automotiveLyricsJob: Job? = null
     private var automotiveLyricsGeneration = 0
     private var connectSessionPlayer: ConnectSessionPlayer? = null
@@ -263,11 +270,19 @@ class PlaybackService : MediaLibraryService() {
             }
         }
 
-        initDiscordRpc()
+        refreshDiscordPresence()
 
         serviceScope.launch {
             com.alananasss.kittytune.data.together.Together.active.collect {
                 requestUpdate(delayed = false)
+            }
+        }
+        serviceScope.launch {
+            prefs.discordPresenceChanges().collect { refreshDiscordPresence() }
+        }
+        serviceScope.launch {
+            DiscordBrowsingPresence.current.collect {
+                if (prefs.getDiscordPresenceOption(DiscordPresenceOption.BROWSING)) refreshDiscordPresence()
             }
         }
     }
@@ -277,11 +292,96 @@ class PlaybackService : MediaLibraryService() {
         val token = prefs.getDiscordToken()
         val enabled = prefs.getDiscordRpcEnabled()
         if (enabled && !token.isNullOrEmpty()) {
-            if (discordRpc == null) discordRpc = DiscordRPC(this, token)
+            if (discordRpc == null) discordRpc = DiscordRPC(token)
         } else closeDiscordRpc()
     }
 
     private fun closeDiscordRpc() { discordRpc?.closeRPC(); discordRpc = null }
+
+    private fun refreshDiscordPresence() {
+        discordJob?.cancel()
+        if (!prefs.getDiscordRpcEnabled() || prefs.getDiscordToken().isNullOrBlank()) {
+            discordAnonymousClock.reset()
+            closeDiscordRpc()
+            return
+        }
+
+        val options = DiscordPresenceOption.entries.filterTo(mutableSetOf(), prefs::getDiscordPresenceOption)
+        val anonymousMode = DiscordPresenceOption.ANONYMOUS in options
+        val track = MusicManager.currentTrack
+        val player = MusicManager.player
+        val playing = player.isPlaying
+        val browsing = DiscordBrowsingPresence.current.value.takeIf { DiscordPresenceOption.BROWSING in options }
+        val showTrack = track != null && DiscordPresenceOption.TRACK in options &&
+            (playing || browsing == null && DiscordPresenceOption.HIDE_PAUSED !in options)
+        if (!anonymousMode || track == null) {
+            discordAnonymousClock.reset()
+        } else if (!showTrack || !playing) {
+            discordAnonymousClock.onPaused()
+        }
+        if (!showTrack && browsing == null) {
+            discordAnonymousClock.onPaused()
+            val rpc = discordRpc ?: return
+            discordJob = serviceScope.launch(Dispatchers.IO) {
+                try {
+                    withTimeoutOrNull(1_500) { rpc.clearActivity() }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    android.util.Log.w("PlaybackService", "Unable to clear Discord activity", error)
+                }
+            }
+            return
+        }
+
+        val mode = prefs.getDiscordStatusDisplay()
+        val together = com.alananasss.kittytune.data.together.Together
+        if (!anonymousMode && showTrack && track != null && playing && prefs.getDiscordAutoLiveEnabled() && together.active.value == null) {
+            together.startLiveBroadcast(
+                sessionName = getString(R.string.together_live_session_name, together.myName),
+                seedTracks = listOf(com.alananasss.kittytune.data.together.SharedTrack.of(track)),
+                lockControls = true,
+            )
+        }
+        val invite = if (anonymousMode) null else {
+            together.active.value?.takeIf { prefs.getDiscordListenAlongEnabled() }?.let { code ->
+                getString(R.string.discord_rpc_btn_listen_along) to
+                    com.alananasss.kittytune.data.together.TogetherLinks.inviteUrl(code)
+            }
+        }
+        initDiscordRpc()
+        val rpc = discordRpc ?: return
+        val contextName = MusicManager.contextFlow.value?.displayText
+        val positionMs = player.currentPosition
+        val durationMs = player.duration.takeIf { it > 0L } ?: track?.actualDurationMs ?: 0L
+        val speed = player.playbackParameters.speed
+        val anonymousStartMs = if (anonymousMode && showTrack && playing) discordAnonymousClock.startTimestampMs() else null
+        val anonymousLabel = getString(R.string.discord_presence_anonymous_listening)
+        val anonymousStateLabel = getString(R.string.discord_presence_anonymous_state)
+
+        discordJob = serviceScope.launch(Dispatchers.IO) {
+            delay(500)
+            val activity = if (showTrack && track != null) {
+                val effects = if (!anonymousMode && DiscordPresenceOption.EFFECTS in options) {
+                    summarizeDiscordEffects(prefs.getLastEffects(), prefs.getEqualizerState())
+                } else null
+                buildDiscordTrackPresence(
+                    track, contextName, playing, positionMs, durationMs, speed, mode, options,
+                    invite, effects, getString(R.string.discord_presence_paused), getString(R.string.discord_presence_listen),
+                    anonymousStartMs = anonymousStartMs,
+                    anonymousLabel = anonymousLabel,
+                    anonymousStateLabel = anonymousStateLabel,
+                )
+            } else if (browsing != null) {
+                buildDiscordBrowsingPresence(
+                    getString(browsing.title), browsing, options, mode, getString(R.string.discord_browsing_label),
+                    anonymousLabel = anonymousLabel,
+                    anonymousStateLabel = anonymousStateLabel,
+                )
+            } else return@launch
+            withTimeoutOrNull(8_000) { rpc.updatePresence(activity) }
+        }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -313,35 +413,7 @@ class PlaybackService : MediaLibraryService() {
     private fun performUpdate() {
         // Update custom layout (like/repeat buttons) for the Media3 session
         updateMedia3CustomLayout()
-
-        val currentTrack = MusicManager.currentTrack
-
-        // Discord RPC
-        if (currentTrack != null) {
-            initDiscordRpc()
-            if (prefs.getDiscordRpcEnabled() && !prefs.getDiscordToken().isNullOrEmpty() &&
-                prefs.getDiscordAutoLiveEnabled() &&
-                com.alananasss.kittytune.data.together.Together.active.value == null
-            ) {
-                val sessionName = getString(
-                    R.string.together_live_session_name,
-                    com.alananasss.kittytune.data.together.Together.myName
-                )
-                com.alananasss.kittytune.data.together.Together.startLiveBroadcast(
-                    sessionName = sessionName,
-                    seedTracks = listOf(com.alananasss.kittytune.data.together.SharedTrack.of(currentTrack)),
-                    lockControls = true
-                )
-            }
-            val currentContextText = MusicManager.contextFlow.value?.displayText
-            val isPlaying = MusicManager.player.isPlaying
-            val position = MusicManager.player.currentPosition
-            discordJob?.cancel()
-            discordJob = serviceScope.launch(Dispatchers.IO) {
-                delay(500)
-                discordRpc?.updatePresence(currentTrack, currentContextText, isPlaying, position)
-            }
-        } else closeDiscordRpc()
+        refreshDiscordPresence()
 
         // Widget update
         MusicWidget.update(this)

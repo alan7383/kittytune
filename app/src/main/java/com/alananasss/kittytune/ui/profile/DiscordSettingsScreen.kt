@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -23,6 +24,7 @@ import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.hapticClickable
 import com.alananasss.kittytune.data.PlaybackService
+import com.alananasss.kittytune.data.discord.DiscordPresenceOption
 import com.alananasss.kittytune.data.discord.DiscordRemoteAuthManager
 import com.alananasss.kittytune.data.local.DiscordStatusDisplay
 import com.alananasss.kittytune.data.local.PlayerPreferences
@@ -30,6 +32,7 @@ import com.alananasss.kittytune.ui.common.SettingsGroup
 import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.common.SettingsScaffold
 import com.alananasss.kittytune.ui.common.SettingsGroupTitle
+import com.alananasss.kittytune.ui.common.AutoScrollToHighlightedItem
 import com.alananasss.kittytune.ui.common.getSettingsShape
 import com.my.kizzy.rpc.KizzyRPC
 import kotlinx.coroutines.Dispatchers
@@ -49,9 +52,21 @@ fun DiscordSettingsScreen(
     var username by remember { mutableStateOf(prefs.getDiscordUsername()) }
     var isEnabled by remember { mutableStateOf(prefs.getDiscordRpcEnabled()) }
     var statusDisplay by remember { mutableStateOf(prefs.getDiscordStatusDisplay()) }
+    var anonymousMode by remember { mutableStateOf(prefs.getDiscordPresenceOption(DiscordPresenceOption.ANONYMOUS)) }
     var listenAlongEnabled by remember { mutableStateOf(prefs.getDiscordListenAlongEnabled()) }
     var autoLiveEnabled by remember { mutableStateOf(prefs.getDiscordAutoLiveEnabled()) }
     val isLoggedIn = !token.isNullOrEmpty()
+    val listState = rememberLazyListState()
+    if (isLoggedIn && isEnabled) {
+        AutoScrollToHighlightedItem(
+            listState,
+            remember {
+                DiscordPresenceOption.entries.associate {
+                    it.preferenceKey to if (it == DiscordPresenceOption.ANONYMOUS) 0 else 1
+                } + ("pref_discord_status_display" to 0)
+            },
+        )
+    }
 
     var showStatusDialog by remember { mutableStateOf(false) }
     var showTokenDialog by remember { mutableStateOf(false) }
@@ -215,7 +230,11 @@ fun DiscordSettingsScreen(
         title = stringResource(R.string.discord_rpc_title),
         onBackClick = onBackClick
     ) { innerPadding ->
-        LazyColumn(modifier = Modifier.padding(innerPadding).fillMaxSize(), contentPadding = PaddingValues(bottom = 180.dp)) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.padding(innerPadding).fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 180.dp),
+        ) {
             item {
                 val connectionSubtitle = if (isLoggedIn) {
                     if (!username.isNullOrEmpty()) {
@@ -260,10 +279,8 @@ fun DiscordSettingsScreen(
                                         prefs.setDiscordUsername(null)
                                         prefs.setDiscordAvatarUrl(null)
                                         com.alananasss.kittytune.data.together.Together.discordAvatarUrl = null
-                                        prefs.setDiscordRpcEnabled(false)
                                         token = null
                                         username = null
-                                        isEnabled = false
                                         context.startService(Intent(context, PlaybackService::class.java).apply {
                                             action = PlaybackService.ACTION_FORCE_UPDATE
                                         })
@@ -311,80 +328,102 @@ fun DiscordSettingsScreen(
                                 exit = shrinkVertically() + fadeOut()
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    val subGroupSize = if (listenAlongEnabled) 5 else 3
+                                    val subGroupSize = when {
+                                        anonymousMode -> 1
+                                        listenAlongEnabled -> 6
+                                        else -> 4
+                                    }
                                     SettingsItem(
                                         shape = getSettingsShape(subGroupSize + 1, 1),
-                                        title = stringResource(R.string.pref_discord_status_display),
-                                        subtitle = when (statusDisplay) {
-                                            DiscordStatusDisplay.ACTIVITY -> stringResource(R.string.discord_status_activity)
-                                            DiscordStatusDisplay.SOUNDCLOUD -> stringResource(R.string.discord_status_soundcloud)
-                                            DiscordStatusDisplay.ARTIST -> stringResource(R.string.discord_status_artist)
-                                            DiscordStatusDisplay.SONG -> stringResource(R.string.discord_status_song)
-                                        },
-                                        onClick = hapticAction(HapticKind.UI) { showStatusDialog = true }
-                                    )
-                                    SettingsItem(
-                                        shape = getSettingsShape(subGroupSize + 1, 2),
-                                        title = stringResource(R.string.discord_listen_along_title),
-                                        subtitle = stringResource(R.string.discord_listen_along_desc),
-                                        icon = Icons.Rounded.Headphones,
+                                        title = stringResource(R.string.discord_presence_anonymous),
+                                        subtitle = stringResource(R.string.discord_presence_anonymous_desc),
                                         hasSwitch = true,
-                                        switchState = listenAlongEnabled,
+                                        switchState = anonymousMode,
+                                        highlightKey = DiscordPresenceOption.ANONYMOUS.preferenceKey,
                                         onSwitchChange = {
-                                            listenAlongEnabled = it
-                                            prefs.setDiscordListenAlongEnabled(it)
+                                            anonymousMode = it
+                                            prefs.setDiscordPresenceOption(DiscordPresenceOption.ANONYMOUS, it)
                                             context.startService(Intent(context, PlaybackService::class.java).apply {
                                                 action = PlaybackService.ACTION_FORCE_UPDATE
                                             })
                                         }
                                     )
-                                    SettingsItem(
-                                        shape = getSettingsShape(subGroupSize + 1, 3),
-                                        title = stringResource(R.string.discord_auto_live_title),
-                                        subtitle = stringResource(R.string.discord_auto_live_desc),
-                                        icon = Icons.Rounded.Podcasts,
-                                        hasSwitch = true,
-                                        switchState = autoLiveEnabled,
-                                        onSwitchChange = {
-                                            autoLiveEnabled = it
-                                            prefs.setDiscordAutoLiveEnabled(it)
-                                            if (it) {
-                                                listenAlongEnabled = true
-                                                prefs.setDiscordListenAlongEnabled(true)
-                                            }
-                                            context.startService(Intent(context, PlaybackService::class.java).apply {
-                                                action = PlaybackService.ACTION_FORCE_UPDATE
-                                            })
-                                        }
-                                    )
-                                    if (listenAlongEnabled) {
-                                        val liveCode = com.alananasss.kittytune.data.together.Together.active.collectAsState().value
-                                            ?: com.alananasss.kittytune.data.together.Together.personalLiveCode
+                                    if (!anonymousMode) {
                                         SettingsItem(
-                                            shape = getSettingsShape(subGroupSize + 1, 4),
-                                            title = stringResource(R.string.together_share_link),
-                                            subtitle = com.alananasss.kittytune.data.together.TogetherLinks.inviteUrl(liveCode),
-                                            icon = Icons.Rounded.Share,
-                                            onClick = hapticAction(HapticKind.UI) {
-                                                com.alananasss.kittytune.data.together.TogetherLinks.shareInviteLink(context, liveCode)
-                                            }
+                                            shape = getSettingsShape(subGroupSize + 1, 2),
+                                            title = stringResource(R.string.pref_discord_status_display),
+                                            subtitle = when (statusDisplay) {
+                                                DiscordStatusDisplay.ACTIVITY -> stringResource(R.string.discord_status_activity)
+                                                DiscordStatusDisplay.SOUNDCLOUD -> stringResource(R.string.discord_status_soundcloud)
+                                                DiscordStatusDisplay.ARTIST -> stringResource(R.string.discord_status_artist)
+                                                DiscordStatusDisplay.SONG -> stringResource(R.string.discord_status_song)
+                                            },
+                                            highlightKey = "pref_discord_status_display",
+                                            onClick = hapticAction(HapticKind.UI) { showStatusDialog = true }
                                         )
                                         SettingsItem(
-                                            shape = getSettingsShape(subGroupSize + 1, 5),
-                                            title = stringResource(R.string.together_reset_link),
-                                            subtitle = stringResource(
-                                                R.string.together_code,
-                                                com.alananasss.kittytune.data.together.TogetherWire.displayCode(liveCode)
-                                            ),
-                                            icon = Icons.Rounded.Refresh,
-                                            onClick = hapticAction(HapticKind.UI) {
-                                                val fresh = com.alananasss.kittytune.data.together.Together.regeneratePersonalLiveCode()
-                                                com.alananasss.kittytune.data.together.TogetherLinks.copyInviteLink(context, fresh)
+                                            shape = getSettingsShape(subGroupSize + 1, 3),
+                                            title = stringResource(R.string.discord_listen_along_title),
+                                            subtitle = stringResource(R.string.discord_listen_along_desc),
+                                            icon = Icons.Rounded.Headphones,
+                                            hasSwitch = true,
+                                            switchState = listenAlongEnabled,
+                                            onSwitchChange = {
+                                                listenAlongEnabled = it
+                                                prefs.setDiscordListenAlongEnabled(it)
                                                 context.startService(Intent(context, PlaybackService::class.java).apply {
                                                     action = PlaybackService.ACTION_FORCE_UPDATE
                                                 })
                                             }
                                         )
+                                        SettingsItem(
+                                            shape = getSettingsShape(subGroupSize + 1, 4),
+                                            title = stringResource(R.string.discord_auto_live_title),
+                                            subtitle = stringResource(R.string.discord_auto_live_desc),
+                                            icon = Icons.Rounded.Podcasts,
+                                            hasSwitch = true,
+                                            switchState = autoLiveEnabled,
+                                            onSwitchChange = {
+                                                autoLiveEnabled = it
+                                                prefs.setDiscordAutoLiveEnabled(it)
+                                                if (it) {
+                                                    listenAlongEnabled = true
+                                                    prefs.setDiscordListenAlongEnabled(true)
+                                                }
+                                                context.startService(Intent(context, PlaybackService::class.java).apply {
+                                                    action = PlaybackService.ACTION_FORCE_UPDATE
+                                                })
+                                            }
+                                        )
+                                        if (listenAlongEnabled) {
+                                            val liveCode = com.alananasss.kittytune.data.together.Together.active.collectAsState().value
+                                                ?: com.alananasss.kittytune.data.together.Together.personalLiveCode
+                                            SettingsItem(
+                                                shape = getSettingsShape(subGroupSize + 1, 5),
+                                                title = stringResource(R.string.together_share_link),
+                                                subtitle = com.alananasss.kittytune.data.together.TogetherLinks.inviteUrl(liveCode),
+                                                icon = Icons.Rounded.Share,
+                                                onClick = hapticAction(HapticKind.UI) {
+                                                    com.alananasss.kittytune.data.together.TogetherLinks.shareInviteLink(context, liveCode)
+                                                }
+                                            )
+                                            SettingsItem(
+                                                shape = getSettingsShape(subGroupSize + 1, 6),
+                                                title = stringResource(R.string.together_reset_link),
+                                                subtitle = stringResource(
+                                                    R.string.together_code,
+                                                    com.alananasss.kittytune.data.together.TogetherWire.displayCode(liveCode)
+                                                ),
+                                                icon = Icons.Rounded.Refresh,
+                                                onClick = hapticAction(HapticKind.UI) {
+                                                    val fresh = com.alananasss.kittytune.data.together.Together.regeneratePersonalLiveCode()
+                                                    com.alananasss.kittytune.data.together.TogetherLinks.copyInviteLink(context, fresh)
+                                                    context.startService(Intent(context, PlaybackService::class.java).apply {
+                                                        action = PlaybackService.ACTION_FORCE_UPDATE
+                                                    })
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -392,6 +431,50 @@ fun DiscordSettingsScreen(
                     }
                 }
             }
+            if (isLoggedIn && isEnabled) {
+                item {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        SettingsGroupTitle(stringResource(R.string.discord_presence_section))
+                        DiscordPresenceOptions(prefs, anonymousMode)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DiscordPresenceOptions(prefs: PlayerPreferences, anonymousMode: Boolean = false) {
+    val allOptions = remember {
+        DiscordPresenceOption.entries.filter { it != DiscordPresenceOption.ANONYMOUS }
+    }
+    val values = remember(prefs) {
+        mutableStateMapOf<DiscordPresenceOption, Boolean>().apply {
+            allOptions.forEach { put(it, prefs.getDiscordPresenceOption(it)) }
+        }
+    }
+    val options = remember(anonymousMode) {
+        if (!anonymousMode) allOptions else allOptions.filter {
+            it == DiscordPresenceOption.TRACK ||
+                it == DiscordPresenceOption.BROWSING ||
+                it == DiscordPresenceOption.HIDE_PAUSED ||
+                it == DiscordPresenceOption.TIMESTAMPS
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        options.forEachIndexed { index, option ->
+            SettingsItem(
+                shape = getSettingsShape(options.size, index),
+                title = stringResource(option.title),
+                subtitle = stringResource(option.description),
+                hasSwitch = true,
+                switchState = values.getValue(option),
+                onSwitchChange = {
+                    values[option] = it
+                    prefs.setDiscordPresenceOption(option, it)
+                },
+                highlightKey = option.preferenceKey,
+            )
         }
     }
 }
