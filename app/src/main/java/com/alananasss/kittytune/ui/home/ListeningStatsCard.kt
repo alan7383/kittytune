@@ -46,23 +46,15 @@ import java.time.ZoneId
 /**
  * Summary data for the home screen stats card.
  */
-private data class HomeStatsSummary(
+data class HomeStatsSummary(
     val listenedMs: Long,
     val uniqueTracks: Int,
     val uniqueArtists: Int,
     val topArtist: TopArtistResult?,
 )
 
-/**
- * A summary card on the Home screen showing listening activity from the past week.
- * Only shown if the user has recorded listening activity.
- */
 @Composable
-fun ListeningStatsCard(
-    modifier: Modifier = Modifier,
-    onNavigateToStats: () -> Unit,
-    onNavigateToYearlyPlayback: () -> Unit = {}
-) {
+fun rememberHomeStatsSummary(): HomeStatsSummary? {
     val repo = ListeningStatsRepository
     val revision by repo.revision.collectAsState()
     val summary by produceState<HomeStatsSummary?>(initialValue = null, key1 = revision) {
@@ -79,10 +71,23 @@ fun ListeningStatsCard(
             }.getOrNull()
         }
     }
+    return summary
+}
 
+/**
+ * A summary card on the Home screen showing listening activity from the past week.
+ * Only shown if the user has recorded listening activity.
+ */
+@Composable
+fun ListeningStatsCard(
+    modifier: Modifier = Modifier,
+    onNavigateToStats: () -> Unit,
+    onNavigateToYearlyPlayback: () -> Unit = {},
+    preloadedSummary: HomeStatsSummary? = rememberHomeStatsSummary(),
+) {
     // While the numbers are read, a card-sized blank holds the place: the card used to arrive late and push everything under
     // it down, which showed as the page jumping while it was being scrolled.
-    val stats = summary ?: run {
+    val stats = preloadedSummary ?: run {
         Box(modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f)))
         return
     }

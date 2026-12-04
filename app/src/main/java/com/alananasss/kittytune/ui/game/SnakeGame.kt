@@ -2,6 +2,12 @@
 
 package com.alananasss.kittytune.ui.game
 
+import androidx.compose.ui.input.key.key
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.MusicOff
+import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.StrokeCap
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -123,7 +129,8 @@ import kotlin.math.roundToInt
  * becomes the playlist. Also runs as a MyWave mode ([SnakeGameMode.WAVE]) where the menu is
  * fresh finds the listener has never heard, so hunting for new music plays like a game.
  */
-enum class SnakeGameMode { PLAYLIST, WAVE }
+/** PLAYLIST and WAVE serve covers; CLASSIC serves plain treats and needs no songs at all. */
+enum class SnakeGameMode { PLAYLIST, WAVE, CLASSIC }
 
 data class SnakeGameRequest(
     val title: String,
@@ -159,6 +166,29 @@ object SnakeGameLauncher {
                 .edit().putInt(KEY_BEST, score).apply()
         }
     }
+
+    private const val KEY_MUSIC = "play_music"
+
+    /**
+     * Whether a swallowed cover plays its song. Off by default: the snake is a game first, and starting it must not
+     * replace what is playing. [changePlayMusic] also remembers the choice.
+     */
+    var playMusic by mutableStateOf(
+        runCatching {
+            com.alananasss.kittytune.KittyTuneApp.instance.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_MUSIC, false)
+        }.getOrDefault(false)
+    )
+
+    fun changePlayMusic(on: Boolean) {
+        playMusic = on
+        runCatching {
+            com.alananasss.kittytune.KittyTuneApp.instance.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_MUSIC, on).apply()
+        }
+    }
+
+    /** Best score without a context, for the arcade's cards. */
+    fun bestScore(): Int = bestScore(com.alananasss.kittytune.KittyTuneApp.instance)
 }
 
 // ─── Game model ─────────────────────────────────────────────────────────────────────────
@@ -169,17 +199,20 @@ enum class SnakeDirection { UP, DOWN, LEFT, RIGHT }
 
 data class SnakeCell(val x: Int, val y: Int)
 
-data class SnakeFood(val track: Track, val cell: SnakeCell)
+/** Something to eat: a cover (its song plays when music is on) or, with no track, a plain treat. */
+data class SnakeFood(val track: Track?, val cell: SnakeCell)
 
 /**
  * The snake itself. Pure state, no UI: the screen ticks it and reads the state back.
  * [onEat] fires once per swallowed track, on the tick that swallowed it.
  */
-private class SnakeEngine(
+internal class SnakeEngine(
     val cols: Int,
     val rows: Int,
     tracks: List<Track>,
-    val onEat: (Track) -> Unit,
+    /** The wave and the classic game never run dry: an empty board is not a win. */
+    private val endless: Boolean = false,
+    val onEat: (Track?) -> Unit = {},
 ) {
     var phase by mutableStateOf(SnakePhase.IDLE)
     var snake by mutableStateOf(listOf<SnakeCell>())
@@ -188,12 +221,25 @@ private class SnakeEngine(
     var score by mutableStateOf(0)
     var speedMs by mutableStateOf(START_SPEED_MS)
     var lastEaten by mutableStateOf<Track?>(null)
+    /** The snake one step ago, so the screen can glide between steps instead of jumping cell to cell. */
+    var previous: List<SnakeCell> = emptyList()
+        private set
 
     private val turns = ArrayDeque<SnakeDirection>()
     // The menu is eaten in list order: the track that is already playing is not on the board,
     // so the first bite is the NEXT track of the list, then the one after it, and so on.
-    private val pool = tracks
+    private val pool = tracks.toMutableList()
     private var poolIndex = 0
+
+    /** Tracks still waiting to be put on the board. */
+    val remaining: Int get() = pool.size - poolIndex
+
+    /** More songs for an endless menu; an empty board gets its next cover at once. */
+    fun append(tracks: List<Track>) {
+        val known = pool.map { it.id }.toHashSet()
+        pool += tracks.filter { it.id !in known }
+        if (foods.size < FOODS_ON_BOARD) spawnFood()?.let { foods = foods + it }
+    }
 
     init {
         placeSnake()
@@ -210,11 +256,12 @@ private class SnakeEngine(
             SnakeCell(startX, startY),
             SnakeCell(startX - 1, startY),
         )
+        previous = snake
     }
 
     private fun spawnInitialFoods() {
         foods = emptyList()
-        repeat(min(FOODS_ON_BOARD, pool.size)) { spawnFood()?.let { foods = foods + it } }
+        repeat(if (pool.isEmpty() && endless) FOODS_ON_BOARD else min(FOODS_ON_BOARD, pool.size)) { spawnFood()?.let { foods = foods + it } }
     }
 
     /** A fresh run on the same menu: the board is restocked in list order, the snake goes home. */
@@ -251,17 +298,14 @@ private class SnakeEngine(
         if (turns.isNotEmpty()) direction = turns.removeFirst()
 
         val head = snake.first()
+        // The edges wrap round: leaving on one side comes back on the other, only biting yourself ends the run.
         val newHead = when (direction) {
-            SnakeDirection.UP -> SnakeCell(head.x, head.y - 1)
-            SnakeDirection.DOWN -> SnakeCell(head.x, head.y + 1)
-            SnakeDirection.LEFT -> SnakeCell(head.x - 1, head.y)
-            SnakeDirection.RIGHT -> SnakeCell(head.x + 1, head.y)
+            SnakeDirection.UP -> SnakeCell(head.x, (head.y - 1 + rows) % rows)
+            SnakeDirection.DOWN -> SnakeCell(head.x, (head.y + 1) % rows)
+            SnakeDirection.LEFT -> SnakeCell((head.x - 1 + cols) % cols, head.y)
+            SnakeDirection.RIGHT -> SnakeCell((head.x + 1) % cols, head.y)
         }
-
-        if (newHead.x !in 0 until cols || newHead.y !in 0 until rows) {
-            phase = SnakePhase.OVER
-            return
-        }
+        previous = snake
 
         val food = foods.firstOrNull { it.cell == newHead }
         if (food == null) {
@@ -283,12 +327,14 @@ private class SnakeEngine(
             lastEaten = food.track
             onEat(food.track)
             spawnFood()?.let { foods = foods + it }
-            if (foods.isEmpty()) phase = SnakePhase.WIN
+            if (foods.isEmpty() && !endless) phase = SnakePhase.WIN
         }
     }
 
     private fun spawnFood(): SnakeFood? {
-        if (poolIndex >= pool.size) return null
+        // No songs at all (the classic game): an endless supply of treats.
+        val treat = pool.isEmpty() && endless
+        if (!treat && poolIndex >= pool.size) return null
         val occupied = snake.toHashSet() + foods.map { it.cell }
         val free = mutableListOf<SnakeCell>()
         for (x in 0 until cols) for (y in 0 until rows) {
@@ -296,7 +342,7 @@ private class SnakeEngine(
             if (cell !in occupied) free.add(cell)
         }
         if (free.isEmpty()) return null
-        val track = pool[poolIndex++]
+        val track = if (treat) null else pool[poolIndex++]
         return SnakeFood(track, free.random())
     }
 
@@ -309,10 +355,10 @@ private class SnakeEngine(
 
     private companion object {
         const val FOODS_ON_BOARD = 1
-        /** Very slow at first, ramps up with every swallowed track. */
-        const val START_SPEED_MS = 460f
-        const val SPEED_STEP_MS = 8f
-        const val MIN_SPEED_MS = 110f
+        /** A brisk start that ramps up with every swallowed track. */
+        const val START_SPEED_MS = 160f
+        const val SPEED_STEP_MS = 4f
+        const val MIN_SPEED_MS = 75f
     }
 }
 
@@ -354,6 +400,7 @@ fun SnakeGameScreen(
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val isWave = request.mode == SnakeGameMode.WAVE
+    val isClassic = request.mode == SnakeGameMode.CLASSIC
 
     // The wave gathers its own menu: fresh finds, one batch per run.
     var waveReloadKey by remember { mutableStateOf(0) }
@@ -369,6 +416,7 @@ fun SnakeGameScreen(
     val menu = when (request.mode) {
         SnakeGameMode.PLAYLIST -> request.tracks
         SnakeGameMode.WAVE -> waveTracks
+        SnakeGameMode.CLASSIC -> emptyList()
     }
     val sourceTracks = remember(menu) {
         menu?.let { BlockManager.filterBlocked(it).distinctBy(Track::id) }
@@ -389,12 +437,12 @@ fun SnakeGameScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        stringResource(if (isWave) R.string.game_wave_title else R.string.game_eat_playlist),
+                        stringResource(if (isClassic) R.string.arcade_snake else if (isWave) R.string.game_wave_title else R.string.game_eat_playlist),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        request.title,
+                        if (isClassic) stringResource(R.string.snake_classic_sub) else request.title,
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
@@ -402,6 +450,32 @@ fun SnakeGameScreen(
                     )
                 }
                 Spacer(Modifier.width(8.dp))
+                // Songs or no songs: off by default, so a game never starts a mix on its own.
+                val musicOn = SnakeGameLauncher.playMusic
+                val waveTitle = stringResource(R.string.wave_title)
+                FilledTonalIconToggleButton(
+                    checked = musicOn,
+                    onCheckedChange = { on ->
+                        SnakeGameLauncher.changePlayMusic(on)
+                        // The classic board has no songs to play: switching music on serves the wave instead.
+                        if (on && isClassic) SnakeGameLauncher.launch(SnakeGameRequest(waveTitle, SnakeGameMode.WAVE))
+                    },
+                    shapes = IconButtonDefaults.toggleableShapes(),
+                ) {
+                    Icon(if (musicOn) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff, contentDescription = stringResource(R.string.snake_play_music))
+                }
+                Spacer(Modifier.width(6.dp))
+                // The other games of the arcade, one tap away.
+                FilledTonalIconButton(
+                    onClick = hapticAction(HapticKind.UI) {
+                        SnakeGameLauncher.dismiss()
+                        ArcadeLauncher.open()
+                    },
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(Icons.Rounded.Apps, contentDescription = stringResource(R.string.arcade_title))
+                }
+                Spacer(Modifier.width(6.dp))
                 FilledTonalIconButton(
                     onClick = hapticAction(HapticKind.UI, onClose),
                     shapes = IconButtonDefaults.shapes(),
@@ -413,9 +487,10 @@ fun SnakeGameScreen(
 
             when {
                 isWave && waveTracks == null -> GameMessage(stringResource(R.string.game_loading), loading = true)
-                sourceTracks.isNullOrEmpty() -> GameMessage(stringResource(R.string.game_empty))
+                !isClassic && sourceTracks.isNullOrEmpty() -> GameMessage(stringResource(R.string.game_empty))
                 else -> SnakeGameBoardArea(
-                    sourceTracks = sourceTracks,
+                    sourceTracks = sourceTracks.orEmpty(),
+                    isClassic = isClassic,
                     request = request,
                     playerViewModel = playerViewModel,
                     isWave = isWave,
@@ -440,6 +515,7 @@ fun SnakeGameScreen(
 @Composable
 private fun SnakeGameBoardArea(
     sourceTracks: List<Track>,
+    isClassic: Boolean,
     request: SnakeGameRequest,
     playerViewModel: PlayerViewModel,
     isWave: Boolean,
@@ -453,22 +529,40 @@ private fun SnakeGameBoardArea(
     val pet = remember { PetConfig.load(context) }
 
     val engine = remember(sourceTracks) {
-        SnakeEngine(COLS, ROWS, sourceTracks.drop(1).ifEmpty { sourceTracks }) {
+        SnakeEngine(COLS, ROWS, sourceTracks.drop(1).ifEmpty { sourceTracks }, endless = isWave || isClassic) {
             HapticUtil.performUIHaptic(context)
         }
     }
+    // Every song the board can serve: the first batch, then what the wave adds while the snake eats.
+    var menu by remember(engine) { mutableStateOf(sourceTracks) }
+    if (isWave) {
+        LaunchedEffect(engine, engine.remaining < 2) {
+            if (engine.remaining >= 2) return@LaunchedEffect
+            val more = runCatching { MyWave.nextBatch(MyWave.WaveMode.DISCOVER, exclude = menu.map { it.id }.toSet()) }.getOrDefault(emptyList())
+            val fresh = BlockManager.filterBlocked(more).distinctBy(Track::id).filter { t -> menu.none { it.id == t.id } }
+            if (fresh.isNotEmpty()) {
+                menu = menu + fresh
+                engine.append(fresh)
+            }
+        }
+    }
+    TrackGamePlaytime(GameId.SNAKE, active = engine.phase == SnakePhase.RUNNING, needsInput = false)
 
-    // Start and steering share the same entry point. Pausing the game keeps the selected song.
-    val bannerTrack = if (engine.phase == SnakePhase.IDLE) null else engine.lastEaten ?: sourceTracks.first()
+    // Start and steering share the same entry point. Pausing the game keeps the selected song. With music off (the
+    // default) nothing is ever played: the covers are just food.
+    val musicOn = SnakeGameLauncher.playMusic && !isClassic
+    val bannerTrack = if (!musicOn || engine.phase == SnakePhase.IDLE) null else engine.lastEaten ?: sourceTracks.firstOrNull()
     var queueStarted by remember(engine) { mutableStateOf(false) }
     LaunchedEffect(engine, bannerTrack) {
         val track = bannerTrack ?: return@LaunchedEffect
         val startMs = TrackHighlights.startMs(context, track)
         ensureActive()
+        val queue = menu
+        if (queue.none { it.id == track.id }) return@LaunchedEffect
         if (!queueStarted || !playerViewModel.playTrackInQueue(track.id, startAtPositionMs = startMs)) {
             playerViewModel.playPlaylist(
-                tracks = sourceTracks,
-                startIndex = sourceTracks.indexOfFirst { it.id == track.id },
+                tracks = queue,
+                startIndex = queue.indexOfFirst { it.id == track.id },
                 context = if (isWave) PlaybackContext(request.title, navigationId = MY_WAVE_NAV_ID) else null,
                 maintainPlayerState = true,
                 respectShuffle = false,
@@ -490,11 +584,21 @@ private fun SnakeGameBoardArea(
         }
     }
 
-    // The ticker: slower at first, frantic once the menu is half eaten.
-    LaunchedEffect(engine, engine.phase, engine.speedMs) {
-        while (engine.phase == SnakePhase.RUNNING) {
-            delay(engine.speedMs.toLong())
-            engine.step()
+    // The ticker runs on frames, not on a restarted delay: steps land on time whatever else the app is doing, and
+    // the snake glides between cells. Brisk at first, frantic once the menu is half eaten.
+    val stepProgress = remember(engine) { mutableFloatStateOf(1f) }
+    LaunchedEffect(engine, engine.phase) {
+        if (engine.phase != SnakePhase.RUNNING) return@LaunchedEffect
+        var elapsed = 0f
+        runGameFrames { dt ->
+            elapsed += dt * 1000f
+            val period = engine.speedMs
+            if (elapsed >= period) {
+                elapsed = (elapsed - period).coerceAtMost(period * 0.5f)
+                engine.step()
+            }
+            stepProgress.floatValue = (elapsed / engine.speedMs).coerceIn(0f, 1f)
+            engine.phase == SnakePhase.RUNNING
         }
     }
 
@@ -511,8 +615,10 @@ private fun SnakeGameBoardArea(
         }
         SnakeBoard(
             engine = engine,
+            progress = { stepProgress.floatValue },
             pet = pet,
             isWave = isWave,
+            isClassic = isClassic,
             best = best,
             onStart = engine::ensureRunning,
             onRestart = restart,
@@ -534,8 +640,10 @@ private fun SnakeGameBoardArea(
 @Composable
 private fun SnakeBoard(
     engine: SnakeEngine,
+    progress: () -> Float,
     pet: com.alananasss.kittytune.ui.widget.pet.PetSettings,
     isWave: Boolean,
+    isClassic: Boolean,
     best: Int,
     onStart: () -> Unit,
     onRestart: () -> Unit,
@@ -547,6 +655,8 @@ private fun SnakeBoard(
     var dragAccum by remember { mutableStateOf(Offset.Zero) }
     val gridColor = scheme.outlineVariant.copy(alpha = 0.45f)
     val glowColor = scheme.tertiary
+    val treatColor = scheme.tertiary
+    val treatEye = scheme.onTertiary
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val cell = min(constraints.maxWidth.toFloat() / COLS, constraints.maxHeight.toFloat() / ROWS)
@@ -583,8 +693,9 @@ private fun SnakeBoard(
             Canvas(Modifier.fillMaxSize()) {
                 drawGrid(cell, gridColor)
                 drawFoodsGlow(engine.foods, cell, glowColor)
+                drawTreats(engine.foods, cell, treatColor, treatEye)
                 drawSnake(
-                    engine.snake, cell,
+                    engine.snake, engine.previous, if (engine.phase == SnakePhase.RUNNING) progress() else 1f, cell,
                     fur = Color(pet.palette.fur),
                     shade = Color(pet.palette.shade),
                     mark = Color(pet.palette.mark),
@@ -593,13 +704,14 @@ private fun SnakeBoard(
             }
 
             engine.foods.forEach { food ->
-                val appeared = remember(food.track.id, food.cell) { Animatable(0.4f) }
-                LaunchedEffect(food.track.id, food.cell) {
+                val track = food.track ?: return@forEach // treats are drawn on the canvas
+                val appeared = remember(track.id, food.cell) { Animatable(0.4f) }
+                LaunchedEffect(track.id, food.cell) {
                     appeared.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 500f))
                 }
                 AsyncImage(
-                    model = trackImageModel(food.track),
-                    contentDescription = food.track.title,
+                    model = trackImageModel(track),
+                    contentDescription = track.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .offset { IntOffset((food.cell.x * cell).roundToInt(), (food.cell.y * cell).roundToInt()) }
@@ -630,7 +742,7 @@ private fun SnakeBoard(
                     when (engine.phase) {
                         SnakePhase.IDLE -> GameOverlayCard(
                             title = stringResource(if (isWave) R.string.game_wave_idle else R.string.game_idle),
-                            body = stringResource(R.string.game_eat_hint),
+                            body = stringResource(if (isClassic || !SnakeGameLauncher.playMusic) R.string.snake_treat_hint else R.string.game_eat_hint),
                             primary = { BigPlayButton(onStart) },
                         )
                         SnakePhase.PAUSED -> GameOverlayCard(
@@ -897,8 +1009,22 @@ private fun DrawScope.drawFoodsGlow(foods: List<SnakeFood>, cell: Float, color: 
     }
 }
 
+/** A plain treat: a little fish, nose toward the right. */
+private fun DrawScope.drawTreats(foods: List<SnakeFood>, cell: Float, color: Color, eye: Color) {
+    foods.forEach { food ->
+        if (food.track != null) return@forEach
+        val cx = food.cell.x * cell + cell / 2f
+        val cy = food.cell.y * cell + cell / 2f
+        drawOval(color, Offset(cx - cell * 0.3f, cy - cell * 0.2f), Size(cell * 0.5f, cell * 0.4f))
+        drawTriangle(Offset(cx - cell * 0.2f, cy), Offset(cx - cell * 0.42f, cy - cell * 0.18f), Offset(cx - cell * 0.42f, cy + cell * 0.18f), color)
+        drawCircle(eye, cell * 0.045f, Offset(cx + cell * 0.08f, cy - cell * 0.04f))
+    }
+}
+
 private fun DrawScope.drawSnake(
     snake: List<SnakeCell>,
+    previous: List<SnakeCell>,
+    progress: Float,
     cell: Float,
     fur: Color,
     shade: Color,
@@ -906,27 +1032,31 @@ private fun DrawScope.drawSnake(
     eyeColor: Color,
 ) {
     val ink = Color(0xFF101015)
-    val inset = cell * 0.06f
-    val size = cell - inset * 2
-    val radius = CornerRadius(cell * 0.22f, cell * 0.22f)
-    snake.forEachIndexed { index, segment ->
-        val color = if (index == 0) {
-            fur
-        } else {
-            fur.copy(alpha = (0.92f - index * 0.02f).coerceAtLeast(0.45f))
-        }
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(segment.x * cell + inset, segment.y * cell + inset),
-            size = Size(size, size),
-            cornerRadius = radius,
-        )
+    // Each segment glides from where it was a step ago; one that wrapped round the edge just appears.
+    val points = snake.mapIndexed { i, seg ->
+        val from = previous.getOrNull(i) ?: previous.lastOrNull() ?: seg
+        val far = abs(from.x - seg.x) + abs(from.y - seg.y) > 1
+        val t = if (far) 1f else progress
+        Offset((from.x + (seg.x - from.x) * t + 0.5f) * cell, (from.y + (seg.y - from.y) * t + 0.5f) * cell)
     }
+    val bodyWidth = cell * 0.78f
+    for (i in points.indices.reversed()) {
+        val color = if (i == 0) fur else fur.copy(alpha = (0.95f - i * 0.015f).coerceAtLeast(0.55f))
+        val width = bodyWidth * (1f - (i.toFloat() / (points.size + 6)) * 0.35f)
+        if (i + 1 < points.size) {
+            val a = points[i]
+            val b = points[i + 1]
+            if ((a - b).getDistance() < cell * 1.5f) drawLine(color, a, b, strokeWidth = width, cap = StrokeCap.Round)
+        }
+        drawCircle(color, width / 2f, points[i])
+    }
+    // A darker stripe now and then: the coat's markings along the back.
+    points.forEachIndexed { i, p -> if (i > 0 && i % 3 == 0) drawCircle(shade.copy(alpha = 0.55f), bodyWidth * 0.16f, p) }
 
     // The head is the pet cat's face: its fur, its eye colour, its markings for the nose.
-    val head = snake.firstOrNull() ?: return
-    val cx = head.x * cell + cell / 2f
-    val cy = head.y * cell + cell / 2f
+    val headPoint = points.firstOrNull() ?: return
+    val cx = headPoint.x
+    val cy = headPoint.y
     val earSize = cell * 0.2f
     val leftEar = listOf(
         Offset(cx - cell * 0.26f, cy - cell * 0.12f),
@@ -981,4 +1111,23 @@ private fun trackImageModel(track: Track?): Any {
     if (track == null) return ""
     val art = track.thumbnailUrl
     return if (art.startsWith("/")) File(art) else art
+}
+
+/** Which way a key steers, whatever the keyboard: arrows, WASD (QWERTY), ZQSD (AZERTY), the number pad, a d-pad. */
+internal fun steeringFor(key: androidx.compose.ui.input.key.Key, char: Char? = null): SnakeDirection? {
+    val k = androidx.compose.ui.input.key.Key
+    val lower = char?.lowercaseChar()
+    return when {
+        key == k.DirectionUp || key == k.NumPad8 || key == k.W || key == k.Z || lower == 'z' || lower == 'w' -> SnakeDirection.UP
+        key == k.DirectionDown || key == k.NumPad2 || key == k.NumPad5 || key == k.S || lower == 's' -> SnakeDirection.DOWN
+        key == k.DirectionLeft || key == k.NumPad4 || key == k.A || key == k.Q || lower == 'q' || lower == 'a' -> SnakeDirection.LEFT
+        key == k.DirectionRight || key == k.NumPad6 || key == k.D || lower == 'd' -> SnakeDirection.RIGHT
+        else -> null
+    }
+}
+
+internal fun steeringFor(event: androidx.compose.ui.input.key.KeyEvent): SnakeDirection? {
+    val code = event.nativeKeyEvent.unicodeChar
+    val char = if (code > 0) code.toChar() else null
+    return steeringFor(event.key, char)
 }

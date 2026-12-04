@@ -116,8 +116,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.alananasss.kittytune.ui.common.HapticKind
+import com.alananasss.kittytune.ui.common.rememberAppHaptics
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.lyrics.LyricLine
+import com.alananasss.kittytune.ui.player.slider.PlayheadClock
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -144,9 +147,9 @@ internal object RunnerPrefs {
 }
 
 @Composable
-internal fun LyricRunGame(player: PlayerViewModel, modifier: Modifier = Modifier) {
-    val track = player.uiCurrentTrack
-    val feed = if (track == null) null else RunFeed(
+internal fun LyricRunGame(player: PlayerViewModel? = null, modifier: Modifier = Modifier) {
+    val track = player?.uiCurrentTrack
+    val feed = if (player == null || track == null) null else RunFeed(
         trackId = track.id,
         title = track.title,
         lines = player.lyricsLines,
@@ -202,9 +205,8 @@ internal fun LyricRunScreen(feed: RunFeed?, modifier: Modifier = Modifier) {
     val course = remember(feed?.trackId, linesSnapshot, duration, mode, songIndex) {
         linesSnapshot?.let { RunCourse.build(it, duration, LyricRunEngine.seedOf(feed.trackId, it), mode, songIndex) }
     }
-    val context = LocalContext.current
-    val records = remember(context) { context.getSharedPreferences("arcade_records", 0) }
-    var best by remember(mode) { mutableIntStateOf(records.getInt(mode.recordKey, 0)) }
+    var best by remember(mode) { mutableIntStateOf(GameRecords.best(mode.recordKey)) }
+    val clock = remember { PlayheadClock() }
     val trail = remember { Trail() }
     var frame by remember { mutableLongStateOf(0L) }
     // The engine is plain fields; this follows its revision so the HUD recomposes only when something changed.
@@ -212,6 +214,13 @@ internal fun LyricRunScreen(feed: RunFeed?, modifier: Modifier = Modifier) {
     var camY by remember { mutableStateOf(1f) }
     val playing = feed?.playing == true
     val currentFeed by rememberUpdatedState(feed)
+    val haptics = rememberAppHaptics()
+
+    /** The song's position for the frame at [frameNanos], smoothed between the player's reports. */
+    fun playhead(frameNanos: Long): Long {
+        val f = currentFeed ?: return 0L
+        return clock.step(f.position(), f.trackId, false, f.playing, frameNanos)
+    }
 
     LaunchedEffect(mode) { engine.mode = mode; if (engine.phase != RunPhase.RUNNING) engine.ready() }
     LaunchedEffect(course) {
@@ -221,12 +230,10 @@ internal fun LyricRunScreen(feed: RunFeed?, modifier: Modifier = Modifier) {
     }
     // Every new song of a run starts a little faster and denser, like the Dino's speed.
     LaunchedEffect(feed?.trackId) { if (engine.running && !engine.auto) songIndex++ }
+    TrackGamePlaytime(GameId.RUNNER, active = playing && course != null && engine.running, needsInput = !engine.auto)
 
     fun saveBest() {
-        if (engine.auto || engine.score <= 0) return
-        val key = engine.mode.recordKey
-        if (engine.score > records.getInt(key, 0)) records.edit().putInt(key, engine.score).apply()
-        if (engine.mode == mode) best = records.getInt(key, 0)
+        if (!engine.auto && engine.score > 0) best = GameRecords.offer(engine.mode.recordKey, engine.score)
     }
     DisposableEffect(Unit) { onDispose { saveBest() } }
 
@@ -236,9 +243,12 @@ internal fun LyricRunScreen(feed: RunFeed?, modifier: Modifier = Modifier) {
             withFrameNanos { now ->
                 val dtMs = if (last == 0L) 16f else ((now - last) / 1_000_000f).coerceIn(0f, 80f)
                 last = now
-                val events = engine.advance(currentFeed?.position?.invoke() ?: 0L)
+                val events = engine.advance(playhead(now))
                 for (e in events) when (e) {
+                    RunEvent.JUMP, RunEvent.STAR, RunEvent.CLEAR -> haptics.perform(HapticKind.MICRO)
+                    RunEvent.PERFECT, RunEvent.PICKUP, RunEvent.MILESTONE -> haptics.perform(HapticKind.LIGHT)
                     RunEvent.HIT, RunEvent.FALL, RunEvent.SHIELD_BREAK -> {
+                        haptics.perform(HapticKind.MEDIUM)
                         trail.clear()
                     }
                     RunEvent.OVER -> saveBest()
