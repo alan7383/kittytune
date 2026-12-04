@@ -9,6 +9,8 @@ import com.alananasss.kittytune.data.lyrics.clients.UnisonClient
 import com.alananasss.kittytune.data.lyrics.clients.YouLyPlusClient
 import com.alananasss.kittytune.data.network.GeniusClient
 import com.alananasss.kittytune.data.network.LrcLibClient
+import com.alananasss.kittytune.ui.player.lyrics.parseLyrics
+import kotlinx.coroutines.CancellationException
 import com.alananasss.kittytune.data.network.MusixmatchClient
 import com.alananasss.kittytune.data.LyricsMatcher
 import com.zionhuang.innertube.YouTube
@@ -102,17 +104,17 @@ object LrcLibLyricsProvider : LyricsProvider {
                 artistName = artist,
                 duration = duration.toLong(),
             )
-        }.getOrNull()
+        }.getOrElse {
+            if (it is CancellationException) throw it
+            null
+        }
 
-        val synced = direct?.syncedLyrics?.takeIf { it.isNotBlank() }
-        val plain = direct?.plainLyrics?.takeIf { it.isNotBlank() }
-
-        if (synced != null) return@runCatching synced
-        if (plain != null) return@runCatching plain
+        val durationMs = duration * 1_000L
+        direct?.parseLyrics(durationMs)?.rawContent?.let { return@runCatching it }
 
         val search = LrcLibClient.api.searchLyrics("$artist $title".trim())
-        val usable = search.filter {
-            !it.syncedLyrics.isNullOrBlank() || !it.plainLyrics.isNullOrBlank()
+        val usable = search.filter { !it.instrumental &&
+            (!it.syncedLyrics.isNullOrBlank() || !it.plainLyrics.isNullOrBlank() || !it.lyricsFile.isNullOrBlank())
         }
         if (usable.isEmpty()) throw IllegalStateException("Lyrics not found on LrcLib")
 
@@ -123,13 +125,12 @@ object LrcLibLyricsProvider : LyricsProvider {
                 ?.takeIf { abs(it.duration - duration.toDouble()) <= MAX_DURATION_DELTA_SECONDS }
                 ?: usable.bestTextMatch(title, artist)
         } else {
-            usable.bestTextMatch(title, artist) ?: usable.firstOrNull { !it.syncedLyrics.isNullOrBlank() }
+            usable.bestTextMatch(title, artist)
+                ?: usable.firstOrNull { !it.syncedLyrics.isNullOrBlank() || !it.lyricsFile.isNullOrBlank() }
         } ?: throw IllegalStateException("Lyrics not found on LrcLib")
 
-        match.syncedLyrics?.takeIf { it.isNotBlank() }
-            ?: match.plainLyrics?.takeIf { it.isNotBlank() }
-            ?: throw IllegalStateException("Lyrics not found on LrcLib")
-    }
+        match.parseLyrics(durationMs).rawContent ?: throw IllegalStateException("Lyrics not found on LrcLib")
+    }.onFailure { if (it is CancellationException) throw it }
 
     private const val MAX_DURATION_DELTA_SECONDS = 2.0
     private const val MIN_TEXT_SIMILARITY = 0.6
@@ -143,7 +144,7 @@ object LrcLibLyricsProvider : LyricsProvider {
         return maxByOrNull { track ->
             var score = (similarity(normTitle, track.name.trim().lowercase()) +
                 similarity(normArtist, track.artistName.trim().lowercase())) / 2.0
-            if (!track.syncedLyrics.isNullOrBlank()) score += 0.1
+            if (!track.syncedLyrics.isNullOrBlank() || !track.lyricsFile.isNullOrBlank()) score += 0.1
             score
         }?.takeIf { track ->
             (similarity(normTitle, track.name.trim().lowercase()) +

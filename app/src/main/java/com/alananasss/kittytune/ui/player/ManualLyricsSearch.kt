@@ -13,6 +13,7 @@ import com.alananasss.kittytune.data.network.MusixmatchClient
 import com.alananasss.kittytune.data.lyrics.clients.UnisonClient
 import com.alananasss.kittytune.ui.player.lyrics.LyricLine
 import com.alananasss.kittytune.ui.player.lyrics.LyricsUtils
+import com.alananasss.kittytune.ui.player.lyrics.parseLyrics
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -141,30 +142,23 @@ object ManualLyricsSearch {
         }
     }
 
-    /** What timings [raw] really has, read from the parsed lines rather than guessed from its characters. */
-    private fun timingsOf(raw: String, durationMs: Long): Pair<Boolean, Boolean> {
-        val lines = LyricsUtils.parseLyricsContent(raw, durationMs)
-        return lines.isNotEmpty() to lines.any { it.words.size > 1 }
-    }
-
     private suspend fun searchLrcLib(query: String, track: LyricsSearchTrack): List<UnifiedLyricResult> =
         LrcLibClient.api.searchLyrics(query).map { hit ->
-            val raw = hit.syncedLyrics?.takeIf { it.isNotBlank() }
-                ?: hit.plainLyrics
-            val (lineSync, wordSync) = if (raw != null) timingsOf(raw, track.durationMs) else (false to false)
+            val parsed = hit.parseLyrics(track.durationMs)
             UnifiedLyricResult(
                 id = hit.id.toString(),
                 name = hit.name,
                 artistName = hit.artistName,
                 albumName = hit.albumName,
                 durationSec = hit.duration,
-                hasLineSync = lineSync,
-                hasWordSync = wordSync,
+                hasLineSync = parsed.lines.isNotEmpty(),
+                hasWordSync = false,
                 provider = "LRCLIB",
-                rawContent = raw,
-                previewText = cleanPreview(hit.plainLyrics ?: raw),
+                rawContent = parsed.rawContent,
+                previewText = cleanPreview(parsed.plain ?: parsed.lines.firstOrNull { !it.isInstrumental }?.text),
                 noLyrics = hit.instrumental,
                 instrumental = hit.instrumental,
+                plainContent = parsed.plain,
             )
         }
 
@@ -206,11 +200,11 @@ object ManualLyricsSearch {
     ): List<UnifiedLyricResult> = coroutineScope {
         val recordings = SimpMusicClient.search(query)
             .mapNotNull { hit -> hit.videoId?.takeIf(String::isNotBlank)?.let { it to hit } }
-            .distinctBy { (videoId, _) -> videoId }
             .filter { (_, hit) -> target == null || (
                 LyricsMatcher.isAcceptable(hit.title, hit.artist, target) &&
                     LyricsMatcher.durationMatches((hit.duration ?: 0).toDouble(), durationMs)
                 ) }
+            .distinctBy { (videoId, _) -> videoId }
         recordings.take(10).map { (videoId, hit) ->
             async {
                 val raw = SimpMusicClient.lyricsText(hit)
@@ -275,7 +269,11 @@ object ManualLyricsSearch {
         track: LyricsSearchTrack,
     ): List<UnifiedLyricResult> {
         val source = LyricsProviders.all[provider] ?: return emptyList()
-        for ((title, artist) in LyricsMatcher.generateCandidatePairs(query, track.artist).distinct()) {
+        val normalizedQuery = LyricsMatcher.normalize(query)
+        val currentTrack = normalizedQuery == LyricsMatcher.normalize("${track.title} ${track.artist}") ||
+            normalizedQuery == LyricsMatcher.normalize("${track.artist} ${track.title}")
+        val titleQuery = if (currentTrack) track.title else query
+        for ((title, artist) in LyricsMatcher.generateCandidatePairs(titleQuery, track.artist).distinct()) {
             if (title.isBlank()) continue
             if (provider == PreferredLyricsProvider.UNISON) {
                 val result = lookupUnison(track, title, artist)

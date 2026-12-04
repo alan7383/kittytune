@@ -28,9 +28,13 @@
     import androidx.compose.ui.unit.dp
     import androidx.compose.ui.window.Dialog
     import com.alananasss.kittytune.R
+    import com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle
     import com.alananasss.kittytune.data.local.LyricsAlignment
+    import com.alananasss.kittytune.data.local.LyricsFont
+    import com.alananasss.kittytune.data.local.LyricsSurfaceMode
     import com.alananasss.kittytune.data.local.LyricsUnderCoverPlacement
     import com.alananasss.kittytune.data.local.PlayerPreferences
+    import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
     import com.alananasss.kittytune.ui.common.SettingsGroup
     import com.alananasss.kittytune.ui.common.AutoScrollToHighlightedItem
     import com.alananasss.kittytune.ui.common.SettingsItem
@@ -62,21 +66,23 @@
         val context = LocalContext.current
         val prefs = remember { PlayerPreferences(context) }
 
-        val fontSize = playerViewModel.lyricsFontSize
-        val alignment = playerViewModel.lyricsAlignment
-        var preferLocal by remember { mutableStateOf(prefs.getLyricsPreferLocal()) }
-        var showLyricsButton by remember { mutableStateOf(prefs.getShowLyricsButtonEnabled()) }
-        var inlineLyrics by remember { mutableStateOf(prefs.getInlineLyricsEnabled()) }
-        var sweepEnabled by remember { mutableStateOf(prefs.getLyricsSweepEnabled()) }
-        var instrumentalIndicator by remember { mutableStateOf(prefs.getInstrumentalIndicatorStyle()) }
-        var landscapeMiniLyrics by remember { mutableStateOf(prefs.getLandscapeMiniLyrics()) }
-        var showInstrumentalDialog by remember { mutableStateOf(false) }
+    var selectedMode by remember { mutableStateOf(LyricsSurfaceMode.FULLSCREEN) }
+    val isFsMode = selectedMode == LyricsSurfaceMode.FULLSCREEN
+    val isSbMode = selectedMode == LyricsSurfaceMode.SIDEBAR
 
-        var showAlignmentDialog by remember { mutableStateOf(false) }
-        var showFontSizeDialog by remember { mutableStateOf(false) }
+    var preferLocal by remember { mutableStateOf(prefs.getLyricsPreferLocal()) }
+    var showLyricsButton by remember { mutableStateOf(prefs.getShowLyricsButtonEnabled()) }
+    var inlineLyrics by remember { mutableStateOf(prefs.getInlineLyricsEnabled()) }
+    var landscapeMiniLyrics by remember { mutableStateOf(prefs.getLandscapeMiniLyrics()) }
+    var showInstrumentalDialog by remember { mutableStateOf(false) }
+
+    var showAlignmentDialog by remember { mutableStateOf(false) }
+    var showFontSizeDialog by remember { mutableStateOf(false) }
+    var showActiveScaleDialog by remember { mutableStateOf(false) }
+    var showHorizontalMarginDialog by remember { mutableStateOf(false) }
+    var showVerticalOffsetDialog by remember { mutableStateOf(false) }
 
     var provider by remember { mutableStateOf(playerViewModel.lyricsProvider) }
-    var enableTranslation by remember { mutableStateOf(playerViewModel.isLyricsTranslationEnabled) }
     var targetLang by remember { mutableStateOf(playerViewModel.lyricsTranslationLang) }
 
     var showProviderDialog by remember { mutableStateOf(false) }
@@ -92,7 +98,6 @@
     var showProviderOrderDialog by remember { mutableStateOf(false) }
     var providerOrder by remember { mutableStateOf(prefs.getLyricsProviderOrder()) }
 
-    var showUiStyleDialog by remember { mutableStateOf(false) }
     var showLyricsFontDialog by remember { mutableStateOf(false) }
     var showBounceFactorDialog by remember { mutableStateOf(false) }
     var showGlowFactorDialog by remember { mutableStateOf(false) }
@@ -371,58 +376,30 @@
             )
         }
 
-        if (showUiStyleDialog) {
-            AlertDialog(
-                onDismissRequest = { showUiStyleDialog = false },
-                title = { Text(stringResource(R.string.pref_lyrics_ui_style_title)) },
-                text = {
-                    Column {
-                        com.alananasss.kittytune.data.local.LyricsUiStyle.entries.forEach { style ->
-                            val label = when (style) {
-                                com.alananasss.kittytune.data.local.LyricsUiStyle.ENHANCED -> stringResource(R.string.pref_lyrics_ui_style_enhanced)
-                                com.alananasss.kittytune.data.local.LyricsUiStyle.CLASSIC -> stringResource(R.string.pref_lyrics_ui_style_classic)
-                            }
-                            Row(
-                                Modifier.fillMaxWidth().clickable {
-                                    playerViewModel.updateLyricsUiStyle(style)
-                                    showUiStyleDialog = false
-                                }.padding(vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(selected = (playerViewModel.lyricsUiStyle == style), onClick = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(label)
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = hapticAction(HapticKind.UI) { showUiStyleDialog = false }) {
-                        Text(stringResource(R.string.btn_cancel))
-                    }
-                }
-            )
-        }
-
         if (showLyricsFontDialog) {
+            val currentFont = playerViewModel.lyricsFontFor(isFsMode, isSbMode)
             AlertDialog(
                 onDismissRequest = { showLyricsFontDialog = false },
                 title = { Text(stringResource(R.string.pref_lyrics_font_title)) },
                 text = {
                     Column {
-                        com.alananasss.kittytune.data.local.LyricsFont.entries.forEach { font ->
+                        LyricsFont.entries.forEach { font ->
                             val label = when (font) {
-                                com.alananasss.kittytune.data.local.LyricsFont.APPLE -> stringResource(R.string.pref_lyrics_font_apple)
-                                com.alananasss.kittytune.data.local.LyricsFont.APP_DEFAULT -> stringResource(R.string.pref_lyrics_font_app_default)
+                                LyricsFont.APPLE -> stringResource(R.string.pref_lyrics_font_apple)
+                                LyricsFont.APP_DEFAULT -> stringResource(R.string.pref_lyrics_font_app_default)
                             }
                             Row(
                                 Modifier.fillMaxWidth().clickable {
-                                    playerViewModel.updateLyricsFont(font)
+                                    when (selectedMode) {
+                                        LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenFont(font)
+                                        LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarFont(font)
+                                        LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsFont(font)
+                                    }
                                     showLyricsFontDialog = false
                                 }.padding(vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                RadioButton(selected = (playerViewModel.lyricsFont == font), onClick = null)
+                                RadioButton(selected = (currentFont == font), onClick = null)
                                 Spacer(Modifier.width(8.dp))
                                 Text(label)
                             }
@@ -438,6 +415,14 @@
         }
 
         if (showBounceFactorDialog) {
+            val current = playerViewModel.bounceFactorFor(isFsMode, isSbMode)
+            val setVal: (Float) -> Unit = { v ->
+                when (selectedMode) {
+                    LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenBounceFactor(v)
+                    LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarBounceFactor(v)
+                    LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsBounceFactor(v)
+                }
+            }
             Dialog(onDismissRequest = { showBounceFactorDialog = false }) {
                 Card(
                     shape = RoundedCornerShape(28.dp),
@@ -452,20 +437,20 @@
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("${(playerViewModel.lyricsBounceFactor * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(60.dp))
-                            IconButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsBounceFactor((playerViewModel.lyricsBounceFactor - 0.1f).coerceAtLeast(0f)) }) { Icon(Icons.Rounded.Remove, null) }
+                            Text("${(current * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(60.dp))
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current - 0.1f).coerceAtLeast(0f)) }) { Icon(Icons.Rounded.Remove, null) }
                             Slider(
-                                value = playerViewModel.lyricsBounceFactor,
-                                onValueChange = { playerViewModel.updateLyricsBounceFactor(it) },
+                                value = current,
+                                onValueChange = setVal,
                                 valueRange = 0f..2f,
                                 steps = 19,
                                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
                             )
-                            IconButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsBounceFactor((playerViewModel.lyricsBounceFactor + 0.1f).coerceAtMost(2f)) }) { Icon(Icons.Rounded.Add, null) }
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current + 0.1f).coerceAtMost(2f)) }) { Icon(Icons.Rounded.Add, null) }
                         }
                         Spacer(Modifier.height(24.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            TextButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsBounceFactor(1f) }) { Text(stringResource(R.string.pref_lyrics_reset)) }
+                            TextButton(onClick = hapticAction(HapticKind.UI) { setVal(1f) }) { Text(stringResource(R.string.pref_lyrics_reset)) }
                             TextButton(onClick = hapticAction(HapticKind.UI) { showBounceFactorDialog = false }) { Text(stringResource(R.string.btn_close)) }
                         }
                     }
@@ -474,6 +459,14 @@
         }
 
         if (showGlowFactorDialog) {
+            val current = playerViewModel.glowFactorFor(isFsMode, isSbMode)
+            val setVal: (Float) -> Unit = { v ->
+                when (selectedMode) {
+                    LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenGlowFactor(v)
+                    LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarGlowFactor(v)
+                    LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsGlowFactor(v)
+                }
+            }
             Dialog(onDismissRequest = { showGlowFactorDialog = false }) {
                 Card(
                     shape = RoundedCornerShape(28.dp),
@@ -488,20 +481,20 @@
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("${(playerViewModel.lyricsGlowFactor * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(60.dp))
-                            IconButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsGlowFactor((playerViewModel.lyricsGlowFactor - 0.1f).coerceAtLeast(0f)) }) { Icon(Icons.Rounded.Remove, null) }
+                            Text("${(current * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(60.dp))
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current - 0.1f).coerceAtLeast(0f)) }) { Icon(Icons.Rounded.Remove, null) }
                             Slider(
-                                value = playerViewModel.lyricsGlowFactor,
-                                onValueChange = { playerViewModel.updateLyricsGlowFactor(it) },
+                                value = current,
+                                onValueChange = setVal,
                                 valueRange = 0f..2f,
                                 steps = 19,
                                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
                             )
-                            IconButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsGlowFactor((playerViewModel.lyricsGlowFactor + 0.1f).coerceAtMost(2f)) }) { Icon(Icons.Rounded.Add, null) }
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current + 0.1f).coerceAtMost(2f)) }) { Icon(Icons.Rounded.Add, null) }
                         }
                         Spacer(Modifier.height(24.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            TextButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsGlowFactor(1f) }) { Text(stringResource(R.string.pref_lyrics_reset)) }
+                            TextButton(onClick = hapticAction(HapticKind.UI) { setVal(1f) }) { Text(stringResource(R.string.pref_lyrics_reset)) }
                             TextButton(onClick = hapticAction(HapticKind.UI) { showGlowFactorDialog = false }) { Text(stringResource(R.string.btn_close)) }
                         }
                     }
@@ -510,6 +503,14 @@
         }
 
         if (showFillTransitionDialog) {
+            val current = playerViewModel.fillTransitionWidthFor(isFsMode, isSbMode)
+            val setVal: (Float) -> Unit = { v ->
+                when (selectedMode) {
+                    LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenFillTransitionWidth(v)
+                    LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarFillTransitionWidth(v)
+                    LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsFillTransitionWidth(v)
+                }
+            }
             Dialog(onDismissRequest = { showFillTransitionDialog = false }) {
                 Card(
                     shape = RoundedCornerShape(28.dp),
@@ -524,20 +525,20 @@
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("${playerViewModel.lyricsFillTransitionWidth.toInt()} dp", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(60.dp))
-                            IconButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsFillTransitionWidth((playerViewModel.lyricsFillTransitionWidth - 2f).coerceAtLeast(2f)) }) { Icon(Icons.Rounded.Remove, null) }
+                            Text("${current.toInt()} dp", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(60.dp))
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current - 2f).coerceAtLeast(2f)) }) { Icon(Icons.Rounded.Remove, null) }
                             Slider(
-                                value = playerViewModel.lyricsFillTransitionWidth,
-                                onValueChange = { playerViewModel.updateLyricsFillTransitionWidth(it) },
+                                value = current,
+                                onValueChange = setVal,
                                 valueRange = 2f..24f,
                                 steps = 10,
                                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
                             )
-                            IconButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsFillTransitionWidth((playerViewModel.lyricsFillTransitionWidth + 2f).coerceAtMost(24f)) }) { Icon(Icons.Rounded.Add, null) }
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current + 2f).coerceAtMost(24f)) }) { Icon(Icons.Rounded.Add, null) }
                         }
                         Spacer(Modifier.height(24.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            TextButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsFillTransitionWidth(8f) }) { Text(stringResource(R.string.pref_lyrics_reset)) }
+                            TextButton(onClick = hapticAction(HapticKind.UI) { setVal(8f) }) { Text(stringResource(R.string.pref_lyrics_reset)) }
                             TextButton(onClick = hapticAction(HapticKind.UI) { showFillTransitionDialog = false }) { Text(stringResource(R.string.btn_close)) }
                         }
                     }
@@ -546,6 +547,15 @@
         }
 
         if (showLineSpacingDialog) {
+            val current = playerViewModel.lineSpacingFor(isFsMode, isSbMode)
+            val maxSpacing = if (isFsMode) 64f else 48f
+            val setVal: (Float) -> Unit = { v ->
+                when (selectedMode) {
+                    LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenLineSpacing(v)
+                    LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarLineSpacing(v)
+                    LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsLineSpacing(v)
+                }
+            }
             Dialog(onDismissRequest = { showLineSpacingDialog = false }) {
                 Card(
                     shape = RoundedCornerShape(28.dp),
@@ -560,20 +570,20 @@
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("${playerViewModel.lyricsLineSpacing.toInt()} dp", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(60.dp))
-                            IconButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsLineSpacing((playerViewModel.lyricsLineSpacing - 2f).coerceAtLeast(12f)) }) { Icon(Icons.Rounded.Remove, null) }
+                            Text("${current.toInt()} dp", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(60.dp))
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current - 2f).coerceAtLeast(0f)) }) { Icon(Icons.Rounded.Remove, null) }
                             Slider(
-                                value = playerViewModel.lyricsLineSpacing,
-                                onValueChange = { playerViewModel.updateLyricsLineSpacing(it) },
-                                valueRange = 12f..48f,
-                                steps = 17,
+                                value = current.coerceIn(0f, maxSpacing),
+                                onValueChange = setVal,
+                                valueRange = 0f..maxSpacing,
+                                steps = (maxSpacing / 2f).toInt() - 1,
                                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
                             )
-                            IconButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsLineSpacing((playerViewModel.lyricsLineSpacing + 2f).coerceAtMost(48f)) }) { Icon(Icons.Rounded.Add, null) }
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current + 2f).coerceAtMost(maxSpacing)) }) { Icon(Icons.Rounded.Add, null) }
                         }
                         Spacer(Modifier.height(24.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            TextButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsLineSpacing(24f) }) { Text(stringResource(R.string.pref_lyrics_reset)) }
+                            TextButton(onClick = hapticAction(HapticKind.UI) { setVal(0f) }) { Text(stringResource(R.string.pref_lyrics_reset)) }
                             TextButton(onClick = hapticAction(HapticKind.UI) { showLineSpacingDialog = false }) { Text(stringResource(R.string.btn_close)) }
                         }
                     }
@@ -582,6 +592,19 @@
         }
 
         if (showFontSizeDialog) {
+            val current = playerViewModel.fontSizeFor(isFsMode, isSbMode)
+            val defaultVal = when (selectedMode) {
+                LyricsSurfaceMode.FULLSCREEN -> 42f
+                LyricsSurfaceMode.SIDEBAR -> 22f
+                LyricsSurfaceMode.CENTRAL -> 26f
+            }
+            val setVal: (Float) -> Unit = { v ->
+                when (selectedMode) {
+                    LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenFontSize(v)
+                    LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarFontSize(v)
+                    LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsFontSize(v)
+                }
+            }
             Dialog(onDismissRequest = { showFontSizeDialog = false }) {
                 Card(
                     shape = RoundedCornerShape(28.dp),
@@ -596,20 +619,20 @@
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("${fontSize.roundToInt()} sp", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(60.dp))
-                            IconButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsFontSize((fontSize - 2f).coerceAtLeast(12f)) }) { Icon(Icons.Rounded.Remove, null) }
+                            Text("${current.roundToInt()} sp", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(60.dp))
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current - 2f).coerceAtLeast(12f)) }) { Icon(Icons.Rounded.Remove, null) }
                             Slider(
-                                value = fontSize,
-                                onValueChange = { playerViewModel.updateLyricsFontSize(it) },
-                                valueRange = 12f..48f,
-                                steps = 17,
+                                value = current.coerceIn(12f, 100f),
+                                onValueChange = setVal,
+                                valueRange = 12f..100f,
+                                steps = 43,
                                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
                             )
-                            IconButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsFontSize((fontSize + 2f).coerceAtMost(48f)) }) { Icon(Icons.Rounded.Add, null) }
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current + 2f).coerceAtMost(100f)) }) { Icon(Icons.Rounded.Add, null) }
                         }
                         Spacer(Modifier.height(24.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            TextButton(onClick = hapticAction(HapticKind.UI) { playerViewModel.updateLyricsFontSize(26f) }) { Text(stringResource(R.string.pref_lyrics_reset)) }
+                            TextButton(onClick = hapticAction(HapticKind.UI) { setVal(defaultVal) }) { Text(stringResource(R.string.pref_lyrics_reset)) }
                             TextButton(onClick = hapticAction(HapticKind.UI) { showFontSizeDialog = false }) { Text(stringResource(R.string.btn_close)) }
                         }
                     }
@@ -617,63 +640,202 @@
             }
         }
 
-        if (showInstrumentalDialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showInstrumentalDialog = false },
-            title = {
-                Text(stringResource(R.string.pref_instrumental_indicator), fontWeight = FontWeight.Bold)
-            },
-            text = {
-                Column {
-                    listOf(
-                        com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.NOTE_WAVE to R.string.pref_instrumental_note_wave,
-                        com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.CIRCLE to R.string.pref_instrumental_circle,
-                        com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.DOTS to R.string.pref_instrumental_dots,
-                        com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.OFF to R.string.pref_instrumental_off,
-                    ).forEach { (option, labelRes) ->
+        if (showActiveScaleDialog) {
+            val current = playerViewModel.activeScaleFor(isFsMode, isSbMode)
+            val setVal: (Float) -> Unit = { v ->
+                when (selectedMode) {
+                    LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenActiveScale(v)
+                    LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarActiveScale(v)
+                    LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsActiveScale(v)
+                }
+            }
+            Dialog(onDismissRequest = { showActiveScaleDialog = false }) {
+                Card(
+                    shape = RoundedCornerShape(28.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(24.dp)) {
+                        Text(stringResource(R.string.pref_lyrics_active_scale_title), style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.height(24.dp))
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    instrumentalIndicator = option
-                                    prefs.setInstrumentalIndicatorStyle(option)
-                                    playerViewModel.instrumentalIndicatorStyle = option
-                                    showInstrumentalDialog = false
-                                }
-                                .padding(vertical = 8.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            RadioButton(
-                                selected = instrumentalIndicator == option,
-                                onClick = {
-                                    instrumentalIndicator = option
-                                    prefs.setInstrumentalIndicatorStyle(option)
-                                    playerViewModel.instrumentalIndicatorStyle = option
-                                    showInstrumentalDialog = false
-                                },
+                            Text("${(current * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(60.dp))
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current - 0.05f).coerceAtLeast(1.00f)) }) { Icon(Icons.Rounded.Remove, null) }
+                            Slider(
+                                value = current.coerceIn(1f, 1.3f),
+                                onValueChange = setVal,
+                                valueRange = 1.00f..1.30f,
+                                steps = 5,
+                                modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
                             )
-                            Text(stringResource(labelRes), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 4.dp))
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current + 0.05f).coerceAtMost(1.30f)) }) { Icon(Icons.Rounded.Add, null) }
+                        }
+                        Spacer(Modifier.height(24.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(onClick = hapticAction(HapticKind.UI) { setVal(1.00f) }) { Text(stringResource(R.string.pref_lyrics_reset)) }
+                            TextButton(onClick = hapticAction(HapticKind.UI) { showActiveScaleDialog = false }) { Text(stringResource(R.string.btn_close)) }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showInstrumentalDialog = false }) {
-                    Text(stringResource(R.string.btn_cancel))
-                }
-            },
-        )
-    }
+            }
+        }
 
-    if (showAlignmentDialog) {
+        if (showHorizontalMarginDialog) {
+            val current = playerViewModel.horizontalMarginFor(isFsMode, isSbMode)
+            val maxMargin = if (isFsMode) 160f else 64f
+            val setVal: (Float) -> Unit = { v ->
+                when (selectedMode) {
+                    LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenHorizontalMargin(v)
+                    LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarHorizontalMargin(v)
+                    LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsHorizontalMargin(v)
+                }
+            }
+            Dialog(onDismissRequest = { showHorizontalMarginDialog = false }) {
+                Card(
+                    shape = RoundedCornerShape(28.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(24.dp)) {
+                        Text(stringResource(R.string.pref_lyrics_horizontal_margin_title), style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.height(24.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("${current.toInt()} dp", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(60.dp))
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current - 8f).coerceAtLeast(0f)) }) { Icon(Icons.Rounded.Remove, null) }
+                            Slider(
+                                value = current.coerceIn(0f, maxMargin),
+                                onValueChange = setVal,
+                                valueRange = 0f..maxMargin,
+                                steps = (maxMargin / 8f).toInt() - 1,
+                                modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                            )
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current + 8f).coerceAtMost(maxMargin)) }) { Icon(Icons.Rounded.Add, null) }
+                        }
+                        Spacer(Modifier.height(24.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(onClick = hapticAction(HapticKind.UI) { setVal(0f) }) { Text(stringResource(R.string.pref_lyrics_reset)) }
+                            TextButton(onClick = hapticAction(HapticKind.UI) { showHorizontalMarginDialog = false }) { Text(stringResource(R.string.btn_close)) }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showVerticalOffsetDialog) {
+            val current = playerViewModel.verticalOffsetFor(isFsMode, isSbMode)
+            val defaultVal = if (isSbMode) 0.36f else 0.38f
+            val setVal: (Float) -> Unit = { v ->
+                when (selectedMode) {
+                    LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenVerticalOffset(v)
+                    LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarVerticalOffset(v)
+                    LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsVerticalOffset(v)
+                }
+            }
+            Dialog(onDismissRequest = { showVerticalOffsetDialog = false }) {
+                Card(
+                    shape = RoundedCornerShape(28.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(24.dp)) {
+                        Text(stringResource(R.string.pref_lyrics_vertical_offset_title), style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.height(24.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("${(current * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(60.dp))
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current - 0.02f).coerceAtLeast(0.20f)) }) { Icon(Icons.Rounded.Remove, null) }
+                            Slider(
+                                value = current.coerceIn(0.20f, 0.60f),
+                                onValueChange = setVal,
+                                valueRange = 0.20f..0.60f,
+                                steps = 19,
+                                modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                            )
+                            IconButton(onClick = hapticAction(HapticKind.UI) { setVal((current + 0.02f).coerceAtMost(0.60f)) }) { Icon(Icons.Rounded.Add, null) }
+                        }
+                        Spacer(Modifier.height(24.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(onClick = hapticAction(HapticKind.UI) { setVal(defaultVal) }) { Text(stringResource(R.string.pref_lyrics_reset)) }
+                            TextButton(onClick = hapticAction(HapticKind.UI) { showVerticalOffsetDialog = false }) { Text(stringResource(R.string.btn_close)) }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showInstrumentalDialog) {
+            val currentStyle = playerViewModel.instrumentalIndicatorStyleFor(isFsMode, isSbMode)
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showInstrumentalDialog = false },
+                title = {
+                    Text(stringResource(R.string.pref_instrumental_indicator), fontWeight = FontWeight.Bold)
+                },
+                text = {
+                    Column {
+                        listOf(
+                            InstrumentalIndicatorStyle.NOTE_WAVE to R.string.pref_instrumental_note_wave,
+                            InstrumentalIndicatorStyle.CIRCLE to R.string.pref_instrumental_circle,
+                            InstrumentalIndicatorStyle.DOTS to R.string.pref_instrumental_dots,
+                            InstrumentalIndicatorStyle.OFF to R.string.pref_instrumental_off,
+                        ).forEach { (option, labelRes) ->
+                            val onPick = {
+                                when (selectedMode) {
+                                    LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenInstrumentalIndicatorStyle(option)
+                                    LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarInstrumentalIndicatorStyle(option)
+                                    LyricsSurfaceMode.CENTRAL -> playerViewModel.updateInstrumentalIndicatorStyle(option)
+                                }
+                                showInstrumentalDialog = false
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onPick() }
+                                    .padding(vertical = 8.dp)
+                            ) {
+                                RadioButton(selected = currentStyle == option, onClick = { onPick() })
+                                Text(stringResource(labelRes), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 4.dp))
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showInstrumentalDialog = false }) {
+                        Text(stringResource(R.string.btn_cancel))
+                    }
+                },
+            )
+        }
+
+        if (showAlignmentDialog) {
+            val currentAlign = playerViewModel.alignmentFor(isFsMode, isSbMode)
+            val setAlign: (LyricsAlignment) -> Unit = { align ->
+                when (selectedMode) {
+                    LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenAlignment(align)
+                    LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarAlignment(align)
+                    LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsAlignment(align)
+                }
+                showAlignmentDialog = false
+            }
             AlertDialog(
                 onDismissRequest = { showAlignmentDialog = false },
                 title = { Text(stringResource(R.string.pref_lyrics_align)) },
                 text = {
                     Column {
-                        AlignRadioButton(stringResource(R.string.align_left), LyricsAlignment.LEFT, alignment) { playerViewModel.updateLyricsAlignment(it); showAlignmentDialog = false }
-                        AlignRadioButton(stringResource(R.string.align_center), LyricsAlignment.CENTER, alignment) { playerViewModel.updateLyricsAlignment(it); showAlignmentDialog = false }
-                        AlignRadioButton(stringResource(R.string.align_right), LyricsAlignment.RIGHT, alignment) { playerViewModel.updateLyricsAlignment(it); showAlignmentDialog = false }
+                        AlignRadioButton(stringResource(R.string.align_left), LyricsAlignment.LEFT, currentAlign, setAlign)
+                        AlignRadioButton(stringResource(R.string.align_center), LyricsAlignment.CENTER, currentAlign, setAlign)
+                        AlignRadioButton(stringResource(R.string.align_right), LyricsAlignment.RIGHT, currentAlign, setAlign)
                     }
                 },
                 confirmButton = { TextButton(onClick = hapticAction(HapticKind.UI) { showAlignmentDialog = false }) { Text(stringResource(R.string.btn_cancel)) } }
@@ -683,10 +845,7 @@
         val settingsListState = rememberLazyListState()
         AutoScrollToHighlightedItem(
             listState = settingsListState,
-            keyToIndex = mapOf(
-                "pref_lyrics_line_animation" to 3,
-                "pref_instrumental_indicator" to 3,
-            ),
+            keyToIndex = remember { lyricsSearchControls.associate { it.key to it.sectionIndex } },
         )
 
         SettingsScaffold(
@@ -700,6 +859,363 @@
                     .fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 180.dp)
             ) {
+                item {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        ExpressiveConnectedButtonGroup(
+                            options = LyricsSurfaceMode.entries,
+                            selectedOption = selectedMode,
+                            onOptionSelected = { selectedMode = it },
+                            labelProvider = { mode ->
+                                Text(
+                                    text = stringResource(
+                                        when (mode) {
+                                            LyricsSurfaceMode.FULLSCREEN -> R.string.lyrics_mode_fullscreen
+                                            LyricsSurfaceMode.CENTRAL -> R.string.lyrics_mode_central
+                                            LyricsSurfaceMode.SIDEBAR -> R.string.lyrics_mode_sidebar
+                                        }
+                                    ),
+                                    maxLines = 1,
+                                )
+                            },
+                        )
+                    }
+                }
+
+                // PER-MODE TYPOGRAPHY & LOOK
+                item {
+                    val modeFont = playerViewModel.lyricsFontFor(isFsMode, isSbMode)
+                    val modeBlur = playerViewModel.lineBlurFor(isFsMode, isSbMode)
+                    val modeAlignment = playerViewModel.alignmentFor(isFsMode, isSbMode)
+                    val modeFontSize = playerViewModel.fontSizeFor(isFsMode, isSbMode)
+                    val modeLineSpacing = playerViewModel.lineSpacingFor(isFsMode, isSbMode)
+                    val modeActiveScale = playerViewModel.activeScaleFor(isFsMode, isSbMode)
+                    val modeHorizMargin = playerViewModel.horizontalMarginFor(isFsMode, isSbMode)
+                    val modeVertOffset = playerViewModel.verticalOffsetFor(isFsMode, isSbMode)
+
+                    SettingsGroup(
+                        title = stringResource(R.string.settings_cat_appearance),
+                        items = listOf(
+                            { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_font_title),
+                                    highlightKey = "pref_lyrics_font_title",
+                                    subtitle = when (modeFont) {
+                                        LyricsFont.APPLE -> stringResource(R.string.pref_lyrics_font_apple)
+                                        LyricsFont.APP_DEFAULT -> stringResource(R.string.pref_lyrics_font_app_default)
+                                    },
+                                    onClick = hapticAction(HapticKind.UI) { showLyricsFontDialog = true }
+                                )
+                            },
+                            { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_line_blur_title),
+                                    highlightKey = "pref_lyrics_line_blur_title",
+                                    subtitle = stringResource(R.string.pref_lyrics_line_blur_desc),
+                                    hasSwitch = true,
+                                    switchState = modeBlur,
+                                    onSwitchChange = { enabled ->
+                                        when (selectedMode) {
+                                            LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenLineBlurEnabled(enabled)
+                                            LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarLineBlurEnabled(enabled)
+                                            LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsLineBlurEnabled(enabled)
+                                        }
+                                    }
+                                )
+                            },
+                            { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_align),
+                                    highlightKey = "pref_lyrics_align",
+                                    subtitle = when (modeAlignment) {
+                                        LyricsAlignment.LEFT -> stringResource(R.string.align_left)
+                                        LyricsAlignment.CENTER -> stringResource(R.string.align_center_simple)
+                                        LyricsAlignment.RIGHT -> stringResource(R.string.align_right)
+                                    },
+                                    onClick = hapticAction(HapticKind.UI) { showAlignmentDialog = true }
+                                )
+                            },
+                            { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_size),
+                                    highlightKey = "pref_lyrics_size",
+                                    subtitle = "${modeFontSize.roundToInt()} sp",
+                                    onClick = hapticAction(HapticKind.UI) { showFontSizeDialog = true }
+                                )
+                            },
+                            { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_line_spacing_title),
+                                    highlightKey = "pref_lyrics_line_spacing_title",
+                                    subtitle = "${modeLineSpacing.toInt()} dp",
+                                    onClick = hapticAction(HapticKind.UI) { showLineSpacingDialog = true }
+                                )
+                            },
+                            { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_active_scale_title),
+                                    highlightKey = "pref_lyrics_active_scale_title",
+                                    subtitle = "${(modeActiveScale * 100).toInt()}%",
+                                    onClick = hapticAction(HapticKind.UI) { showActiveScaleDialog = true }
+                                )
+                            },
+                            { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_horizontal_margin_title),
+                                    highlightKey = "pref_lyrics_horizontal_margin_title",
+                                    subtitle = "${modeHorizMargin.toInt()} dp",
+                                    onClick = hapticAction(HapticKind.UI) { showHorizontalMarginDialog = true }
+                                )
+                            },
+                            { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_vertical_offset_title),
+                                    highlightKey = "pref_lyrics_vertical_offset_title",
+                                    subtitle = "${(modeVertOffset * 100).toInt()}%",
+                                    onClick = hapticAction(HapticKind.UI) { showVerticalOffsetDialog = true }
+                                )
+                            },
+                            { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_reset_typography),
+                                    onClick = hapticAction(HapticKind.UI) {
+                                        playerViewModel.resetLyricsTypography(isFullScreen = isFsMode, isSidebar = isSbMode)
+                                    }
+                                )
+                            },
+                        )
+                    )
+                }
+
+                // PER-MODE CONTENT & ANIMATIONS
+                item {
+                    val modeWordSync = playerViewModel.wordSyncEnabledFor(isFsMode, isSbMode)
+                    val modeAppleEffect = playerViewModel.appleMusicEffectEnabledFor(isFsMode, isSbMode)
+                    val modeDuet = playerViewModel.duetViewEnabledFor(isFsMode, isSbMode)
+                    val modeSplitBacking = playerViewModel.splitBackingVocalsFor(isFsMode, isSbMode)
+                    val modeRevealWords = playerViewModel.revealWordsFor(isFsMode, isSbMode)
+                    val modeSweep = playerViewModel.sweepEnabledFor(isFsMode, isSbMode)
+                    val modeInstrumental = playerViewModel.instrumentalIndicatorStyleFor(isFsMode, isSbMode)
+                    val modeRomanization = playerViewModel.romanizationEnabledFor(isFsMode, isSbMode)
+                    val modeTranslation = playerViewModel.translationEnabledFor(isFsMode, isSbMode)
+                    val modeLrcBounce = playerViewModel.lrcBounceEnabledFor(isFsMode, isSbMode)
+                    val modeBounceFactor = playerViewModel.bounceFactorFor(isFsMode, isSbMode)
+                    val modeGlowFactor = playerViewModel.glowFactorFor(isFsMode, isSbMode)
+                    val modeFillTransition = playerViewModel.fillTransitionWidthFor(isFsMode, isSbMode)
+
+                    SettingsGroup(
+                        title = stringResource(R.string.pref_lyrics_effects_category),
+                        items = buildList {
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_word_sync),
+                                    highlightKey = "pref_lyrics_word_sync",
+                                    subtitle = stringResource(R.string.pref_lyrics_word_sync_sub),
+                                    hasSwitch = true,
+                                    switchState = modeWordSync,
+                                    onSwitchChange = { enabled ->
+                                        when (selectedMode) {
+                                            LyricsSurfaceMode.FULLSCREEN -> playerViewModel.toggleFullScreenWordSync(enabled)
+                                            LyricsSurfaceMode.SIDEBAR -> playerViewModel.toggleSidebarWordSync(enabled)
+                                            LyricsSurfaceMode.CENTRAL -> playerViewModel.toggleWordSync(enabled)
+                                        }
+                                    }
+                                )
+                            }
+                            if (modeWordSync) add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_apple_effect),
+                                    subtitle = stringResource(R.string.pref_lyrics_apple_effect_sub),
+                                    hasSwitch = true,
+                                    switchState = modeAppleEffect,
+                                    onSwitchChange = { enabled ->
+                                        when (selectedMode) {
+                                            LyricsSurfaceMode.FULLSCREEN -> playerViewModel.toggleFullScreenAppleMusicEffect(enabled)
+                                            LyricsSurfaceMode.SIDEBAR -> playerViewModel.toggleSidebarAppleMusicEffect(enabled)
+                                            LyricsSurfaceMode.CENTRAL -> playerViewModel.toggleAppleMusicEffect(enabled)
+                                        }
+                                    }
+                                )
+                            }
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_duet_title),
+                                    highlightKey = "pref_lyrics_duet_title",
+                                    subtitle = stringResource(R.string.pref_lyrics_duet_desc),
+                                    hasSwitch = true,
+                                    switchState = modeDuet,
+                                    onSwitchChange = { enabled ->
+                                        when (selectedMode) {
+                                            LyricsSurfaceMode.FULLSCREEN -> playerViewModel.toggleFullScreenDuetView(enabled)
+                                            LyricsSurfaceMode.SIDEBAR -> playerViewModel.toggleSidebarDuetView(enabled)
+                                            LyricsSurfaceMode.CENTRAL -> playerViewModel.toggleDuetView(enabled)
+                                        }
+                                    }
+                                )
+                            }
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_backing_title),
+                                    highlightKey = "pref_lyrics_backing_title",
+                                    subtitle = stringResource(R.string.pref_lyrics_backing_sub),
+                                    hasSwitch = true,
+                                    switchState = modeSplitBacking,
+                                    onSwitchChange = { enabled ->
+                                        when (selectedMode) {
+                                            LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenSplitBackingVocals(enabled)
+                                            LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarSplitBackingVocals(enabled)
+                                            LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsSplitBackingVocals(enabled)
+                                        }
+                                    }
+                                )
+                            }
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_reveal_words_title),
+                                    highlightKey = "pref_lyrics_reveal_words_title",
+                                    subtitle = stringResource(R.string.pref_lyrics_reveal_words_sub),
+                                    hasSwitch = true,
+                                    switchState = modeRevealWords,
+                                    onSwitchChange = { enabled ->
+                                        when (selectedMode) {
+                                            LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenRevealWords(enabled)
+                                            LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarRevealWords(enabled)
+                                            LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsRevealWords(enabled)
+                                        }
+                                    }
+                                )
+                            }
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_line_animation),
+                                    subtitle = stringResource(R.string.pref_lyrics_line_animation_sub),
+                                    highlightKey = "pref_lyrics_line_animation",
+                                    hasSwitch = true,
+                                    switchState = modeSweep,
+                                    onSwitchChange = { enabled ->
+                                        when (selectedMode) {
+                                            LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenSweepEnabled(enabled)
+                                            LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarSweepEnabled(enabled)
+                                            LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsSweepEnabled(enabled)
+                                        }
+                                    }
+                                )
+                            }
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_instrumental_indicator),
+                                    subtitle = stringResource(R.string.pref_instrumental_indicator_sub),
+                                    highlightKey = "pref_instrumental_indicator",
+                                    trailingText = when (modeInstrumental) {
+                                        InstrumentalIndicatorStyle.CIRCLE -> stringResource(R.string.pref_instrumental_circle)
+                                        InstrumentalIndicatorStyle.NOTE_WAVE -> stringResource(R.string.pref_instrumental_note_wave)
+                                        InstrumentalIndicatorStyle.OFF -> stringResource(R.string.pref_instrumental_off)
+                                        else -> stringResource(R.string.pref_instrumental_dots)
+                                    },
+                                    onClick = hapticAction(HapticKind.UI) { showInstrumentalDialog = true }
+                                )
+                            }
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_romanization),
+                                    highlightKey = "pref_lyrics_romanization",
+                                    subtitle = stringResource(R.string.pref_lyrics_romanization_sub),
+                                    hasSwitch = true,
+                                    switchState = modeRomanization,
+                                    onSwitchChange = { enabled ->
+                                        when (selectedMode) {
+                                            LyricsSurfaceMode.FULLSCREEN -> playerViewModel.toggleFullScreenRomanization(enabled)
+                                            LyricsSurfaceMode.SIDEBAR -> playerViewModel.toggleSidebarRomanization(enabled)
+                                            LyricsSurfaceMode.CENTRAL -> playerViewModel.toggleRomanization(enabled)
+                                        }
+                                    }
+                                )
+                            }
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_translation_title),
+                                    highlightKey = "pref_lyrics_translation_title",
+                                    subtitle = stringResource(R.string.pref_lyrics_translation_sub),
+                                    hasSwitch = true,
+                                    switchState = modeTranslation,
+                                    onSwitchChange = { enabled ->
+                                        when (selectedMode) {
+                                            LyricsSurfaceMode.FULLSCREEN -> playerViewModel.toggleFullScreenLyricsTranslation(enabled)
+                                            LyricsSurfaceMode.SIDEBAR -> playerViewModel.toggleSidebarLyricsTranslation(enabled)
+                                            LyricsSurfaceMode.CENTRAL -> playerViewModel.toggleLyricsTranslation(enabled)
+                                        }
+                                    }
+                                )
+                            }
+                            if (modeTranslation) add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_translation_lang),
+                                    subtitle = targetLang.uppercase(),
+                                    onClick = hapticAction(HapticKind.UI) { showLangDialog = true }
+                                )
+                            }
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_lrc_bounce_title),
+                                    subtitle = stringResource(R.string.pref_lyrics_lrc_bounce_desc),
+                                    hasSwitch = true,
+                                    switchState = modeLrcBounce,
+                                    onSwitchChange = { enabled ->
+                                        when (selectedMode) {
+                                            LyricsSurfaceMode.FULLSCREEN -> playerViewModel.updateLyricsFullScreenLrcBounceEnabled(enabled)
+                                            LyricsSurfaceMode.SIDEBAR -> playerViewModel.updateLyricsSidebarLrcBounceEnabled(enabled)
+                                            LyricsSurfaceMode.CENTRAL -> playerViewModel.updateLyricsLrcBounceEnabled(enabled)
+                                        }
+                                    }
+                                )
+                            }
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_bounce_factor_title),
+                                    subtitle = "${(modeBounceFactor * 100).toInt()}%",
+                                    onClick = hapticAction(HapticKind.UI) { showBounceFactorDialog = true }
+                                )
+                            }
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_glow_factor_title),
+                                    subtitle = "${(modeGlowFactor * 100).toInt()}%",
+                                    onClick = hapticAction(HapticKind.UI) { showGlowFactorDialog = true }
+                                )
+                            }
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_lyrics_fill_transition_title),
+                                    subtitle = "${modeFillTransition.toInt()} dp",
+                                    onClick = hapticAction(HapticKind.UI) { showFillTransitionDialog = true }
+                                )
+                            }
+                        }
+                    )
+                }
+
                 // SOURCE
                 item {
                     SettingsGroup(
@@ -717,79 +1233,6 @@
                                         prefs.setLyricsPreferLocal(it)
                                     }
                                 )
-                            },
-                            { shape ->
-                                SettingsItem(
-                                    shape = shape,
-                                    title = stringResource(R.string.pref_lyrics_word_sync),
-                                    subtitle = stringResource(R.string.pref_lyrics_word_sync_sub),
-                                    hasSwitch = true,
-                                    switchState = playerViewModel.isWordSyncEnabled,
-                                    onSwitchChange = { playerViewModel.toggleWordSync(it) }
-                                )
-                            },
-                            { shape ->
-                                androidx.compose.animation.AnimatedVisibility(
-                                    visible = playerViewModel.isWordSyncEnabled,
-                                    enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
-                                    exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()
-                                ) {
-                                    SettingsItem(
-                                        shape = shape,
-                                        title = stringResource(R.string.pref_lyrics_apple_effect),
-                                        subtitle = stringResource(R.string.pref_lyrics_apple_effect_sub),
-                                        hasSwitch = true,
-                                        switchState = playerViewModel.isAppleMusicEffectEnabled,
-                                        onSwitchChange = { playerViewModel.toggleAppleMusicEffect(it) }
-                                    )
-                                }
-                            },
-                            { shape ->
-                                SettingsItem(
-                                    shape = shape,
-                                    title = stringResource(R.string.pref_lyrics_duet_title),
-                                    subtitle = stringResource(R.string.pref_lyrics_duet_desc),
-                                    hasSwitch = true,
-                                    switchState = playerViewModel.isDuetViewEnabled,
-                                    onSwitchChange = { playerViewModel.toggleDuetView(it) }
-                                )
-                            },
-                            { shape ->
-                                SettingsItem(
-                                    shape = shape,
-                                    title = stringResource(R.string.pref_lyrics_romanization),
-                                    subtitle = stringResource(R.string.pref_lyrics_romanization_sub),
-                                    hasSwitch = true,
-                                    switchState = playerViewModel.isRomanizationEnabled,
-                                    onSwitchChange = { playerViewModel.toggleRomanization(it) }
-                                )
-                            },
-                            { shape ->
-                                SettingsItem(
-                                    shape = shape,
-                                    title = stringResource(R.string.pref_lyrics_translation_title),
-                                    subtitle = stringResource(R.string.pref_lyrics_translation_sub),
-                                    hasSwitch = true,
-                                    switchState = playerViewModel.isLyricsTranslationEnabled,
-                                    onSwitchChange = {
-                                        enableTranslation = it
-                                        playerViewModel.toggleLyricsTranslation(it)
-                                    }
-                                )
-                            },
-                            { shape ->
-                                androidx.compose.animation.AnimatedVisibility(
-                                    visible = enableTranslation,
-                                    enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
-                                    exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()
-                                ) {
-                                    SettingsItem(
-                                        shape = shape,
-                                        title = stringResource(R.string.pref_lyrics_translation_lang),
-                                        subtitle = targetLang.uppercase(),
-                                        onClick = hapticAction(HapticKind.UI) { showLangDialog = true }
-                                    )
-                                }
                             },
                             { shape ->
                                 var androidAutoLyrics by remember { mutableStateOf(prefs.getAndroidAutoSyncedLyricsEnabled()) }
@@ -814,6 +1257,14 @@
                     itemsList.add { shape ->
                         SettingsItem(
                             shape = shape,
+                            title = stringResource(R.string.pref_lyrics_provider_title),
+                            subtitle = if (provider == com.alananasss.kittytune.ui.player.LyricsProvider.MAX_QUALITY) stringResource(R.string.pref_lyrics_provider_max_quality) else stringResource(R.string.pref_lyrics_provider_open_source),
+                            onClick = hapticAction(HapticKind.UI) { showProviderDialog = true }
+                        )
+                    }
+                    itemsList.add { shape ->
+                        SettingsItem(
+                            shape = shape,
                             title = stringResource(R.string.pref_lyrics_order),
                             subtitle = stringResource(R.string.pref_lyrics_order_sub),
                             onClick = hapticAction(HapticKind.UI) { showProviderOrderDialog = true }
@@ -834,119 +1285,23 @@
                     )
                 }
 
-                // LYRICS UI STYLE & ANIMATIONS
-                item {
-                    val isEnhanced = playerViewModel.lyricsUiStyle == com.alananasss.kittytune.data.local.LyricsUiStyle.ENHANCED
-                    val styleItems = mutableListOf<@Composable (Shape) -> Unit>()
-                    styleItems.add { shape ->
-                        SettingsItem(
-                            shape = shape,
-                            title = stringResource(R.string.pref_lyrics_ui_style_title),
-                            subtitle = when (playerViewModel.lyricsUiStyle) {
-                                com.alananasss.kittytune.data.local.LyricsUiStyle.ENHANCED -> stringResource(R.string.pref_lyrics_ui_style_enhanced)
-                                com.alananasss.kittytune.data.local.LyricsUiStyle.CLASSIC -> stringResource(R.string.pref_lyrics_ui_style_classic)
-                            },
-                            onClick = hapticAction(HapticKind.UI) { showUiStyleDialog = true }
-                        )
-                    }
-                    styleItems.add { shape ->
-                        SettingsItem(
-                            shape = shape,
-                            title = stringResource(R.string.pref_lyrics_font_title),
-                            subtitle = when (playerViewModel.lyricsFont) {
-                                com.alananasss.kittytune.data.local.LyricsFont.APPLE -> stringResource(R.string.pref_lyrics_font_apple)
-                                com.alananasss.kittytune.data.local.LyricsFont.APP_DEFAULT -> stringResource(R.string.pref_lyrics_font_app_default)
-                            },
-                            onClick = hapticAction(HapticKind.UI) { showLyricsFontDialog = true }
-                        )
-                    }
-                    if (isEnhanced) {
-                        styleItems.add { shape ->
-                            SettingsItem(
-                                shape = shape,
-                                title = stringResource(R.string.pref_lyrics_line_blur_title),
-                                subtitle = stringResource(R.string.pref_lyrics_line_blur_desc),
-                                hasSwitch = true,
-                                switchState = playerViewModel.lyricsLineBlurEnabled,
-                                onSwitchChange = { playerViewModel.updateLyricsLineBlurEnabled(it) }
-                            )
-                        }
-                        styleItems.add { shape ->
-                            SettingsItem(
-                                shape = shape,
-                                title = stringResource(R.string.pref_lyrics_lrc_bounce_title),
-                                subtitle = stringResource(R.string.pref_lyrics_lrc_bounce_desc),
-                                hasSwitch = true,
-                                switchState = playerViewModel.lyricsLrcBounceEnabled,
-                                onSwitchChange = { playerViewModel.updateLyricsLrcBounceEnabled(it) }
-                            )
-                        }
-                        styleItems.add { shape ->
-                            SettingsItem(
-                                shape = shape,
-                                title = stringResource(R.string.pref_lyrics_bounce_factor_title),
-                                subtitle = "${(playerViewModel.lyricsBounceFactor * 100).toInt()}%",
-                                onClick = hapticAction(HapticKind.UI) { showBounceFactorDialog = true }
-                            )
-                        }
-                        styleItems.add { shape ->
-                            SettingsItem(
-                                shape = shape,
-                                title = stringResource(R.string.pref_lyrics_glow_factor_title),
-                                subtitle = "${(playerViewModel.lyricsGlowFactor * 100).toInt()}%",
-                                onClick = hapticAction(HapticKind.UI) { showGlowFactorDialog = true }
-                            )
-                        }
-                        styleItems.add { shape ->
-                            SettingsItem(
-                                shape = shape,
-                                title = stringResource(R.string.pref_lyrics_fill_transition_title),
-                                subtitle = "${playerViewModel.lyricsFillTransitionWidth.toInt()} dp",
-                                onClick = hapticAction(HapticKind.UI) { showFillTransitionDialog = true }
-                            )
-                        }
-                        styleItems.add { shape ->
-                            SettingsItem(
-                                shape = shape,
-                                title = stringResource(R.string.pref_lyrics_line_spacing_title),
-                                subtitle = "${playerViewModel.lyricsLineSpacing.toInt()} dp",
-                                onClick = hapticAction(HapticKind.UI) { showLineSpacingDialog = true }
-                            )
-                        }
-                    }
-
-                    SettingsGroup(
-                        title = stringResource(R.string.pref_lyrics_effects_category),
-                        items = styleItems
-                    )
-                }
-
-                // APPEARANCE REWORKED
+                // INLINE & COVER DISPLAY
                 item {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                        SettingsGroupTitle(stringResource(R.string.settings_cat_appearance))
+                        SettingsGroupTitle(stringResource(R.string.pref_lyrics_title))
 
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-
-                            val inlineIndex = 2
-                            val underCoverIndex = if (showLyricsButton) 3 else 2
+                            val showButtonIdx = 0
+                            val inlineIndex = 1
+                            val underCoverIndex = if (showLyricsButton) 2 else 1
                             val multiStateIndex = underCoverIndex + 1
                             val placementIndex = underCoverIndex + 2
                             val alwaysIndex = underCoverIndex + 3
                             val miniLandscapeIndex = underCoverIndex + (if (lyricsUnderCover) 4 else 1)
-                            val alignIndex = miniLandscapeIndex + 1
-                            val sizeIndex = alignIndex + 1
-                            val totalVisibleItems = sizeIndex + 1
+                            val totalVisibleItems = miniLandscapeIndex + 1
 
                             SettingsItem(
-                                shape = getSettingsShape(totalVisibleItems, 0),
-                                title = stringResource(R.string.pref_lyrics_provider_title),
-                                subtitle = if (provider == com.alananasss.kittytune.ui.player.LyricsProvider.MAX_QUALITY) stringResource(R.string.pref_lyrics_provider_max_quality) else stringResource(R.string.pref_lyrics_provider_open_source),
-                                onClick = hapticAction(HapticKind.UI) { showProviderDialog = true }
-                            )
-
-                            SettingsItem(
-                                shape = getSettingsShape(totalVisibleItems, 1),
+                                shape = getSettingsShape(totalVisibleItems, showButtonIdx),
                                 title = stringResource(R.string.pref_lyrics_show_button),
                                 subtitle = stringResource(R.string.pref_lyrics_show_button_sub),
                                 hasSwitch = true,
@@ -955,37 +1310,6 @@
                                     showLyricsButton = it
                                     prefs.setShowLyricsButtonEnabled(it)
                                 }
-                            )
-
-                            // Plain on/off toggle: when on, a line-by-line (non word-synced)
-                            // current line fills top-to-bottom as it is sung instead of just
-                            // being swapped in.
-                            SettingsItem(
-                                shape = getSettingsShape(totalVisibleItems, inlineIndex + 1),
-                                title = stringResource(R.string.pref_lyrics_line_animation),
-                                subtitle = stringResource(R.string.pref_lyrics_line_animation_sub),
-                                highlightKey = "pref_lyrics_line_animation",
-                                hasSwitch = true,
-                                switchState = sweepEnabled,
-                                onSwitchChange = {
-                                    sweepEnabled = it
-                                    prefs.setLyricsSweepEnabled(it)
-                                    playerViewModel.updateLyricsSweepEnabled(it)
-                                }
-                            )
-
-                            SettingsItem(
-                                shape = getSettingsShape(totalVisibleItems, inlineIndex + 2),
-                                title = stringResource(R.string.pref_instrumental_indicator),
-                                subtitle = stringResource(R.string.pref_instrumental_indicator_sub),
-                                highlightKey = "pref_instrumental_indicator",
-                                trailingText = when (instrumentalIndicator) {
-                                    com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.CIRCLE -> stringResource(R.string.pref_instrumental_circle)
-                                    com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.NOTE_WAVE -> stringResource(R.string.pref_instrumental_note_wave)
-                                    com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.OFF -> stringResource(R.string.pref_instrumental_off)
-                                    else -> stringResource(R.string.pref_instrumental_dots)
-                                },
-                                onClick = hapticAction(HapticKind.UI) { showInstrumentalDialog = true }
                             )
 
                             androidx.compose.animation.AnimatedVisibility(
@@ -1060,8 +1384,6 @@
                                 }
                             }
 
-                            // Mini-style landscape lyrics lives with the lyrics position
-                            // settings (moved here from the player design screen).
                             SettingsItem(
                                 shape = getSettingsShape(totalVisibleItems, miniLandscapeIndex),
                                 title = stringResource(R.string.pref_landscape_mini_lyrics),
@@ -1073,24 +1395,6 @@
                                     prefs.setLandscapeMiniLyrics(it)
                                 },
                                 highlightKey = "pref_landscape_mini_lyrics"
-                            )
-
-                            SettingsItem(
-                                shape = getSettingsShape(totalVisibleItems, alignIndex),
-                                title = stringResource(R.string.pref_lyrics_align),
-                                subtitle = when(alignment) {
-                                    LyricsAlignment.LEFT -> stringResource(R.string.align_left)
-                                    LyricsAlignment.CENTER -> stringResource(R.string.align_center_simple)
-                                    LyricsAlignment.RIGHT -> stringResource(R.string.align_right)
-                                },
-                                onClick = hapticAction(HapticKind.UI) { showAlignmentDialog = true }
-                            )
-
-                            SettingsItem(
-                                shape = getSettingsShape(totalVisibleItems, sizeIndex),
-                                title = stringResource(R.string.pref_lyrics_size),
-                                subtitle = "${fontSize.roundToInt()} sp",
-                                onClick = hapticAction(HapticKind.UI) { showFontSizeDialog = true }
                             )
                         }
                     }

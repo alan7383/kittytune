@@ -129,9 +129,6 @@ fun LyricsScreen(
     val isSearching = viewModel.isSearchingLyrics
     val currentTrack = viewModel.uiCurrentTrack
 
-    val hasSynced = viewModel.lyricsLines.any { it.endTime > 0 }
-    val hasPlain = !viewModel.rawPlainLyrics.isNullOrBlank()
-
     var showQuickSettingsDialog by remember { mutableStateOf(false) }
     var showUploadYamlDialog by remember { mutableStateOf(false) }
     // Fullscreen (immersive) mode for the mini-style lyrics layout in landscape
@@ -152,6 +149,7 @@ fun LyricsScreen(
     if (showQuickSettingsDialog) {
         QuickLyricsSettingsDialog(
             viewModel = viewModel,
+            isFullScreen = true,
             onDismiss = { showQuickSettingsDialog = false },
         )
     }
@@ -325,7 +323,7 @@ fun LyricsScreen(
                                             modifier = Modifier.widthIn(max = 200.dp)
                                         ) {
                                             Text(
-                                                text = currentTrack.title ?: "",
+                                                text = currentTrack.title.orEmpty(),
                                                 style = MaterialTheme.typography.titleMedium,
                                                 fontWeight = FontWeight.Bold,
                                                 color = topContentColor,
@@ -400,50 +398,14 @@ fun LyricsScreen(
                                 )
                             }
                         } else {
-                            AnimatedContent(
-                                targetState = viewModel.lyricsMode,
-                                transitionSpec = {
-                                    fadeIn(animationSpec = tween(400)) + scaleIn(initialScale = 0.95f) togetherWith
-                                            fadeOut(animationSpec = tween(300))
-                                },
-                                label = "LyricsModeTransition",
-                                modifier = Modifier.fillMaxSize()
-                            ) { mode ->
-                                when (mode) {
-                                    LyricsMode.SYNCED -> {
-                                        when (viewModel.lyricsUiStyle) {
-                                            com.alananasss.kittytune.data.local.LyricsUiStyle.ENHANCED -> {
-                                                LyricsEnhancedView(
-                                                    viewModel = viewModel,
-                                                    textColorOverride = if (isThemeBg) MaterialTheme.colorScheme.onSurface else Color.White
-                                                )
-                                            }
-                                            com.alananasss.kittytune.data.local.LyricsUiStyle.CLASSIC -> {
-                                                SyncedLyricsView(viewModel = viewModel, isThemeBg = isThemeBg)
-                                            }
-                                        }
-                                    }
-                                    LyricsMode.PLAIN -> {
-                                        PlainLyricsView(viewModel = viewModel, isThemeBg = isThemeBg)
-                                    }
-                                }
-                            }
-
-                            if (hasSynced && hasPlain) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .padding(top = 16.dp)
-                                        .zIndex(10f)
-                                ) {
-                                    LyricsModeSelector(
-                                        currentMode = viewModel.lyricsMode,
-                                        onModeSelected = { viewModel.lyricsMode = it },
-                                        hasSynced = hasSynced,
-                                        hasPlain = hasPlain,
-                                        isThemeBg = isThemeBg
-                                    )
-                                }
+                            if (viewModel.lyricsLines.isNotEmpty()) {
+                                LyricsEnhancedView(
+                                    viewModel = viewModel,
+                                    isFullScreen = true,
+                                    textColorOverride = if (isThemeBg) MaterialTheme.colorScheme.onSurface else Color.White
+                                )
+                            } else {
+                                PlainLyricsView(viewModel = viewModel, isThemeBg = isThemeBg, isFullScreen = true)
                             }
                         }
                     }
@@ -452,93 +414,6 @@ fun LyricsScreen(
                 } // BoxWithConstraints (orientation)
             }
         }
-    }
-}
-
-@Composable
-fun LyricsModeSelector(
-    currentMode: LyricsMode,
-    onModeSelected: (LyricsMode) -> Unit,
-    hasSynced: Boolean,
-    hasPlain: Boolean,
-    modifier: Modifier = Modifier,
-    isThemeBg: Boolean = false
-) {
-    Surface(
-        color = if (isThemeBg) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.6f),
-        shape = CircleShape,
-        modifier = modifier.height(38.dp),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (isThemeBg) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.15f)
-        )
-    ) {
-        Row(
-            modifier = Modifier.padding(3.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (hasSynced) {
-                LyricsModeChip(
-                    text = stringResource(R.string.lyrics_mode_synced),
-                    isSelected = currentMode == LyricsMode.SYNCED,
-                    onClick = hapticAction(HapticKind.UI) { onModeSelected(LyricsMode.SYNCED) },
-                    isThemeBg = isThemeBg
-                )
-            }
-
-            if (hasPlain) {
-                LyricsModeChip(
-                    text = stringResource(R.string.lyrics_mode_plain),
-                    isSelected = currentMode == LyricsMode.PLAIN,
-                    onClick = hapticAction(HapticKind.UI) { onModeSelected(LyricsMode.PLAIN) },
-                    enabled = hasPlain,
-                    isThemeBg = isThemeBg
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun LyricsModeChip(
-    text: String,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    isThemeBg: Boolean = false
-) {
-    val backgroundColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            if (isThemeBg) MaterialTheme.colorScheme.primary else Color.White
-        } else Color.Transparent,
-        animationSpec = tween(300),
-        label = "bgColor"
-    )
-    val textColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            if (isThemeBg) MaterialTheme.colorScheme.onPrimary else Color.Black
-        } else {
-            if (isThemeBg) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.85f else 0.4f)
-            else Color.White.copy(alpha = if (enabled) 0.7f else 0.3f)
-        },
-        animationSpec = tween(300),
-        label = "textColor"
-    )
-
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(backgroundColor)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = textColor
-        )
     }
 }
 
@@ -591,12 +466,16 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
 
     val readingByHand = FollowActiveLine(listState, activeIndex, centred = true, contentKey = lyrics.size to lyrics.firstOrNull()?.startTime)
     val focusIndex = rememberFocusLine(listState, activeIndex, readingByHand)
+    val isDuetActive = viewModel.isDuetActiveForTrack(viewModel.uiCurrentTrack)
+    val hasDuetLayout by remember(lyrics, isDuetActive) {
+        derivedStateOf { isDuetActive && hasDuetSecondSinger(lyrics) }
+    }
 
-    // Instrumental gap indicator (classic circle / note+wave). OFF collapses
+    // Instrumental gap indicator. OFF collapses
     // to the blank spacer the view always had, so the setting is purely additive.
     val indicatorKind = when (viewModel.instrumentalIndicatorStyle) {
         com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.CIRCLE -> InstrumentalIndicatorStyleKind.CIRCLE
-        com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.NOTE_WAVE -> InstrumentalIndicatorStyleKind.NOTE_WAVE
+        com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.NOTE_WAVE -> InstrumentalIndicatorStyleKind.NOTE
         com.alananasss.kittytune.data.local.InstrumentalIndicatorStyle.OFF -> InstrumentalIndicatorStyleKind.OFF
         // DOTS stays dots here too - the karaoke view's breathing dots.
         else -> InstrumentalIndicatorStyleKind.DOTS
@@ -628,7 +507,7 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
                 val isActive = index == activeIndex
 
                 if (line.isInstrumental && line.text.isBlank()) {
-                    // Long instrumental gap: the classic circle or the note+wave indicator,
+                    // Long instrumental gap: the selected indicator,
                     // aligned with the lyrics and centred like any other line.
                     Box(
                         modifier = Modifier
@@ -687,20 +566,7 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
                     else -> Alignment.CenterHorizontally
                 }
 
-                // Hoisted out of the per-item content: it is identical for every line of the
-                // track and does not depend on the item, so it was pure per-item waste.
-                val isDuetActive = viewModel.isDuetActiveForTrack(viewModel.uiCurrentTrack)
-                val effectiveSinger = if (isDuetActive) {
-                    line.singer?.takeIf { it != LyricSinger.DEFAULT }
-                        ?: when (line.agent?.trim()?.lowercase()) {
-                            "v2", "singer2", "2" -> LyricSinger.SINGER_2
-                            "v1", "singer1", "1" -> LyricSinger.SINGER_1
-                            "both", "group", "all", "v1000", "v2000", "3", "v3" -> LyricSinger.BOTH
-                            else -> LyricSinger.DEFAULT
-                        }
-                } else {
-                    LyricSinger.DEFAULT
-                }
+                val effectiveSinger = line.effectiveDuetSinger(hasDuetLayout)
 
                 val lineTextAlign = when (effectiveSinger) {
                     LyricSinger.SINGER_1 -> TextAlign.Start
@@ -717,7 +583,7 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
 
                 val splitBacking = viewModel.isSplitBackingVocalsEnabled
                 val (mainLine, backingLine) = remember(line, splitBacking) {
-                    if (splitBacking) separateBackingVocals(line) else line to null
+                    if (splitBacking || line.words.any { it.isBackground }) separateBackingVocals(line) else line to null
                 }
 
                 // ── Top-to-bottom fill ──
@@ -799,7 +665,19 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
                         ) else null,
                     )
 
-                    if (backingLine != null) {
+                    if (backingLine?.words?.isNotEmpty() == true) {
+                        com.alananasss.kittytune.ui.player.lyrics.accompanist.TimedBackingVocalText(
+                            line = line,
+                            currentTimeProvider = { (smoothDrawPosition.value + viewModel.lyricsOffset).toInt() },
+                            textStyle = lineFont.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = (fontSize * 0.72f).sp,
+                                lineHeight = fontSize.sp,
+                            ),
+                            activeColor = activeColor,
+                            textAlign = lineTextAlign,
+                        )
+                    } else if (backingLine != null) {
                         AnimatedVisibility(
                             visible = isActive,
                             enter = fadeIn(tween(BACKING_ANIM_MS)) + expandVertically(
@@ -811,7 +689,6 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
                                 shrinkTowards = Alignment.Top
                             ),
                         ) {
-                            // Backing vocals never fill: a static dim colour.
                             Text(
                                 text = backingLine.text,
                                 style = MaterialTheme.typography.headlineSmall.copy(
@@ -946,8 +823,11 @@ fun LyricsOffsetControls(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RepeatingIconButton(onClick = hapticAction(HapticKind.UI) { onAdjust(-OFFSET_STEP_MS) }, icon = Icons.Rounded.Remove, tint = scheme.onSurface)
-                val shiftColor by androidx.compose.animation.animateColorAsState(
-                    if (offset == 0L) scheme.onSurfaceVariant else scheme.primary, label = "lyricsOffsetColor"
+                val shiftColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+                    selected = offset == 0L,
+                    selectedColor = scheme.onSurfaceVariant,
+                    unselectedColor = scheme.primary,
+                    label = "lyricsOffsetColor"
                 )
                 Text(
                     text = String.format(java.util.Locale.US, "%s%.1f s", if (offset > 0) "+" else "", offset / 1000.0),
@@ -1016,12 +896,18 @@ private const val REPEAT_START_DELAY_MS = 400L
 private const val REPEAT_INTERVAL_MS = 100L
 
 @Composable
-fun PlainLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
+fun PlainLyricsView(
+    viewModel: PlayerViewModel,
+    isThemeBg: Boolean = false,
+    isFullScreen: Boolean = false,
+    isSidebar: Boolean = false,
+) {
     val text = viewModel.rawPlainLyrics ?: stringResource(R.string.lyrics_no_data)
     val clipboardManager = LocalClipboardManager.current
 
-    val fontSize = viewModel.lyricsFontSize
-    val alignment = when(viewModel.lyricsAlignment) {
+    val fontSize = viewModel.fontSizeFor(isFullScreen, isSidebar)
+    val lyricsFontFamily = com.alananasss.kittytune.ui.theme.rememberLyricsFontFamily(viewModel.lyricsFontFor(isFullScreen, isSidebar))
+    val alignment = when (viewModel.alignmentFor(isFullScreen, isSidebar)) {
         LyricsAlignment.LEFT -> TextAlign.Left
         LyricsAlignment.CENTER -> TextAlign.Center
         LyricsAlignment.RIGHT -> TextAlign.Right
@@ -1068,7 +954,8 @@ fun PlainLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
                     style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = fontSize.sp,
-                        lineHeight = (fontSize * 1.4).sp
+                        lineHeight = (fontSize * 1.4).sp,
+                        fontFamily = lyricsFontFamily,
                     ),
                     color = if (isThemeBg) MaterialTheme.colorScheme.onSurface else Color.White,
                     textAlign = alignment,

@@ -56,18 +56,20 @@ fun LyricsEnhancedView(
     viewModel: PlayerViewModel,
     modifier: Modifier = Modifier,
     textColorOverride: Color? = null,
+    isFullScreen: Boolean = false,
+    isSidebar: Boolean = false,
     onLineClick: ((Long) -> Unit)? = null
 ) {
     val rawLines = viewModel.lyricsLines
     val isSynced = rawLines.any { it.endTime > 0 }
-    val isWordSyncedFormat = viewModel.isWordSyncEnabled && rawLines.any { it.words.isNotEmpty() }
+    val isWordSyncedFormat = viewModel.wordSyncEnabledFor(isFullScreen, isSidebar) && rawLines.any { it.words.isNotEmpty() }
     val lyricsClick = true
-    val lyricsTextSize = viewModel.lyricsFontSize
-    val lyricsLineBlur = viewModel.lyricsLineBlurEnabled
+    val lyricsTextSize = viewModel.fontSizeFor(isFullScreen, isSidebar)
+    val lyricsLineBlur = viewModel.lineBlurFor(isFullScreen, isSidebar)
     val textColor = textColorOverride ?: Color.White
 
-    val showTranslations = viewModel.isLyricsTranslationEnabled && rawLines.any { !it.translation.isNullOrBlank() }
-    val showPhonetics = viewModel.isRomanizationEnabled && rawLines.any { !it.romanization.isNullOrBlank() }
+    val showTranslations = viewModel.translationEnabledFor(isFullScreen, isSidebar) && rawLines.any { !it.translation.isNullOrBlank() }
+    val showPhonetics = viewModel.romanizationEnabledFor(isFullScreen, isSidebar) && rawLines.any { !it.romanization.isNullOrBlank() }
 
     val baseLayoutDirection = LocalLayoutDirection.current
     val lyricsLayoutDirection = remember(rawLines, baseLayoutDirection) {
@@ -82,15 +84,15 @@ fun LyricsEnhancedView(
         "${viewModel.uiCurrentTrack?.id ?: 0L}_${rawLines.size}"
     }
 
-    val isDuetEnabled = viewModel.isDuetActiveForTrack(viewModel.uiCurrentTrack)
-    val userAlignment = viewModel.lyricsAlignment
-    val splitBacking = viewModel.isSplitBackingVocalsEnabled
+    val isDuetEnabled = viewModel.isDuetActiveForTrack(viewModel.uiCurrentTrack, isFullScreen, isSidebar)
+    val userAlignment = viewModel.alignmentFor(isFullScreen, isSidebar)
+    val splitBacking = viewModel.splitBackingVocalsFor(isFullScreen, isSidebar)
     // Sweep (the top-to-bottom fill) and word-by-word reveal are two different looks for
     // the same line-timed lines, but word reveal converts every line into syllables, which
     // bypasses the sweep entirely - that is why the fill never showed. When the Sweep
     // animation is selected it wins; otherwise the word reveal keeps working as before.
-    val sweepSelected = viewModel.lyricsSweepEnabled && !isWordSyncedFormat
-    val revealWords = viewModel.isRevealWordsEnabled && !sweepSelected
+    val sweepSelected = viewModel.sweepEnabledFor(isFullScreen, isSidebar) && !isWordSyncedFormat
+    val revealWords = viewModel.revealWordsFor(isFullScreen, isSidebar) && !sweepSelected
     val syncedLyrics = remember(
         viewModel.lyricsRevision,
         rawLines.size,
@@ -125,7 +127,6 @@ fun LyricsEnhancedView(
             }
             return@LaunchedEffect
         }
-
         var smoothPositionMs = MusicManager.player.currentPosition.coerceAtLeast(0L).toDouble()
         var lastOutputPositionMs = smoothPositionMs.toLong()
         var lastFrameNanos = 0L
@@ -198,7 +199,7 @@ fun LyricsEnhancedView(
         }
     }
 
-    val playbackSyncPosition: () -> Int = remember {
+    val playbackSyncPosition: () -> Int = remember(playbackPositionMs) {
         {
             (playbackPositionMs.longValue +
                 latestLyricsSyncOffset.value.toLong() +
@@ -213,9 +214,17 @@ fun LyricsEnhancedView(
     ) {
         val isCompact = maxHeight < 450.dp
         val effectiveFontSize = lyricsTextSize
-        val lyricsViewportOffset = if (isCompact) (maxHeight * 0.22f) else (maxHeight * 0.38f)
-
-        val lyricsFontFamily = rememberLyricsFontFamily(viewModel.lyricsFont)
+        val lyricsFontFamily = rememberLyricsFontFamily(viewModel.lyricsFontFor(isFullScreen, isSidebar))
+        val lrcBounceEnabled = viewModel.lrcBounceEnabledFor(isFullScreen, isSidebar)
+        val bounceFactor = viewModel.bounceFactorFor(isFullScreen, isSidebar)
+        val glowFactor = viewModel.glowFactorFor(isFullScreen, isSidebar)
+        val fillTransitionWidth = viewModel.fillTransitionWidthFor(isFullScreen, isSidebar)
+        val lineSpacingVal = viewModel.lineSpacingFor(isFullScreen, isSidebar)
+        val activeScaleVal = viewModel.activeScaleFor(isFullScreen, isSidebar)
+        val horizontalMarginVal = viewModel.horizontalMarginFor(isFullScreen, isSidebar)
+        val verticalOffsetVal = viewModel.verticalOffsetFor(isFullScreen, isSidebar)
+        val interludeIndicatorStyle = viewModel.instrumentalIndicatorStyleFor(isFullScreen, isSidebar)
+        val lyricsViewportOffset = maxHeight * (if (isCompact) verticalOffsetVal.coerceAtMost(0.32f) else verticalOffsetVal)
         val normalTextStyle = MaterialTheme.typography.headlineMedium.copy(
             fontSize = effectiveFontSize.sp,
             fontWeight = FontWeight.Bold,
@@ -248,9 +257,15 @@ fun LyricsEnhancedView(
                     showTranslations,
                     showPhonetics,
                     userAlignment,
-                    viewModel.lyricsActiveScale,
-                    viewModel.lyricsLineSpacing,
-                    viewModel.lyricsLrcBounceEnabled
+                    activeScaleVal,
+                    lineSpacingVal,
+                    lrcBounceEnabled,
+                    lyricsFontFamily,
+                    horizontalMarginVal,
+                    verticalOffsetVal,
+                    bounceFactor,
+                    glowFactor,
+                    fillTransitionWidth,
                 ) {
                     KaraokeLyricsView(
                         listState = listState,
@@ -278,14 +293,15 @@ fun LyricsEnhancedView(
                         offset = lyricsViewportOffset,
                         keepAliveZone = if (isCompact) 36.dp else 72.dp,
                         isScrubbing = viewModel.isScrubbing,
-                        lrcBounceEnabled = viewModel.lyricsLrcBounceEnabled,
-                        bounceFactor = viewModel.lyricsBounceFactor,
-                        lineSpacing = if (viewModel.lyricsLineSpacing > 0f) viewModel.lyricsLineSpacing.dp else (if (isCompact) 0.dp else (effectiveFontSize * 0.22f).dp),
-                        activeScale = viewModel.lyricsActiveScale,
+                        lrcBounceEnabled = lrcBounceEnabled,
+                        bounceFactor = bounceFactor,
+                        lineSpacing = if (lineSpacingVal > 0f) lineSpacingVal.dp else (if (isCompact) 0.dp else (effectiveFontSize * 0.22f).dp),
+                        activeScale = activeScaleVal,
+                        horizontalMargin = horizontalMarginVal.dp,
                         // Sweep works here too: the current plain (line-timed) line fills
                         // top-to-bottom exactly like the classic line-by-line view.
-                        lineSweepEnabled = viewModel.lyricsSweepEnabled && !isWordSyncedFormat,
-                        interludeIndicatorStyle = viewModel.instrumentalIndicatorStyle,
+                        lineSweepEnabled = sweepSelected,
+                        interludeIndicatorStyle = interludeIndicatorStyle,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -307,22 +323,14 @@ internal fun buildSyncedLyrics(
 ): SyncedLyrics {
     if (lines.isEmpty()) return SyncedLyrics(emptyList())
     val resultLines = mutableListOf<ISyncedLine>()
+    val hasDuetLayout = isDuetEnabled && hasDuetSecondSinger(lines)
 
     lines.forEachIndexed { index, line ->
         if (line.startTime < 0L) return@forEachIndexed
         if (line.isInstrumental) return@forEachIndexed
         if (line.text.isBlank() && line.words.isEmpty()) return@forEachIndexed
 
-        val effectiveSinger = if (isDuetEnabled) {
-            line.singer.takeIf { it != LyricSinger.DEFAULT } ?: when (line.agent?.trim()?.lowercase()) {
-                "v2", "singer2", "2" -> LyricSinger.SINGER_2
-                "v1", "singer1", "1" -> LyricSinger.SINGER_1
-                "both", "group", "all", "v1000", "v2000", "3", "v3" -> LyricSinger.BOTH
-                else -> LyricSinger.DEFAULT
-            }
-        } else {
-            LyricSinger.DEFAULT
-        }
+        val effectiveSinger = line.effectiveDuetSinger(hasDuetLayout)
 
         val alignment = if (isDuetEnabled && effectiveSinger != LyricSinger.DEFAULT) {
             when (effectiveSinger) {
@@ -343,26 +351,28 @@ internal fun buildSyncedLyrics(
             }
         }
 
-        if (isWordSynced && line.words.isNotEmpty()) {
-            val markedBackground = line.words.filter { it.isBackground }
-            // Backing vocals the source wrote in brackets rather than marked, when the reader wants them apart.
-            val (ownWords, bracketGroups) = if (splitBacking && markedBackground.isEmpty()) {
-                splitBackingWords(line.words)
-            } else {
-                line.words to emptyList()
-            }
-            val mainWords = ownWords.filter { !it.isBackground }
-            val bgWords = markedBackground.ifEmpty { bracketGroups.flatten() }
-            val mainText = if (bracketGroups.isNotEmpty()) splitBackingVocals(line.text).first else line.text
+        if (isWordSynced && line.words.any { it.text.isNotBlank() }) {
+            val lineText = LyricsUtils.decodeHtmlEntities(line.text).normalizeLyricCommas()
+            val parts = splitTimedLyricParts(line.words, splitBacking)
+            val mainText = if (parts.hasBracketedVocals) splitBackingVocals(lineText).first else lineText
 
-            val wordsForMain = (if (mainWords.isNotEmpty()) mainWords else line.words)
-                .sortedWith(compareBy({ it.startTime }, { it.endTime }))
-            val formattedMainWords = formatLyricWordContents(mainText, wordsForMain)
+            var wordsForMain = parts.mainWords
+            var formattedMainWords = formatLyricWordContents(mainText, wordsForMain)
+            if (formattedMainWords.joinToString("").trim() != mainText.trim()) {
+                val chronological = wordsForMain.sortedBy { it.startTime }
+                if (chronological != wordsForMain) {
+                    val formatted = formatLyricWordContents(mainText, chronological)
+                    if (formatted.joinToString("").trim() == mainText.trim()) {
+                        wordsForMain = chronological
+                        formattedMainWords = formatted
+                    }
+                }
+            }
             val lineStart = line.startTime.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
 
             var lastMainEnd = lineStart
-            val mainSyllables = wordsForMain.mapIndexed { idx, word ->
-                val content = formattedMainWords.getOrElse(idx) { LyricsUtils.decodeHtmlEntities(word.word) }
+            val mainSyllables = wordsForMain.mapIndexedNotNull { idx, word ->
+                val content = formattedMainWords[idx].takeIf { it.isNotEmpty() } ?: return@mapIndexedNotNull null
                 val rawStart = word.startTime.toInt().coerceAtLeast(lineStart)
                 val start = maxOf(rawStart, lastMainEnd)
                 val rawEnd = word.endTime.toInt()
@@ -386,45 +396,9 @@ internal fun buildSyncedLyrics(
             val lineEnd = maxOf(declaredEnd, mainSyllables.maxOfOrNull { it.end } ?: 0)
             if (lineEnd <= lineStart) return@forEachIndexed
 
-            val accompanimentLines = if (mainWords.isNotEmpty() && bgWords.isNotEmpty()) {
-                val formattedBgWords = if (bracketGroups.isNotEmpty()) {
-                    backingGroupContents(bracketGroups)
-                } else {
-                    formatLyricWordContents("", bgWords)
-                }
-                val sortedBgWords = bgWords.sortedWith(compareBy({ it.startTime }, { it.endTime }))
-                var lastBgEnd = lineStart
-                val bgSyllables = sortedBgWords.mapIndexed { idx, word ->
-                    val content = formattedBgWords.getOrElse(idx) { LyricsUtils.decodeHtmlEntities(word.word) }
-                    val rawStart = word.startTime.toInt().coerceAtLeast(lineStart)
-                    val start = maxOf(rawStart, lastBgEnd)
-                    val rawEnd = word.endTime.toInt()
-                    val end = maxOf(rawEnd, start + MIN_KARAOKE_SYLLABLE_DURATION_MS)
-                    lastBgEnd = end
-                    KaraokeSyllable(
-                        content = content,
-                        start = start,
-                        end = end,
-                        phonetic = null
-                    )
-                }
-                val bgStart = bgSyllables.minOfOrNull { it.start } ?: lineStart
-                val bgEnd = bgSyllables.maxOfOrNull { it.end } ?: lineEnd
-                if (bgEnd > bgStart) {
-                    listOf(
-                        KaraokeLine.AccompanimentKaraokeLine(
-                            syllables = bgSyllables,
-                            translation = null,
-                            alignment = alignment,
-                            start = bgStart,
-                            end = bgEnd,
-                            phonetic = null
-                        )
-                    )
-                } else null
-            } else null
+            val accompanimentLines = timedBackingVocalLines(parts.backingPhrases, alignment).takeIf { it.isNotEmpty() }
 
-            val cleanText = LyricsUtils.decodeHtmlEntities(line.text)
+            val cleanText = LyricsUtils.decodeHtmlEntities(line.text).normalizeLyricCommas()
             val cleanTranslation = line.translation?.let(LyricsUtils::decodeHtmlEntities)
                 ?.takeUnless { LyricsUtils.isDuplicateTranslation(cleanText, it) }
 
@@ -457,7 +431,7 @@ internal fun buildSyncedLyrics(
                 (line.startTime + 4000L).toInt()
             }
 
-            val cleanLineText = LyricsUtils.decodeHtmlEntities(line.text)
+            val cleanLineText = LyricsUtils.decodeHtmlEntities(line.text).normalizeLyricCommas()
             val cleanTranslation = line.translation?.let(LyricsUtils::decodeHtmlEntities)
                 ?.takeUnless { LyricsUtils.isDuplicateTranslation(cleanLineText, it) }
             val cleanRomanization = line.romanization?.let(LyricsUtils::decodeHtmlEntities)
@@ -539,22 +513,6 @@ internal fun buildSyncedLyrics(
     }
     return SyncedLyrics(lines = resultLines)
 }
-
-/**
- * What each backing word shows: the word and a space, and a comma after the last word of a group when another
- * group follows, so "(oh no)" and "(yeah)" read as "oh no, yeah".
- */
-private fun backingGroupContents(groups: List<List<LyricWord>>): List<String> =
-    groups.flatMapIndexed { groupIndex, group ->
-        group.mapIndexed { wordIndex, word ->
-            val text = LyricsUtils.decodeHtmlEntities(word.text)
-            when {
-                wordIndex < group.lastIndex -> "$text "
-                groupIndex < groups.lastIndex -> text + BACKING_SEPARATOR
-                else -> text
-            }
-        }
-    }
 
 private fun buildWrappingKaraokeSyllables(
     content: String,

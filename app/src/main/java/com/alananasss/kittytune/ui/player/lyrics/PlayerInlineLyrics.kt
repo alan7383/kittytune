@@ -56,7 +56,6 @@ import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.hapticClickable
 import com.alananasss.kittytune.data.local.LyricsAlignment
 import com.alananasss.kittytune.data.local.LyricsFont
-import com.alananasss.kittytune.data.local.LyricsUiStyle
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.theme.rememberLyricsFontFamily
 import kotlinx.coroutines.isActive
@@ -80,7 +79,7 @@ fun PlayerInlineLyrics(
         lyricsFont = viewModel.lyricsFont,
         lyricsFontSize = viewModel.lyricsFontSize,
         lyricsAlignment = viewModel.lyricsAlignment,
-        isAppleMusicEffect = viewModel.isAppleMusicEffectEnabled || viewModel.lyricsUiStyle == LyricsUiStyle.ENHANCED,
+        isAppleMusicEffect = viewModel.isAppleMusicEffectEnabled,
         isWordSyncEnabled = viewModel.isWordSyncEnabled,
         isTranslationEnabled = viewModel.isLyricsTranslationEnabled,
         glowFactor = viewModel.lyricsGlowFactor,
@@ -267,7 +266,7 @@ fun PlayerInlineLyrics(
                         if (own.isNotEmpty() && own.size < line.words.size) own.joinToString("") { it.text }.trim() else line.text
                     } else splitBackingVocals(line.text).first
                 }
-                val rawCleanText = remember(mainText) { LyricsUtils.decodeHtmlEntities(mainText) }
+                val rawCleanText = remember(mainText) { LyricsUtils.decodeHtmlEntities(mainText).normalizeLyricCommas() }
                 val displayWords = remember(line.words, isWordSyncEnabled) {
                     if (isWordSyncEnabled && line.words.isNotEmpty()) {
                         line.words.map { it.copy(word = LyricsUtils.decodeHtmlEntities(it.word)) }.filter { !it.isBackground || line.words.all { w -> w.isBackground } }

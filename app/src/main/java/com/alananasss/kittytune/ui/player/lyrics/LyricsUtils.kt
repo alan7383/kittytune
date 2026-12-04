@@ -85,50 +85,72 @@ fun shouldAppendWordSpace(
     return last !in NoSpaceAfterChars
 }
 
-fun formatLyricWordContents(
-    lineText: String,
-    words: List<LyricWord>,
-): List<String> {
-    if (words.isEmpty()) return emptyList()
+/** Fix stray spaces and repeated commas without changing lyric words or other punctuation. */
+fun String.normalizeLyricCommas(): String = LYRIC_COMMAS.replace(this, ",")
 
-    val decodedWords = words.map { LyricsUtils.decodeHtmlEntities(it.word) }
+private val LYRIC_COMMAS = Regex("""(?<=\S)\h*,(?:\h*,)*|,(?:\h*,)+""")
 
-    if (decodedWords.any { it.endsWith(" ") || it.startsWith(" ") }) {
-        return decodedWords
+fun formatLyricWordContents(lineText: String, words: List<LyricWord>): List<String> {
+    val decoded = words.map { LyricsUtils.decodeHtmlEntities(it.word) }
+    val line = LyricsUtils.decodeHtmlEntities(lineText).normalizeLyricCommas().trim()
+    alignLyricWords(line, decoded)?.let { return it }
+
+    val hasExplicitSpaces = decoded.any {
+        it.firstOrNull()?.isWhitespace() == true || it.lastOrNull()?.isWhitespace() == true
     }
-
-    val cleanLine = LyricsUtils.decodeHtmlEntities(lineText).trim()
-
-    if (decodedWords.joinToString("").trim() == cleanLine) {
-        return decodedWords
+    val contents = if (hasExplicitSpaces) decoded else decoded.mapIndexed { index, word ->
+        val next = decoded.getOrNull(index + 1).orEmpty()
+        if (shouldAppendWordSpace(word, next)) "$word " else word
     }
+    return normalizeLyricWordCommas(contents)
+}
 
-    val result = ArrayList<String>(decodedWords.size)
-    var searchIndex = 0
-    for (i in decodedWords.indices) {
-        val word = decodedWords[i]
-        val pos = if (searchIndex < cleanLine.length) cleanLine.indexOf(word, searchIndex) else -1
-        if (pos != -1) {
-            searchIndex = pos + word.length
-            var hasTrailingSpaceInLine = false
-            while (searchIndex < cleanLine.length && cleanLine[searchIndex].isWhitespace()) {
-                hasTrailingSpaceInLine = true
-                searchIndex++
-            }
-            if (hasTrailingSpaceInLine) {
-                result.add("$word ")
-            } else {
-                result.add(word)
-            }
+private fun Char.isLyricSeparator(): Boolean = isWhitespace() || this == ','
+
+/** Keep the line's spelling and spacing when the timed segments describe the same text in order. */
+private fun alignLyricWords(line: String, words: List<String>): List<String>? {
+    val letters = line.indices.filterNot { line[it].isLyricSeparator() }
+    if (letters.isEmpty()) return null
+    val lineText = letters.joinToString("") { line[it].toString() }
+    val timedText = words.joinToString("").filterNot { it.isLyricSeparator() }
+    if (!lineText.equals(timedText, ignoreCase = true)) return null
+
+    var textOffset = 0
+    var letterOffset = 0
+    return words.map { word ->
+        val count = word.count { !it.isLyricSeparator() }
+        if (count == 0) {
+            ""
         } else {
-            if (i < decodedWords.size - 1) {
-                result.add("$word ")
-            } else {
-                result.add(word)
+            letterOffset += count
+            val end = letters.getOrElse(letterOffset) { line.length }
+            line.substring(textOffset, end).also { textOffset = end }
+        }
+    }
+}
+
+/** Retain one string per timing slot, even when a punctuation-only slot disappears. */
+internal fun normalizeLyricWordCommas(contents: List<String>): List<String> {
+    val joined = contents.joinToString("")
+    val runs = LYRIC_COMMAS.findAll(joined).filter { it.value.length > 1 }.toList()
+    if (runs.isEmpty()) return contents
+
+    val removed = BooleanArray(joined.length)
+    for (run in runs) {
+        val firstComma = joined.indexOf(',', run.range.first)
+        for (index in run.range) {
+            removed[index] = index != firstComma
+        }
+    }
+    var offset = 0
+    return contents.map { content ->
+        buildString {
+            for (char in content) {
+                if (!removed[offset]) append(char)
+                offset++
             }
         }
     }
-    return result
 }
 
 object LyricsUtils {
@@ -258,7 +280,7 @@ object LyricsUtils {
                         // Some feeds HTML-escape the whole TTML document: decode once, retry as XML.
                         looksLikeTtml(trimmed) -> parseTtml(trimmed, totalDurationMs)
                         QRCParser.isQrc(trimmed) -> parseQrc(trimmed, totalDurationMs)
-                        trimmed.startsWith("version:") -> parseLyricsFile(decodedContent, totalDurationMs)
+                        looksLikeLyricsFile(trimmed) -> parseLyricsFile(decodedContent, totalDurationMs)
                         else -> parseLrc(decodedContent, totalDurationMs)
                     }
                 }
@@ -275,6 +297,8 @@ object LyricsUtils {
                         word = decodeHtmlEntities(word.text),
                         startTime = (word.startTime * 1000.0).toLong(),
                         endTime = (word.endTime * 1000.0).toLong(),
+                        isBackground = word.isBackground,
+                        backgroundPhrase = word.backgroundPhrase,
                     )
                 }
                 LyricLine(
@@ -331,16 +355,16 @@ object LyricsUtils {
                     .filter { !it.trimStart().startsWith("#") }
                 if (rawLines.isEmpty()) return emptyList()
 
-                val listIndent = rawLines.firstOrNull { it.trim() == "lines:" || it.trim() == "words:" }?.let { indentOf(it) }
                 val listMarker = rawLines.indexOfFirst { it.trim() == "lines:" || it.trim() == "words:" }
-                if (listIndent == null || listMarker < 0) return emptyList()
-
-                val itemIndent = listIndent + 1
+                if (listMarker < 0) return emptyList()
 
                 var i = listMarker + 1
-                while (i < rawLines.size && indentOf(rawLines[i]) > listIndent) {
+                val firstItem = rawLines.getOrNull(i)?.takeIf { it.trimStart().startsWith("- ") } ?: return emptyList()
+                val itemIndent = indentOf(firstItem)
+                if (itemIndent < indentOf(rawLines[listMarker])) return emptyList()
+                while (i < rawLines.size && indentOf(rawLines[i]) == itemIndent) {
                     val line = rawLines[i].trim()
-                    if (!line.startsWith("- ")) { i++; continue }
+                    if (!line.startsWith("- ")) break
 
                     val lineMap = HashMap<String, Any>()
                     var key = ""
@@ -349,19 +373,19 @@ object LyricsUtils {
                     if (kv != null) { key = kv.first; value = kv.second }
 
                     var j = i + 1
-                    var isWordList = false
+                    var wordsIndent: Int? = null
                     val wordMaps = mutableListOf<Map<String, Any>>()
                     var wordMap = HashMap<String, Any>()
 
-                    while (j < rawLines.size && indentOf(rawLines[j]) > listIndent) {
+                    while (j < rawLines.size && indentOf(rawLines[j]) > itemIndent) {
                         val subLine = rawLines[j]
                         val subIndent = indentOf(subLine)
                         val subTrim = subLine.trim()
 
-                        if (subTrim.startsWith("- ") && subIndent > itemIndent) {
+                        if (wordsIndent != null && subIndent >= wordsIndent && subTrim.startsWith("- ")) {
                             wordMap = HashMap()
                             val wordKv = parseKeyValue(subTrim.substring(2).trim())
-                            if (wordKv != null) wordMap[wordKv.first] = if (wordKv.first == "text") wordKv.second.removeSurrounding("\"").trim() else parseValue(wordKv.second)
+                            if (wordKv != null) wordMap[wordKv.first] = if (wordKv.first == "text") yamlText(wordKv.second) else parseValue(wordKv.second)
                             wordMaps.add(wordMap)
                             j++
                             continue
@@ -370,28 +394,40 @@ object LyricsUtils {
                         val subKv = parseKeyValue(subTrim)
                         if (subKv != null) {
                             if (subKv.first == "words") {
-                                isWordList = true
-                            } else if (isWordList && subIndent > itemIndent) {
-                                if (wordMaps.isEmpty()) wordMaps.add(wordMap)
-                                wordMap[subKv.first] = if (subKv.first == "text") subKv.second.removeSurrounding("\"").trim() else parseValue(subKv.second)
+                                wordsIndent = subIndent
+                            } else if (wordsIndent != null && subIndent > wordsIndent) {
+                                wordMap[subKv.first] = if (subKv.first == "text") yamlText(subKv.second) else parseValue(subKv.second)
                             } else {
-                                lineMap[subKv.first] = if (subKv.first == "text") subKv.second.removeSurrounding("\"").trim() else parseValue(subKv.second)
+                                wordsIndent = null
+                                lineMap[subKv.first] = if (subKv.first == "text") yamlText(subKv.second) else parseValue(subKv.second)
                             }
                         }
                         j++
                     }
 
-                    if (key.isNotEmpty()) lineMap[key] = if (key == "text") value?.removeSurrounding("\"")?.trim() ?: "" else parseValue(value ?: "")
+                    if (key.isNotEmpty()) lineMap[key] = if (key == "text") yamlText(value.orEmpty()) else parseValue(value.orEmpty())
 
                     val text = lineMap["text"] as? String
                     val start = (lineMap["start_ms"] as? Number)?.toLong()
                     if (text != null && start != null) {
-                        val end = (lineMap["end_ms"] as? Number)?.toLong() ?: totalDurationMs
-                        val words = wordMaps.mapNotNull { w ->
+                        val nextStart = rawLines.getOrNull(j)?.takeIf {
+                            indentOf(it) == itemIndent && it.trimStart().startsWith("- ")
+                        }?.let {
+                            val nextFields = sequenceOf(it.trim().removePrefix("- ")) +
+                                rawLines.asSequence().drop(j + 1).takeWhile { next -> indentOf(next) > itemIndent }.map(String::trim)
+                            nextFields.mapNotNull(::parseKeyValue)
+                                .firstOrNull { (field, _) -> field == "start_ms" }?.second?.let(::parseValue) as? Number
+                        }?.toLong()
+                        val end = ((lineMap["end_ms"] as? Number)?.toLong() ?: nextStart ?: totalDurationMs)
+                            .coerceAtLeast(start)
+                        val timings = wordMaps.mapNotNull { w ->
                             val wText = w["text"] as? String ?: return@mapNotNull null
                             val wStart = (w["start_ms"] as? Number)?.toLong() ?: return@mapNotNull null
-                            val wEnd = (w["end_ms"] as? Number)?.toLong() ?: end
-                            LyricWord(decodeHtmlEntities(wText), wStart, wEnd)
+                            LyricWord(decodeHtmlEntities(wText), wStart, (w["end_ms"] as? Number)?.toLong() ?: -1L)
+                        }
+                        val words = timings.mapIndexed { index, word ->
+                            val wordEnd = word.endTime.takeIf { it >= 0L } ?: timings.getOrNull(index + 1)?.startTime ?: end
+                            word.copy(endTime = wordEnd.coerceAtLeast(word.startTime))
                         }
                         val singer = when ((lineMap["singer"] as? String)?.lowercase()
                             ?: (lineMap["singer"] as? Number)?.toString()) {
@@ -409,6 +445,31 @@ object LyricsUtils {
                 e.printStackTrace()
             }
             return parsedLines
+        }
+
+        private fun yamlText(raw: String): String {
+            val value = raw.trim()
+            return if (value.startsWith("'") && value.endsWith("'")) {
+                value.removeSurrounding("'").replace("''", "'")
+            } else value.removeSurrounding("\"")
+        }
+
+        internal fun looksLikeLyricsFile(content: String): Boolean {
+            val header = content.removePrefix("\uFEFF").lineSequence().map(String::trim)
+                .firstOrNull { it.isNotEmpty() && it != "---" && !it.startsWith("#") } ?: return false
+            return header.startsWith("version:") || header == "lines:" || header == "words:"
+        }
+
+        internal fun plainLyricsFromFile(content: String): String? {
+            if (!looksLikeLyricsFile(content)) return null
+            val lines = content.lineSequence().map(String::trimEnd).toList()
+            val i = lines.indexOfFirst { indentOf(it) == 0 && it.startsWith("plain:") }
+            if (i < 0) return null
+            val plain = lines[i].substringAfter(':').trim()
+            return if (plain.startsWith("|") || plain.startsWith(">")) {
+                lines.drop(i + 1).takeWhile { it.isBlank() || indentOf(it) > 0 }
+                    .joinToString("\n") { it.trimStart() }.trim().takeIf(String::isNotBlank)
+            } else yamlText(plain).takeIf(String::isNotBlank)
         }
 
         private fun indentOf(line: String): Int = line.length - line.trimStart().length

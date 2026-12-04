@@ -3,6 +3,7 @@ package com.alananasss.kittytune.data
 import com.alananasss.kittytune.KittyTuneApp
 import com.alananasss.kittytune.ui.player.lyrics.LyricLine
 import com.alananasss.kittytune.ui.player.lyrics.LyricsUtils
+import com.alananasss.kittytune.ui.player.lyrics.withoutWordTimings
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.io.File
@@ -41,7 +42,13 @@ object LyricsCache {
         val resultId: String? = null,
         val noLyrics: Boolean = false,
         val selectionVersion: Int = 1,
-    )
+    ) {
+        internal fun withProviderTimings(): Entry {
+            if (!provider.equals("LRCLIB", ignoreCase = true)) return this
+            val lineSynced = lines.withoutWordTimings()
+            return if (lineSynced === lines) this else copy(lines = lineSynced)
+        }
+    }
 
     private const val MAX_MEMORY_ENTRIES = 64
     private val FOUND_TTL_MS = 90L * 24 * 60 * 60 * 1000 // 90 days
@@ -85,8 +92,9 @@ object LyricsCache {
     }
 
     fun put(trackId: Long, entry: Entry) {
-        remember(trackId, entry)
-        runCatching { File(dir, "$trackId.json").writeText(gson.toJson(entry)) }
+        val normalized = entry.withProviderTimings()
+        remember(trackId, normalized)
+        runCatching { File(dir, "$trackId.json").writeText(gson.toJson(normalized)) }
     }
 
     /** Drops the entry for one track, so the next play resolves it again from the network. */
@@ -105,7 +113,7 @@ object LyricsCache {
     private fun readFromDisk(trackId: Long): Entry? = runCatching {
         val file = File(dir, "$trackId.json")
         if (!file.exists()) return null
-        gson.fromJson<Entry>(file.readText(), entryType)?.takeIf { it.isWellFormed() }
+        gson.fromJson<Entry>(file.readText(), entryType)?.takeIf { it.isWellFormed() }?.withProviderTimings()
     }.getOrNull()
 
     /**

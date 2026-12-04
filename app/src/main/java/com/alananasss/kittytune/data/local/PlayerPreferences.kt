@@ -24,6 +24,7 @@ import com.google.gson.reflect.TypeToken
 import java.io.File
 import java.io.FileReader
 import java.io.FileWriter
+import com.alananasss.kittytune.data.discord.DiscordPresenceOption
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -41,6 +42,14 @@ enum class AppThemeMode { SYSTEM, LIGHT, DARK }
 enum class PlayerBackgroundStyle { THEME, GRADIENT, BLUR, APPLE_MUSIC, LIVE_MESH }
 enum class StartDestination { HOME, LIBRARY }
 enum class LyricsAlignment { LEFT, CENTER, RIGHT }
+/** Which lyrics presentation surface is being configured. */
+enum class LyricsSurfaceMode(val keyPrefix: String) {
+    CENTRAL("lyrics_"),
+    FULLSCREEN("lyrics_fullscreen_"),
+    SIDEBAR("lyrics_sidebar_"),
+}
+
+/** How the lyrics on the player screen behave. */
 enum class LyricsUiStyle {
     ENHANCED,
     CLASSIC;
@@ -374,6 +383,7 @@ class PlayerPreferences(context: Context) {
     companion object {
         const val MENU_TRACK = "track"
         const val MENU_PLAYLIST = "playlist"
+        val likedSpotifyArtistsVersion = kotlinx.coroutines.flow.MutableStateFlow(0)
         val DEFAULT_ACTIVE_TRACK_TILES = setOf(
             "like",
             "shuffle",
@@ -1005,7 +1015,7 @@ class PlayerPreferences(context: Context) {
         }
     }
 
-    fun getDiscordRpcEnabled(): Boolean = prefs.getBoolean(KEY_DISCORD_ENABLED, false)
+    fun getDiscordRpcEnabled(): Boolean = prefs.getBoolean(KEY_DISCORD_ENABLED, true)
     fun setDiscordRpcEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_DISCORD_ENABLED, enabled) }
 
     fun getDiscordListenAlongEnabled(): Boolean = prefs.getBoolean(KEY_DISCORD_LISTEN_ALONG, true)
@@ -1013,6 +1023,24 @@ class PlayerPreferences(context: Context) {
 
     fun getDiscordAutoLiveEnabled(): Boolean = prefs.getBoolean(KEY_DISCORD_AUTO_LIVE, false)
     fun setDiscordAutoLiveEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_DISCORD_AUTO_LIVE, enabled) }
+
+    internal fun getDiscordPresenceOption(option: DiscordPresenceOption): Boolean =
+        prefs.getBoolean(option.preferenceKey, option.default)
+
+    internal fun setDiscordPresenceOption(option: DiscordPresenceOption, enabled: Boolean) =
+        prefs.edit { putBoolean(option.preferenceKey, enabled) }
+
+    internal fun discordPresenceChanges(): Flow<Unit> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key.startsWith("discord_") ||
+                getDiscordPresenceOption(DiscordPresenceOption.EFFECTS) && (key == KEY_EFFECTS || key == KEY_EQUALIZER_STATE)
+            ) {
+                trySend(Unit)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     fun getDiscordAssetLogo(): String? = prefs.getString(KEY_DISCORD_ASSET_LOGO, null)
     fun setDiscordAssetLogo(assetId: String?) {
@@ -1711,8 +1739,8 @@ class PlayerPreferences(context: Context) {
     fun hasSeenEarrapeWarning(): Boolean = prefs.getBoolean(KEY_EARRAPE_WARNING, false)
     fun setHasSeenEarrapeWarning(seen: Boolean) = prefs.edit { putBoolean(KEY_EARRAPE_WARNING, seen) }
 
-    fun getLyricsAlignment(): LyricsAlignment {
-        val name = prefs.getString(KEY_LYRICS_ALIGNMENT, LyricsAlignment.CENTER.name)
+    fun getLyricsAlignment(mode: LyricsSurfaceMode = LyricsSurfaceMode.CENTRAL): LyricsAlignment {
+        val name = prefs.getString("${mode.keyPrefix}alignment", LyricsAlignment.CENTER.name)
         return try {
             LyricsAlignment.valueOf(name!!)
         } catch (_: Exception) {
@@ -1720,10 +1748,26 @@ class PlayerPreferences(context: Context) {
         }
     }
 
-    fun setLyricsAlignment(align: LyricsAlignment) = prefs.edit { putString(KEY_LYRICS_ALIGNMENT, align.name) }
+    fun setLyricsAlignment(mode: LyricsSurfaceMode, align: LyricsAlignment) =
+        prefs.edit { putString("${mode.keyPrefix}alignment", align.name) }
 
-    fun getLyricsFontSize(): Float = getSafeFloat(KEY_LYRICS_FONT_SIZE, 26f)
-    fun setLyricsFontSize(size: Float) = prefs.edit { putFloat(KEY_LYRICS_FONT_SIZE, size) }
+    fun getLyricsAlignment(): LyricsAlignment = getLyricsAlignment(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsAlignment(align: LyricsAlignment) = setLyricsAlignment(LyricsSurfaceMode.CENTRAL, align)
+
+    fun getLyricsFontSize(mode: LyricsSurfaceMode = LyricsSurfaceMode.CENTRAL): Float {
+        val defaultSize = when (mode) {
+            LyricsSurfaceMode.FULLSCREEN -> 42f
+            LyricsSurfaceMode.SIDEBAR -> 22f
+            LyricsSurfaceMode.CENTRAL -> 26f
+        }
+        return getSafeFloat("${mode.keyPrefix}font_size", defaultSize)
+    }
+
+    fun setLyricsFontSize(mode: LyricsSurfaceMode, size: Float) =
+        prefs.edit { putFloat("${mode.keyPrefix}font_size", size) }
+
+    fun getLyricsFontSize(): Float = getLyricsFontSize(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsFontSize(size: Float) = setLyricsFontSize(LyricsSurfaceMode.CENTRAL, size)
 
     fun getLyricsProvider(): com.alananasss.kittytune.ui.player.LyricsProvider {
         val name =
@@ -1780,8 +1824,14 @@ class PlayerPreferences(context: Context) {
         prefs.edit { putFloat(KEY_HAPTICS_CONTRAST, value.coerceIn(0f, 1f)) }
     }
 
-    fun getLyricsTranslationEnabled(): Boolean = prefs.getBoolean(KEY_LYRICS_TRANSLATION, false)
-    fun setLyricsTranslationEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_LYRICS_TRANSLATION, enabled) }
+    fun getLyricsTranslationEnabled(mode: LyricsSurfaceMode = LyricsSurfaceMode.CENTRAL): Boolean =
+        prefs.getBoolean("${mode.keyPrefix}translation_enabled", false)
+
+    fun setLyricsTranslationEnabled(mode: LyricsSurfaceMode, enabled: Boolean) =
+        prefs.edit { putBoolean("${mode.keyPrefix}translation_enabled", enabled) }
+
+    fun getLyricsTranslationEnabled(): Boolean = getLyricsTranslationEnabled(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsTranslationEnabled(enabled: Boolean) = setLyricsTranslationEnabled(LyricsSurfaceMode.CENTRAL, enabled)
 
     fun getLyricsTranslationLang(): String {
         val code = prefs.getString(KEY_LYRICS_TRANSLATION_LANG, null)
@@ -1793,57 +1843,186 @@ class PlayerPreferences(context: Context) {
 
     fun setLyricsTranslationLang(lang: String) = prefs.edit { putString(KEY_LYRICS_TRANSLATION_LANG, lang) }
 
-    fun getLyricsRomanizationEnabled(): Boolean = prefs.getBoolean(KEY_LYRICS_ROMANIZATION, false)
-    fun setLyricsRomanizationEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_LYRICS_ROMANIZATION, enabled) }
+    fun getLyricsRomanizationEnabled(mode: LyricsSurfaceMode = LyricsSurfaceMode.CENTRAL): Boolean =
+        prefs.getBoolean("${mode.keyPrefix}romanization_enabled", false)
 
-    fun getLyricsWordSyncEnabled(): Boolean = prefs.getBoolean(KEY_LYRICS_WORD_SYNC, true)
-    fun setLyricsWordSyncEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_LYRICS_WORD_SYNC, enabled) }
+    fun setLyricsRomanizationEnabled(mode: LyricsSurfaceMode, enabled: Boolean) =
+        prefs.edit { putBoolean("${mode.keyPrefix}romanization_enabled", enabled) }
 
-    fun getLyricsAppleEffectEnabled(): Boolean = prefs.getBoolean(KEY_LYRICS_APPLE_EFFECT, true)
-    fun setLyricsAppleEffectEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_LYRICS_APPLE_EFFECT, enabled) }
+    fun getLyricsRomanizationEnabled(): Boolean = getLyricsRomanizationEnabled(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsRomanizationEnabled(enabled: Boolean) = setLyricsRomanizationEnabled(LyricsSurfaceMode.CENTRAL, enabled)
 
-    fun getLyricsUiStyle(): LyricsUiStyle {
-        val name = prefs.getString(KEY_LYRICS_UI_STYLE, LyricsUiStyle.ENHANCED.name)
-        return LyricsUiStyle.fromString(name)
-    }
-    fun setLyricsUiStyle(style: LyricsUiStyle) = prefs.edit { putString(KEY_LYRICS_UI_STYLE, style.name) }
+    fun getLyricsWordSyncEnabled(mode: LyricsSurfaceMode = LyricsSurfaceMode.CENTRAL): Boolean =
+        prefs.getBoolean("${mode.keyPrefix}word_sync_enabled", true)
 
-    fun getLyricsLineBlurEnabled(): Boolean = prefs.getBoolean(KEY_LYRICS_LINE_BLUR, true)
-    fun setLyricsLineBlurEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_LYRICS_LINE_BLUR, enabled) }
+    fun setLyricsWordSyncEnabled(mode: LyricsSurfaceMode, enabled: Boolean) =
+        prefs.edit { putBoolean("${mode.keyPrefix}word_sync_enabled", enabled) }
 
-    fun getLyricsLrcBounceEnabled(): Boolean = prefs.getBoolean(KEY_LYRICS_LRC_BOUNCE_ENABLED, true)
-    fun setLyricsLrcBounceEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_LYRICS_LRC_BOUNCE_ENABLED, enabled) }
+    fun getLyricsWordSyncEnabled(): Boolean = getLyricsWordSyncEnabled(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsWordSyncEnabled(enabled: Boolean) = setLyricsWordSyncEnabled(LyricsSurfaceMode.CENTRAL, enabled)
 
-    fun getLyricsBounceFactor(): Float = getSafeFloat(KEY_LYRICS_BOUNCE_FACTOR, 1.0f)
-    fun setLyricsBounceFactor(factor: Float) = prefs.edit { putFloat(KEY_LYRICS_BOUNCE_FACTOR, factor) }
+    fun getLyricsAppleEffectEnabled(mode: LyricsSurfaceMode = LyricsSurfaceMode.CENTRAL): Boolean =
+        prefs.getBoolean("${mode.keyPrefix}apple_effect_enabled", true)
 
-    fun getLyricsGlowFactor(): Float = getSafeFloat(KEY_LYRICS_GLOW_FACTOR, 1.0f)
-    fun setLyricsGlowFactor(factor: Float) = prefs.edit { putFloat(KEY_LYRICS_GLOW_FACTOR, factor) }
+    fun setLyricsAppleEffectEnabled(mode: LyricsSurfaceMode, enabled: Boolean) =
+        prefs.edit { putBoolean("${mode.keyPrefix}apple_effect_enabled", enabled) }
 
-    fun getLyricsFillTransitionWidth(): Float = getSafeFloat(KEY_LYRICS_FILL_TRANSITION_WIDTH, 8.0f)
-    fun setLyricsFillTransitionWidth(width: Float) = prefs.edit { putFloat(KEY_LYRICS_FILL_TRANSITION_WIDTH, width) }
+    fun getLyricsAppleEffectEnabled(): Boolean = getLyricsAppleEffectEnabled(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsAppleEffectEnabled(enabled: Boolean) = setLyricsAppleEffectEnabled(LyricsSurfaceMode.CENTRAL, enabled)
 
-    fun getLyricsLineSpacing(): Float = getSafeFloat(KEY_LYRICS_LINE_SPACING, 1.3f)
-    fun setLyricsLineSpacing(spacing: Float) = prefs.edit { putFloat(KEY_LYRICS_LINE_SPACING, spacing) }
-
-    fun getLyricsFont(): LyricsFont {
-        val name = prefs.getString(KEY_LYRICS_FONT, LyricsFont.APPLE.name)
+    fun getLyricsFont(mode: LyricsSurfaceMode): LyricsFont {
+        val name = prefs.getString("${mode.keyPrefix}font", LyricsFont.APPLE.name)
         return try {
             LyricsFont.valueOf(name ?: LyricsFont.APPLE.name)
         } catch (_: Exception) {
             LyricsFont.APPLE
         }
     }
-    fun setLyricsFont(font: LyricsFont) = prefs.edit { putString(KEY_LYRICS_FONT, font.name) }
 
-    fun getLyricsDuetViewEnabled(): Boolean = prefs.getBoolean(KEY_LYRICS_DUET_VIEW, true)
-    fun setLyricsDuetViewEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_LYRICS_DUET_VIEW, enabled) }
+    fun setLyricsFont(mode: LyricsSurfaceMode, font: LyricsFont) =
+        prefs.edit { putString("${mode.keyPrefix}font", font.name) }
 
-    fun getLyricsSplitBackingVocalsEnabled(): Boolean = prefs.getBoolean(KEY_LYRICS_SPLIT_BACKING_VOCALS, true)
-    fun setLyricsSplitBackingVocalsEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_LYRICS_SPLIT_BACKING_VOCALS, enabled) }
+    fun getLyricsLineBlurEnabled(mode: LyricsSurfaceMode): Boolean =
+        prefs.getBoolean("${mode.keyPrefix}line_blur_enabled", true)
 
-    fun getLyricsRevealWordsEnabled(): Boolean = prefs.getBoolean(KEY_LYRICS_REVEAL_WORDS, false)
-    fun setLyricsRevealWordsEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_LYRICS_REVEAL_WORDS, enabled) }
+    fun setLyricsLineBlurEnabled(mode: LyricsSurfaceMode, enabled: Boolean) =
+        prefs.edit { putBoolean("${mode.keyPrefix}line_blur_enabled", enabled) }
+
+    fun getLyricsLrcBounceEnabled(mode: LyricsSurfaceMode): Boolean =
+        prefs.getBoolean("${mode.keyPrefix}lrc_bounce_enabled", true)
+
+    fun setLyricsLrcBounceEnabled(mode: LyricsSurfaceMode, enabled: Boolean) =
+        prefs.edit { putBoolean("${mode.keyPrefix}lrc_bounce_enabled", enabled) }
+
+    fun getLyricsBounceFactor(mode: LyricsSurfaceMode): Float =
+        getSafeFloat("${mode.keyPrefix}bounce_factor", 1.0f)
+
+    fun setLyricsBounceFactor(mode: LyricsSurfaceMode, factor: Float) =
+        prefs.edit { putFloat("${mode.keyPrefix}bounce_factor", factor) }
+
+    fun getLyricsGlowFactor(mode: LyricsSurfaceMode): Float =
+        getSafeFloat("${mode.keyPrefix}glow_factor", 1.0f)
+
+    fun setLyricsGlowFactor(mode: LyricsSurfaceMode, factor: Float) =
+        prefs.edit { putFloat("${mode.keyPrefix}glow_factor", factor) }
+
+    fun getLyricsFillTransitionWidth(mode: LyricsSurfaceMode): Float =
+        getSafeFloat("${mode.keyPrefix}fill_transition_width", 8.0f)
+
+    fun setLyricsFillTransitionWidth(mode: LyricsSurfaceMode, width: Float) =
+        prefs.edit { putFloat("${mode.keyPrefix}fill_transition_width", width) }
+
+    fun getLyricsLineSpacing(mode: LyricsSurfaceMode): Float =
+        when (mode) {
+            LyricsSurfaceMode.CENTRAL -> getSafeFloat(KEY_LYRICS_LINE_SPACING, 1.3f)
+            LyricsSurfaceMode.FULLSCREEN -> getSafeFloat("${mode.keyPrefix}line_spacing", 0f)
+            LyricsSurfaceMode.SIDEBAR -> getSafeFloat("${mode.keyPrefix}line_spacing", 0f)
+        }
+
+    fun setLyricsLineSpacing(mode: LyricsSurfaceMode, spacing: Float) =
+        prefs.edit { putFloat("${mode.keyPrefix}line_spacing", spacing) }
+
+    fun getLyricsHorizontalMargin(mode: LyricsSurfaceMode): Float =
+        getSafeFloat("${mode.keyPrefix}horizontal_margin", 0f)
+
+    fun setLyricsHorizontalMargin(mode: LyricsSurfaceMode, margin: Float) =
+        prefs.edit { putFloat("${mode.keyPrefix}horizontal_margin", margin) }
+
+    fun getLyricsVerticalOffset(mode: LyricsSurfaceMode): Float =
+        getSafeFloat("${mode.keyPrefix}vertical_offset", if (mode == LyricsSurfaceMode.SIDEBAR) 0.36f else 0.38f)
+
+    fun setLyricsVerticalOffset(mode: LyricsSurfaceMode, offset: Float) =
+        prefs.edit { putFloat("${mode.keyPrefix}vertical_offset", offset) }
+
+    fun getLyricsActiveScale(mode: LyricsSurfaceMode): Float =
+        getSafeFloat("${mode.keyPrefix}active_scale", 1f)
+
+    fun setLyricsActiveScale(mode: LyricsSurfaceMode, scale: Float) =
+        prefs.edit { putFloat("${mode.keyPrefix}active_scale", scale) }
+
+    fun getLyricsDuetViewEnabled(mode: LyricsSurfaceMode): Boolean =
+        prefs.getBoolean("${mode.keyPrefix}duet_view", true)
+
+    fun setLyricsDuetViewEnabled(mode: LyricsSurfaceMode, enabled: Boolean) =
+        prefs.edit { putBoolean("${mode.keyPrefix}duet_view", enabled) }
+
+    fun getLyricsSplitBackingVocalsEnabled(mode: LyricsSurfaceMode): Boolean =
+        prefs.getBoolean("${mode.keyPrefix}split_backing_vocals", true)
+
+    fun setLyricsSplitBackingVocalsEnabled(mode: LyricsSurfaceMode, enabled: Boolean) =
+        prefs.edit { putBoolean("${mode.keyPrefix}split_backing_vocals", enabled) }
+
+    fun getLyricsRevealWordsEnabled(mode: LyricsSurfaceMode): Boolean =
+        prefs.getBoolean("${mode.keyPrefix}reveal_words", false)
+
+    fun setLyricsRevealWordsEnabled(mode: LyricsSurfaceMode, enabled: Boolean) =
+        prefs.edit { putBoolean("${mode.keyPrefix}reveal_words", enabled) }
+
+    fun getLyricsSweepEnabled(mode: LyricsSurfaceMode): Boolean =
+        when (mode) {
+            LyricsSurfaceMode.CENTRAL -> getLyricsSweepEnabled()
+            else -> prefs.getString("${mode.keyPrefix}line_animation_v2", LyricsLineAnimation.FADE.name) == LyricsLineAnimation.SWEEP.name
+        }
+
+    fun setLyricsSweepEnabled(mode: LyricsSurfaceMode, enabled: Boolean) {
+        when (mode) {
+            LyricsSurfaceMode.CENTRAL -> setLyricsSweepEnabled(enabled)
+            else -> prefs.edit {
+                putString(
+                    "${mode.keyPrefix}line_animation_v2",
+                    if (enabled) LyricsLineAnimation.SWEEP.name else LyricsLineAnimation.FADE.name,
+                )
+            }
+        }
+    }
+
+    fun getInstrumentalIndicatorStyle(mode: LyricsSurfaceMode): InstrumentalIndicatorStyle =
+        when (mode) {
+            LyricsSurfaceMode.CENTRAL -> getInstrumentalIndicatorStyle()
+            else -> InstrumentalIndicatorStyle.fromString(
+                prefs.getString("${mode.keyPrefix}instrumental_indicator_style", InstrumentalIndicatorStyle.DOTS.name)
+            )
+        }
+
+    fun setInstrumentalIndicatorStyle(mode: LyricsSurfaceMode, style: InstrumentalIndicatorStyle) {
+        when (mode) {
+            LyricsSurfaceMode.CENTRAL -> setInstrumentalIndicatorStyle(style)
+            else -> prefs.edit { putString("${mode.keyPrefix}instrumental_indicator_style", style.name) }
+        }
+    }
+
+    fun getLyricsUiStyle(): LyricsUiStyle = LyricsUiStyle.ENHANCED
+    fun setLyricsUiStyle(style: LyricsUiStyle) = prefs.edit { putString(KEY_LYRICS_UI_STYLE, LyricsUiStyle.ENHANCED.name) }
+
+    fun getLyricsLineBlurEnabled(): Boolean = getLyricsLineBlurEnabled(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsLineBlurEnabled(enabled: Boolean) = setLyricsLineBlurEnabled(LyricsSurfaceMode.CENTRAL, enabled)
+
+    fun getLyricsLrcBounceEnabled(): Boolean = getLyricsLrcBounceEnabled(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsLrcBounceEnabled(enabled: Boolean) = setLyricsLrcBounceEnabled(LyricsSurfaceMode.CENTRAL, enabled)
+
+    fun getLyricsBounceFactor(): Float = getLyricsBounceFactor(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsBounceFactor(factor: Float) = setLyricsBounceFactor(LyricsSurfaceMode.CENTRAL, factor)
+
+    fun getLyricsGlowFactor(): Float = getLyricsGlowFactor(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsGlowFactor(factor: Float) = setLyricsGlowFactor(LyricsSurfaceMode.CENTRAL, factor)
+
+    fun getLyricsFillTransitionWidth(): Float = getLyricsFillTransitionWidth(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsFillTransitionWidth(width: Float) = setLyricsFillTransitionWidth(LyricsSurfaceMode.CENTRAL, width)
+
+    fun getLyricsLineSpacing(): Float = getLyricsLineSpacing(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsLineSpacing(spacing: Float) = setLyricsLineSpacing(LyricsSurfaceMode.CENTRAL, spacing)
+
+    fun getLyricsFont(): LyricsFont = getLyricsFont(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsFont(font: LyricsFont) = setLyricsFont(LyricsSurfaceMode.CENTRAL, font)
+
+    fun getLyricsDuetViewEnabled(): Boolean = getLyricsDuetViewEnabled(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsDuetViewEnabled(enabled: Boolean) = setLyricsDuetViewEnabled(LyricsSurfaceMode.CENTRAL, enabled)
+
+    fun getLyricsSplitBackingVocalsEnabled(): Boolean = getLyricsSplitBackingVocalsEnabled(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsSplitBackingVocalsEnabled(enabled: Boolean) = setLyricsSplitBackingVocalsEnabled(LyricsSurfaceMode.CENTRAL, enabled)
+
+    fun getLyricsRevealWordsEnabled(): Boolean = getLyricsRevealWordsEnabled(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsRevealWordsEnabled(enabled: Boolean) = setLyricsRevealWordsEnabled(LyricsSurfaceMode.CENTRAL, enabled)
 
     fun getWaveMode(): com.alananasss.kittytune.data.wave.MyWave.WaveMode =
         prefs.getString(KEY_WAVE_MODE, null)
@@ -1928,14 +2107,14 @@ class PlayerPreferences(context: Context) {
     }
     fun setLyricsDisplayStyle(style: LyricsDisplayStyle) = prefs.edit { putString(KEY_LYRICS_DISPLAY_STYLE, style.name) }
 
-    fun getLyricsHorizontalMargin(): Float = getSafeFloat(KEY_LYRICS_HORIZONTAL_MARGIN, 0f)
-    fun setLyricsHorizontalMargin(margin: Float) = prefs.edit { putFloat(KEY_LYRICS_HORIZONTAL_MARGIN, margin) }
+    fun getLyricsHorizontalMargin(): Float = getLyricsHorizontalMargin(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsHorizontalMargin(margin: Float) = setLyricsHorizontalMargin(LyricsSurfaceMode.CENTRAL, margin)
 
-    fun getLyricsVerticalOffset(): Float = getSafeFloat(KEY_LYRICS_VERTICAL_OFFSET, 0.38f)
-    fun setLyricsVerticalOffset(offset: Float) = prefs.edit { putFloat(KEY_LYRICS_VERTICAL_OFFSET, offset) }
+    fun getLyricsVerticalOffset(): Float = getLyricsVerticalOffset(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsVerticalOffset(offset: Float) = setLyricsVerticalOffset(LyricsSurfaceMode.CENTRAL, offset)
 
-    fun getLyricsActiveScale(): Float = getSafeFloat(KEY_LYRICS_ACTIVE_SCALE, 1f)
-    fun setLyricsActiveScale(scale: Float) = prefs.edit { putFloat(KEY_LYRICS_ACTIVE_SCALE, scale) }
+    fun getLyricsActiveScale(): Float = getLyricsActiveScale(LyricsSurfaceMode.CENTRAL)
+    fun setLyricsActiveScale(scale: Float) = setLyricsActiveScale(LyricsSurfaceMode.CENTRAL, scale)
 
     fun getLyricsWheelLines(): Float = getSafeFloat(KEY_LYRICS_WHEEL_LINES, 3f)
     fun setLyricsWheelLines(lines: Float) = prefs.edit { putFloat(KEY_LYRICS_WHEEL_LINES, lines) }
@@ -2992,6 +3171,7 @@ class PlayerPreferences(context: Context) {
             true
         }
         prefs.edit { putStringSet("liked_spotify_artists", current) }
+        likedSpotifyArtistsVersion.value++
         return isNowLiked
     }
 

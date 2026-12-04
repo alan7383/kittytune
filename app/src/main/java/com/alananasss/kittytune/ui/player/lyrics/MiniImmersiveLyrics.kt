@@ -106,7 +106,7 @@ fun MiniImmersiveLyricsView(
                         .fillMaxHeight()
                         .padding(end = if (isTablet) 32.dp else 18.dp)
                 ) {
-                    InlineLyricsContent(viewModel = viewModel)
+                    InlineLyricsContent(viewModel = viewModel, isFullScreen = true)
                 }
 
                 // Right column: the mini-style side pane (cover beside the title, pills, slider, controls)
@@ -143,7 +143,7 @@ fun MiniImmersiveLyricsView(
                         .weight(1f)
                         .fillMaxWidth()
                 ) {
-                    InlineLyricsContent(viewModel = viewModel)
+                    InlineLyricsContent(viewModel = viewModel, isFullScreen = true)
                 }
 
                 // Bottom pane (width-capped on tablets)

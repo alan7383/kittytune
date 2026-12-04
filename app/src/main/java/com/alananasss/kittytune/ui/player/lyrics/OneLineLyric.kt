@@ -60,9 +60,9 @@ fun FloatingLyricChip(vm: PlayerViewModel, modifier: Modifier = Modifier) {
     val maxChipPx = with(androidx.compose.ui.platform.LocalDensity.current) { (MAX_LINE_WIDTH + 40.dp).roundToPx() }
 
     AnimatedVisibility(
-        visible = isTimed && vm.oneLineLyricsEnabled,
+        visible = isTimed && vm.oneLineLyricsEnabled && !vm.showLyricsSheet && !vm.showInlineLyrics,
         enter = fadeIn(tween(220)) + scaleIn(tween(260, easing = FastOutSlowInEasing), initialScale = 0.9f),
-        exit = fadeOut(tween(160)) + scaleOut(tween(200), targetScale = 0.9f),
+        exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + scaleOut(tween(200, easing = FastOutSlowInEasing), targetScale = 0.9f),
         modifier = modifier.layout { measurable, constraints ->
             val chip = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = constraints.maxWidth.coerceAtMost(maxChipPx)))
             layout(chip.width, 0) { chip.place(0, -chip.height - gapPx) }
@@ -162,7 +162,16 @@ private fun SungLine(vm: PlayerViewModel, line: LyricLine, position: () -> Float
             fillWidth = false,
             modifier = Modifier.widthIn(max = MAX_LINE_WIDTH),
         )
-        if (backingLine != null) {
+        if (backingLine?.words?.isNotEmpty() == true) {
+            com.alananasss.kittytune.ui.player.lyrics.accompanist.TimedBackingVocalText(
+                line = line,
+                currentTimeProvider = { position().toInt() },
+                textStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                activeColor = scheme.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = MAX_LINE_WIDTH),
+            )
+        } else if (backingLine != null) {
             Text(
                 text = backingLine.text,
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),

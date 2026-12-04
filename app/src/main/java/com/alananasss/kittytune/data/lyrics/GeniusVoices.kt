@@ -3,6 +3,7 @@ package com.alananasss.kittytune.data.lyrics
 import com.alananasss.kittytune.data.LyricsMatcher
 import com.alananasss.kittytune.ui.player.lyrics.LyricLine
 import com.alananasss.kittytune.ui.player.lyrics.LyricSinger
+import com.alananasss.kittytune.ui.player.lyrics.isLeadVocal
 
 /**
  * Who sings which line, read from Genius.
@@ -37,18 +38,29 @@ object GeniusVoices {
     fun voicesFor(lines: List<LyricLine>, page: List<PageLine>, creditedArtists: List<String>): List<LyricSinger>? {
         if (lines.isEmpty() || page.none { it.singers.isNotEmpty() }) return null
         val people = mainSingers(page, creditedArtists)
+        val matches = alignToPage(lines, page)
+        if (matches.none { it != null && page[it].singers.isNotEmpty() }) return null
         if (people.size < 2) return List(lines.size) { LyricSinger.DEFAULT }
         val first = key(people[0])
         val second = key(people[1])
 
-        val pageIndexFor = alignToPage(lines, page)
-        val voices = lines.mapIndexed { i, line ->
-            if (line.isInstrumental || line.text.isBlank()) return@mapIndexed LyricSinger.DEFAULT
-            val singers = pageIndexFor[i]?.let { page[it].singers }.orEmpty().map(::key)
-            voiceOf(singers, first, second)
+        fun voiceAt(index: Int?): LyricSinger {
+            val singers = index?.let { page[it].singers }.orEmpty().map(::key)
+            return voiceOf(singers, first, second)
         }
-        return voices.takeIf { it.any { v -> v == LyricSinger.SINGER_1 } && it.any { v -> v == LyricSinger.SINGER_2 } }
-            ?: voices.takeIf { it.none { v -> v == LyricSinger.SINGER_2 || v == LyricSinger.BOTH } }?.map { LyricSinger.DEFAULT }
+
+        val matchedVoices = matches.map(::voiceAt)
+        val pageIndexFor = fillGaps(matches, page.size)
+        val voices = lines.mapIndexed { i, line ->
+            if (line.isLeadVocal()) voiceAt(pageIndexFor[i]) else LyricSinger.DEFAULT
+        }
+
+        // Assign the duet only when both lead voices have a lyric match.
+        return when {
+            LyricSinger.SINGER_1 in matchedVoices && LyricSinger.SINGER_2 in matchedVoices -> voices
+            voices.none { it == LyricSinger.SINGER_2 || it == LyricSinger.BOTH } -> List(lines.size) { LyricSinger.DEFAULT }
+            else -> null
+        }
     }
 
     /** A plain-text page: who sings comes from the headers alone. */
@@ -142,19 +154,19 @@ object GeniusVoices {
      * For each synced line, the page line it is: the best-scoring alignment of the two sequences in order, so a
      * line can only match a page line at or after the previous match. Several synced lines may share one page
      * line, which Genius often writes as one ("Ha, what the fuck? Ha, what the fuck?"), at a small cost so a
-     * repeated chorus still matches its own repeat. A synced line with no match takes the page line at the same
-     * place between its neighbours' matches.
+     * repeated chorus still matches its own repeat.
      */
     private fun alignToPage(lines: List<LyricLine>, page: List<PageLine>): List<Int?> {
         val n = lines.size
         val m = page.size
         val similarity = Array(n) { i ->
+            val line = lines[i]
+            if (!line.isLeadVocal()) return@Array FloatArray(m)
             FloatArray(m) { j ->
-                if (lines[i].isInstrumental || lines[i].text.isBlank()) 0f
-                else maxOf(
-                    LyricsMatcher.similarity(lines[i].text, page[j].text),
+                maxOf(
+                    LyricsMatcher.similarity(line.text, page[j].text),
                     // A synced line that is part of a longer page line.
-                    if (containsWords(page[j].text, lines[i].text)) PART_OF_LINE_SIMILARITY else 0f,
+                    if (containsWords(page[j].text, line.text)) PART_OF_LINE_SIMILARITY else 0f,
                 ).takeIf { it >= MATCH_THRESHOLD } ?: 0f
             }
         }
@@ -183,7 +195,7 @@ object GeniusVoices {
                 else -> i--
             }
         }
-        return fillGaps(matches.toList(), m)
+        return matches.toList()
     }
 
     /** Whether every word of [part] appears in [whole], in a part long enough to mean something. */

@@ -16,6 +16,7 @@ data class UnifiedLyricResult(
     val previewText: String? = null,
     val noLyrics: Boolean = false,
     val instrumental: Boolean = false,
+    val plainContent: String? = null,
 ) {
     val key: String get() = "${PreferredLyricsProvider.fromName(provider)?.name ?: provider}/$id"
 }

@@ -17,6 +17,7 @@ data class LrcLibResponse(
     @SerializedName("plainLyrics") val plainLyrics: String?,
     @SerializedName("syncedLyrics") val syncedLyrics: String?,
     val instrumental: Boolean = false,
+    @SerializedName("lyricsfile") val lyricsFile: String? = null,
 )
 
 interface LrcLibApiService {
