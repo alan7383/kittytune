@@ -36,6 +36,11 @@ internal fun PlaybackSnapshot.withConnectQueue(
     return copy(queue = previous.queue).sanitized()
 }
 
+data class ConnectAiVerdict(
+    @SerializedName("score") val score: Float,
+    @SerializedName("isAi") val isAi: Boolean,
+)
+
 /** The last playable queue and playhead, independent of the append-only listen history. */
 data class PlaybackSnapshot(
     @SerializedName("deviceId") val deviceId: String,
@@ -53,6 +58,7 @@ data class PlaybackSnapshot(
     @SerializedName("sleepTimerRemainingMs") val sleepTimerRemainingMs: Long? = null,
     @SerializedName("sleepTimerEndOfTrack") val sleepTimerEndOfTrack: Boolean? = null,
     @SerializedName("durationMs") val durationMs: Long? = null,
+    @SerializedName("aiVerdict") val aiVerdict: ConnectAiVerdict? = null,
 ) {
     val currentTrack: Track? get() = (queue as? List<*>)?.getOrNull(currentIndex) as? Track
     val playbackDurationMs: Long? get() = durationMs?.takeIf { it > 0L }

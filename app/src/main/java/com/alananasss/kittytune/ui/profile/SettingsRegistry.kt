@@ -18,7 +18,7 @@ internal val WHITESPACE_REGEX = "\\s+".toRegex()
 
 internal fun normalizeSearchText(input: String): String {
     val nfd = Normalizer.normalize(input, Normalizer.Form.NFD)
-    return DIACRITICS_REGEX.replace(nfd, "").lowercase().trim()
+    return DIACRITICS_REGEX.replace(nfd, "").lowercase().trim().replace(WHITESPACE_REGEX, " ")
 }
 
 /**
@@ -64,6 +64,7 @@ internal data class SearchSettingEntry(
     val localizedKeywords: List<String> = emptyList()
 ) {
     val normTitle: String = normalizeSearchText(title)
+    val normAltTitles: List<String> = altTitles.map(::normalizeSearchText)
     val normKeywords: List<String> = (keywords + localizedKeywords).map { normalizeSearchText(it) }
     val searchCorpus: String = buildString {
         append(normTitle).append(' ')
@@ -72,13 +73,35 @@ internal data class SearchSettingEntry(
         for (nkw in normKeywords) {
             append(nkw).append(' ')
         }
-        for (alt in altTitles) {
-            append(normalizeSearchText(alt)).append(' ')
+        for (alt in normAltTitles) {
+            append(alt).append(' ')
         }
         for (altSub in altSubtitles) {
             append(normalizeSearchText(altSub)).append(' ')
         }
     }
+}
+
+internal fun rankSettings(query: String, entries: List<SearchSettingEntry>): List<SearchSettingEntry> {
+    val phrase = normalizeSearchText(query)
+    if (phrase.isEmpty()) return emptyList()
+    val tokens = phrase.split(' ')
+    return entries.mapNotNull { entry ->
+        if (!tokens.all(entry.searchCorpus::contains)) return@mapNotNull null
+        val rank = when {
+            entry.normTitle == phrase -> 0
+            phrase in entry.normAltTitles -> 1
+            phrase in entry.normKeywords -> 2
+            entry.normTitle.startsWith(phrase) || entry.normAltTitles.any { it.startsWith(phrase) } -> 3
+            entry.normTitle.contains(phrase) -> 4
+            tokens.all(entry.normTitle::contains) -> 5
+            entry.normKeywords.any { it.startsWith(phrase) } -> 6
+            entry.normKeywords.any { it.contains(phrase) } -> 7
+            else -> 8
+        }
+        entry to rank
+    }.sortedWith(compareBy<Pair<SearchSettingEntry, Int>> { it.second }.thenBy { it.first.normTitle })
+        .map { it.first }
 }
 
 /**

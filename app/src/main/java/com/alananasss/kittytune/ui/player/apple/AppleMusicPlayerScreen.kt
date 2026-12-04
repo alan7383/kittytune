@@ -119,7 +119,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.alananasss.kittytune.R
-import com.alananasss.kittytune.audio.ai.AiDetectionManager
 import com.alananasss.kittytune.data.local.AppleMusicControlsAlign
 import com.alananasss.kittytune.data.local.AppleMusicPortraitArt
 import com.alananasss.kittytune.data.local.AppleTabletCoverMode
@@ -1365,12 +1364,13 @@ private fun AppleArtistAndBadges(
     TrackArtistText(
         track = track,
         viewModel = viewModel,
+        showAlbum = true,
         color = artistColor,
         style = LocalTextStyle.current.copy(fontSize = 17.sp, fontWeight = FontWeight.Normal),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
-    val aiResult by AiDetectionManager.result.collectAsState()
+    val aiResult = viewModel.uiAiDetectionResult
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)

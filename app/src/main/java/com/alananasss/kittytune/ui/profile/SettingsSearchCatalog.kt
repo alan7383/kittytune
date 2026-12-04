@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import com.alananasss.kittytune.R
+import com.alananasss.kittytune.data.discord.DiscordPresenceOption
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 
@@ -205,28 +206,6 @@ internal fun rememberSettingsSearchCatalog(
                 route = "misc_general_settings",
                 highlightKey = "pref_show_codec_on_player",
                 keywords = listOf("codec", "bitrate", "opus", "flac", "aac", "player", "badge")
-            ),
-            createSearchEntry(
-                context = context,
-                englishContext = englishContext,
-                titleRes = R.string.pref_lyrics_line_animation,
-                subtitleRes = R.string.pref_lyrics_line_animation_sub,
-                categoryName = catInterface,
-                icon = Icons.Rounded.Lyrics,
-                route = "lyrics_settings",
-                highlightKey = "pref_lyrics_line_animation",
-                keywords = listOf("sweep", "dégradé", "karaoké")
-            ),
-            createSearchEntry(
-                context = context,
-                englishContext = englishContext,
-                titleRes = R.string.pref_instrumental_indicator,
-                subtitleRes = R.string.pref_instrumental_indicator_sub,
-                categoryName = catInterface,
-                icon = Icons.Rounded.Lyrics,
-                route = "lyrics_settings",
-                highlightKey = "pref_instrumental_indicator",
-                keywords = listOf("interlude", "breathing dots", "points", "vague")
             ),
             createSearchEntry(
                 context = context,
@@ -1535,6 +1514,66 @@ internal fun rememberSettingsSearchCatalog(
                 onPreferenceChange()
             }
         }
-        staticItems + dynamicItems
+        val presenceItems = if (!prefs.getDiscordToken().isNullOrBlank() && discordRpc) {
+            val isAnonymous = prefs.getDiscordPresenceOption(DiscordPresenceOption.ANONYMOUS)
+            val statusEntry = if (!isAnonymous) {
+                listOf(
+                    createSearchEntry(
+                        context = context,
+                        englishContext = englishContext,
+                        titleRes = R.string.pref_discord_status_display,
+                        subtitleRes = R.string.discord_options_header,
+                        categoryName = catSources,
+                        icon = Icons.AutoMirrored.Rounded.Chat,
+                        route = "discord_settings",
+                        highlightKey = "pref_discord_status_display",
+                        keywords = listOf("discord", "rich presence", "status", "display", "artist", "song", "soundcloud"),
+                    )
+                )
+            } else emptyList()
+            val optionItems = DiscordPresenceOption.entries
+                .filter { option ->
+                    !isAnonymous ||
+                        option == DiscordPresenceOption.ANONYMOUS ||
+                        option == DiscordPresenceOption.TRACK ||
+                        option == DiscordPresenceOption.BROWSING ||
+                        option == DiscordPresenceOption.HIDE_PAUSED ||
+                        option == DiscordPresenceOption.TIMESTAMPS
+                }
+                .map { option ->
+                    createSearchEntry(
+                        context = context,
+                        englishContext = englishContext,
+                        titleRes = option.title,
+                        subtitleRes = option.description,
+                        categoryName = catSources,
+                        icon = Icons.AutoMirrored.Rounded.Chat,
+                        route = "discord_settings",
+                        highlightKey = option.preferenceKey,
+                        keywords = listOf("discord", "rich presence") + option.keywords,
+                        hasSwitch = true,
+                        switchState = prefs.getDiscordPresenceOption(option),
+                        onSwitchChange = {
+                            prefs.setDiscordPresenceOption(option, it)
+                            onPreferenceChange()
+                        },
+                    )
+                }
+            statusEntry + optionItems
+        } else emptyList()
+        val lyricControls = lyricsSearchControls.map { control ->
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = control.title,
+                subtitleRes = control.description,
+                categoryName = catInterface,
+                icon = Icons.Rounded.Lyrics,
+                route = "lyrics_settings",
+                highlightKey = control.key,
+                keywords = listOf("lyrics", "paroles") + control.keywords,
+            )
+        }
+        staticItems + dynamicItems + presenceItems + lyricControls
     }
 }

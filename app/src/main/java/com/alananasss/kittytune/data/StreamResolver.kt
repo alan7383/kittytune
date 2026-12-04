@@ -795,6 +795,9 @@
 
         internal fun soundCloudMatches(track: Track, candidates: List<Track>): List<Track> {
             val playable = candidates.filterNot(::isBlockedForAccount)
+            if (isNativeSoundCloud(track)) {
+                return playable.filter { it.id == track.id && isNativeSoundCloud(it) }.take(1)
+            }
             val byId = playable.associateBy { it.id.toString() }
             return YoutubeFallbackMatcher.rankedMatches(fallbackRecording(track), playable.map {
                 YoutubeFallbackMatcher.Candidate(
@@ -1011,7 +1014,7 @@
                     val isHlsLike = protocol == "hls" || protocol.contains("encrypted-hls") || streamInfoUrl.contains(".m3u8")
                     if (isHlsLike) {
                         Log.d(TAG, "Track ${track.id} — HLS resolved: $streamInfoUrl (drm=${!licenseAuthToken.isNullOrEmpty()}, protocol=$protocol)")
-                        return ResolvedStream(streamInfoUrl, licenseAuthToken, source = "soundcloud")
+                        return ResolvedStream(streamInfoUrl, licenseAuthToken, source = "soundcloud", soundCloudPreset = candidate.preset)
                     }
 
                     // Progressive stream: if already a CDN media URL, return directly without extra network request

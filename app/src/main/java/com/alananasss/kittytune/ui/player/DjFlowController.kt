@@ -741,13 +741,17 @@ class DjFlowController(
         }
     }
 
-    fun cancelTransition() {
+    fun cancelTransition(clearPlanning: Boolean = false) {
         transitionJob?.cancel()
         // The fade itself lives in MusicManager, which keeps running its own coroutine; without
         // this the engine would only stop mirroring a transition the audio kept performing, and
         // the skipped-past track would still fade in.
         com.alananasss.kittytune.data.MusicManager.cancelCrossfade()
         clearPhraseLoop()
+        if (clearPlanning) {
+            clearDjPlanning()
+            return
+        }
         _flowState.update {
             it.copy(
                 transitionPhase = TransitionPhase.IDLE,

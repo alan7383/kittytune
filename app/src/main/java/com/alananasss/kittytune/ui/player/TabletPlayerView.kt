@@ -168,7 +168,7 @@ fun TabletFullScreenPlayerView(
                         color = subContentColor
                     )
                     Text(
-                        text = viewModel.currentContext?.displayText ?: track.title ?: "",
+                        text = viewModel.currentContext?.displayText ?: track.title.orEmpty(),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = mainContentColor,
                         maxLines = 1,
@@ -738,6 +738,7 @@ private fun TabletPlayerControlsColumn(
                                     TrackArtistText(
                                         track = track,
                                         viewModel = viewModel,
+                                        showAlbum = true,
                                         text = track.displayArtist.ifBlank { stringResource(R.string.unknown_artist) },
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                         color = subContentColor,
@@ -755,7 +756,7 @@ private fun TabletPlayerControlsColumn(
                                         )
                                     }
                                 }
-                                val aiResult by com.alananasss.kittytune.audio.ai.AiDetectionManager.result.collectAsState()
+                                val aiResult = viewModel.uiAiDetectionResult
                                 com.alananasss.kittytune.ui.player.ai.AiDetectionBadge(
                                     result = aiResult,
                                     textColor = mainContentColor,

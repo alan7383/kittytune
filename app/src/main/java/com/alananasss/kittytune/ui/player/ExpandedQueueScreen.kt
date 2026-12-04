@@ -612,12 +612,17 @@ private fun QueueRow(
     val isSwipeRemovalEnabled = trackRemovalMethod.isSwipeEnabled
 
     val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp, label = "elevation")
-    val background by animateColorAsState(
-        targetValue = when {
-            isDragging -> scheme.surfaceContainerHighest
-            isCurrent -> scheme.secondaryContainer
-            else -> Color.Transparent
-        },
+    val restBackground = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isCurrent,
+        selectedColor = scheme.secondaryContainer,
+        unselectedColor = Color.Transparent,
+        animationSpec = tween(150),
+        label = "queue_row_current_background"
+    )
+    val background = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isDragging,
+        selectedColor = scheme.surfaceContainerHighest,
+        unselectedColor = restBackground,
         animationSpec = tween(150),
         label = "queue_row_background"
     )

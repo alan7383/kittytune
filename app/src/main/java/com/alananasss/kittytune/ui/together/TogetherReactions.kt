@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddReaction
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
@@ -104,9 +108,10 @@ internal fun TogetherReactionOverlay(modifier: Modifier = Modifier) {
                 repeat(overflow) { floating.removeAt(0) }
                 val occupiedCells = floating.mapTo(mutableSetOf()) { it.cell }
                 val availableCells = (0 until MAX_FLOATING_REACTIONS).filterNot { it in occupiedCells }.toMutableList()
+                val name = event.senderName?.takeUnless { sender -> floating.any { it.senderName == sender } }
                 repeat(PARTICLES_PER_REACTION) { index ->
                     val cell = availableCells.removeAt(Random.nextInt(availableCells.size))
-                    floating.add(FloatingReaction(nextId++, event.reaction.emoji, cell, delayMillis = index * 35))
+                    floating.add(FloatingReaction(nextId++, event.reaction.emoji, cell, index * 35, name.takeIf { index == 0 }))
                 }
             }
         }
@@ -132,12 +137,8 @@ internal fun TogetherReactionOverlay(modifier: Modifier = Modifier) {
                     )
                     floating.remove(reaction)
                 }
-                Text(
-                    text = reaction.emoji,
-                    fontSize = 34.sp,
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 3f), 9f),
-                    ),
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .align(Alignment.Center)
                         .graphicsLayer {
@@ -148,10 +149,36 @@ internal fun TogetherReactionOverlay(modifier: Modifier = Modifier) {
                             scaleX = 0.8f + minOf(fraction * 3f, 0.3f)
                             scaleY = scaleX
                         },
-                )
+                ) {
+                    Text(
+                        text = reaction.emoji,
+                        fontSize = 34.sp,
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 3f), 9f),
+                        ),
+                    )
+                    reaction.senderName?.let { sender ->
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.inverseSurface) {
+                            Text(
+                                text = sender,
+                                color = MaterialTheme.colorScheme.inverseOnSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.widthIn(max = 112.dp).padding(horizontal = 7.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
-private data class FloatingReaction(val id: Long, val emoji: String, val cell: Int, val delayMillis: Int)
+private data class FloatingReaction(
+    val id: Long,
+    val emoji: String,
+    val cell: Int,
+    val delayMillis: Int,
+    val senderName: String?,
+)

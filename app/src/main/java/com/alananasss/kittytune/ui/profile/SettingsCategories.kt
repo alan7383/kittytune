@@ -262,3 +262,22 @@ internal val SettingsSubPage.route: String
         SettingsSubPage.MISC_ABOUT -> "about"
         SettingsSubPage.MISC_DEVELOPER -> "developer_options"
     }
+
+/** The app screen that preceded a stack of settings pages, when one pop would stay in settings. */
+internal fun settingsBackDestination(routes: List<String>): String? {
+    val lastAppScreen = routes.indexOfLast { !isSettingsRoute(it) }
+    return routes.getOrNull(lastAppScreen)?.takeIf { routes.lastIndex - lastAppScreen > 1 }
+}
+
+private fun isSettingsRoute(route: String?): Boolean = route != null && route in settingsRoutes
+
+private val settingsRoutes by lazy {
+    rootGroups().flatMap { group -> group.rows.map { it.route } }.toSet() +
+        SettingsCategory.entries.flatMap { category -> category.entriesFor().map { it.route } } +
+        setOf(
+            "settings", "settings_search", "app_icon_settings", "color_palette",
+            "tablet_interface_settings", "fab_settings", "credits", "licenses",
+            "drm_explanation", "discord_settings", "provider_order_settings", "qobuz_settings",
+            "tidal_settings", "deezer_settings", "soundcloud_account_settings", "vk_account_settings",
+        )
+}

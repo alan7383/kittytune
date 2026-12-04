@@ -81,6 +81,7 @@ import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.data.DownloadManager
 import com.alananasss.kittytune.data.MusicManager
+import com.alananasss.kittytune.data.playbackKey
 import com.alananasss.kittytune.data.local.FullPlayerBgStyle
 import com.alananasss.kittytune.data.local.LyricsAlignment
 import com.alananasss.kittytune.data.local.PlayerActionButtonSlot
@@ -718,13 +719,20 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, showControls: Boolean = true) {
 }
 
 @Composable
-fun PlainLyricsView(viewModel: PlayerViewModel, showControls: Boolean = true) {
+fun PlainLyricsView(
+    viewModel: PlayerViewModel,
+    showControls: Boolean = true,
+    isFullScreen: Boolean = false,
+    isSidebar: Boolean = false,
+) {
     val text = viewModel.rawPlainLyrics ?: stringResource(R.string.lyrics_no_data)
     val clipboardManager = LocalClipboardManager.current
 
-    val fontSize = viewModel.lyricsFontSize
-    val lyricsFontFamily = com.alananasss.kittytune.ui.theme.rememberLyricsFontFamily(viewModel.lyricsFont)
-    val alignment = when (viewModel.lyricsAlignment) {
+    val fontSize = viewModel.fontSizeFor(isFullScreen, isSidebar)
+    val lyricsFontFamily = com.alananasss.kittytune.ui.theme.rememberLyricsFontFamily(
+        viewModel.lyricsFontFor(isFullScreen, isSidebar)
+    )
+    val alignment = when (viewModel.alignmentFor(isFullScreen, isSidebar)) {
         LyricsAlignment.LEFT -> TextAlign.Left
         LyricsAlignment.CENTER -> TextAlign.Center
         LyricsAlignment.RIGHT -> TextAlign.Right
@@ -805,18 +813,24 @@ fun PlainLyricsView(viewModel: PlayerViewModel, showControls: Boolean = true) {
 }
 
 @Composable
-fun InlineLyricsContent(viewModel: PlayerViewModel) {
+fun InlineLyricsContent(
+    viewModel: PlayerViewModel,
+    isFullScreen: Boolean = false,
+    isSidebar: Boolean = false,
+) {
     if (viewModel.lyricsLines.isNotEmpty()) {
-        when (viewModel.lyricsUiStyle) {
-            com.alananasss.kittytune.data.local.LyricsUiStyle.ENHANCED -> {
-                com.alananasss.kittytune.ui.player.lyrics.LyricsEnhancedView(viewModel = viewModel)
-            }
-            com.alananasss.kittytune.data.local.LyricsUiStyle.CLASSIC -> {
-                SyncedLyricsView(viewModel = viewModel, showControls = false)
-            }
-        }
+        com.alananasss.kittytune.ui.player.lyrics.LyricsEnhancedView(
+            viewModel = viewModel,
+            isFullScreen = isFullScreen,
+            isSidebar = isSidebar,
+        )
     } else {
-        PlainLyricsView(viewModel = viewModel, showControls = false)
+        PlainLyricsView(
+            viewModel = viewModel,
+            showControls = false,
+            isFullScreen = isFullScreen,
+            isSidebar = isSidebar,
+        )
     }
 }
 
@@ -1037,18 +1051,24 @@ fun NewPlayerScreen(
 
     val isBlurMode = backgroundStyle == FullPlayerBgStyle.BLUR || backgroundStyle == FullPlayerBgStyle.APPLE_MUSIC || backgroundStyle == FullPlayerBgStyle.PURE_BLACK
 
-    val mainContentColor by animateColorAsState(
-        targetValue = if (isBlurMode) Color.White else MaterialTheme.colorScheme.onBackground,
+    val mainContentColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isBlurMode,
+        selectedColor = Color.White,
+        unselectedColor = MaterialTheme.colorScheme.onBackground,
         animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
         label = "mainContentColor"
     )
-    val subContentColor by animateColorAsState(
-        targetValue = if (isBlurMode) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+    val subContentColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isBlurMode,
+        selectedColor = Color.White.copy(alpha = 0.7f),
+        unselectedColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
         animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
         label = "subContentColor"
     )
-    val iconTint by animateColorAsState(
-        targetValue = if (isBlurMode) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+    val iconTint = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isBlurMode,
+        selectedColor = Color.White,
+        unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
         label = "iconTint"
     )
@@ -1603,6 +1623,7 @@ fun NewPlayerScreen(
                                                     TrackArtistText(
                                                         track = track,
                                                         viewModel = viewModel,
+                                                        showAlbum = true,
                                                         marquee = true,
                                                         style = MaterialTheme.typography.titleMedium,
                                                         color = subContentColor,
@@ -1621,7 +1642,7 @@ fun NewPlayerScreen(
                                                     }
                                                 }
 
-                                                val aiResult by com.alananasss.kittytune.audio.ai.AiDetectionManager.result.collectAsState()
+                                                val aiResult = viewModel.uiAiDetectionResult
                                                 com.alananasss.kittytune.ui.player.ai.AiDetectionBadge(
                                                     result = aiResult,
                                                     textColor = mainContentColor,
@@ -3899,8 +3920,12 @@ fun PlayerProgress(
     Column(modifier = Modifier.fillMaxWidth()) {
         if (progressMode == PlayerProgressMode.HYBRID_WAVEFORM) {
             WaveformPlayerProgress(viewModel = viewModel, textColor = textColor, compact = waveformCompact)
-            Box(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
-                com.alananasss.kittytune.ui.player.automix.AutomixBadge(textColor = textColor)
+            if (!viewModel.isRemotePlayback) {
+                key(viewModel.uiCurrentTrack?.playbackKey()) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+                        com.alananasss.kittytune.ui.player.automix.AutomixBadge(textColor = textColor)
+                    }
+                }
             }
         } else {
             ClassicPlayerProgress(viewModel = viewModel, textColor = textColor)
@@ -3926,36 +3951,22 @@ private fun ClassicPlayerProgress(viewModel: PlayerViewModel, textColor: Color) 
     }
 
     val view = LocalView.current
-    var isDragging by remember { mutableStateOf(false) }
-    var dragPosition by remember { mutableFloatStateOf(0f) }
-    val progressState = remember { Animatable(0f) }
-    val sliderPosition = if (isDragging) dragPosition else progressState.value
+    val trackKey = viewModel.uiCurrentTrack?.playbackKey()
+    var isDragging by remember(trackKey) { mutableStateOf(false) }
+    var dragPosition by remember(trackKey) { mutableFloatStateOf(0f) }
 
     val clip = viewModel.uiClipWindow
     val shownOf = { songMs: Long -> clip?.toShown(songMs) ?: songMs }
     val songOf = { shownMs: Long -> clip?.toSong(shownMs) ?: shownMs }
     val clipDuration = clip?.lengthMs
+    val progressState = remember(trackKey, clip) { Animatable(shownOf(viewModel.uiCurrentPosition).toFloat()) }
+    val sliderPosition = if (isDragging) dragPosition else progressState.value
 
-    var lastValidDuration by remember { mutableFloatStateOf(180000f) }
+    var lastValidDuration by remember(trackKey) { mutableFloatStateOf(180000f) }
     if (viewModel.uiDuration > 1000) {
         lastValidDuration = viewModel.uiDuration.toFloat()
     }
     val totalDuration = (clipDuration?.toFloat()) ?: (if (viewModel.uiDuration > 1000) viewModel.uiDuration.toFloat() else lastValidDuration)
-
-    var currentTrackId by remember { mutableStateOf(viewModel.uiCurrentTrack?.id) }
-    var isTransitioning by remember { mutableStateOf(false) }
-
-    LaunchedEffect(viewModel.uiCurrentTrack?.id) {
-        if (viewModel.uiCurrentTrack?.id != currentTrackId) {
-            currentTrackId = viewModel.uiCurrentTrack?.id
-            progressState.snapTo(0f)
-            dragPosition = 0f
-            isDragging = false
-            isTransitioning = true
-            delay(1500)
-            isTransitioning = false
-        }
-    }
 
     // The bar advances through a per-frame interpolator instead of a tween-per-tick
     // collector: sampling the player about once a second and re-planning a 1s tween on
@@ -3963,7 +3974,7 @@ private fun ClassicPlayerProgress(viewModel: PlayerViewModel, textColor: Color) 
     // bar now extrapolates at playback speed, so it moves at display rate; real seeks in
     // either direction snap instantly, while sub-tick engine noise is absorbed instead
     // of being replayed as a visible stutter.
-    LaunchedEffect(viewModel.uiCurrentTrack?.id, isDragging, totalDuration, clip, viewModel.uiPlaybackSpeed) {
+    LaunchedEffect(trackKey, isDragging, totalDuration, clip, viewModel.uiPlaybackSpeed) {
         var anchorMs = shownOf(viewModel.uiCurrentPosition).toFloat()
         var anchoredAtMs = System.currentTimeMillis()
         var lastSampleMs = anchorMs
@@ -4017,7 +4028,7 @@ private fun ClassicPlayerProgress(viewModel: PlayerViewModel, textColor: Color) 
         inactiveTrackColor = textColor.copy(alpha = 0.2f)
     )
 
-    val mix = rememberMixTransition()
+    val mix = rememberMixTransition(trackKey.takeUnless { viewModel.isRemotePlayback })
     val behindGlow = Modifier.fillMaxWidth().mixGlow(mix, textColor) {
         if (totalDuration > 0f) (sliderPosition.coerceIn(0f, totalDuration) / totalDuration) else 0f
     }
@@ -12772,40 +12783,26 @@ fun OldPlayerProgress(viewModel: PlayerViewModel, textColor: Color) {
     }
 
     val view = LocalView.current
-    var isDragging by remember { mutableStateOf(false) }
-    var dragPosition by remember { mutableFloatStateOf(0f) }
-    val progressState = remember { Animatable(0f) }
-    val sliderPosition = if (isDragging) dragPosition else progressState.value
+    val trackKey = viewModel.uiCurrentTrack?.playbackKey()
+    var isDragging by remember(trackKey) { mutableStateOf(false) }
+    var dragPosition by remember(trackKey) { mutableFloatStateOf(0f) }
 
     val clip = viewModel.uiClipWindow
     val shownOf = { songMs: Long -> clip?.toShown(songMs) ?: songMs }
     val songOf = { shownMs: Long -> clip?.toSong(shownMs) ?: shownMs }
     val clipDuration = clip?.lengthMs
+    val progressState = remember(trackKey, clip) { Animatable(shownOf(viewModel.uiCurrentPosition).toFloat()) }
+    val sliderPosition = if (isDragging) dragPosition else progressState.value
 
-    var lastValidDuration by remember { mutableFloatStateOf(180000f) }
+    var lastValidDuration by remember(trackKey) { mutableFloatStateOf(180000f) }
     if (viewModel.uiDuration > 1000) {
         lastValidDuration = viewModel.uiDuration.toFloat()
     }
     val totalDuration = (clipDuration?.toFloat()) ?: (if (viewModel.uiDuration > 1000) viewModel.uiDuration.toFloat() else lastValidDuration)
 
-    var currentTrackId by remember { mutableStateOf(viewModel.uiCurrentTrack?.id) }
-    var isTransitioning by remember { mutableStateOf(false) }
-
-    LaunchedEffect(viewModel.uiCurrentTrack?.id) {
-        if (viewModel.uiCurrentTrack?.id != currentTrackId) {
-            currentTrackId = viewModel.uiCurrentTrack?.id
-            progressState.snapTo(0f)
-            dragPosition = 0f
-            isDragging = false
-            isTransitioning = true
-            delay(1500)
-            isTransitioning = false
-        }
-    }
-
     // Same per-frame interpolation as the main player bar: a tween-per-tick collector
     // made the position stop-and-go; extrapolating between samples keeps it fluid.
-    LaunchedEffect(viewModel.uiCurrentTrack?.id, isDragging, totalDuration, clip, viewModel.uiPlaybackSpeed) {
+    LaunchedEffect(trackKey, isDragging, totalDuration, clip, viewModel.uiPlaybackSpeed) {
         var anchorMs = shownOf(viewModel.uiCurrentPosition).toFloat()
         var anchoredAtMs = System.currentTimeMillis()
         var lastSampleMs = anchorMs
@@ -12859,7 +12856,7 @@ fun OldPlayerProgress(viewModel: PlayerViewModel, textColor: Color) {
         inactiveTrackColor = textColor.copy(alpha = 0.2f)
     )
 
-    val mix = rememberMixTransition()
+    val mix = rememberMixTransition(trackKey.takeUnless { viewModel.isRemotePlayback })
     val behindGlow = Modifier.fillMaxWidth().mixGlow(mix, textColor) {
         if (totalDuration > 0f) (sliderPosition.coerceIn(0f, totalDuration) / totalDuration) else 0f
     }
@@ -13039,11 +13036,17 @@ fun OldPlayerControls(
         label = "width"
     )
     val buttonColor = if (viewModel.uiIsPlaying) animatedMainColor else contentColorOverride.copy(alpha = 0.2f)
-    val targetPlayIconColor = if (viewModel.uiIsPlaying) {
-        if (buttonColor.luminance() > 0.42f) DarkContentColor else Color.White
-    } else contentColorOverride
-    val playIconColor by animateColorAsState(
-        targetValue = targetPlayIconColor,
+    val playingIconColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = buttonColor.luminance() > 0.42f,
+        selectedColor = DarkContentColor,
+        unselectedColor = Color.White,
+        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+        label = "oldPlayingIconColor"
+    )
+    val playIconColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = viewModel.uiIsPlaying,
+        selectedColor = playingIconColor,
+        unselectedColor = contentColorOverride,
         animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
         label = "oldPlayIconColor"
     )
@@ -13217,15 +13220,17 @@ fun LandscapePlayerView(
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 ) {
-                    Text(
-                        text = track.displayArtist.ifBlank { track.user?.username ?: stringResource(R.string.unknown_artist) },
+                    TrackArtistText(
+                        track = track,
+                        viewModel = viewModel,
+                        showAlbum = true,
                         style = MaterialTheme.typography.bodyMedium,
                         color = subContentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    val aiResult by com.alananasss.kittytune.audio.ai.AiDetectionManager.result.collectAsState()
+                    val aiResult = viewModel.uiAiDetectionResult
                     com.alananasss.kittytune.ui.player.ai.AiDetectionBadge(
                         result = aiResult,
                         textColor = mainContentColor,
@@ -13887,6 +13892,7 @@ fun PhoneLandscapePlayerView(
                         TrackArtistText(
                             track = track,
                             viewModel = viewModel,
+                            showAlbum = true,
                             style = MaterialTheme.typography.titleMedium,
                             color = subContentColor,
                             maxLines = 1,
@@ -13894,7 +13900,7 @@ fun PhoneLandscapePlayerView(
                             modifier = Modifier
                                 .weight(1f, fill = false)
                         )
-                        val aiResult by com.alananasss.kittytune.audio.ai.AiDetectionManager.result.collectAsState()
+                        val aiResult = viewModel.uiAiDetectionResult
                         com.alananasss.kittytune.ui.player.ai.AiDetectionBadge(
                             result = aiResult,
                             textColor = mainContentColor,
@@ -14442,6 +14448,7 @@ fun SoundCloudPlayerView(
                             TrackArtistText(
                                 track = pageTrack,
                                 viewModel = viewModel,
+                                showAlbum = true,
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 13.sp
@@ -14460,7 +14467,7 @@ fun SoundCloudPlayerView(
                         }
                     }
                     if (pageTrack.id == viewModel.uiCurrentTrack?.id) {
-                        val aiResult by com.alananasss.kittytune.audio.ai.AiDetectionManager.result.collectAsState()
+                        val aiResult = viewModel.uiAiDetectionResult
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)

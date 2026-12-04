@@ -1,6 +1,7 @@
 package com.alananasss.kittytune.data.sync
 
 import androidx.annotation.VisibleForTesting
+import com.alananasss.kittytune.domain.Track
 import com.google.gson.Gson
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +18,7 @@ data class ConnectPeerState(
     val queueVersion: String = "", val receivedAtNanos: Long = System.nanoTime(),
     val error: String = "",
 ) {
+    val track: Track? get() = snapshot?.currentTrack
     val isPlaying: Boolean get() = connected && snapshot?.isPlaying == true
 
     fun offline(): ConnectPeerState = if (!connected) this else copy(connected = false,
@@ -188,6 +190,14 @@ object ConnectManager {
     @Volatile private var wearControlActive = false
     private var wearControlExpiry: Job? = null
     private var wearControlGeneration = 0L
+    @Volatile private var petWidgetPresent = false
+
+    @Synchronized
+    fun setPetWidgetPresent(present: Boolean) {
+        if (petWidgetPresent == present) return
+        petWidgetPresent = present
+        if (!SyncPeers.isEmpty()) refresh()
+    }
 
     /** The watch refreshes this lease while visible; an idle phone must still relay desktop controls. */
     @Synchronized fun renewWearControlSession() {
@@ -210,13 +220,14 @@ object ConnectManager {
 
     private fun active() = ConnectPolicy.shouldConnect(
         enabled, SyncPlayback.enabled, ConnectPlatform.mobile, foreground, playing,
-        wearControlActive, remoteControl = selectedDevice.value != null,
+        wearControlActive, remoteControl = selectedDevice.value != null, petWidget = petWidgetPresent,
     )
 
     @Synchronized fun refresh() {
         _independent.value = !SyncPlayback.enabled
         ConnectPlatform.observeHeadphones(enabled && SyncPlayback.enabled && handler != null && (foreground || playing))
-        ConnectPlatform.setActive(!ConnectPlatform.mobile || foreground || playing || wearControlActive ||
+        val watchForPet = petWidgetPresent && enabled && SyncPlayback.enabled && !SyncPeers.isEmpty()
+        ConnectPlatform.setActive(!ConnectPlatform.mobile || foreground || playing || wearControlActive || watchForPet ||
             (enabled && SyncPlayback.enabled && selectedDevice.value != null))
         if (!active()) { closeConnections(); ConnectCloud.deactivate(); return }
         ConnectPlatform.startListener()
@@ -533,7 +544,14 @@ object ConnectManager {
         testCommandDispatcher = null
     }
 
-    fun command(peerId: String, action: String, value: Long = 0, state: PlaybackSnapshot? = null, value2: Long = 0) {
+    fun command(
+        peerId: String,
+        action: String,
+        value: Long = 0,
+        state: PlaybackSnapshot? = null,
+        value2: Long = 0,
+        remote: ConnectPeerState? = _peers.value[peerId],
+    ) {
         val dispatcher = testCommandDispatcher
         if (dispatcher != null) {
             dispatcher.invoke(peerId, action, value)
@@ -541,7 +559,7 @@ object ConnectManager {
         }
         scope.launch {
             _feedback.value = ""
-            val result = runCatching { executeRemote(peerId, action, value, state, value2) }
+            val result = runCatching { executeRemote(peerId, action, value, state, value2, remote) }
             _feedback.value = result.exceptionOrNull()?.message ?: "✓"
         }
     }
@@ -552,16 +570,25 @@ object ConnectManager {
         else executeRemote(peerId, action, value)
     }
 
-    private suspend fun executeRemote(peerId: String, action: String, value: Long = 0, state: PlaybackSnapshot? = null, value2: Long = 0) {
+    private suspend fun executeRemote(
+        peerId: String,
+        action: String,
+        value: Long = 0,
+        state: PlaybackSnapshot? = null,
+        value2: Long = 0,
+        remote: ConnectPeerState? = _peers.value[peerId],
+    ) {
         val link = links[peerId]?.takeIf { _peers.value[peerId]?.connected == true } ?: error("Device is offline")
-        val remote = _peers.value[peerId]
+        val queueVersion = if (action in listOf("queue", "remove", "move", "queue_next")) {
+            remote?.queueVersion?.takeIf { it.isNotBlank() } ?: error("Queue is unavailable")
+        } else ""
         val id = UUID.randomUUID().toString()
         val deferred = CompletableDeferred<ConnectMessage>()
         pending[id] = deferred
         try {
             link.sendMessage("command", id = id, action = action, value = value, value2 = value2, state = state,
                 trackId = remote?.snapshot?.queue?.getOrNull(remote.snapshot.currentIndex)?.id.takeIf { action == "seek" },
-                queueVersion = remote?.queueVersion.orEmpty().takeIf { action in listOf("queue", "remove", "move") }.orEmpty())
+                queueVersion = queueVersion)
             val ack = withTimeout(if (action == "transfer") 30_000L else 8_000L) { deferred.await() }
             check(ack.ok) { ack.error.ifBlank { "Command rejected" } }
         } finally { pending.remove(id) }

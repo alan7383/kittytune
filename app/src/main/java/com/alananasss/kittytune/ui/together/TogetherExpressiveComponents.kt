@@ -156,8 +156,10 @@ internal fun ExpressiveCookieBadge(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val bgColor by animateColorAsState(
-        targetValue = if (isActive) activeColor else inactiveColor,
+    val bgColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isActive,
+        selectedColor = activeColor,
+        unselectedColor = inactiveColor,
         animationSpec = tween(280),
         label = "cookieBg",
     )
@@ -241,11 +243,7 @@ internal fun TogetherGroupSection(
 internal fun TogetherGroupItem(
     onClick: (() -> Unit)? = null,
     highlighted: Boolean = false,
-    containerColor: Color = if (highlighted) {
-        MaterialTheme.colorScheme.secondaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    },
+    containerColor: Color = Color.Unspecified,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -256,11 +254,17 @@ internal fun TogetherGroupItem(
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 700f),
         label = "groupItemCorner",
     )
-    val animatedBg by animateColorAsState(
-        targetValue = containerColor,
-        animationSpec = tween(220),
-        label = "groupItemBg",
-    )
+    val animatedBg = if (containerColor == Color.Unspecified) {
+        com.alananasss.kittytune.ui.theme.animatePaletteColor(
+            selected = highlighted,
+            selectedColor = MaterialTheme.colorScheme.secondaryContainer,
+            unselectedColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            animationSpec = tween(220),
+            label = "groupItemBg",
+        )
+    } else {
+        containerColor
+    }
 
     Box(
         modifier = modifier

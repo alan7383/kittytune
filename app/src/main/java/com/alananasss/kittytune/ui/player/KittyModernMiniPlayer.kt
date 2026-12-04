@@ -257,7 +257,7 @@ fun KittyModernMiniPlayer(
                     horizontalAlignment = Alignment.Start
                 ) {
                     Text(
-                        text = track.title ?: "",
+                        text = track.title.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,

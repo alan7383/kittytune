@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -33,6 +32,7 @@ internal fun TrackArtistText(
     overflow: TextOverflow = TextOverflow.Clip,
     textAlign: TextAlign? = null,
     marquee: Boolean = false,
+    showAlbum: Boolean = false,
     onNavigate: () -> Unit = {}
 ) {
     val artists = track.artists.orEmpty()
@@ -41,12 +41,12 @@ internal fun TrackArtistText(
 
     val haptics = rememberAppHaptics()
     val hasMultipleArtists = artists.size > 1
-    val artistText = if (hasMultipleArtists) {
-        val linkStyles = TextLinkStyles(
-            focusedStyle = SpanStyle(textDecoration = TextDecoration.Underline),
-            pressedStyle = SpanStyle(textDecoration = TextDecoration.Underline)
-        )
-        buildAnnotatedString {
+    val artistText = buildAnnotatedString {
+        if (hasMultipleArtists) {
+            val linkStyles = TextLinkStyles(
+                focusedStyle = SpanStyle(textDecoration = TextDecoration.Underline),
+                pressedStyle = SpanStyle(textDecoration = TextDecoration.Underline)
+            )
             artists.forEachIndexed { index, artist ->
                 if (index > 0) append(", ")
                 withLink(LinkAnnotation.Clickable("artist_$index", linkStyles) {
@@ -57,9 +57,16 @@ internal fun TrackArtistText(
                     append(artist.name.trim())
                 }
             }
+        } else {
+            append(text)
         }
-    } else {
-        AnnotatedString(text)
+        if (showAlbum) {
+            (track.publisherMetadata?.albumTitle?.takeIf { it.isNotBlank() }
+                ?: track.publisherMetadata?.releaseTitle?.takeIf { it.isNotBlank() })?.let {
+                append(" — ")
+                append(it)
+            }
+        }
     }
     val artistModifier = if (hasMultipleArtists) modifier else modifier.hapticClickable {
         onNavigate()

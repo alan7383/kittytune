@@ -205,7 +205,7 @@ fun TabletSidePlayerPanel(
                 }
 
                 Text(
-                    text = viewModel.currentContext?.displayText ?: track.title ?: "",
+                    text = viewModel.currentContext?.displayText ?: track.title.orEmpty(),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -278,19 +278,13 @@ fun TabletSidePlayerPanel(
 
                     2 -> {
                         if (viewModel.lyricsLines.isNotEmpty()) {
-                            when (viewModel.lyricsUiStyle) {
-                                com.alananasss.kittytune.data.local.LyricsUiStyle.ENHANCED -> {
-                                    LyricsEnhancedView(
-                                        viewModel = viewModel,
-                                        textColorOverride = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                                com.alananasss.kittytune.data.local.LyricsUiStyle.CLASSIC -> {
-                                    ThemedSyncedLyricsView(viewModel = viewModel, isThemeBg = true)
-                                }
-                            }
+                            LyricsEnhancedView(
+                                viewModel = viewModel,
+                                isSidebar = true,
+                                textColorOverride = MaterialTheme.colorScheme.onSurface,
+                            )
                         } else {
-                            ThemedPlainLyricsView(viewModel = viewModel, isThemeBg = true)
+                            ThemedPlainLyricsView(viewModel = viewModel, isThemeBg = true, isSidebar = true)
                         }
                     }
 
@@ -472,7 +466,7 @@ private fun DesktopTrackInfoTabContent(
                             )
                         }
                     }
-                    val aiResult by com.alananasss.kittytune.audio.ai.AiDetectionManager.result.collectAsState()
+                    val aiResult = viewModel.uiAiDetectionResult
                     com.alananasss.kittytune.ui.player.ai.AiDetectionBadge(
                         result = aiResult,
                         textColor = MaterialTheme.colorScheme.onSurface,

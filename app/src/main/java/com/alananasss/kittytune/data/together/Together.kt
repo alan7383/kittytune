@@ -704,8 +704,9 @@ object Together {
     internal fun sendReaction(code: String, reaction: TogetherReaction) {
         if (_active.value != code || !isConnected.value) return
         if (!reactionLimiter.tryAcquire(System.nanoTime())) return
-        _reactions.tryEmit(TogetherReactionEvent(code, reaction))
-        send(code, TogetherMessage.Reaction(memberId, System.currentTimeMillis(), reaction.wireId))
+        val sender = reactionNickname(myName)
+        _reactions.tryEmit(TogetherReactionEvent(code, reaction, sender))
+        send(code, TogetherMessage.Reaction(memberId, System.currentTimeMillis(), reaction.wireId, sender))
     }
 
     /** Whether this listener may switch automix: only the host, while listening along. */
@@ -961,7 +962,9 @@ object Together {
             is TogetherMessage.Reaction -> {
                 if (isSnapshot || _active.value != code) return
                 val reaction = TogetherReaction.entries.firstOrNull { it.wireId == message.reactionId } ?: return
-                _reactions.tryEmit(TogetherReactionEvent(code, reaction))
+                val sender = reactionNickname(_rooms.value[code]?.members?.get(message.from)?.name)
+                    ?: reactionNickname(message.byName)
+                _reactions.tryEmit(TogetherReactionEvent(code, reaction, sender))
             }
             is TogetherMessage.Control -> if (isHostOf(code) && !_isHostLocked.value) withContext(Dispatchers.Main) {
                 player?.hostControl(message.action, message.positionMs)

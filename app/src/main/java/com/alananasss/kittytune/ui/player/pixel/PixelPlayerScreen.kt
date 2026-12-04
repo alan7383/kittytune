@@ -263,33 +263,45 @@ fun PixelPlayerScreen(
 
     // Palette tokens tailored for PixelPlayer
     val colorScheme = MaterialTheme.colorScheme
-    val mainTextColor by animateColorAsState(
-        targetValue = if (isBlurMode) Color.White else colorScheme.onSurface,
+    val mainTextColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isBlurMode,
+        selectedColor = Color.White,
+        unselectedColor = colorScheme.onSurface,
         animationSpec = tween(500, easing = FastOutSlowInEasing),
         label = "mainText"
     )
-    val subTextColor by animateColorAsState(
-        targetValue = if (isBlurMode) Color.White.copy(alpha = 0.7f) else colorScheme.onSurfaceVariant,
+    val subTextColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isBlurMode,
+        selectedColor = Color.White.copy(alpha = 0.7f),
+        unselectedColor = colorScheme.onSurfaceVariant,
         animationSpec = tween(500, easing = FastOutSlowInEasing),
         label = "subText"
     )
-    val topBarBtnBg by animateColorAsState(
-        targetValue = if (isBlurMode) Color.White.copy(alpha = 0.15f) else colorScheme.onSurface.copy(alpha = 0.08f),
+    val topBarBtnBg = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isBlurMode,
+        selectedColor = Color.White.copy(alpha = 0.15f),
+        unselectedColor = colorScheme.onSurface.copy(alpha = 0.08f),
         animationSpec = tween(500, easing = FastOutSlowInEasing),
         label = "topBarBg"
     )
-    val topBarBtnTint by animateColorAsState(
-        targetValue = if (isBlurMode) Color.White else colorScheme.onSurface,
+    val topBarBtnTint = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isBlurMode,
+        selectedColor = Color.White,
+        unselectedColor = colorScheme.onSurface,
         animationSpec = tween(500, easing = FastOutSlowInEasing),
         label = "topBarTint"
     )
-    val activeChipBg by animateColorAsState(
-        targetValue = if (isBlurMode) Color.White.copy(alpha = 0.35f) else colorScheme.primary,
+    val activeChipBg = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isBlurMode,
+        selectedColor = Color.White.copy(alpha = 0.35f),
+        unselectedColor = colorScheme.primary,
         animationSpec = tween(500, easing = FastOutSlowInEasing),
         label = "activeChipBg"
     )
-    val activeChipTint by animateColorAsState(
-        targetValue = if (isBlurMode) Color.White else colorScheme.onPrimary,
+    val activeChipTint = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isBlurMode,
+        selectedColor = Color.White,
+        unselectedColor = colorScheme.onPrimary,
         animationSpec = tween(500, easing = FastOutSlowInEasing),
         label = "activeChipTint"
     )
@@ -1026,6 +1038,7 @@ fun PixelPlayerScreen(
                         TrackArtistText(
                             track = track,
                             viewModel = viewModel,
+                            showAlbum = true,
                             text = track.displayArtist.ifBlank {
                                 track.user?.username ?: stringResource(R.string.unknown_artist)
                             },
@@ -1049,7 +1062,7 @@ fun PixelPlayerScreen(
                             )
                         }
                     }
-                    val aiResult by com.alananasss.kittytune.audio.ai.AiDetectionManager.result.collectAsState()
+                    val aiResult = viewModel.uiAiDetectionResult
                     com.alananasss.kittytune.ui.player.ai.AiDetectionBadge(
                         result = aiResult,
                         textColor = mainTextColor,

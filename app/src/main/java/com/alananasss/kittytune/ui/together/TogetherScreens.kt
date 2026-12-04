@@ -362,7 +362,7 @@ fun TogetherHomeScreen(
                                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         OutlinedTextField(
                                             value = joinCode,
-                                            onValueChange = { joinCode = it },
+                                            onValueChange = { joinCode = TogetherLinks.formatCodeInput(it) },
                                             placeholder = {
                                                 Text(
                                                     stringResource(R.string.together_link_or_code_hint),
@@ -384,7 +384,7 @@ fun TogetherHomeScreen(
                                                             val clip = (context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
                                                                 ?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
                                                             if (!clip.isNullOrBlank()) {
-                                                                joinCode = clip
+                                                                joinCode = TogetherLinks.formatCodeInput(clip)
                                                             }
                                                         },
                                                     ) {
@@ -642,8 +642,10 @@ private fun LiveBroadcastHeroCard(
 ) {
     val cs = MaterialTheme.colorScheme
     val isLive = activeCode != null
-    val containerColor by animateColorAsState(
-        targetValue = if (isLive) cs.primaryContainer else cs.surfaceContainerHigh,
+    val containerColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isLive,
+        selectedColor = cs.primaryContainer,
+        unselectedColor = cs.surfaceContainerHigh,
         animationSpec = tween(280),
         label = "liveHeroContainer",
     )

@@ -467,4 +467,24 @@ class TogetherLiveLinksAndLockTest {
         assertEquals(2, room.listeners.size)
         assertEquals("Chloe", room.members["peer-7"]?.name)
     }
+
+    @Test
+    fun formatCodeInputEnforcesCodeFormattingAndPreservesUrls() {
+        assertEquals("ABCD", TogetherLinks.formatCodeInput("abcd"))
+        assertEquals("ABCD-", TogetherLinks.formatCodeInput("abcd-"))
+        assertEquals("ABCD-E", TogetherLinks.formatCodeInput("abcde"))
+        assertEquals("ABCD-EFGH", TogetherLinks.formatCodeInput("abcdefgh"))
+        assertEquals("ABCD-EFGH", TogetherLinks.formatCodeInput("abcd-efgh"))
+        assertEquals("ABCD-EFGH", TogetherLinks.formatCodeInput("abcdefghijklmnop"))
+        assertEquals("ABCD-EFGH", TogetherLinks.formatCodeInput("abcd efgh"))
+
+        val httpsInvite = "https://kittytune.pages.dev/ABCD-EFGH"
+        assertEquals(httpsInvite, TogetherLinks.formatCodeInput(httpsInvite))
+        val httpsQuery = "https://kittytune.pages.dev/listen?together=ABCD-EFGH&from=Alice"
+        assertEquals(httpsQuery, TogetherLinks.formatCodeInput(httpsQuery))
+        val httpUrl = "http://localhost:8080/together/ABCD-EFGH"
+        assertEquals(httpUrl, TogetherLinks.formatCodeInput(httpUrl))
+        val customScheme = "kittytune://together/ABCD-EFGH"
+        assertEquals(customScheme, TogetherLinks.formatCodeInput(customScheme))
+    }
 }

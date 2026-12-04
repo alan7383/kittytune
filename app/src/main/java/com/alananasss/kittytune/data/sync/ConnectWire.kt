@@ -147,8 +147,9 @@ class ConnectReplayGuard {
 
 object ConnectPolicy {
     fun shouldConnect(enabled: Boolean, playbackSync: Boolean, mobile: Boolean, foreground: Boolean,
-        playing: Boolean, wearControl: Boolean = false, remoteControl: Boolean = false): Boolean =
-        enabled && playbackSync && (!mobile || foreground || playing || wearControl || remoteControl)
+        playing: Boolean, wearControl: Boolean = false, remoteControl: Boolean = false,
+        petWidget: Boolean = false): Boolean =
+        enabled && playbackSync && (!mobile || foreground || playing || wearControl || remoteControl || petWidget)
 }
 
 /** Explicit device choices stay selected; incoming renderer commands retain automatic following. */

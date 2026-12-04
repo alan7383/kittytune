@@ -371,9 +371,17 @@ fun ToggleSegmentButton(
     contentDesc: String
 ) {
     val view = LocalView.current
-    val targetBgColor = if (active) activeColor else inactiveColor
-    val bgColor by animateColorAsState(
-        targetValue = if (enabled) targetBgColor else targetBgColor.copy(alpha = 0.5f),
+    val targetBgColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = active,
+        selectedColor = activeColor,
+        unselectedColor = inactiveColor,
+        animationSpec = tween(durationMillis = 250),
+        label = "toggleBgActive"
+    )
+    val bgColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = enabled,
+        selectedColor = targetBgColor,
+        unselectedColor = targetBgColor.copy(alpha = 0.5f),
         animationSpec = tween(durationMillis = 250),
         label = "toggleBg"
     )

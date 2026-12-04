@@ -373,9 +373,9 @@ private fun ExportHero(state: AudioFxExporter.State, artworkUrl: String?, title:
     val running = state as? AudioFxExporter.State.Running
     val failed = state is AudioFxExporter.State.Failed
     val done = state is AudioFxExporter.State.Done
-    val container by animateColorAsState(if (failed) scheme.errorContainer else scheme.primaryContainer, label = "heroContainer")
-    val content by animateColorAsState(if (failed) scheme.onErrorContainer else scheme.onPrimaryContainer, label = "heroContent")
-    val badge by animateColorAsState(if (failed) scheme.error else scheme.onPrimaryContainer, label = "heroBadge")
+    val container = com.alananasss.kittytune.ui.theme.animatePaletteColor(failed, scheme.errorContainer, scheme.primaryContainer, label = "heroContainer")
+    val content = com.alananasss.kittytune.ui.theme.animatePaletteColor(failed, scheme.onErrorContainer, scheme.onPrimaryContainer, label = "heroContent")
+    val badge = com.alananasss.kittytune.ui.theme.animatePaletteColor(failed, scheme.error, scheme.onPrimaryContainer, label = "heroBadge")
     val rotation = remember { Animatable(0f) }
     LaunchedEffect(running != null) {
         if (running != null) {

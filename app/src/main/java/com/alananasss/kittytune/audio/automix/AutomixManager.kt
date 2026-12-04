@@ -98,9 +98,6 @@ object AutomixManager {
     private val _mixBeatsLeft = MutableStateFlow<Int?>(null)
     val mixBeatsLeft = _mixBeatsLeft.asStateFlow()
 
-    private val _mixProgress = MutableStateFlow(0f)
-    val mixProgress = _mixProgress.asStateFlow()
-
     // The transition style the current plan will perform; the Mix panel badge reads this.
     private val _currentTransitionStyle =
         MutableStateFlow(MixTransitionPresets.DEFAULT_STYLE)
@@ -148,14 +145,9 @@ object AutomixManager {
         _mixBeatsLeft.value = beats
     }
 
-    fun setMixProgress(progress: Float) {
-        _mixProgress.value = progress.coerceIn(0f, 1f)
-    }
-
     fun clearPlan() {
         currentAutomixPlan = null
         _mixBeatsLeft.value = null
-        _mixProgress.value = 0f
         if (!_isAutomixing.value) {
             _automixDebugInfo.value = null
         }

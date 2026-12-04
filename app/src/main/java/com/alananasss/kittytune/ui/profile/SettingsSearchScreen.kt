@@ -77,38 +77,7 @@ fun SettingsSearchScreen(
     }
 
 
-    val normalizedQuery = remember(searchQuery) { normalizeSearchText(searchQuery) }
-    val queryTokens = remember(normalizedQuery) {
-        normalizedQuery.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
-    }
-
-    val matches = remember(normalizedQuery, queryTokens, allSearchItems) {
-        if (queryTokens.isEmpty()) {
-            emptyList()
-        } else {
-            allSearchItems
-                .mapNotNull { item ->
-                    if (queryTokens.all { token -> item.searchCorpus.contains(token) }) {
-                        val score = when {
-                            item.normTitle == normalizedQuery -> 100
-                            item.normTitle.startsWith(normalizedQuery) -> 80
-                            item.normTitle.contains(normalizedQuery) -> 60
-                            queryTokens.all { item.normTitle.contains(it) } -> 50
-                            item.normKeywords.any { it == normalizedQuery } -> 40
-                            item.normKeywords.any { it.startsWith(normalizedQuery) } -> 30
-                            item.normKeywords.any { it.contains(normalizedQuery) } -> 20
-                            else -> 10
-                        }
-                        item to score
-                    } else null
-                }
-                .sortedWith(
-                    compareByDescending<Pair<SearchSettingEntry, Int>> { it.second }
-                        .thenBy { it.first.title }
-                )
-                .map { it.first }
-        }
-    }
+    val matches = remember(searchQuery, allSearchItems) { rankSettings(searchQuery, allSearchItems) }
 
     fun onResultClick(item: SearchSettingEntry) {
         focusManager.clearFocus()
@@ -137,7 +106,10 @@ fun SettingsSearchScreen(
     fun onRecentClick(entry: PlayerPreferences.RecentSettingsEntry) {
         focusManager.clearFocus()
         keyboardController?.hide()
-        val catalogItem = allSearchItems.find { it.title == entry.title }
+        val catalogItem = entry.highlightKey?.let { key ->
+            allSearchItems.find { it.highlightKey == key && it.route == entry.route }
+        } ?: allSearchItems.find { it.title == entry.title && it.route == entry.route }
+            ?: allSearchItems.find { it.title == entry.title }
         val highlightKey = entry.highlightKey ?: catalogItem?.highlightKey
         if (highlightKey != null) {
             SettingsHighlightManager.setHighlightKey(highlightKey)
