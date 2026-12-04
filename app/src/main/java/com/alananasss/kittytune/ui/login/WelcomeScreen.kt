@@ -908,26 +908,24 @@ private fun setupSelectionCardColors(
     label: String
 ): SetupSelectionCardColors {
     val scheme = MaterialTheme.colorScheme
-    val container by animateColorAsState(
-        targetValue = if (isSelected) {
-            scheme.primaryContainer.copy(alpha = 0.7f)
-        } else {
-            scheme.surfaceContainer
-        },
+    val container = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isSelected,
+        selectedColor = scheme.primaryContainer.copy(alpha = 0.7f),
+        unselectedColor = scheme.surfaceContainer,
         animationSpec = tween(200),
         label = label
     )
-    val content by animateColorAsState(
-        targetValue = if (isSelected) scheme.onPrimaryContainer else scheme.onSurface,
+    val content = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isSelected,
+        selectedColor = scheme.onPrimaryContainer,
+        unselectedColor = scheme.onSurface,
         animationSpec = tween(200),
         label = "${label}Content"
     )
-    val supportingContent by animateColorAsState(
-        targetValue = if (isSelected) {
-            scheme.onPrimaryContainer.copy(alpha = 0.78f)
-        } else {
-            scheme.onSurfaceVariant
-        },
+    val supportingContent = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isSelected,
+        selectedColor = scheme.onPrimaryContainer.copy(alpha = 0.78f),
+        unselectedColor = scheme.onSurfaceVariant,
         animationSpec = tween(200),
         label = "${label}SupportingContent"
     )

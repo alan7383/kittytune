@@ -278,13 +278,17 @@ fun TrackArtworkCropDialog(
                                 style = MaterialTheme.typography.labelLarge
                             )
                         }
-                        val freeRotateContainerColor by animateColorAsState(
-                            targetValue = if (allowGestureRotation) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        val freeRotateContainerColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+                            selected = allowGestureRotation,
+                            selectedColor = MaterialTheme.colorScheme.primary,
+                            unselectedColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
                             label = "toggle_free_rotate_container"
                         )
-                        val freeRotateContentColor by animateColorAsState(
-                            targetValue = if (allowGestureRotation) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        val freeRotateContentColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+                            selected = allowGestureRotation,
+                            selectedColor = MaterialTheme.colorScheme.onPrimary,
+                            unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
                             label = "toggle_free_rotate_content"
                         )

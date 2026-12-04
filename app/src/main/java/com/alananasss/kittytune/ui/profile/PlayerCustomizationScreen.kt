@@ -1796,9 +1796,10 @@ private fun SliderOptionCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val containerColor by animateColorAsState(
-        if (isSelected) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+    val containerColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isSelected,
+        selectedColor = MaterialTheme.colorScheme.primaryContainer,
+        unselectedColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
         label = "sliderOptionContainer"
     )
 

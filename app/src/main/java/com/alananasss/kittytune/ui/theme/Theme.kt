@@ -6,7 +6,9 @@ import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -128,42 +130,67 @@ internal fun rememberSoundTuneColorScheme(
 
     // Use the native system generated scheme if dynamicColor is active — but only while
     // there is no cover colour to prefer and no active key colour override/preview.
-    if (coverSeed == null && !isPreview && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val target = if (coverSeed == null && !isPreview && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val platformScheme = if (useDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        return if (pureBlack && useDarkTheme) platformScheme.withAmoledSurfaces() else platformScheme
-    }
+        if (pureBlack && useDarkTheme) platformScheme.withAmoledSurfaces() else platformScheme
+    } else {
+        val style = remember(colorStyle) { parseMaterialKolorPaletteStyle(colorStyle) }
+        val specVersion = remember(colorSpec) { parseMaterialKolorColorSpec(colorSpec) }
 
-    val style = remember(colorStyle) { parseMaterialKolorPaletteStyle(colorStyle) }
-    val specVersion = remember(colorSpec) { parseMaterialKolorColorSpec(colorSpec) }
-
-    val seedColor = remember(context, dynamicColor, effectiveKeyColor, coverSeed, useDarkTheme, isPreview) {
-        when {
-            coverSeed != null -> Color(coverSeed)
-            else -> resolveSeedColor(
-                context = context,
-                useDarkTheme = useDarkTheme,
-                dynamicColor = dynamicColor,
-                keyColor = effectiveKeyColor,
-                isPreview = isPreview,
-            )
+        val seedColor = remember(context, dynamicColor, effectiveKeyColor, coverSeed, useDarkTheme, isPreview) {
+            when {
+                coverSeed != null -> Color(coverSeed)
+                else -> resolveSeedColor(
+                    context = context,
+                    useDarkTheme = useDarkTheme,
+                    dynamicColor = dynamicColor,
+                    keyColor = effectiveKeyColor,
+                    isPreview = isPreview,
+                )
+            }
         }
-    }
 
-    val target = rememberDynamicColorScheme(
-        seedColor = seedColor,
-        isDark = useDarkTheme,
-        isAmoled = pureBlack,
-        style = style,
-        specVersion = specVersion,
-        platform = DynamicScheme.Platform.PHONE,
-        modifyColorScheme = { scheme ->
-            if (pureBlack && useDarkTheme) scheme.withAmoledSurfaces() else scheme
-        }
-    )
+        rememberDynamicColorScheme(
+            seedColor = seedColor,
+            isDark = useDarkTheme,
+            isAmoled = pureBlack,
+            style = style,
+            specVersion = specVersion,
+            platform = DynamicScheme.Platform.PHONE,
+            modifyColorScheme = { scheme ->
+                if (pureBlack && useDarkTheme) scheme.withAmoledSurfaces() else scheme
+            }
+        )
+    }
 
     // Snapped rather than eased while the colour picker is being dragged: there the whole point is that the
     // app follows your finger, and a tween would only lag behind it.
     return target.easedInto(instant = ThemeState.previewKeyColor != null)
+}
+
+/**
+ * Smoothly interpolates between [unselectedColor] and [selectedColor] by animating only the 0..1
+ * state factor rather than the resolved colors themselves.
+ *
+ * Wrapping `MaterialTheme.colorScheme` tokens in `animateColorAsState` causes buttons, tabs, and
+ * pills to restart their tween on every frame of a dynamic theme transition and lag behind the
+ * background surfaces. Animating only the scalar progress keeps controls synchronized with theme
+ * changes while preserving smooth selection animations.
+ */
+@Composable
+fun animatePaletteColor(
+    selected: Boolean,
+    selectedColor: Color,
+    unselectedColor: Color,
+    animationSpec: AnimationSpec<Float> = spring(),
+    label: String = "paletteColor",
+): Color {
+    val progress by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = animationSpec,
+        label = label,
+    )
+    return androidx.compose.ui.graphics.lerp(unselectedColor, selectedColor, progress)
 }
 
 private fun resolveSeedColor(

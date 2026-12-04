@@ -57,13 +57,17 @@ fun <T> ExpressiveConnectedButtonGroup(
         options.forEachIndexed { index, option ->
             val buttonModifier = if (fillMaxWidth) Modifier.weight(1f) else Modifier
             val isChecked = selectedOption != null && selectedOption == option
-            val containerColor by animateColorAsState(
-                targetValue = if (isChecked) checkedContainerColor else uncheckedContainerColor,
+            val containerColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+                selected = isChecked,
+                selectedColor = checkedContainerColor,
+                unselectedColor = uncheckedContainerColor,
                 animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
                 label = "toggle_container_color"
             )
-            val contentColor by animateColorAsState(
-                targetValue = if (isChecked) checkedContentColor else uncheckedContentColor,
+            val contentColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+                selected = isChecked,
+                selectedColor = checkedContentColor,
+                unselectedColor = uncheckedContentColor,
                 animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
                 label = "toggle_content_color"
             )

@@ -70,11 +70,10 @@ fun SwipeToDeleteItem(
     val visibleOffsetX = if (enabled) offsetX.value else 0f
     val progress = (abs(visibleOffsetX) / dismissThresholdPx).coerceIn(0f, 1f)
 
-    val bgColor by animateColorAsState(
-        targetValue = if (showDeleteIcon && progress > 0f)
-            MaterialTheme.colorScheme.errorContainer.copy(alpha = progress.coerceIn(0.1f, 1f))
-        else
-            Color.Transparent,
+    val bgColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = showDeleteIcon && progress > 0f,
+        selectedColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = progress.coerceIn(0.1f, 1f)),
+        unselectedColor = Color.Transparent,
         label = "swipe_bg"
     )
     val iconAlpha by animateFloatAsState(
@@ -85,8 +84,10 @@ fun SwipeToDeleteItem(
         targetValue = if (progress > 0f) (0.75f + 0.35f * progress).coerceIn(0.75f, 1.15f) else 0.75f,
         label = "icon_scale"
     )
-    val cardBgColor by animateColorAsState(
-        targetValue = if (progress > 0f) cardColor else Color.Transparent,
+    val cardBgColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = progress > 0f,
+        selectedColor = cardColor,
+        unselectedColor = Color.Transparent,
         animationSpec = tween(120),
         label = "swipe_card_bg"
     )

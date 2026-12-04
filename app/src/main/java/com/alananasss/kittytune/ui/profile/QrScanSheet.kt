@@ -171,8 +171,10 @@ private fun ScannerOverlay(detected: Boolean) {
         ),
         label = "scannerWindowScale",
     )
-    val bracketColor by animateColorAsState(
-        targetValue = if (detected) scheme.primary else Color.White,
+    val bracketColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = detected,
+        selectedColor = scheme.primary,
+        unselectedColor = Color.White,
         animationSpec = tween(220),
         label = "scannerBracketColor",
     )

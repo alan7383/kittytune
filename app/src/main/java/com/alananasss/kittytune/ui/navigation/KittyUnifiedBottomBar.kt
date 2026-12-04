@@ -293,13 +293,17 @@ fun KittyUnifiedBottomBar(
 
                                     val shape = CircleShape
                                     // AyuGram createMaterial3ColorSpring: dampingRatio 1.0f, stiffness 1600f
-                                    val containerColor by animateColorAsState(
-                                        targetValue = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                                    val containerColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+                                        selected = isSelected,
+                                        selectedColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        unselectedColor = Color.Transparent,
                                         animationSpec = spring(dampingRatio = 1.0f, stiffness = 1600f),
                                         label = "containerColor"
                                     )
-                                    val contentColor by animateColorAsState(
-                                        targetValue = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    val contentColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+                                        selected = isSelected,
+                                        selectedColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         animationSpec = spring(dampingRatio = 1.0f, stiffness = 1600f),
                                         label = "contentColor"
                                     )

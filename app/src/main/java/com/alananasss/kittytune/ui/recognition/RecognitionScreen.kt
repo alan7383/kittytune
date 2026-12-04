@@ -171,13 +171,17 @@ fun RecognitionScreen(
 
     val isErrorOrSuccess = state is RecognitionState.Error || state is RecognitionState.Success
     val isSearching = state is RecognitionState.Searching
-    val bgColor = when {
-        isErrorOrSuccess -> MaterialTheme.colorScheme.surface
-        isSearching -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.secondaryContainer
-    }
-    val animatedBgColor by animateColorAsState(
-        targetValue = bgColor,
+    val searchOrIdleBg = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isSearching,
+        selectedColor = MaterialTheme.colorScheme.primaryContainer,
+        unselectedColor = MaterialTheme.colorScheme.secondaryContainer,
+        animationSpec = tween(1000),
+        label = "bg_color_search"
+    )
+    val animatedBgColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isErrorOrSuccess,
+        selectedColor = MaterialTheme.colorScheme.surface,
+        unselectedColor = searchOrIdleBg,
         animationSpec = tween(1000),
         label = "bg_color"
     )
@@ -390,11 +394,10 @@ private fun RecognitionHomeView(
     else
         MaterialTheme.colorScheme.onSecondary
 
-    val labelColor by animateColorAsState(
-        targetValue = if (isSearching)
-            MaterialTheme.colorScheme.onPrimaryContainer
-        else
-            MaterialTheme.colorScheme.onSecondaryContainer,
+    val labelColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isSearching,
+        selectedColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        unselectedColor = MaterialTheme.colorScheme.onSecondaryContainer,
         animationSpec = tween(300),
         label = "label_color"
     )

@@ -86,12 +86,16 @@ fun KittyNavigationRail(
                 ) {
                     visibleTabs.forEach { tab ->
                         val isSelected = selectedRoute == tab.route
-                        val containerColor by animateColorAsState(
-                            targetValue = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                        val containerColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+                            selected = isSelected,
+                            selectedColor = MaterialTheme.colorScheme.secondaryContainer,
+                            unselectedColor = Color.Transparent,
                             label = "modernTabBg"
                         )
-                        val contentColor by animateColorAsState(
-                            targetValue = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        val contentColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+                            selected = isSelected,
+                            selectedColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             label = "modernTabContent"
                         )
 
@@ -166,8 +170,10 @@ fun KittyNavigationRail(
             ) {
                 visibleTabs.forEach { tab ->
                     val selected = selectedRoute == tab.route
-                    val bgColor by animateColorAsState(
-                        targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                    val bgColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+                        selected = selected,
+                        selectedColor = MaterialTheme.colorScheme.secondaryContainer,
+                        unselectedColor = Color.Transparent,
                         label = "classicTabBg"
                     )
                     val contentColor = if (selected) {
@@ -290,8 +296,10 @@ fun KittyNavigationRail(
         ) {
             visibleTabs.forEach { tab ->
                 val selected = selectedRoute == tab.route
-                val bgColor by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                val bgColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+                    selected = selected,
+                    selectedColor = MaterialTheme.colorScheme.secondaryContainer,
+                    unselectedColor = Color.Transparent,
                     label = "phoneTabBg"
                 )
                 val contentColor = if (selected) {
