@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -80,7 +79,7 @@ internal fun RecapPeriod.palette(scheme: ColorScheme): RecapPalette = when {
     else -> RecapPalette(scheme.inverseSurface, scheme.inverseOnSurface, scheme.inversePrimary, scheme.inverseSurface)
 }
 
-/** The expressive shape that stands for each kind: a flower for spring, a sun for summer… */
+/** The backing shape for the period icon. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 internal fun RecapPeriod.polygon(): RoundedPolygon = when {
     kind == RecapKind.YEAR -> MaterialShapes.Cookie12Sided
@@ -219,7 +218,6 @@ internal fun SpinningShape(
     Box(
         modifier
             .graphicsLayer { rotationZ = angle }
-            .clip(shape)
-            .background(color)
+            .background(color, shape)
     )
 }

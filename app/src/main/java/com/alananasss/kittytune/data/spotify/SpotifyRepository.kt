@@ -626,6 +626,51 @@ object SpotifyRepository {
         return SpotifyPathfinderApi.EDITORIAL_CHARTS
     }
 
+    suspend fun getArtistDiscographyPage(
+        artistId: String,
+        offset: Int = 0,
+        limit: Int = 50
+    ): Pair<List<SpotifyAlbum>, Int>? = withContext(Dispatchers.IO) {
+        val cleanId = extractId(artistId)
+        if (cleanId.isBlank()) return@withContext null
+        try {
+            val all = fetchPathfinderData(
+                SpotifyPathfinderApi.buildArtistDiscographyUrl(cleanId, offset = offset, limit = limit)
+            )?.optJSONObject("artistUnion")?.optJSONObject("discography")?.optJSONObject("all")
+                ?: return@withContext null
+
+            val totalCount = all.optInt("totalCount", 0)
+            if (all.optJSONArray("items") == null) return@withContext Pair(emptyList(), totalCount)
+            Pair(parseReleasesGroup(all, "", null), totalCount)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to fetch Spotify discography page for $artistId: ${e.message}", e)
+            null
+        }
+    }
+
+    private fun JSONObject.optNonBlank(key: String): String? =
+        optString(key).takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+
+    internal fun parseSpotifyDate(dateNode: JSONObject?, fallback: String? = null): String? {
+        if (dateNode != null) {
+            val precision = dateNode.optNonBlank("precision")?.uppercase()
+            val iso = dateNode.optNonBlank("isoString")
+            if (iso != null && precision != "YEAR" && precision != "MONTH") return iso
+            val year = dateNode.optNonBlank("year")?.toIntOrNull() ?: dateNode.optInt("year", 0)
+            val month = dateNode.optInt("month", 0)
+            val day = dateNode.optInt("day", 0)
+            if (year > 0 && month in 1..12 && day in 1..31 && precision != "YEAR") {
+                return "%04d-%02d-%02d".format(year, month, day)
+            }
+            if (iso != null && iso.length >= 10 && precision != "YEAR" && precision != "MONTH") return iso
+            fallback?.takeIf { it.isNotBlank() }?.let { return it }
+            if (year > 0 && month in 1..12 && precision != "YEAR") return "%04d-%02d".format(year, month)
+            if (year > 0) return year.toString()
+            if (iso != null) return iso
+        }
+        return fallback?.takeIf { it.isNotBlank() }
+    }
+
     private fun parseReleasesGroup(
         groupNode: JSONObject?,
         defaultArtist: String,
@@ -645,10 +690,7 @@ object SpotifyRepository {
                 ?: extractImageFromSources(releaseNode.optJSONArray("images"))
                 ?: defaultArtwork
             val dateNode = releaseNode.optJSONObject("date")
-            val dateStr = dateNode?.optString("year")
-                ?: dateNode?.optInt("year", 0)?.takeIf { it > 0 }?.toString()
-                ?: dateNode?.optString("isoString")?.take(4)
-                ?: releaseNode.optString("releaseDate").take(4)
+            val dateStr = parseSpotifyDate(dateNode, releaseNode.optNonBlank("releaseDate"))
             val totalTracks = releaseNode.optJSONObject("tracks")?.optInt("totalCount", 0) ?: 0
             val releaseType = releaseNode.optString("type").ifBlank {
                 item.optString("type")
@@ -698,7 +740,7 @@ object SpotifyRepository {
             val name = data.optString("name", "Unknown Album")
             val coverUrl = extractCoverArt(data.optJSONObject("coverArt"))
             val artists = parseArtistList(data.optJSONObject("artists")?.optJSONArray("items"))
-            val dateStr = data.optJSONObject("date")?.optString("year")
+            val dateStr = parseSpotifyDate(data.optJSONObject("date"), data.optNonBlank("releaseDate"))
 
             list.add(
                 SpotifyAlbum(

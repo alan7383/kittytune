@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /**
@@ -36,13 +37,13 @@ class ChartsViewModel(application: Application) : AndroidViewModel(application) 
         private set
 
     val chartEntries = mutableStateListOf<ChartRepository.ChartEntry>()
-    var isChartLoading by mutableStateOf(false)
+    var isChartLoading by mutableStateOf(true)
         private set
 
     private var chartJob: Job? = null
 
-    init {
-        loadChart(chartKind, chartGenre)
+    internal fun ensureChartLoaded() {
+        if (chartJob?.isActive != true && chartEntries.isEmpty()) loadChart(chartKind, chartGenre)
     }
 
     fun loadChart(kind: ChartRepository.ChartKind, genre: ChartRepository.ChartGenre) {
@@ -51,12 +52,13 @@ class ChartsViewModel(application: Application) : AndroidViewModel(application) 
         chartJob?.cancel()
         val country = chartCountry
         val countryCode = currentCountryCode()
+        isChartLoading = true
         chartJob = viewModelScope.launch {
-            isChartLoading = true
             val entries = ChartRepository.fetchChart(
                 getApplication(), kind, genre, CHART_LENGTH, countryCode,
                 if (kind == ChartRepository.ChartKind.COUNTRY) country else null,
             )
+            ensureActive()
             chartEntries.clear()
             chartEntries.addAll(entries)
             isChartLoading = false

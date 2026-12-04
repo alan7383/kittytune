@@ -803,13 +803,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                             null
                         }
                     }
-                    val albumsDef = async {
-                        try {
-                            api.getUserAlbums(userId).collection.filterNotNull()
-                        } catch (_: Exception) {
-                            emptyList()
-                        }
-                    }
+                    val albumsDef = async { api.loadReleaseAlbums(userId).orEmpty() }
                     val playDef = async {
                         try {
                             api.getUserCreatedPlaylists(userId).collection.filterNotNull()

@@ -13,6 +13,7 @@ object SpotifyPathfinderApi {
         const val GET_ALBUM = "b9bfabef66ed756e5e13f68a942deb60bd4125ec1f1be8cc42769dc0259b4b10"
         const val FETCH_PLAYLIST = "a65e12194ed5fc443a1cdebed5fabe33ca5b07b987185d63c72483867ad13cb4"
         const val QUERY_ARTIST_OVERVIEW = "ae0e2958a4ab645b35ca19ac04d0495ae12d9c5d7b7286217674801a9aab281a"
+        const val ARTIST_DISCOGRAPHY_ALL = "5e07d323febb57b4a56a42abbf781490e58764aa45feb6e3dc0591564fc56599"
         const val QUERY_ARTIST_RELATED = "3d031d6cb22a2aa7c8d203d49b49df731f58b1e2799cc38d9876d58771aa66f3"
         const val SIMILAR_ALBUMS = "1d1f93a737498adca2c892c73af87fc0b052afe4e1a33c989540c32413dfae17"
     }
@@ -74,6 +75,15 @@ object SpotifyPathfinderApi {
             put("includePrerelease", false)
         }
         return buildQueryUrl("queryArtistOverview", Hashes.QUERY_ARTIST_OVERVIEW, variables)
+    }
+
+    fun buildArtistDiscographyUrl(artistId: String, offset: Int = 0, limit: Int = 50): String {
+        val variables = JSONObject().apply {
+            put("uri", "spotify:artist:$artistId")
+            put("offset", offset)
+            put("limit", limit)
+        }
+        return buildQueryUrl("queryArtistDiscographyAll", Hashes.ARTIST_DISCOGRAPHY_ALL, variables)
     }
 
     fun buildArtistRelatedUrl(artistId: String): String {

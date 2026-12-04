@@ -271,16 +271,16 @@ fun ChartTrackRow(
     val isCurrent = currentlyPlayingTrack?.id == track.id
     val onPodium = rank <= 3
 
-    val rankColor by animateColorAsState(
-        targetValue = when {
-            isCurrent -> MaterialTheme.colorScheme.primary
-            onPodium -> MaterialTheme.colorScheme.primary
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-        },
+    val rankColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isCurrent || onPodium,
+        selectedColor = MaterialTheme.colorScheme.primary,
+        unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
         label = "chartRankColor",
     )
-    val titleColor by animateColorAsState(
-        targetValue = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+    val titleColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+        selected = isCurrent,
+        selectedColor = MaterialTheme.colorScheme.primary,
+        unselectedColor = MaterialTheme.colorScheme.onSurface,
         label = "chartTitleColor",
     )
 

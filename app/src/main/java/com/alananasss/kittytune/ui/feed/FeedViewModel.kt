@@ -257,7 +257,11 @@ class FeedViewModel(application: Application) : AndroidViewModel(application) {
                 false
             }
             followChangesInFlight -= userId
-            if (!ok) followState = followState + (userId to isFollowing)
+            if (!ok) {
+                followState = followState + (userId to isFollowing)
+            } else {
+                com.alananasss.kittytune.data.DownloadManager.refreshFollowings()
+            }
         }
     }
 }

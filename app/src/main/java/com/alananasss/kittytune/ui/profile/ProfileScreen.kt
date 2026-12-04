@@ -283,8 +283,29 @@ fun ProfileScreen(
                         }
                     }
 
+                    if (!profileViewModel.isCurrentUser) {
+                        item(key = "new_releases") {
+                            val latest = rememberArtistReleases(profileViewModel).take(4)
+                            if (latest.isNotEmpty()) {
+                                SectionTitle(
+                                    title = stringResource(R.string.home_from_your_artists),
+                                    showMore = true,
+                                    onMoreClick = {
+                                        onNavigate("profile_section/${encodeRouteParam(userId)}/releases_all")
+                                    },
+                                )
+                                ArtistReleaseStrip(
+                                    releases = latest,
+                                    onOpen = { release ->
+                                        playerViewModel.openArtistRelease(release, artistPlaybackContext, onNavigate)
+                                    },
+                                )
+                            }
+                        }
+                    }
+
                     if (!profileViewModel.isSpotifyProfile) {
-                        if (profileViewModel.allTracks.isNotEmpty()) {
+                        if (profileViewModel.isCurrentUser && profileViewModel.allTracks.isNotEmpty()) {
                             item {
                                 SectionTitle(
                                     title = stringResource(R.string.profile_latest_tracks),
@@ -595,12 +616,16 @@ fun ProfileScreen(
                 }
 
                 val showBarBackground by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 300 } }
-                val barColor by animateColorAsState(
-                    if (showBarBackground) MaterialTheme.colorScheme.surface.copy(alpha = 0.98f) else Color.Transparent,
+                val barColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+                    selected = showBarBackground,
+                    selectedColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
+                    unselectedColor = Color.Transparent,
                     label = "bar"
                 )
-                val contentColor by animateColorAsState(
-                    if (showBarBackground) MaterialTheme.colorScheme.onSurface else Color.White,
+                val contentColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+                    selected = showBarBackground,
+                    selectedColor = MaterialTheme.colorScheme.onSurface,
+                    unselectedColor = Color.White,
                     label = "content"
                 )
 
@@ -2148,6 +2173,15 @@ fun ProfileSectionScreen(
     }
 
     when (section) {
+        "releases_all", "latest" -> {
+            AllReleasesScreen(
+                title = stringResource(R.string.home_from_your_artists),
+                releases = rememberArtistReleases(profileViewModel),
+                onBack = onBackClick,
+                onOpen = { release -> playerViewModel.openArtistRelease(release, artistPlaybackContext, onNavigate) },
+                isLoading = profileViewModel.isLoading,
+            )
+        }
         "discography" -> {
             FullDiscographyScreen(
                 profileViewModel = profileViewModel,

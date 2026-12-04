@@ -38,6 +38,18 @@
     import kotlinx.coroutines.async
     import kotlinx.coroutines.coroutineScope
     import kotlinx.coroutines.delay
+    import com.alananasss.kittytune.data.DownloadManager
+    import com.alananasss.kittytune.data.spotify.SpotifyRepository
+    import com.alananasss.kittytune.ui.profile.ArtistRelease
+    import com.alananasss.kittytune.ui.profile.fetchReleaseData
+    import com.alananasss.kittytune.ui.profile.loadReleaseAlbums
+    import java.time.LocalDate
+    import kotlinx.coroutines.flow.MutableStateFlow
+    import kotlinx.coroutines.flow.collectLatest
+    import kotlinx.coroutines.flow.combine
+    import kotlinx.coroutines.flow.distinctUntilChanged
+    import kotlinx.coroutines.flow.map
+    import kotlinx.coroutines.flow.update
     import kotlinx.coroutines.flow.first
     import kotlinx.coroutines.launch
     import kotlinx.coroutines.withContext
@@ -103,12 +115,6 @@
         companion object {
             private val YOUTUBE_PATTERN = Pattern.compile("(?<=watch\\?v=|/videos/|embed/|youtu.be/|/v/|/e/|watch\\?v%3D|watch\\?feature=player_embedded&v=|%2Fvideos%2F|embed%\\u200C\\u200B2F|youtu.be%2F|%2Fv%2F)[^#&?\\n]*")
 
-            /** How many liked artists are asked for new songs. One request each, all at once. */
-            const val ARTIST_UPDATE_SOURCES = 10
-
-            private const val TRACKS_PER_ARTIST = 6
-            private const val MAX_PER_ARTIST = 3
-            private const val ARTIST_UPDATE_TOTAL = 30
             private const val WARMED_RESULTS = 2
             private const val WARM_AFTER_IDLE_MS = 700L
         }
@@ -132,10 +138,9 @@
 
         val homeSections = mutableStateListOf<HomeSection>()
 
-        // Newest songs from the artists already in the liked list, for the "From your artists" shelf: the
-        // home screen keeps them apart so the shelf can be regrouped by release week as it renders, without
-        // the section list having to know anything about Fridays (ported from the desktop PR #77).
-        val likedArtistUpdates = mutableStateListOf<Track>()
+        internal var artistReleases by mutableStateOf<List<ArtistRelease>>(emptyList())
+            private set
+        private val releaseRefresh = MutableStateFlow(0)
         val historyFlow = HistoryRepository.getHistory()
 
         var isSearching by mutableStateOf(false)
@@ -357,6 +362,7 @@
             }
 
         init {
+            observeArtistReleases()
             viewModelScope.launch {
                 playerPrefs.verifiedFilterEnabledFlow().collect { enabled ->
                     val changed = verifiedFilterEnabled != enabled
@@ -486,6 +492,7 @@
 
             isOfflineMode = false
 
+            releaseRefresh.update { it + 1 }
             viewModelScope.launch {
                 isRefreshing = true
                 val token = tokenManager.getAccessToken()
@@ -1531,48 +1538,142 @@
             return "cached_home_data_$langCode"
         }
 
-        /**
-         * Newest songs from artists already present in the liked list (ported from the desktop PR #77).
-         *
-         * A handful of artists rather than all of them: the endpoint is one request per artist, and
-         * this runs on the home screen's critical path. Artists with nothing new simply contribute
-         * nothing, and the songs already liked are dropped so the shelf is only ever new ones.
-         */
-        private suspend fun fetchLikedArtistUpdates(localLikes: List<Track>): List<Track> {
-            val artists = localLikes.asSequence()
-                .mapNotNull { it.user?.takeIf { user -> user.id > 0 } }
-                .distinctBy { it.id }
-                .take(ARTIST_UPDATE_SOURCES)
-                .toList()
-            if (artists.isEmpty()) return emptyList()
+        private sealed interface FavoriteArtistTarget {
+            data class SoundCloud(val artistId: Long) : FavoriteArtistTarget
+            data class Spotify(val spotifyId: String) : FavoriteArtistTarget
+        }
 
-            val likedIds = localLikes.mapTo(HashSet()) { it.id }
-            val fetched = coroutineScope {
-                artists.map { artist ->
-                    async {
-                        runCatching { api.getUserTracks(artist.id, limit = TRACKS_PER_ARTIST).collection }
-                            .getOrDefault(emptyList())
-                    }
-                }.awaitAll()
-            }
-
-            // At most [MAX_PER_ARTIST] songs from any one artist, while the rest of the shelf stays in
-            // date order: one prolific uploader must not fill the whole shelf with their own newest five.
-            val perArtist = mutableMapOf<Long, Int>()
-            return fetched.flatten()
-                .filter { it.id > 0L && it.id !in likedIds }
-                .distinctBy { it.id }
-                // ISO 8601 sorts as text, so the newest really is last; a track with no date goes to
-                // the end rather than to the top on an empty string.
-                .sortedByDescending { it.createdAt ?: it.releaseDate ?: "" }
-                .filter { track ->
-                    val id = track.user?.id ?: 0L
-                    if (id == 0L) return@filter true
-                    val seen = perArtist.getOrDefault(id, 0)
-                    perArtist[id] = seen + 1
-                    seen < MAX_PER_ARTIST
+        private fun buildFavoriteArtistTargets(
+            savedIds: List<Long>,
+            likedSpotifyIds: Set<String>,
+            includeSoundCloud: Boolean,
+        ): List<FavoriteArtistTarget> {
+            val targets = linkedSetOf<FavoriteArtistTarget>()
+            for (artistId in savedIds) {
+                val mappedSpotifyId = playerPrefs.getSpotifyArtistIdForStableId(artistId)
+                if (!mappedSpotifyId.isNullOrBlank()) {
+                    targets.add(FavoriteArtistTarget.Spotify(mappedSpotifyId))
+                } else if (includeSoundCloud) {
+                    targets.add(FavoriteArtistTarget.SoundCloud(artistId))
                 }
-                .take(ARTIST_UPDATE_TOTAL)
+            }
+            for (spotifyId in likedSpotifyIds) {
+                val cleanId = SpotifyRepository.extractId(spotifyId)
+                if (cleanId.isNotBlank()) targets.add(FavoriteArtistTarget.Spotify(cleanId))
+            }
+            return targets.toList()
+        }
+
+        private fun observeArtistReleases() {
+            viewModelScope.launch {
+                val savedIds = DownloadManager.getSavedArtists()
+                    .map { artists -> artists.map { it.id }.filter { it > 0L }.distinct() }
+                    .distinctUntilChanged()
+                val releasesByTarget = mutableMapOf<FavoriteArtistTarget, List<ArtistRelease>>()
+                var lastRefresh = -1
+                combine(
+                    savedIds,
+                    com.alananasss.kittytune.data.local.PlayerPreferences.likedSpotifyArtistsVersion,
+                    SessionManager.isClientIdValid,
+                    releaseRefresh,
+                ) { ids, _, ready, refresh ->
+                    Triple(ids, ready, refresh)
+                }.collectLatest { (ids, ready, refresh) ->
+                    val targets = buildFavoriteArtistTargets(
+                        savedIds = ids,
+                        likedSpotifyIds = playerPrefs.getLikedSpotifyArtists(),
+                        includeSoundCloud = ready,
+                    )
+                    releasesByTarget.keys.retainAll(targets.toSet())
+                    publishArtistReleases(releasesByTarget.values.flatten())
+                    if (targets.isEmpty() || !NetworkUtils.isInternetAvailable(getApplication())) return@collectLatest
+
+                    val targetsToLoad = if (refresh != lastRefresh) targets else targets.filterNot { it in releasesByTarget }
+                    for (batch in targetsToLoad.chunked(4)) {
+                        val results = coroutineScope {
+                            batch.map { target -> async { target to fetchFavoriteArtistReleases(target) } }
+                                .awaitAll()
+                        }
+                        for ((target, releases) in results) {
+                            if (releases != null) releasesByTarget[target] = releases
+                        }
+                        publishArtistReleases(releasesByTarget.values.flatten())
+                    }
+                    lastRefresh = refresh
+                }
+            }
+        }
+
+        private fun publishArtistReleases(releases: List<ArtistRelease>) {
+            val today = LocalDate.now()
+            val tracks = releases.filterIsInstance<ArtistRelease.Song>().map { it.track }
+            val records = releases.filterIsInstance<ArtistRelease.Record>().map { it.playlist }
+            artistReleases = ArtistRelease.latestOf(tracks, records)
+                .filter { release -> release.day?.isAfter(today.plusDays(1)) != true }
+        }
+
+        private suspend fun fetchFavoriteArtistReleases(target: FavoriteArtistTarget): List<ArtistRelease>? {
+            val today = LocalDate.now()
+            return when (target) {
+                is FavoriteArtistTarget.Spotify -> fetchSpotifyArtistReleases(target.spotifyId, today)
+                is FavoriteArtistTarget.SoundCloud -> fetchSoundCloudArtistReleases(target.artistId, today)
+            }
+        }
+
+        private suspend fun fetchSpotifyArtistReleases(spotifyId: String, today: LocalDate): List<ArtistRelease>? = coroutineScope {
+            val discographyDef = async {
+                fetchReleaseData { SpotifyRepository.getArtistDiscographyPage(spotifyId, offset = 0, limit = 100)?.first }
+            }
+            val overviewDef = async {
+                fetchReleaseData { SpotifyRepository.getArtist(spotifyId) }
+            }
+            val discography = discographyDef.await()
+            val artist = overviewDef.await()
+            if (discography == null && artist == null) return@coroutineScope null
+
+            val artistFallback = artist?.name?.takeIf { it.isNotBlank() }
+            val albums = buildList {
+                addAll(discography.orEmpty())
+                if (artist != null) {
+                    addAll(artist.albums)
+                    addAll(artist.singles)
+                    addAll(artist.compilations)
+                    addAll(artist.popularReleases)
+                }
+            }
+                .sortedByDescending { com.alananasss.kittytune.ui.profile.ReleaseDate.parse(it.releaseDate) != null }
+                .distinctBy { it.id }
+                .map { album ->
+                    val pl = album.toPlaylist()
+                    val artistDisplay = album.artistName.takeIf { it.isNotBlank() && it != "Unknown Artist" } ?: artistFallback
+                    if (artistDisplay != null) pl.copy(user = pl.user?.copy(username = artistDisplay)) else pl
+                }
+
+            ArtistRelease.latestOf(emptyList(), albums)
+                .filter { it.day?.isAfter(today.plusDays(1)) != true }
+        }
+
+        private suspend fun fetchSoundCloudArtistReleases(artistId: Long, today: LocalDate): List<ArtistRelease>? = coroutineScope {
+            val tracksDef = async {
+                fetchReleaseData {
+                    val collected = mutableListOf<Track>()
+                    val firstPage = api.getUserTracks(artistId, limit = 50)
+                    collected.addAll(firstPage.collection.filterNotNull())
+                    val nextHref = firstPage.next_href
+                    if (!nextHref.isNullOrBlank()) {
+                        runCatching { api.getUserTracksNextPage(nextHref).collection.filterNotNull() }
+                            .getOrNull()?.let(collected::addAll)
+                    }
+                    collected.filter { it.user == null || it.user.id == artistId }.distinctBy { it.id }
+                }
+            }
+            val albumsDef = async { api.loadReleaseAlbums(artistId, limit = 50) }
+            val loadedTracks = tracksDef.await()
+            val loadedRecords = albumsDef.await()
+            if (loadedTracks == null && loadedRecords == null) return@coroutineScope null
+
+            ArtistRelease.latestOf(loadedTracks.orEmpty(), loadedRecords.orEmpty())
+                .filter { it.day?.isAfter(today.plusDays(1)) != true }
         }
 
         private suspend fun loadFromCache() = withContext(Dispatchers.Default) {
@@ -1591,7 +1692,7 @@
                                 SectionType.ARTISTS_ROW -> section.users
                                 SectionType.DISCOVERY_ROW -> section.tracks
                                 SectionType.HIGHLIGHT_ROW -> section.tracks
-                                SectionType.ARTIST_UPDATES_ROW -> section.tracks
+                                SectionType.ARTIST_UPDATES_ROW -> emptyList()
                                 SectionType.REPOSTS_ROW -> section.reposts
                             }
                             if (content.isNotEmpty()) {
@@ -2134,7 +2235,6 @@
                     val historySectionDef = async { fetchHistoryBasedSection() }
                     val discoverySectionDef = async { fetchDiscoverySection(guestSeedTracks) }
                     val recommendationsDef = async { fetchTrackRecommendations(guestSeedTracks) }
-                    val artistUpdatesDef = async { fetchLikedArtistUpdates(guestSeedTracks) }
                     val mixedSelectionsDef = async { fetchMixedSelections() }
 
                     val genericSections = genericSectionsDef.await()
@@ -2152,22 +2252,6 @@
 
                     if (recommendationsSection != null) allSections.add(recommendationsSection)
                     if (historySection != null) allSections.add(historySection)
-
-                    // The same shelf for a guest: new songs from the artists in their listening history / likes
-                    val artistUpdates = artistUpdatesDef.await()
-                    likedArtistUpdates.clear()
-                    likedArtistUpdates.addAll(artistUpdates)
-                    if (artistUpdates.isNotEmpty()) {
-                        allSections.add(
-                            HomeSection(
-                                title = getString(R.string.home_from_your_artists),
-                                subtitle = getString(R.string.home_from_your_artists_sub),
-                                content = artistUpdates,
-                                type = SectionType.ARTIST_UPDATES_ROW,
-                                id = "artist_updates"
-                            )
-                        )
-                    }
 
                     allSections.addAll(personalSections)
 
@@ -2298,7 +2382,6 @@
                     val historySectionDef = async { fetchHistoryBasedSection() }
                     val discoverySectionDef = async { fetchDiscoverySection(sourceLikes) }
                     val recommendationsDef = async { fetchTrackRecommendations(localLikes) }
-                    val artistUpdatesDef = async { fetchLikedArtistUpdates(localLikes) }
                     val homeQueryRepostsDef = async { fetchHomeQueryReposts() }
 
                     val discoverySection = discoverySectionDef.await()
@@ -2365,23 +2448,6 @@
 
                     val historySection = historySectionDef.await()
                     if (historySection != null) allSections.add(historySection)
-
-                    // Straight after the history: what the artists the listener already plays have put
-                    // out since — grouped by release week on the screen (ported from the desktop PR #77).
-                    val artistUpdates = artistUpdatesDef.await()
-                    likedArtistUpdates.clear()
-                    likedArtistUpdates.addAll(artistUpdates)
-                    if (artistUpdates.isNotEmpty()) {
-                        allSections.add(
-                            HomeSection(
-                                title = getString(R.string.home_from_your_artists),
-                                subtitle = getString(R.string.home_from_your_artists_sub),
-                                content = artistUpdates,
-                                type = SectionType.ARTIST_UPDATES_ROW,
-                                id = "artist_updates"
-                            )
-                        )
-                    }
 
                     if (sourceLikes.isNotEmpty()) {
                         val personalSections = fetchPersonalizedSections(sourceLikes, me.username ?: getString(R.string.unknown_user))

@@ -31,6 +31,12 @@ internal object ReleaseDate {
         return DateTimeFormatter.ofPattern(pattern, locale).format(date)
     }
 
+    /** Short month with day and year: "15 сент. 2025", "Sep 15, 2025". */
+    internal fun shortFormat(date: LocalDate, locale: Locale = Locale.getDefault()): String {
+        val pattern = SHORT_PATTERNS[locale.language] ?: DEFAULT_SHORT_PATTERN
+        return DateTimeFormatter.ofPattern(pattern, locale).format(date)
+    }
+
     internal fun format(date: LocalDate, today: LocalDate, locale: Locale): String {
         val patterns = PATTERNS[locale.language] ?: DEFAULT_PATTERNS
         val pattern = if (date.year == today.year) patterns.first else patterns.second

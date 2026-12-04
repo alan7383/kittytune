@@ -88,7 +88,6 @@ import com.alananasss.kittytune.data.stats.ReportTrack
 import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import com.alananasss.kittytune.ui.profile.recap.RecapCarouselSection
 import com.alananasss.kittytune.ui.profile.stats.ActivityCard
-import com.alananasss.kittytune.ui.profile.stats.ArtistTile
 import com.alananasss.kittytune.ui.profile.stats.ArtistsListDialog
 import com.alananasss.kittytune.ui.profile.stats.ChangeChip
 import com.alananasss.kittytune.ui.profile.stats.CompactStats
@@ -99,13 +98,13 @@ import com.alananasss.kittytune.ui.profile.stats.RankedTrackRow
 import com.alananasss.kittytune.ui.profile.stats.StatsCard
 import com.alananasss.kittytune.ui.profile.stats.StatsListTarget
 import com.alananasss.kittytune.ui.profile.stats.StoryStats
+import com.alananasss.kittytune.ui.profile.stats.TopArtistsSection
 import com.alananasss.kittytune.ui.profile.stats.TracksListDialog
 import com.alananasss.kittytune.ui.profile.stats.formatDuration
 import com.alananasss.kittytune.ui.profile.stats.periodHeadline
 import com.alananasss.kittytune.ui.profile.stats.spanLabel
 
 private const val TOP_TRACKS_SHOWN = 5
-private const val TOP_ARTISTS_SHOWN = 6
 
 /**
  * How the statistics are laid out: an overview with charts, a dense list for a quick look, or big "wrapped"
@@ -696,39 +695,16 @@ private fun OverviewStats(
                 }
             }
             if (report.topArtists.isNotEmpty()) {
-                item {
-                    StatsCard(
-                        title = stringResource(R.string.listening_stats_top_artists),
-                        action = if (report.topArtists.size > TOP_ARTISTS_SHOWN) {
-                            { onOpen(StatsListTarget.ARTISTS) }
-                        } else null
-                    ) {
-                        // Three across in two rows rather than six in one: at a phone's width six
-                        // 84 dp tiles leave about 40 dp each, which crops the names to nothing and
-                        // puts the rank badge over the face. Six in a row only fits a tablet.
-                        val perRow = if (isWide) TOP_ARTISTS_SHOWN else 3
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            report.topArtists.take(TOP_ARTISTS_SHOWN)
-                                .mapIndexed { index, artist -> (index + 1) to artist }
-                                .chunked(perRow)
-                                .forEach { row ->
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(top = 4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        row.forEach { (rank, artist) ->
-                                            ArtistTile(rank, artist, Modifier.weight(1f)) { onArtistClick(artist) }
-                                        }
-                                        repeat((perRow - row.size).coerceAtLeast(0)) {
-                                            Spacer(Modifier.weight(1f))
-                                        }
-                                    }
-                                }
-                        }
-                    }
+                item(key = "top_artists") {
+                    TopArtistsSection(
+                        artists = report.topArtists,
+                        onOpenAll = { onOpen(StatsListTarget.ARTISTS) },
+                        onArtistClick = onArtistClick,
+                    )
                 }
             }
             item { HabitsGrid(report, if (isWide) 4 else 2) }
+            item(key = "games") { com.alananasss.kittytune.ui.profile.stats.GamesPlaytimeCard(report.window) }
             item {
                 if (!isGuest) {
                     Row(

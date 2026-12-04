@@ -32,7 +32,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
@@ -111,7 +110,11 @@ import com.alananasss.kittytune.ui.library.DynamicPlaylistCard
 import com.alananasss.kittytune.ui.library.TrackListItem
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.profile.ArtistAvatar
+import com.alananasss.kittytune.ui.profile.ArtistRelease
+import com.alananasss.kittytune.ui.profile.ArtistReleaseStrip
 import com.alananasss.kittytune.ui.profile.SquareCard
+import com.alananasss.kittytune.ui.profile.openArtistRelease
+import com.alananasss.kittytune.ui.profile.rememberVisibleArtistReleases
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -351,9 +354,10 @@ fun HomeScreen(
                         label = "SearchBarPadding"
                     )
 
-                    val searchContainerColor by animateColorAsState(
-                        targetValue = if (isSearching) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        label = "SearchBarBg"
+                    val searchContainerColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
+                        selected = isSearching,
+                        selectedColor = MaterialTheme.colorScheme.background,
+                        unselectedColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     )
 
                     SearchBar(
@@ -734,6 +738,7 @@ fun HomeContent(
     var isSupportBannerVisible by remember { mutableStateOf(isBannerEligible) }
     val showHomeYourMix by prefs.getShowHomeYourMixFlow().collectAsState(initial = prefs.getShowHomeYourMix())
     val showHomeListeningStats by prefs.getShowHomeListeningStatsFlow().collectAsState(initial = prefs.getShowHomeListeningStats())
+    val statsSummary = if (showHomeListeningStats) rememberHomeStatsSummary() else null
     val showHomeMyWave by prefs.getShowHomeMyWaveFlow().collectAsState(initial = prefs.getShowHomeMyWave())
     val showHomeCharts by prefs.getShowHomeChartsFlow().collectAsState(initial = prefs.getShowHomeCharts())
     val homeClips by com.alananasss.kittytune.data.artist.ArtistClips.homeClips.collectAsState()
@@ -810,6 +815,7 @@ fun HomeContent(
                         userId = userId.toString(),
                         isGuest = wrappedGuest,
                         onOpenWrapped = { onNavigate("yearly_playback") },
+                        topSpacing = 20.dp,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
@@ -946,23 +952,13 @@ fun HomeContent(
             }
         }
 
-        item(key = "arcade") {
-            androidx.compose.material3.FilledTonalButton(
-                onClick = { onNavigate("arcade") },
-                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-            ) {
-                Icon(androidx.compose.material.icons.Icons.Rounded.Pets, contentDescription = null)
-                Spacer(Modifier.width(10.dp))
-                Text(stringResource(R.string.arcade_title))
-            }
-        }
-
-        if (showHomeListeningStats) {
-            item {
+        if (showHomeListeningStats && (statsSummary == null || statsSummary.listenedMs > 0L)) {
+            item(key = "listening_stats") {
                 ListeningStatsCard(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     onNavigateToStats = { onNavigate("listening_stats") },
-                    onNavigateToYearlyPlayback = { onNavigate("yearly_playback") }
+                    onNavigateToYearlyPlayback = { onNavigate("yearly_playback") },
+                    preloadedSummary = statsSummary,
                 )
             }
         }
@@ -981,6 +977,7 @@ fun HomeContent(
                 com.alananasss.kittytune.ui.home.MyWaveCard(
                     playerViewModel = playerViewModel,
                     modifier = Modifier.padding(horizontal = 16.dp),
+                    onArcade = { onNavigate("arcade") },
                 )
             }
         }
@@ -1019,12 +1016,13 @@ fun HomeContent(
             }
         }
 
-        // From your artists (grouped by release weeks)
-        if (homeViewModel.likedArtistUpdates.isNotEmpty()) {
+        // New releases by saved artists.
+        if (homeViewModel.artistReleases.isNotEmpty()) {
             item {
                 FromYourArtistsSection(
-                    tracks = homeViewModel.likedArtistUpdates.toList(),
+                    releases = homeViewModel.artistReleases,
                     playerViewModel = playerViewModel,
+                    onSeeAll = { onNavigate("artist_releases") },
                 )
             }
         }
@@ -1089,6 +1087,17 @@ fun LazyListScope.RenderHomeSection(
     onNavigate: (String) -> Unit,
     playerViewModel: PlayerViewModel
 ) {
+    val hasContent = when (section.type) {
+        SectionType.STATIONS_ROW -> section.content.any { it is Playlist }
+        SectionType.TRACKS_ROW,
+        SectionType.HIGHLIGHT_ROW,
+        SectionType.ARTIST_UPDATES_ROW -> section.content.any { it is Track }
+        SectionType.ARTISTS_ROW -> section.content.any { it is User }
+        SectionType.REPOSTS_ROW -> section.content.any { it is CaptionedRepostItem }
+        else -> false
+    }
+    if (!hasContent) return
+
     item {
         val context = androidx.compose.ui.platform.LocalContext.current
         val locTitle = com.alananasss.kittytune.utils.SoundCloudLocalizationUtils.localizeSectionTitle(section.title, context)
@@ -4117,38 +4126,52 @@ private fun HomeChartPreview(
 
 @Composable
 private fun FromYourArtistsSection(
-    tracks: List<Track>,
+    releases: List<ArtistRelease>,
     playerViewModel: PlayerViewModel,
-    modifier: Modifier = Modifier,
+    onSeeAll: (() -> Unit)? = null,
 ) {
-    if (tracks.isEmpty()) return
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val groups = remember(tracks) { ReleaseWeeks.group(tracks) }
-    val displayTracks = remember(groups) { groups.flatMap { it.tracks }.take(16) }
-    if (displayTracks.isEmpty()) return
+    val visible = rememberVisibleArtistReleases(releases)
+    if (visible.isEmpty()) return
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        StandardHorizontalSection(
-            title = stringResource(R.string.home_from_your_artists),
-            subtitle = null,
+    val title = stringResource(R.string.home_from_your_artists)
+    Column {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (onSeeAll != null) Modifier.hapticClickable { onSeeAll() } else Modifier)
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
         ) {
-            items(displayTracks) { track ->
-                TrackCardModern(
-                    track = track,
-                    onClick = {
-                        val index = displayTracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
-                        playerViewModel.playPlaylist(
-                            tracks = displayTracks,
-                            startIndex = index,
-                            context = PlaybackContext(
-                                displayText = context.getString(R.string.home_from_your_artists),
-                                navigationId = "home",
-                            ),
-                        )
-                    },
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
                 )
+                if (onSeeAll != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = stringResource(R.string.btn_see_all),
+                        modifier = Modifier.size(22.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
+            Text(
+                text = stringResource(R.string.home_releases_order),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        ArtistReleaseStrip(
+            releases = visible,
+            onOpen = { release ->
+                playerViewModel.openArtistRelease(
+                    release,
+                    PlaybackContext(displayText = title, navigationId = "home"),
+                )
+            },
+        )
     }
 }
 
