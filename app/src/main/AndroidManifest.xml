@@ -1259,6 +1259,102 @@
                 </intent-filter>
             </activity-alias>
 
+            <activity-alias
+                android:name=".LauncherIconKittyMochiAlias"
+                android:enabled="false"
+                android:exported="true"
+                android:icon="@mipmap/sc_ic_kitty_mochi"
+                android:roundIcon="@mipmap/sc_ic_kitty_mochi"
+                android:label="@string/app_name"
+                android:targetActivity=".MainActivity">
+                <intent-filter>
+                    <action android:name="android.intent.action.MAIN" />
+                    <category android:name="android.intent.category.LAUNCHER" />
+                    <category android:name="android.intent.category.APP_MUSIC" />
+                    <category android:name="android.intent.category.DEFAULT" />
+                </intent-filter>
+            </activity-alias>
+
+            <activity-alias
+                android:name=".LauncherIconKittyDjAlias"
+                android:enabled="false"
+                android:exported="true"
+                android:icon="@mipmap/sc_ic_kitty_dj"
+                android:roundIcon="@mipmap/sc_ic_kitty_dj"
+                android:label="@string/app_name"
+                android:targetActivity=".MainActivity">
+                <intent-filter>
+                    <action android:name="android.intent.action.MAIN" />
+                    <category android:name="android.intent.category.LAUNCHER" />
+                    <category android:name="android.intent.category.APP_MUSIC" />
+                    <category android:name="android.intent.category.DEFAULT" />
+                </intent-filter>
+            </activity-alias>
+
+            <activity-alias
+                android:name=".LauncherIconKittyDodoAlias"
+                android:enabled="false"
+                android:exported="true"
+                android:icon="@mipmap/sc_ic_kitty_dodo"
+                android:roundIcon="@mipmap/sc_ic_kitty_dodo"
+                android:label="@string/app_name"
+                android:targetActivity=".MainActivity">
+                <intent-filter>
+                    <action android:name="android.intent.action.MAIN" />
+                    <category android:name="android.intent.category.LAUNCHER" />
+                    <category android:name="android.intent.category.APP_MUSIC" />
+                    <category android:name="android.intent.category.DEFAULT" />
+                </intent-filter>
+            </activity-alias>
+
+            <activity-alias
+                android:name=".LauncherIconKittyRoyalAlias"
+                android:enabled="false"
+                android:exported="true"
+                android:icon="@mipmap/sc_ic_kitty_royal"
+                android:roundIcon="@mipmap/sc_ic_kitty_royal"
+                android:label="@string/app_name"
+                android:targetActivity=".MainActivity">
+                <intent-filter>
+                    <action android:name="android.intent.action.MAIN" />
+                    <category android:name="android.intent.category.LAUNCHER" />
+                    <category android:name="android.intent.category.APP_MUSIC" />
+                    <category android:name="android.intent.category.DEFAULT" />
+                </intent-filter>
+            </activity-alias>
+
+            <activity-alias
+                android:name=".LauncherIconKittyLoveAlias"
+                android:enabled="false"
+                android:exported="true"
+                android:icon="@mipmap/sc_ic_kitty_love"
+                android:roundIcon="@mipmap/sc_ic_kitty_love"
+                android:label="@string/app_name"
+                android:targetActivity=".MainActivity">
+                <intent-filter>
+                    <action android:name="android.intent.action.MAIN" />
+                    <category android:name="android.intent.category.LAUNCHER" />
+                    <category android:name="android.intent.category.APP_MUSIC" />
+                    <category android:name="android.intent.category.DEFAULT" />
+                </intent-filter>
+            </activity-alias>
+
+            <activity-alias
+                android:name=".LauncherIconKittyBoxAlias"
+                android:enabled="false"
+                android:exported="true"
+                android:icon="@mipmap/sc_ic_kitty_box"
+                android:roundIcon="@mipmap/sc_ic_kitty_box"
+                android:label="@string/app_name"
+                android:targetActivity=".MainActivity">
+                <intent-filter>
+                    <action android:name="android.intent.action.MAIN" />
+                    <category android:name="android.intent.category.LAUNCHER" />
+                    <category android:name="android.intent.category.APP_MUSIC" />
+                    <category android:name="android.intent.category.DEFAULT" />
+                </intent-filter>
+            </activity-alias>
+
             <service
                 android:name=".data.PlaybackService"
                 android:enabled="true"

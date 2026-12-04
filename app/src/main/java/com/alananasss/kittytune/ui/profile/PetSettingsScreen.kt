@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddToHomeScreen
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -127,6 +128,7 @@ import com.alananasss.kittytune.ui.widget.pet.PetConfig
 import com.alananasss.kittytune.ui.widget.pet.PetEye
 import com.alananasss.kittytune.ui.widget.pet.PetHat
 import com.alananasss.kittytune.ui.widget.pet.PetIvy
+import com.alananasss.kittytune.ui.widget.pet.PetLauncherIcon
 import com.alananasss.kittytune.ui.widget.pet.PetNeck
 import com.alananasss.kittytune.ui.widget.pet.PetPattern
 import com.alananasss.kittytune.ui.widget.pet.PetPersonality
@@ -164,6 +166,7 @@ fun PetSettingsScreen(onBackClick: () -> Unit) {
         settings = value
         PetConfig.save(context, value)
         PetWidget.refresh(context, reroll = false)
+        PetLauncherIcon.refreshIfPinned(context, value)
         // easter egg: naming the cat "Ivy"
         if (renamedIvy && !PetConfig.isIvyUnlocked(context)) revealIvy()
     }
@@ -199,6 +202,7 @@ fun PetSettingsScreen(onBackClick: () -> Unit) {
                     PetConfig.reset(context)
                     settings = PetConfig.load(context)
                     PetWidget.refresh(context)
+                    PetLauncherIcon.refreshIfPinned(context, settings)
                 }
             )
 
@@ -550,6 +554,19 @@ private fun PetSettingsContent(
                                     labelProvider = { Text(stringResource(it.label), maxLines = 1) }
                                 )
                             }
+                        },
+                        { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pet_settings_home_icon),
+                                subtitle = stringResource(R.string.pet_settings_home_icon_sub, settings.name),
+                                icon = Icons.Rounded.AddToHomeScreen,
+                                onClick = {
+                                    if (!PetLauncherIcon.requestPin(context, settings)) {
+                                        Toast.makeText(context, R.string.icon_my_kitty_unsupported, Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            )
                         },
                     )
                 )

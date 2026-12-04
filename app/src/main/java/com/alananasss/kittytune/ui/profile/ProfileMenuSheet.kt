@@ -12,6 +12,7 @@
     import androidx.compose.material.icons.rounded.Celebration
     import androidx.compose.material.icons.rounded.BarChart
     import androidx.compose.material.icons.rounded.EmojiEvents
+    import androidx.compose.material.icons.rounded.Pets
     import androidx.compose.material.icons.rounded.Settings
     import androidx.compose.material3.*
     import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@
         onViewProfile: () -> Unit,
         onAchievementsClick: () -> Unit,
         onListeningStatsClick: () -> Unit,
+        onKittyPetClick: () -> Unit = {},
         onYearlyPlaybackClick: () -> Unit = {},
         onSettingsClick: () -> Unit,
         onLogoutClick: () -> Unit
@@ -147,6 +149,14 @@
                         icon = Icons.Rounded.BarChart,
                         label = stringResource(R.string.profile_menu_listening_stats),
                         onClick = hapticAction(HapticKind.UI) { onDismiss(); onListeningStatsClick() }
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surface, thickness = 1.dp)
+
+                    MenuRowItem(
+                        icon = Icons.Rounded.Pets,
+                        label = stringResource(R.string.pet_settings_title),
+                        onClick = hapticAction(HapticKind.UI) { onDismiss(); onKittyPetClick() }
                     )
 
                     if (!isGuest) {

@@ -11,6 +11,12 @@ class PetWidgetReceiver : GlanceAppWidgetReceiver() {
     // Periodic tick (every 30 min): lets the kitty get sad, then fall asleep, while no music plays.
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
+        PetWidget.observeConnectIfPresent(context)
         PetWidget.refresh(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        PetWidget.observeConnectIfPresent(context)
     }
 }

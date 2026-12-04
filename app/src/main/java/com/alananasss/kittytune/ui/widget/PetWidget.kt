@@ -1,5 +1,7 @@
 package com.alananasss.kittytune.ui.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
@@ -55,6 +57,8 @@ import com.alananasss.kittytune.data.LikeRepository
 import com.alananasss.kittytune.data.ListeningStatsRepository
 import com.alananasss.kittytune.data.MusicManager
 import com.alananasss.kittytune.data.local.AppDatabase
+import com.alananasss.kittytune.data.playbackKey
+import com.alananasss.kittytune.data.sync.ConnectManager
 import com.alananasss.kittytune.ui.widget.pet.PetActivity
 import com.alananasss.kittytune.ui.widget.pet.PetBrain
 import com.alananasss.kittytune.ui.widget.pet.PetConfig
@@ -67,9 +71,14 @@ import com.alananasss.kittytune.ui.widget.pet.PetSettings
 import com.alananasss.kittytune.ui.widget.pet.PetTap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -115,6 +124,27 @@ class PetWidget : GlanceAppWidget() {
 
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         private var lastSignature: String? = null
+        private var connectObserver: Job? = null
+        private val refreshLock = Mutex()
+
+        fun observeConnectIfPresent(context: Context) {
+            val appContext = context.applicationContext
+            val component = ComponentName(appContext, PetWidgetReceiver::class.java)
+            val present = AppWidgetManager.getInstance(appContext).getAppWidgetIds(component).isNotEmpty()
+            ConnectManager.setPetWidgetPresent(present)
+            if (!present) {
+                connectObserver?.cancel()
+                connectObserver = null
+                return
+            }
+            if (connectObserver?.isActive == true) return
+            connectObserver = scope.launch {
+                combine(ConnectManager.selectedDevice, ConnectManager.peers) { id, peers ->
+                    val peer = id?.let(peers::get)
+                    Triple(id, peer?.track?.playbackKey(), peer?.isPlaying == true)
+                }.distinctUntilChanged().collect { onPlaybackChanged(appContext) }
+            }
+        }
 
         /** Called on every playback state change (piggybacks on MusicWidget.update). */
         fun onPlaybackChanged(context: Context) = refresh(context.applicationContext, force = false)
@@ -124,70 +154,78 @@ class PetWidget : GlanceAppWidget() {
          * playback changed; [reroll] picks a new idle activity.
          */
         fun refresh(context: Context, force: Boolean = true, reroll: Boolean = true) {
-            scope.launch {
-                val appContext = context.applicationContext
-                val ids = GlanceAppWidgetManager(appContext).getGlanceIds(PetWidget::class.java)
-                if (ids.isEmpty()) return@launch
+            scope.launch { refreshLock.withLock { refreshNow(context, force, reroll) } }
+        }
 
-                val playing = try {
-                    MusicManager.player.isPlaying ||
-                        (MusicManager.isLoadingTrack && MusicManager.playWhenReadyRequested)
-                } catch (e: Exception) {
-                    false
-                }
-                val track = try { MusicManager.currentTrack } catch (e: Exception) { null }
+        private suspend fun refreshNow(context: Context, force: Boolean, reroll: Boolean) {
+            val appContext = context.applicationContext
+            val ids = GlanceAppWidgetManager(appContext).getGlanceIds(PetWidget::class.java)
+            if (ids.isEmpty()) return
 
-                val signature = "$playing|${track?.id}"
-                val wasPlaying = lastSignature?.startsWith("true") == true
-                if (!force && signature == lastSignature) return@launch
-                lastSignature = signature
+            val deviceId = ConnectManager.selectedDevice.value
+            val peer = deviceId?.let(ConnectManager.peers.value::get)
+            val playing = if (deviceId != null) peer?.isPlaying == true else runCatching {
+                MusicManager.player.isPlaying ||
+                    (MusicManager.isLoadingTrack && MusicManager.playWhenReadyRequested)
+            }.getOrDefault(false)
+            val track = if (deviceId == null) MusicManager.currentTrack else peer?.track
 
-                val now = System.currentTimeMillis()
-                var lastMusicAt = PetConfig.lastMusicAt(appContext)
-                if (lastMusicAt == 0L || playing || wasPlaying) {
-                    lastMusicAt = now
-                    PetConfig.setLastMusicAt(appContext, now)
-                }
+            val signature = "$playing|$deviceId|${track?.source}|${track?.id}"
+            val wasPlaying = lastSignature?.startsWith("true") == true
+            if (!force && signature == lastSignature) return
+            lastSignature = signature
 
-                // the automix beat analysis, only when it is confident enough to be trusted
-                val beat = if (playing && track != null) {
-                    withContext(Dispatchers.IO) {
-                        runCatching { AppDatabase.getDatabase(appContext).beatInfoDao().getBeatInfo(track.id.toString()) }.getOrNull()
-                    }?.takeIf { it.bpm in 30f..400f && it.confidence >= MIN_BEAT_CONFIDENCE }
-                } else null
-                val bpm = beat?.bpm ?: 0f
-
-                val settings = PetConfig.load(appContext)
-                PetNewYear.schedule(appContext)
-                val dance = PetBrain.danceFor(track?.id).name
-                val facts = if (settings.exclusives) withContext(Dispatchers.IO) { readFacts(appContext, track?.title) } else PetFacts()
-                var rolled: PetActivity? = null
-
-                val widget = PetWidget()
-                ids.forEach { id ->
-                    updateAppWidgetState(appContext, id) { prefs ->
-                        prefs[KEY_PLAYING] = playing
-                        prefs[KEY_LAST_MUSIC_AT] = lastMusicAt
-                        prefs[KEY_TITLE] = track?.title.orEmpty()
-                        prefs[KEY_BPM] = bpm
-                        prefs[KEY_DANCE] = dance
-                        prefs[KEY_FACT_KNOWN] = facts.known
-                        prefs[KEY_FACT_LIKES] = facts.likes
-                        prefs[KEY_FACT_LIKED] = facts.likedTitle.orEmpty()
-                        prefs[KEY_FACT_ARTIST] = facts.topArtist.orEmpty()
-                        prefs[KEY_FACT_LAST] = facts.lastTitle.orEmpty()
-                        if (reroll || prefs[KEY_IDLE] == null) {
-                            val pick = rolled ?: PetBrain.pickIdle(settings, avoid = PetActivity.of(prefs[KEY_IDLE]), facts = facts).also { rolled = it }
-                            prefs[KEY_IDLE] = pick.name
-                        }
-                        prefs[KEY_TICK] = now
-                    }
-                    widget.update(appContext, id)
-                }
-                if (playing && track != null) startBeatSync(appContext, track.id, beat) else stopBeatSync()
-                // A rare moment only counts when it can actually be seen (fed, not sleeping).
-                rolled?.takeIf { it.isRare && !playing }?.let { PetConfig.addRareSeen(appContext, it) }
+            val now = System.currentTimeMillis()
+            var lastMusicAt = PetConfig.lastMusicAt(appContext)
+            if (lastMusicAt == 0L || playing || wasPlaying) {
+                lastMusicAt = now
+                PetConfig.setLastMusicAt(appContext, now)
             }
+
+            // the automix beat analysis, only when it is confident enough to be trusted
+            val beat = if (playing && track != null) {
+                withContext(Dispatchers.IO) {
+                    runCatching { AppDatabase.getDatabase(appContext).beatInfoDao().getBeatInfo(track.id.toString()) }.getOrNull()
+                }?.takeIf { it.bpm in 30f..400f && it.confidence >= MIN_BEAT_CONFIDENCE }
+            } else null
+            val bpm = beat?.bpm ?: 0f
+
+            val settings = PetConfig.load(appContext)
+            PetNewYear.schedule(appContext)
+            val dance = PetBrain.danceFor(track?.id).name
+            val facts = if (settings.exclusives) withContext(Dispatchers.IO) { readFacts(appContext, track?.title) } else PetFacts()
+            var rolled: PetActivity? = null
+
+            val widget = PetWidget()
+            ids.forEach { id ->
+                updateAppWidgetState(appContext, id) { prefs ->
+                    prefs[KEY_PLAYING] = playing
+                    prefs[KEY_LAST_MUSIC_AT] = lastMusicAt
+                    prefs[KEY_TITLE] = track?.title.orEmpty()
+                    prefs[KEY_BPM] = bpm
+                    if (!playing || deviceId != null) {
+                        prefs.remove(KEY_LIVE_BPM)
+                        prefs.remove(KEY_QUIET)
+                        prefs.remove(KEY_BEAT_PHASE)
+                    }
+                    prefs[KEY_DANCE] = dance
+                    prefs[KEY_FACT_KNOWN] = facts.known
+                    prefs[KEY_FACT_LIKES] = facts.likes
+                    prefs[KEY_FACT_LIKED] = facts.likedTitle.orEmpty()
+                    prefs[KEY_FACT_ARTIST] = facts.topArtist.orEmpty()
+                    prefs[KEY_FACT_LAST] = facts.lastTitle.orEmpty()
+                    if (reroll || prefs[KEY_IDLE] == null) {
+                        val pick = rolled ?: PetBrain.pickIdle(settings, avoid = PetActivity.of(prefs[KEY_IDLE]), facts = facts).also { rolled = it }
+                        prefs[KEY_IDLE] = pick.name
+                    }
+                    prefs[KEY_TICK] = now
+                }
+                widget.update(appContext, id)
+            }
+            if (playing && track != null && deviceId == null) startBeatSync(appContext, track.id, beat)
+            else stopBeatSync()
+            // A rare moment only counts when it can actually be seen (fed, not sleeping).
+            rolled?.takeIf { it.isRare && !playing }?.let { PetConfig.addRareSeen(appContext, it) }
         }
 
         private const val MIN_BEAT_CONFIDENCE = 0.3f
@@ -224,7 +262,8 @@ class PetWidget : GlanceAppWidget() {
                 var lastQuiet: Boolean? = null
                 var beatCounter = 0L
                 while (true) {
-                    val stillPlaying = runCatching { MusicManager.player.isPlaying && MusicManager.currentTrack?.id == trackId }.getOrDefault(false)
+                    val stillPlaying = ConnectManager.selectedDevice.value == null &&
+                        runCatching { MusicManager.player.isPlaying && MusicManager.currentTrack?.id == trackId }.getOrDefault(false)
                     if (!stillPlaying) break
                     val pos = runCatching { MusicManager.player.currentPosition }.getOrDefault(0L)
                     val live = MusicManager.liveBeat

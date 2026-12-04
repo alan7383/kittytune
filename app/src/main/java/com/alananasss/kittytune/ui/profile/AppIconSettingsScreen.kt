@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,15 +16,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddToHomeScreen
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -31,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
@@ -39,9 +44,12 @@ import com.alananasss.kittytune.data.local.AppIconSwitcher
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import com.alananasss.kittytune.ui.common.SettingsScaffold
+import com.alananasss.kittytune.ui.widget.pet.PetConfig
+import com.alananasss.kittytune.ui.widget.pet.PetLauncherIcon
 
 enum class AppIconCategory {
     OFFICIAL,
+    KITTY,
     COMMUNITY
 }
 
@@ -54,8 +62,11 @@ fun AppIconSettingsScreen(onBackClick: () -> Unit) {
 
     var selectedCategory by remember {
         mutableStateOf(
-            if (AppIconSwitcher.isCommunity(appIcon)) AppIconCategory.COMMUNITY
-            else AppIconCategory.OFFICIAL
+            when {
+                AppIconSwitcher.isCommunity(appIcon) -> AppIconCategory.COMMUNITY
+                AppIconSwitcher.isKitty(appIcon) -> AppIconCategory.KITTY
+                else -> AppIconCategory.OFFICIAL
+            }
         )
     }
 
@@ -74,7 +85,7 @@ fun AppIconSettingsScreen(onBackClick: () -> Unit) {
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 ExpressiveConnectedButtonGroup(
-                    options = listOf(AppIconCategory.OFFICIAL, AppIconCategory.COMMUNITY),
+                    options = AppIconCategory.entries,
                     selectedOption = selectedCategory,
                     onOptionSelected = { selectedCategory = it },
                     modifier = Modifier.fillMaxWidth(),
@@ -82,6 +93,7 @@ fun AppIconSettingsScreen(onBackClick: () -> Unit) {
                         Text(
                             text = when (category) {
                                 AppIconCategory.OFFICIAL -> stringResource(R.string.icon_category_official)
+                                AppIconCategory.KITTY -> stringResource(R.string.icon_category_kitty)
                                 AppIconCategory.COMMUNITY -> stringResource(R.string.icon_category_community)
                             },
                             style = MaterialTheme.typography.labelLarge,
@@ -92,6 +104,7 @@ fun AppIconSettingsScreen(onBackClick: () -> Unit) {
                         Icon(
                             imageVector = when (category) {
                                 AppIconCategory.OFFICIAL -> Icons.Rounded.Apps
+                                AppIconCategory.KITTY -> Icons.Rounded.Pets
                                 AppIconCategory.COMMUNITY -> Icons.Rounded.Palette
                             },
                             contentDescription = null,
@@ -108,6 +121,7 @@ fun AppIconSettingsScreen(onBackClick: () -> Unit) {
             ) { category ->
                 val iconList = when (category) {
                     AppIconCategory.OFFICIAL -> AppIconSwitcher.OFFICIAL_ICON_IDS
+                    AppIconCategory.KITTY -> AppIconSwitcher.KITTY_ICON_IDS
                     AppIconCategory.COMMUNITY -> AppIconSwitcher.COMMUNITY_ICON_IDS
                 }
 
@@ -116,6 +130,9 @@ fun AppIconSettingsScreen(onBackClick: () -> Unit) {
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 180.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if (category == AppIconCategory.KITTY) {
+                        item(key = "my_kitty") { MyKittyIconCard() }
+                    }
                     items(iconList, key = { it }) { id ->
                         val selected = id == appIcon
                         val author = AppIconSwitcher.getAuthor(id)
@@ -203,6 +220,75 @@ fun AppIconSettingsScreen(onBackClick: () -> Unit) {
     }
 }
 
+/**
+ * The user's own cat as a home-screen icon. It can't be a launcher alias (those are fixed in the
+ * manifest), so it is added as a pinned shortcut that redraws itself when the cat changes.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MyKittyIconCard() {
+    val context = LocalContext.current
+    val pet = remember { PetConfig.load(context) }
+    val preview = remember(pet) { PetLauncherIcon.preview(context, pet).asImageBitmap() }
+    var pinned by remember { mutableStateOf(PetLauncherIcon.isPinned(context)) }
+    // the launcher's confirmation happens outside the app: check again when coming back
+    LifecycleResumeEffect(Unit) {
+        pinned = PetLauncherIcon.isPinned(context)
+        onPauseOrDispose { }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    bitmap = preview,
+                    contentDescription = null,
+                    filterQuality = FilterQuality.None,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                )
+                Spacer(Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.icon_my_kitty_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (pinned) stringResource(R.string.icon_my_kitty_pinned)
+                        else stringResource(R.string.icon_my_kitty_sub, pet.name),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    )
+                }
+            }
+            if (!pinned) {
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = hapticAction(HapticKind.UI) {
+                        if (!PetLauncherIcon.requestPin(context, pet)) {
+                            Toast.makeText(context, R.string.icon_my_kitty_unsupported, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.AddToHomeScreen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.icon_my_kitty_add))
+                }
+            }
+        }
+    }
+}
+
 fun getAppIconDisplayName(context: Context, id: String): String {
     val resId = when (id) {
         "default" -> R.string.icon_name_default
@@ -267,6 +353,12 @@ fun getAppIconDisplayName(context: Context, id: String): String {
         "united_states" -> R.string.icon_name_united_states
         "uruguay" -> R.string.icon_name_uruguay
         "uzbekistan" -> R.string.icon_name_uzbekistan
+        "kitty_mochi" -> R.string.icon_name_kitty_mochi
+        "kitty_dj" -> R.string.icon_name_kitty_dj
+        "kitty_dodo" -> R.string.icon_name_kitty_dodo
+        "kitty_royal" -> R.string.icon_name_kitty_royal
+        "kitty_love" -> R.string.icon_name_kitty_love
+        "kitty_box" -> R.string.icon_name_kitty_box
         "shiro_headphones" -> R.string.icon_name_shiro_headphones
         "shiro_musical_dream" -> R.string.icon_name_shiro_musical_dream
         "shiro_pastel_cat" -> R.string.icon_name_shiro_pastel_cat
@@ -346,6 +438,12 @@ private fun getAppIconPreviewRes(context: Context, id: String): Int {
         "united_states" -> R.mipmap.sc_ic_united_states
         "uruguay" -> R.mipmap.sc_ic_uruguay
         "uzbekistan" -> R.mipmap.sc_ic_uzbekistan
+        "kitty_mochi" -> R.mipmap.sc_ic_kitty_mochi
+        "kitty_dj" -> R.mipmap.sc_ic_kitty_dj
+        "kitty_dodo" -> R.mipmap.sc_ic_kitty_dodo
+        "kitty_royal" -> R.mipmap.sc_ic_kitty_royal
+        "kitty_love" -> R.mipmap.sc_ic_kitty_love
+        "kitty_box" -> R.mipmap.sc_ic_kitty_box
         "shiro_headphones" -> R.mipmap.sc_ic_shiro_headphones
         "shiro_musical_dream" -> R.mipmap.sc_ic_shiro_musical_dream
         "shiro_pastel_cat" -> R.mipmap.sc_ic_shiro_pastel_cat
