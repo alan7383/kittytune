@@ -74,8 +74,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.LaunchedEffect
 import com.alananasss.kittytune.R
+import com.alananasss.kittytune.data.yearlyplayback.ApiYearlyTrackStub
+import com.alananasss.kittytune.data.yearlyplayback.ArtboardAction
 import com.alananasss.kittytune.data.yearlyplayback.Block
+import com.alananasss.kittytune.data.yearlyplayback.YearlyPlaybackEvent
 import com.alananasss.kittytune.data.yearlyplayback.YearlyPlaybackState
 import com.alananasss.kittytune.data.yearlyplayback.YearlyPlaybackTarget
 import com.alananasss.kittytune.data.yearlyplayback.YearlyPlaybackVariant
@@ -187,11 +191,15 @@ private fun getSlidePalette(block: Block?, index: Int): StoryPalette {
  * - 400ms hold-to-pause and left-right navigation gestures
  * - Share action using Android Intent
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun YearlyPlaybackScreen(
     onClose: () -> Unit,
     onOpenStats: () -> Unit,
     onNavigateToPlaylist: (String) -> Unit = {},
+    onPlayTrack: (title: String, artist: String, stub: ApiYearlyTrackStub?) -> Unit = { _, _, _ -> },
+    onOpenArtist: (artistName: String, stub: ApiYearlyTrackStub?) -> Unit = { _, _ -> },
+    onOpenTag: (tagName: String) -> Unit = {},
     modifier: Modifier = Modifier,
     year: Int = 2026,
     target: YearlyPlaybackTarget = YearlyPlaybackTarget.FAN,
@@ -203,12 +211,28 @@ fun YearlyPlaybackScreen(
     val currentIndex by viewModel.currentIndex.collectAsState()
     val isPaused by viewModel.isPaused.collectAsState()
     val blocks by viewModel.blocks.collectAsState()
+    val imageAssets by viewModel.imageAssets.collectAsState()
+    val likedPlaylists by com.alananasss.kittytune.data.LikeRepository.likedPlaylists.collectAsState()
 
     var showShareSheet by remember { mutableStateOf(false) }
+    var showSlidePickerSheet by remember { mutableStateOf(false) }
+    var riveActionCounter by remember { mutableStateOf(0) }
     var screenshotFile by remember { mutableStateOf<File?>(null) }
     var screenshotBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var pendingSaveFile by remember { mutableStateOf<File?>(null) }
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            if (event is YearlyPlaybackEvent.LikePlaylist && event.liked) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.yearly_playback_saved_to_library),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("image/png")
@@ -400,6 +424,37 @@ fun YearlyPlaybackScreen(
                     }
 
                     val isInteractiveSlide = s.block is Block.SavePlaylist || s.block is Block.OpenInsights
+                    val currentArtboard = s.block as? Block.ArtBoard
+                    val booleanStates = remember(currentArtboard?.actions, likedPlaylists) {
+                        currentArtboard?.actions
+                            ?.filterIsInstance<ArtboardAction.TogglePlaylistLike>()
+                            ?.mapNotNull { action ->
+                                action.stateBinding.takeIf { it.isNotBlank() }?.let { key ->
+                                    key to (YearlyPlaybackViewModel.extractPlaylistId(action.playlistUrn) in likedPlaylists)
+                                }
+                            }
+                            ?.toMap()
+                            .orEmpty()
+                    }
+                    val handleRiveTrigger: (String) -> Unit = { triggerName ->
+                        val actions = currentArtboard?.actions.orEmpty()
+                        val matchedAction = actions.firstOrNull { action ->
+                            val actionTrigger = when (action) {
+                                is ArtboardAction.TogglePlaylistLike -> action.trigger
+                                is ArtboardAction.Deeplink -> action.trigger
+                            }
+                            actionTrigger.isNotBlank() && triggerName.equals(actionTrigger, ignoreCase = true)
+                        } ?: actions.singleOrNull().takeIf { single ->
+                            single is ArtboardAction.TogglePlaylistLike &&
+                                (triggerName.contains("save", ignoreCase = true) ||
+                                    triggerName.contains("like", ignoreCase = true) ||
+                                    triggerName.contains("playlist", ignoreCase = true))
+                        }
+                        if (matchedAction != null) {
+                            riveActionCounter++
+                            viewModel.handleArtboardAction(matchedAction, onNavigateToPlaylist)
+                        }
+                    }
 
                     if (!isInteractiveSlide) {
                         Box(
@@ -427,6 +482,8 @@ fun YearlyPlaybackScreen(
                                         riveAnimationView = riveView,
                                         artBoard = s.block,
                                         isPaused = isPaused,
+                                        booleanStates = booleanStates,
+                                        onTriggerFired = handleRiveTrigger,
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 } else {
@@ -446,6 +503,9 @@ fun YearlyPlaybackScreen(
                                 riveView?.play()
                                 viewModel.resumePlayback()
                             },
+                            riveTouchTarget = riveView,
+                            hasInteractiveRiveActions = currentArtboard?.actions?.isNotEmpty() == true,
+                            riveActionCounter = { riveActionCounter },
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
@@ -479,24 +539,50 @@ fun YearlyPlaybackScreen(
                         }
                     }
 
-                    (s.block as? Block.ArtBoard)?.playlistUrn?.let { urn ->
-                        val playlistId = remember(urn) { YearlyPlaybackViewModel.extractPlaylistId(urn) }
-                        val likedPlaylists by com.alananasss.kittytune.data.LikeRepository.likedPlaylists.collectAsState()
-                        val isSaved = playlistId in likedPlaylists
-                        Row(
-                            modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    val finalPlaylistUrn = currentArtboard?.playlistUrn
+                    val slidePickerUi = remember(s.block, imageAssets) {
+                        buildSlidePickerUi(s.block, imageAssets)
+                    }
+                    if (finalPlaylistUrn != null) {
+                        FilledTonalButton(
+                            onClick = {
+                                viewModel.releaseForNavigationHandoff()
+                                onNavigateToPlaylist(finalPlaylistUrn)
+                            },
+                            shapes = ButtonDefaults.shapes(),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .safeDrawingPadding()
+                                .padding(16.dp)
                         ) {
-                            Button(onClick = { viewModel.setWrappedPlaylistSaved(urn, !isSaved) }) {
-                                Text(stringResource(if (isSaved) R.string.yearly_playback_saved_to_library
-                                else R.string.yearly_playback_save_to_library))
-                            }
-                            FilledTonalButton(onClick = {
+                            Icon(
+                                imageVector = Icons.Rounded.Headphones,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.yearly_playback_view_playlist))
+                        }
+                    } else if (slidePickerUi != null) {
+                        FilledTonalButton(
+                            onClick = {
+                                riveView?.pause()
                                 viewModel.pausePlayback()
-                                onNavigateToPlaylist(urn)
-                            }) {
-                                Text(stringResource(R.string.yearly_playback_view_playlist))
-                            }
+                                showSlidePickerSheet = true
+                            },
+                            shapes = ButtonDefaults.shapes(),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .safeDrawingPadding()
+                                .padding(16.dp)
+                        ) {
+                            Icon(
+                                imageVector = slidePickerUi.buttonIcon,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(slidePickerUi.buttonLabelRes))
                         }
                     }
 
@@ -537,6 +623,36 @@ fun YearlyPlaybackScreen(
                     }
                 }
             }
+        }
+
+        val activeDisplayBlock = (state as? YearlyPlaybackState.Display)?.block
+        val activePickerUi = remember(activeDisplayBlock, imageAssets) {
+            activeDisplayBlock?.let { buildSlidePickerUi(it, imageAssets) }
+        }
+        if (showSlidePickerSheet && activePickerUi != null) {
+            SlidePickerModalSheet(
+                pickerUi = activePickerUi,
+                onDismiss = {
+                    showSlidePickerSheet = false
+                    riveView?.play()
+                    viewModel.resumePlayback()
+                },
+                onPlayTrack = { title, artist, stub ->
+                    showSlidePickerSheet = false
+                    viewModel.releaseForNavigationHandoff()
+                    onPlayTrack(title, artist, stub)
+                },
+                onOpenArtist = { artistName, stub ->
+                    showSlidePickerSheet = false
+                    viewModel.releaseForNavigationHandoff()
+                    onOpenArtist(artistName, stub)
+                },
+                onOpenTag = { tagName ->
+                    showSlidePickerSheet = false
+                    viewModel.releaseForNavigationHandoff()
+                    onOpenTag(tagName)
+                }
+            )
         }
 
         if (showShareSheet) {

@@ -1,5 +1,7 @@
 package com.alananasss.kittytune.data.yearlyplayback
 
+import com.alananasss.kittytune.R
+import com.alananasss.kittytune.ui.yearlyplayback.buildSlidePickerUi
 import com.google.gson.JsonParser
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -38,7 +40,12 @@ class YearlyPlayback2026Test {
                      "backgroundTrackId": null, "shareUrn": "soundcloud:tracks:42",
                      "textRuns": [{"key":"artist1","value":"Example artist"}],
                      "actions": [{"__typename":"TogglePlaylistLikeAction",
-                                  "playlistUrn":"soundcloud:system-playlists:your-playback:7:2026"}]}
+                                  "trigger":"cta1",
+                                  "stateBinding":"cta1IsActive",
+                                  "playlistUrn":"soundcloud:system-playlists:your-playback:7:2026"},
+                                 {"__typename":"DeeplinkAction",
+                                  "trigger":"openLink",
+                                  "deeplink":"soundcloud://playlists/99"}]}
                   ]
                 },
                 "yearlyCreatorPlayback2026": null
@@ -54,6 +61,53 @@ class YearlyPlayback2026Test {
         assertEquals("Example artist", slide.textRuns.single().value)
         assertEquals("soundcloud:tracks:42", slide.shareUrn)
         assertEquals("soundcloud:system-playlists:your-playback:7:2026", slide.playlistUrn)
+        assertEquals(2, slide.actions.size)
+        assertEquals(
+            ArtboardAction.TogglePlaylistLike("cta1", "soundcloud:system-playlists:your-playback:7:2026", "cta1IsActive"),
+            slide.actions[0]
+        )
+        assertEquals(ArtboardAction.Deeplink("openLink", "soundcloud://playlists/99"), slide.actions[1])
         assertTrue(YearlyPlaybackRepository.parseSoundCloudResponse(response, YearlyPlaybackTarget.CREATOR, 2026)!!.blocks.isEmpty())
+    }
+
+    @Test fun slidePickerBuildsActionsAcrossSlidesAndSkipsFinalPlaylistSlide() {
+        val topTracks = Block.ArtBoard(
+            artboardId = "topSongsList",
+            durationMs = 8000,
+            index = 1,
+            backgroundTrack = null,
+            textRuns = listOf(
+                ArtBoardTextRun("trackName1", "First Song"),
+                ArtBoardTextRun("artistName1", "Artist One")
+            )
+        )
+        val topTracksPicker = assertNotNull(buildSlidePickerUi(topTracks, mapOf("topTrack01" to "https://img/1.jpg")))
+        assertEquals(R.string.yearly_playback_pick_track, topTracksPicker.buttonLabelRes)
+        assertEquals("First Song", topTracksPicker.tracks.single().title)
+        assertEquals("https://img/1.jpg", topTracksPicker.tracks.single().artworkUrl)
+
+        val topGenres = Block.ArtBoard(
+            artboardId = "topGenres",
+            durationMs = 8000,
+            index = 3,
+            backgroundTrack = ApiYearlyTrackStub(urn = "soundcloud:tracks:7", title = "Slide BGM", user = ApiYearlyUserStub(name = "DJ")),
+            textRuns = listOf(ArtBoardTextRun("genre1", "HIP HOP"), ArtBoardTextRun("genre2", "ELECTRONIC"))
+        )
+        val genrePicker = assertNotNull(buildSlidePickerUi(topGenres, emptyMap()))
+        assertEquals(R.string.yearly_playback_pick_genre, genrePicker.buttonLabelRes)
+        assertEquals(listOf("HIP HOP", "ELECTRONIC"), genrePicker.tags.map { it.name })
+        assertEquals("Slide BGM", genrePicker.backgroundTrackItem?.title)
+
+        val finalSlide = Block.ArtBoard(
+            artboardId = "personalPlaylist",
+            durationMs = 15000,
+            index = 9,
+            backgroundTrack = null,
+            playlistUrn = "soundcloud:system-playlists:your-playback:7:2026",
+            actions = listOf(
+                ArtboardAction.TogglePlaylistLike("cta1", "soundcloud:system-playlists:your-playback:7:2026", "cta1IsActive")
+            )
+        )
+        assertNull(buildSlidePickerUi(finalSlide, emptyMap()))
     }
 }

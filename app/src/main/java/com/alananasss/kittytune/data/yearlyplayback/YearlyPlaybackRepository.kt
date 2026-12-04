@@ -161,6 +161,28 @@ class YearlyPlaybackRepository(private val context: Context) {
                         } else {
                             emptyList()
                         }
+                        val parsedActions = item.get("actions")?.takeIf { it.isJsonArray }?.asJsonArray
+                            ?.mapNotNull { actionElem ->
+                                val obj = actionElem.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+                                when (obj.stringOrNull("__typename")) {
+                                    "TogglePlaylistLikeAction" -> {
+                                        val urn = obj.stringOrNull("playlistUrn") ?: return@mapNotNull null
+                                        ArtboardAction.TogglePlaylistLike(
+                                            trigger = obj.stringOrNull("trigger").orEmpty(),
+                                            playlistUrn = urn,
+                                            stateBinding = obj.stringOrNull("stateBinding").orEmpty()
+                                        )
+                                    }
+                                    "DeeplinkAction" -> {
+                                        val deeplink = obj.stringOrNull("deeplink") ?: return@mapNotNull null
+                                        ArtboardAction.Deeplink(
+                                            trigger = obj.stringOrNull("trigger").orEmpty(),
+                                            deeplink = deeplink
+                                        )
+                                    }
+                                    else -> null
+                                }
+                            }.orEmpty()
                         blocks.add(
                             Block.ArtBoard(
                                 artboardId = artboardId,
@@ -169,12 +191,11 @@ class YearlyPlaybackRepository(private val context: Context) {
                                 backgroundTrack = bgTrack,
                                 textRuns = textRuns,
                                 shareUrn = item.stringOrNull("shareUrn"),
-                                playlistUrn = item.get("actions")?.takeIf { it.isJsonArray }?.asJsonArray
-                                    ?.firstNotNullOfOrNull { action ->
-                                        action.takeIf { it.isJsonObject }?.asJsonObject
-                                            ?.takeIf { it.stringOrNull("__typename") == "TogglePlaylistLikeAction" }
-                                            ?.stringOrNull("playlistUrn")
-                                    }
+                                playlistUrn = parsedActions
+                                    .filterIsInstance<ArtboardAction.TogglePlaylistLike>()
+                                    .firstOrNull()
+                                    ?.playlistUrn,
+                                actions = parsedActions
                             )
                         )
                     }
@@ -329,6 +350,21 @@ class YearlyPlaybackRepository(private val context: Context) {
             }
         }
 
+    suspend fun fetchPlaylistByUrn(urn: String): com.alananasss.kittytune.domain.Playlist? = withContext(Dispatchers.IO) {
+        if (urn.isBlank()) return@withContext null
+        try {
+            if (urn.startsWith("soundcloud:system-playlists:")) {
+                api.getSystemPlaylist(urn)
+            } else {
+                val numericId = urn.removePrefix("soundcloud:playlists:").toLongOrNull() ?: return@withContext null
+                api.getPlaylist(numericId)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
 
 }
 

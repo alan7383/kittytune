@@ -48,6 +48,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -70,13 +71,17 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -102,11 +107,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -171,6 +178,8 @@ fun HomeWrappedAnnouncementCard(
     isGuest: Boolean,
     onOpenWrapped: () -> Unit,
     modifier: Modifier = Modifier,
+    topSpacing: Dp = 0.dp,
+    bottomSpacing: Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("wrapped_announcement", 0) }
@@ -203,15 +212,20 @@ fun HomeWrappedAnnouncementCard(
         exit = fadeOut() + shrinkVertically(),
         modifier = modifier,
     ) {
-        WrappedAnnouncementBannerCard(
-            year = LATEST_WRAPPED_STORY_YEAR,
-            onOpenWrapped = onOpenWrapped,
-            onDismiss = {
-                dismissed = true
-                prefs.edit().putBoolean(dismissalKey, true).apply()
-            },
-            modifier = Modifier.padding(bottom = 16.dp),
-        )
+        Column {
+            if (topSpacing > 0.dp) {
+                Spacer(Modifier.height(topSpacing))
+            }
+            WrappedAnnouncementBannerCard(
+                year = LATEST_WRAPPED_STORY_YEAR,
+                onOpenWrapped = onOpenWrapped,
+                onDismiss = {
+                    dismissed = true
+                    prefs.edit().putBoolean(dismissalKey, true).apply()
+                },
+                modifier = if (bottomSpacing > 0.dp) Modifier.padding(bottom = bottomSpacing) else Modifier,
+            )
+        }
     }
 }
 
@@ -229,10 +243,8 @@ internal fun WrappedAnnouncementBannerCard(
         shape = RoundedCornerShape(28.dp),
         color = scheme.secondaryContainer,
         contentColor = scheme.onSecondaryContainer,
-        border = BorderStroke(1.dp, scheme.secondary.copy(alpha = 0.22f)),
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
             .pointerHoverIcon(PointerIcon.Hand),
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -273,25 +285,14 @@ internal fun WrappedAnnouncementBannerCard(
                                     )
                                 }
 
-                                Column(
+                                Text(
+                                    text = stringResource(R.string.yearly_playback_in_prep_title, year.toString()),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.yearly_playback_in_prep_title, year.toString()),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    WrappedStatusPill(
-                                        label = stringResource(R.string.yearly_playback_live_badge),
-                                        containerColor = scheme.onSecondaryContainer.copy(alpha = 0.10f),
-                                        contentColor = scheme.onSecondaryContainer,
-                                        accentColor = scheme.secondary,
-                                        large = false,
-                                    )
-                                }
+                                )
                             }
 
                             Text(
@@ -353,24 +354,11 @@ internal fun WrappedAnnouncementBannerCard(
                         }
 
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                itemVerticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.yearly_playback_in_prep_title, year.toString()),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                                WrappedStatusPill(
-                                    label = stringResource(R.string.yearly_playback_live_badge),
-                                    containerColor = scheme.onSecondaryContainer.copy(alpha = 0.10f),
-                                    contentColor = scheme.onSecondaryContainer,
-                                    accentColor = scheme.secondary,
-                                    large = false,
-                                )
-                            }
+                            Text(
+                                text = stringResource(R.string.yearly_playback_in_prep_title, year.toString()),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
                             Text(
                                 text = stringResource(R.string.yearly_playback_ready_desc, year.toString()),
                                 style = MaterialTheme.typography.bodySmall,
@@ -511,109 +499,132 @@ fun WrappedHubScreen(
     }
 
     val scheme = MaterialTheme.colorScheme
-    Column(modifier = modifier.fillMaxSize().background(scheme.background)) {
-        // In-page header matching RecapsScreen/ListeningStatsScreen
-        Row(
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    Scaffold(
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = {
+                    val titleStyle = LocalTextStyle.current
+                    Text(
+                        text = stringResource(R.string.yearly_playback_title),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = 20.sp,
+                            maxFontSize = titleStyle.fontSize,
+                        ),
+                    )
+                },
+                subtitle = {
+                    Text(
+                        text = if (user?.createdAt != null) {
+                            stringResource(R.string.yearly_playback_member_since, accountCreationYear.toString())
+                        } else {
+                            stringResource(R.string.yearly_playback_hub_subtitle)
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                navigationIcon = {
+                    FilledTonalIconButton(
+                        onClick = onBackClick,
+                        shapes = IconButtonDefaults.shapes(),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = scheme.surfaceVariant.copy(alpha = 0.6f),
+                            contentColor = scheme.onSurfaceVariant,
+                        ),
+                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.btn_close))
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = scheme.background,
+                    scrolledContainerColor = scheme.surfaceContainer,
+                ),
+            )
+        },
+        containerColor = scheme.background,
+    ) { padding ->
+        BoxWithConstraints(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .fillMaxSize()
+                .padding(padding),
         ) {
-            run {
-                FilledTonalIconButton(
-                    onClick = onBackClick,
-                    shapes = IconButtonDefaults.shapes(),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = scheme.surfaceVariant.copy(alpha = 0.6f),
-                        contentColor = scheme.onSurfaceVariant,
-                    ),
-                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.btn_close))
+            val horizontalPadding = if (maxWidth >= 600.dp) 24.dp else 16.dp
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 340.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, top = 8.dp, bottom = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (hasCreatorEdition) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "edition") {
+                        ExpressiveConnectedButtonGroup(
+                            options = listOf(YearlyPlaybackTarget.FAN, YearlyPlaybackTarget.CREATOR),
+                            selectedOption = selectedTarget,
+                            onOptionSelected = { selectedTarget = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            labelProvider = { targetOption ->
+                                Text(
+                                    stringResource(if (targetOption == YearlyPlaybackTarget.CREATOR) R.string.yearly_playback_creator_edition else R.string.yearly_playback_fan_edition),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            },
+                        )
+                    }
                 }
-            }
 
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.yearly_playback_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = if (user?.createdAt != null) {
-                        stringResource(R.string.yearly_playback_member_since, accountCreationYear.toString())
-                    } else {
-                        stringResource(R.string.yearly_playback_hub_subtitle)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "featured") {
+                    FeaturedWrappedHeroCard(
+                        year = featuredYear,
+                        target = selectedTarget,
+                        isChecking = availability.isChecking,
+                        isStoryAvailable = isFeaturedStoryAvailable,
+                        isPlaylistAvailable = isFeaturedPlaylistAvailable,
+                        playlistUrn = featuredPlaylistUrn,
+                        previewPeek = previewPeek,
+                        onLaunchStory = { onLaunchStory(featuredYear, selectedTarget) },
+                        onOpenPlaylist = onOpenPlaylist,
+                    )
+                }
 
-            if (hasCreatorEdition) {
-                ExpressiveConnectedButtonGroup(
-                    options = listOf(YearlyPlaybackTarget.FAN, YearlyPlaybackTarget.CREATOR),
-                    selectedOption = selectedTarget,
-                    onOptionSelected = { selectedTarget = it },
-                    labelProvider = { targetOption ->
+                item(span = { GridItemSpan(maxLineSpan) }, key = "archives_header") {
+                    Column(Modifier.padding(top = 10.dp, bottom = 2.dp)) {
                         Text(
-                            stringResource(if (targetOption == YearlyPlaybackTarget.CREATOR) R.string.yearly_playback_creator_edition else R.string.yearly_playback_fan_edition),
-                            style = MaterialTheme.typography.labelLarge,
+                            text = stringResource(R.string.yearly_playback_archives_title),
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                         )
-                    },
-                )
-            }
-        }
+                        Text(
+                            text = stringResource(R.string.yearly_playback_archives_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                }
 
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 340.dp),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 56.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }, key = "featured") {
-                FeaturedWrappedHeroCard(
-                    year = featuredYear,
-                    target = selectedTarget,
-                    isChecking = availability.isChecking,
-                    isStoryAvailable = isFeaturedStoryAvailable,
-                    isPlaylistAvailable = isFeaturedPlaylistAvailable,
-                    playlistUrn = featuredPlaylistUrn,
-                    previewPeek = previewPeek,
-                    onLaunchStory = { onLaunchStory(featuredYear, selectedTarget) },
-                    onOpenPlaylist = onOpenPlaylist,
-                )
-            }
-
-            item(span = { GridItemSpan(maxLineSpan) }, key = "archives_header") {
-                Column(Modifier.padding(top = 10.dp, bottom = 2.dp)) {
-                    Text(
-                        text = stringResource(R.string.yearly_playback_archives_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = stringResource(R.string.yearly_playback_archives_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
+                items(archiveYears, key = { it.year }) { item ->
+                    val isEligible = item.year >= accountCreationYear
+                    val isAvailable = item.hasInteractiveStory || item.hasPlaylist
+                    ArchiveYearExpressiveCard(
+                        item = item,
+                        isEligible = isEligible,
+                        isAvailable = isAvailable,
+                        accountCreationYear = accountCreationYear,
+                        onLaunchStory = { onLaunchStory(item.year, YearlyPlaybackTarget.FAN) },
+                        onOpenPlaylist = onOpenPlaylist,
                     )
                 }
-            }
-
-            items(archiveYears, key = { it.year }) { item ->
-                val isEligible = item.year >= accountCreationYear
-                val isAvailable = item.hasInteractiveStory || item.hasPlaylist
-                ArchiveYearExpressiveCard(
-                    item = item,
-                    isEligible = isEligible,
-                    isAvailable = isAvailable,
-                    accountCreationYear = accountCreationYear,
-                    onLaunchStory = { onLaunchStory(item.year, YearlyPlaybackTarget.FAN) },
-                    onOpenPlaylist = onOpenPlaylist,
-                )
             }
         }
     }
@@ -653,10 +664,7 @@ internal fun FeaturedWrappedHeroCard(
         shape = RoundedCornerShape(32.dp),
         color = if (isStoryAvailable) scheme.secondaryContainer else scheme.surfaceContainerHigh,
         contentColor = if (isStoryAvailable) scheme.onSecondaryContainer else scheme.onSurface,
-        border = if (isStoryAvailable) BorderStroke(1.dp, scheme.secondary.copy(alpha = 0.24f)) else null,
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(32.dp)),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             WrappedHeroAmbientDecor(
@@ -668,37 +676,23 @@ internal fun FeaturedWrappedHeroCard(
                 showSecondaryLobe = isStoryAvailable,
             )
 
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(28.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val heroPadding = if (maxWidth < 480.dp) 22.dp else 28.dp
                 val isWide = maxWidth >= 680.dp && previewPeek != null && isStoryAvailable
+                Box(Modifier.fillMaxWidth().padding(heroPadding)) {
                 val mainContent: @Composable (Modifier) -> Unit = { m ->
                     Column(m, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        WrappedScallopedBadge(
+                            spec = WrappedWaveSpec.Cookie12,
+                            containerColor = if (isStoryAvailable) scheme.secondary else scheme.secondaryContainer,
+                            modifier = Modifier.size(62.dp),
                         ) {
-                            WrappedScallopedBadge(
-                                spec = WrappedWaveSpec.Cookie12,
-                                containerColor = if (isStoryAvailable) scheme.secondary else scheme.secondaryContainer,
-                                modifier = Modifier.size(62.dp),
-                            ) {
-                                Text(
-                                    text = "'${year.toString().takeLast(2)}",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Black,
-                                    color = if (isStoryAvailable) scheme.onSecondary else scheme.onSecondaryContainer,
-                                )
-                            }
-
-                            if (isStoryAvailable) {
-                                WrappedStatusPill(
-                                    label = stringResource(R.string.yearly_playback_live_badge),
-                                    containerColor = scheme.onSecondaryContainer.copy(alpha = 0.11f),
-                                    contentColor = scheme.onSecondaryContainer,
-                                    accentColor = scheme.secondary,
-                                    large = true,
-                                )
-                            }
+                            Text(
+                                text = "'${year.toString().takeLast(2)}",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Black,
+                                color = if (isStoryAvailable) scheme.onSecondary else scheme.onSecondaryContainer,
+                            )
                         }
 
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -809,6 +803,7 @@ internal fun FeaturedWrappedHeroCard(
                     }
                 } else {
                     mainContent(Modifier.fillMaxWidth())
+                }
                 }
             }
         }
@@ -1020,43 +1015,6 @@ private fun BoxScope.WrappedHeroAmbientDecor(
 }
 
 @Composable
-private fun WrappedStatusPill(
-    label: String,
-    containerColor: Color,
-    contentColor: Color,
-    accentColor: Color,
-    large: Boolean,
-) {
-    Surface(
-        shape = CircleShape,
-        color = containerColor,
-        contentColor = contentColor,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
-    ) {
-        Row(
-            modifier = Modifier.padding(
-                horizontal = if (large) 12.dp else 9.dp,
-                vertical = if (large) 6.dp else 3.dp,
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (large) 6.dp else 4.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.AutoAwesome,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(if (large) 14.dp else 12.dp),
-            )
-            Text(
-                text = label,
-                style = if (large) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
-}
-
-@Composable
 private fun WrappedStoryPlaylistSplitButton(
     onLaunchStory: () -> Unit,
     onOpenPlaylist: () -> Unit,
@@ -1196,14 +1154,16 @@ private fun ArchiveYearExpressiveCard(
                 }
             },
     ) {
-        Row(
-            modifier = Modifier.padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
+        val subtitleText = when {
+            !isEligible -> stringResource(R.string.yearly_playback_locked_account_desc, accountCreationYear.toString())
+            !isAvailable -> stringResource(R.string.yearly_playback_unavailable_desc)
+            item.subtitleUsesYear -> stringResource(item.subtitleKey, item.year)
+            else -> stringResource(item.subtitleKey)
+        }
+        val badgeContent: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { badgeSize ->
             Box(
                 modifier = Modifier
-                    .size(50.dp)
+                    .size(badgeSize)
                     .clip(shapePoly.toShape())
                     .background(badgeBg),
                 contentAlignment = Alignment.Center,
@@ -1219,31 +1179,8 @@ private fun ArchiveYearExpressiveCard(
                     )
                 }
             }
-
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(item.titleKey, item.year),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isCardActive) scheme.onSurface else scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val subtitleText = when {
-                    !isEligible -> stringResource(R.string.yearly_playback_locked_account_desc, accountCreationYear.toString())
-                    !isAvailable -> stringResource(R.string.yearly_playback_unavailable_desc)
-                    item.subtitleUsesYear -> stringResource(item.subtitleKey, item.year)
-                    else -> stringResource(item.subtitleKey)
-                }
-                Text(
-                    text = subtitleText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
+        }
+        val actionContent: @Composable () -> Unit = {
             when {
                 !isEligible -> {
                     Surface(shape = CircleShape, color = scheme.surfaceContainerHighest) {
@@ -1300,6 +1237,70 @@ private fun ArchiveYearExpressiveCard(
                         Spacer(Modifier.width(4.dp))
                         Text(stringResource(R.string.yearly_playback_view_playlist), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     }
+                }
+            }
+        }
+
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val isCompact = maxWidth < 460.dp
+            if (isCompact) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        badgeContent(48.dp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(item.titleKey, item.year),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isCardActive) scheme.onSurface else scheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = subtitleText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Box(modifier = Modifier.padding(start = 60.dp)) {
+                        actionContent()
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    badgeContent(50.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(item.titleKey, item.year),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isCardActive) scheme.onSurface else scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = subtitleText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    actionContent()
                 }
             }
         }

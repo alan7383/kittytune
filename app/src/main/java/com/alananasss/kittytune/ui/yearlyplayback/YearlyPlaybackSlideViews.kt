@@ -81,10 +81,85 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.viewinterop.AndroidView
 import app.rive.runtime.kotlin.RiveAnimationView
+import app.rive.runtime.kotlin.controllers.RiveFileController
+import app.rive.runtime.kotlin.core.PlayableInstance
+import app.rive.runtime.kotlin.core.RiveEvent
+import app.rive.runtime.kotlin.core.ViewModelInstance
 import com.alananasss.kittytune.data.yearlyplayback.Block
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+
+private fun resolveViewModelProperty(
+    root: ViewModelInstance?,
+    path: String
+): Pair<ViewModelInstance, String>? {
+    if (root == null || path.isBlank()) return null
+    val parts = path.split('/').filter { it.isNotBlank() }
+    if (parts.isEmpty()) return null
+    var current: ViewModelInstance = root
+    for (i in 0 until parts.lastIndex) {
+        current = runCatching { current.getInstanceProperty(parts[i]) }.getOrNull() ?: return null
+    }
+    return current to parts.last()
+}
+
+private fun findRootViewModelInstance(view: RiveAnimationView): ViewModelInstance? {
+    val active = runCatching { view.controller.activeArtboard?.viewModelInstance }.getOrNull()
+    if (active != null) return active
+    val smVm = view.stateMachines.firstOrNull()?.let { sm ->
+        runCatching { sm.viewModelInstance }.getOrNull()
+    }
+    if (smVm != null) return smVm
+    val artboard = runCatching { view.controller.activeArtboard }.getOrNull() ?: return null
+    val file = runCatching { view.controller.file }.getOrNull() ?: return null
+    return runCatching {
+        val vm = file.defaultViewModelForArtboard(artboard)
+        val instance = vm.createDefaultInstance()
+        artboard.viewModelInstance = instance
+        view.stateMachines.forEach { sm ->
+            runCatching { sm.viewModelInstance = instance }
+        }
+        instance
+    }.getOrNull()
+}
+
+private fun applyBooleanStatesToRive(
+    view: RiveAnimationView,
+    booleanStates: Map<String, Boolean>
+) {
+    if (booleanStates.isEmpty()) return
+    val vmInstance = findRootViewModelInstance(view)
+    booleanStates.forEach { (key, value) ->
+        val resolved = resolveViewModelProperty(vmInstance, key)
+        Log.d("AnimationBlock", "applyBooleanStates key=$key value=$value vm=$vmInstance resolved=${resolved != null}")
+        if (resolved != null) {
+            runCatching {
+                resolved.first.getBooleanProperty(resolved.second).value = value
+            }.onFailure { err ->
+                Log.w("AnimationBlock", "Failed setting boolean property '$key'", err)
+            }
+            return@forEach
+        }
+        // Only touch legacy StateMachine inputs if the input name actually exists;
+        // RiveAnimationView.setBooleanState defers resolution onto the render thread where an
+        // unknown name crashes the GL thread asynchronously.
+        val bareKey = key.substringAfterLast('/')
+        view.stateMachines.forEach { sm ->
+            val inputNames = runCatching { sm.inputNames }.getOrDefault(emptyList())
+            when {
+                key in inputNames -> runCatching { view.setBooleanState(sm.name, key, value) }
+                bareKey in inputNames -> runCatching { view.setBooleanState(sm.name, bareKey, value) }
+            }
+        }
+    }
+}
 
 /**
  * Slide renderer for ArtBoard blocks powered by SoundCloud's authentic Rive vector engine.
@@ -95,13 +170,55 @@ fun AnimationBlock(
     riveAnimationView: RiveAnimationView,
     artBoard: Block.ArtBoard,
     isPaused: Boolean,
+    booleanStates: Map<String, Boolean> = emptyMap(),
+    onTriggerFired: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Track the last artboard name applied so we only switch artboards when truly navigating
     // to a new slide — NOT when toggling isPaused. Re-assigning artboardName resets the Rive
     // animation to frame 0, which was causing the story to restart every time the user released
     // a long-press hold.
-    val lastArtboardRef = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    val lastArtboardRef = remember { mutableStateOf("") }
+    val latestOnTriggerFired by rememberUpdatedState(onTriggerFired)
+    val latestActions by rememberUpdatedState(artBoard.actions)
+    val latestBooleanStates by rememberUpdatedState(booleanStates)
+    var boundTriggerGeneration by remember { mutableStateOf(0) }
+
+    DisposableEffect(riveAnimationView) {
+        val mainHandler = Handler(Looper.getMainLooper())
+        val eventListener = object : RiveFileController.RiveEventListener {
+            override fun notifyEvent(event: RiveEvent) {
+                Log.d("AnimationBlock", "RiveEvent fired: ${event.name} (${event.properties})")
+                mainHandler.post { latestOnTriggerFired(event.name) }
+            }
+        }
+        val stateListener = object : RiveFileController.Listener {
+            override fun notifyPlay(animation: PlayableInstance) = Unit
+            override fun notifyPause(animation: PlayableInstance) = Unit
+            override fun notifyStop(animation: PlayableInstance) = Unit
+            override fun notifyLoop(animation: PlayableInstance) = Unit
+            override fun notifyAdvance(elapsed: Float) = Unit
+            override fun notifyStateChanged(stateMachineName: String, stateName: String) {
+                Log.d("AnimationBlock", "Rive state changed: sm=$stateMachineName state=$stateName")
+                val matchesAction = latestActions.any { action ->
+                    val t = when (action) {
+                        is com.alananasss.kittytune.data.yearlyplayback.ArtboardAction.TogglePlaylistLike -> action.trigger
+                        is com.alananasss.kittytune.data.yearlyplayback.ArtboardAction.Deeplink -> action.trigger
+                    }
+                    t.isNotBlank() && stateName.equals(t, ignoreCase = true)
+                }
+                if (matchesAction) {
+                    mainHandler.post { latestOnTriggerFired(stateName) }
+                }
+            }
+        }
+        riveAnimationView.addEventListener(eventListener)
+        riveAnimationView.registerListener(stateListener)
+        onDispose {
+            riveAnimationView.removeEventListener(eventListener)
+            riveAnimationView.unregisterListener(stateListener)
+        }
+    }
 
     LaunchedEffect(artBoard.artboardId) {
         // New slide: apply the artboard and text runs, then play
@@ -110,16 +227,54 @@ fun AnimationBlock(
             riveAnimationView.alignment = app.rive.runtime.kotlin.core.Alignment.CENTER
             riveAnimationView.artboardName = artBoard.artboardId
             lastArtboardRef.value = artBoard.artboardId
+            val vm = findRootViewModelInstance(riveAnimationView)
             artBoard.textRuns.forEach { run ->
-                try {
-                    riveAnimationView.setTextRunValue(run.key, run.value)
-                } catch (e: Throwable) {
-                    // Text run key may not exist in every artboard variant
+                runCatching { riveAnimationView.setTextRunValue(run.key, run.value) }
+                resolveViewModelProperty(vm, run.key)?.let { (inst, propName) ->
+                    runCatching { inst.getStringProperty(propName).value = run.value }
                 }
             }
+            applyBooleanStatesToRive(riveAnimationView, latestBooleanStates)
+            boundTriggerGeneration++
             if (!isPaused) riveAnimationView.play()
         }.onFailure { err ->
             Log.w("AnimationBlock", "Error switching artboard to ${artBoard.artboardId}", err)
+        }
+    }
+
+    LaunchedEffect(artBoard.artboardId, booleanStates) {
+        runCatching {
+            applyBooleanStatesToRive(riveAnimationView, booleanStates)
+        }
+    }
+
+    LaunchedEffect(artBoard.artboardId, artBoard.actions, boundTriggerGeneration) {
+        val triggerNames = artBoard.actions.mapNotNull { action ->
+            when (action) {
+                is com.alananasss.kittytune.data.yearlyplayback.ArtboardAction.TogglePlaylistLike -> action.trigger
+                is com.alananasss.kittytune.data.yearlyplayback.ArtboardAction.Deeplink -> action.trigger
+            }.takeIf { it.isNotBlank() }
+        }.distinct()
+        if (triggerNames.isEmpty()) return@LaunchedEffect
+
+        val vm = findRootViewModelInstance(riveAnimationView)
+        Log.d("AnimationBlock", "Binding triggers=$triggerNames vm=$vm artboard=${artBoard.artboardId}")
+        if (vm != null) {
+            triggerNames.forEach { triggerName ->
+                val resolved = resolveViewModelProperty(vm, triggerName)
+                val prop = resolved?.let { (inst, propName) ->
+                    runCatching { inst.getTriggerProperty(propName) }.getOrNull()
+                }
+                Log.d("AnimationBlock", "Trigger '$triggerName' resolved=${resolved != null} prop=${prop != null}")
+                if (prop != null) {
+                    launch {
+                        prop.valueFlow.drop(1).collect {
+                            Log.d("AnimationBlock", "ViewModel trigger fired: $triggerName")
+                            latestOnTriggerFired(triggerName)
+                        }
+                    }
+                }
+            }
         }
     }
 
