@@ -65,7 +65,6 @@ internal fun rememberSettingsSearchCatalog(
         var hideYoutubeVideos = prefs.getHideYoutubeVideos()
         var skipSilence = prefs.getSkipSilence()
         var usbBitPerfect = prefs.getUsbBitPerfect()
-        var scHistorySync = prefs.getSoundCloudHistorySyncEnabled()
         var downloadDrm = prefs.getDownloadDrmStreamsEnabled()
         var discordRpc = prefs.getDiscordRpcEnabled()
         var discordListenAlong = prefs.getDiscordListenAlongEnabled()
@@ -929,24 +928,6 @@ internal fun rememberSettingsSearchCatalog(
                 switchState = playerViewModel.isPreciseSpeedEnabled,
                 onSwitchChange = { playerViewModel.togglePreciseSpeedEnabled(it) }
             ),
-            createSearchEntry(
-                context = context,
-                englishContext = englishContext,
-                titleRes = R.string.pref_sc_sync_title,
-                subtitleRes = R.string.pref_sc_sync_sub,
-                categoryName = catAudio,
-                icon = Icons.Rounded.Sync,
-                route = "audio_playback_settings",
-                highlightKey = "pref_sc_sync",
-                keywords = listOf("soundcloud", "history", "sync", "historique", "scrobble"),
-                hasSwitch = true,
-                switchState = scHistorySync,
-                onSwitchChange = {
-                    scHistorySync = it
-                    prefs.setSoundCloudHistorySyncEnabled(it)
-                    onPreferenceChange()
-                }
-            ),
 
             // SOURCES
             createSearchEntry(
@@ -1335,6 +1316,29 @@ internal fun rememberSettingsSearchCatalog(
                 route = "sync_settings",
                 keywordsRes = R.string.keywords_sync,
                 keywords = listOf("qr code")
+            ),
+
+            // PRIVACY
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.sc_telemetry_plays_title,
+                subtitleRes = R.string.sc_telemetry_plays_sub,
+                categoryName = context.getString(R.string.settings_cat_privacy),
+                icon = Icons.Rounded.Sync,
+                route = "telemetry_settings",
+                highlightKey = "pref_sc_sync",
+                keywords = listOf("soundcloud", "history", "sync", "historique", "scrobble", "wrapped")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.sc_telemetry_title,
+                subtitleRes = R.string.sc_telemetry_entry_sub,
+                categoryName = context.getString(R.string.settings_cat_privacy),
+                icon = Icons.Rounded.Sync,
+                route = "telemetry_settings",
+                keywords = listOf("soundcloud", "wrapped", "telemetry", "télémétrie", "privacy", "confidentialité", "stats", "plays", "écoutes")
             ),
 
             // NETWORK

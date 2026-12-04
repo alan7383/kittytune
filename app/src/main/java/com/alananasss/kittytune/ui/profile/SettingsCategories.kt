@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
@@ -156,6 +157,17 @@ internal fun rootGroups(): List<SettingsRootGroup> = listOf(
                 R.string.network_zapret_sub,
                 Icons.Rounded.Security,
                 "zapret_settings"
+            )
+        )
+    ),
+    SettingsRootGroup(
+        R.string.settings_cat_privacy,
+        listOf(
+            SettingsEntry(
+                R.string.sc_telemetry_title,
+                R.string.sc_telemetry_entry_sub,
+                Icons.Rounded.Shield,
+                "telemetry_settings"
             )
         )
     ),

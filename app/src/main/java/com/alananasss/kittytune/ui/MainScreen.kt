@@ -2110,6 +2110,12 @@ fun MainScreen(
                             )
                         }
 
+                        clippedComposable("telemetry_settings") {
+                            com.alananasss.kittytune.ui.profile.TelemetrySettingsScreen(
+                                onBackClick = { navController.popBackStack() }
+                            )
+                        }
+
                         clippedComposable("interface_settings") {
                             InterfaceSettingsScreen(
                                 navController = navController,

@@ -458,6 +458,9 @@
                     }
                 }
 
+                if (!forDownload) {
+                    resolved?.let { com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.onStreamSource(track.id, it.source) }
+                }
                 resolved
             }
         }
@@ -1014,12 +1017,14 @@
                     val isHlsLike = protocol == "hls" || protocol.contains("encrypted-hls") || streamInfoUrl.contains(".m3u8")
                     if (isHlsLike) {
                         Log.d(TAG, "Track ${track.id} — HLS resolved: $streamInfoUrl (drm=${!licenseAuthToken.isNullOrEmpty()}, protocol=$protocol)")
+                        com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.onStreamResolved(track.id, candidate.preset, protocol, candidate.quality)
                         return ResolvedStream(streamInfoUrl, licenseAuthToken, source = "soundcloud", soundCloudPreset = candidate.preset)
                     }
 
                     // Progressive stream: if already a CDN media URL, return directly without extra network request
                     if (streamInfoUrl.contains("sndcdn.com") || streamInfoUrl.contains(".mp3") || streamInfoUrl.contains("media-streaming.soundcloud.cloud")) {
                         Log.d(TAG, "Track ${track.id} — Final Progressive CDN URL: $streamInfoUrl")
+                        com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.onStreamResolved(track.id, candidate.preset, protocol, candidate.quality)
                         return ResolvedStream(streamInfoUrl, licenseAuthToken, source = "soundcloud")
                     }
 
@@ -1039,6 +1044,7 @@
                     }
 
                     Log.d(TAG, "Final Progressive CDN URL: $finalUrl")
+                    com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.onStreamResolved(track.id, candidate.preset, protocol, candidate.quality)
                     return ResolvedStream(finalUrl, licenseAuthToken, source = "soundcloud")
 
                 } catch (e: Exception) {

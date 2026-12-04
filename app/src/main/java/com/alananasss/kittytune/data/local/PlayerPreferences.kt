@@ -3047,6 +3047,35 @@ class PlayerPreferences(context: Context) {
         prefs.edit { putBoolean(KEY_SOUNDCLOUD_HISTORY_SYNC, enabled) }
     }
 
+    // What the SoundCloud telemetry may carry beyond the plays themselves. The plays are the
+    // master switch above; these only narrow what goes with them.
+    fun getScTelemetryContextsEnabled(): Boolean = prefs.getBoolean("sc_telemetry_contexts", true)
+    fun setScTelemetryContextsEnabled(enabled: Boolean) = prefs.edit { putBoolean("sc_telemetry_contexts", enabled) }
+
+    fun getScTelemetrySourceEnabled(): Boolean = prefs.getBoolean("sc_telemetry_source", true)
+    fun setScTelemetrySourceEnabled(enabled: Boolean) = prefs.edit { putBoolean("sc_telemetry_source", enabled) }
+
+    fun getScTelemetryDeviceEnabled(): Boolean = prefs.getBoolean("sc_telemetry_device", false)
+    fun setScTelemetryDeviceEnabled(enabled: Boolean) = prefs.edit { putBoolean("sc_telemetry_device", enabled) }
+
+    fun getScTelemetryLinkAccountEnabled(): Boolean = prefs.getBoolean("sc_telemetry_link_account", true)
+    fun setScTelemetryLinkAccountEnabled(enabled: Boolean) = prefs.edit { putBoolean("sc_telemetry_link_account", enabled) }
+
+    fun getScTelemetryDownloadsEnabled(): Boolean = prefs.getBoolean("sc_telemetry_downloads", true)
+    fun setScTelemetryDownloadsEnabled(enabled: Boolean) = prefs.edit { putBoolean("sc_telemetry_downloads", enabled) }
+
+    fun getScTelemetryAltSourcesEnabled(): Boolean = prefs.getBoolean("sc_telemetry_alt_sources", true)
+    fun setScTelemetryAltSourcesEnabled(enabled: Boolean) = prefs.edit { putBoolean("sc_telemetry_alt_sources", enabled) }
+
+    fun getScTelemetryPreviewsEnabled(): Boolean = prefs.getBoolean("sc_telemetry_previews", false)
+    fun setScTelemetryPreviewsEnabled(enabled: Boolean) = prefs.edit { putBoolean("sc_telemetry_previews", enabled) }
+
+    fun getScTelemetryWifiOnly(): Boolean = prefs.getBoolean("sc_telemetry_wifi_only", false)
+    fun setScTelemetryWifiOnly(enabled: Boolean) = prefs.edit { putBoolean("sc_telemetry_wifi_only", enabled) }
+
+    fun getScTelemetryCountGuest(): Boolean = prefs.getBoolean("sc_telemetry_guest", true)
+    fun setScTelemetryCountGuest(enabled: Boolean) = prefs.edit { putBoolean("sc_telemetry_guest", enabled) }
+
     fun getProxyEnabled(): Boolean = prefs.getBoolean(KEY_PROXY_ENABLED, false)
 
     fun setProxyEnabled(enabled: Boolean) {

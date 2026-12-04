@@ -83,7 +83,6 @@ fun AudioPlaybackSettingsScreen(
     var youtubeFallbackEnabled by remember { mutableStateOf(prefs.getYouTubeFallbackEnabled()) }
     var hideVideoSongsEnabled by remember { mutableStateOf(prefs.getHideVideoSongs()) }
     var hideYoutubeShortsEnabled by remember { mutableStateOf(prefs.getHideYoutubeShorts()) }
-    var scHistorySyncEnabled by remember { mutableStateOf(prefs.getSoundCloudHistorySyncEnabled()) }
     var skipSilenceEnabled by remember { mutableStateOf(prefs.getSkipSilence()) }
     var instantSkipSilenceEnabled by remember { mutableStateOf(prefs.getInstantSkipSilence()) }
     var resumeOnBluetooth by remember { mutableStateOf(prefs.getResumeOnBluetoothConnect()) }
@@ -136,7 +135,8 @@ fun AudioPlaybackSettingsScreen(
 
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         val unmuteRowCount = if (pauseOnMute) 1 else 0
-                        val totalVisibleItems = (if (isGuest) 15 else 16) + unmuteRowCount
+                        // The SoundCloud history switch moved to Privacy → SoundCloud telemetry.
+                        val totalVisibleItems = 15 + unmuteRowCount
 
                         SettingsItem(
                             shape = getSettingsShape(totalVisibleItems, 0),
@@ -307,21 +307,6 @@ fun AudioPlaybackSettingsScreen(
                             highlightKey = "pref_keep_screen_on"
                         )
 
-
-                        if (!isGuest) {
-                            SettingsItem(
-                                shape = getSettingsShape(totalVisibleItems, 15 + unmuteRowCount),
-                                title = stringResource(R.string.pref_sc_sync_title),
-                                subtitle = stringResource(R.string.pref_sc_sync_sub),
-                                hasSwitch = true,
-                                switchState = scHistorySyncEnabled,
-                                onSwitchChange = {
-                                    scHistorySyncEnabled = it
-                                    prefs.setSoundCloudHistorySyncEnabled(it)
-                                },
-                                highlightKey = "pref_sc_sync"
-                            )
-                        }
                     }
 
                     SettingsGroupTitle(stringResource(R.string.pref_skip_silence))

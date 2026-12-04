@@ -1353,12 +1353,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 if (MusicManager.playWhenReadyRequested) {
                     playWhenReady = true
                     startProgressUpdate()
-                    SoundCloudTelemetryTracker.onTrackResumed(currentPosition)
+                    SoundCloudTelemetryTracker.onPlaying(currentPosition)
                 } else {
                     try { player.pause() } catch (_: Exception) {}
                 }
             } else {
-                SoundCloudTelemetryTracker.onTrackPaused(currentPosition)
+                // Same stop reasons as the official app: the end of the track is reported by
+                // STATE_ENDED, a stall while the user still wants audio is a buffer underrun.
+                val playerState = MusicManager.player.playbackState
+                when {
+                    playerState == Player.STATE_ENDED -> Unit
+                    playerState == Player.STATE_BUFFERING && MusicManager.player.playWhenReady ->
+                        SoundCloudTelemetryTracker.onPaused(currentPosition, SoundCloudTelemetryTracker.StopReason.BUFFERING)
+                    else -> SoundCloudTelemetryTracker.onPaused(currentPosition)
+                }
             }
             saveStateAsync(saveQueue = false)
         }
@@ -1406,7 +1414,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             if (state == Player.STATE_BUFFERING) isLoading = true
 
             if (state == Player.STATE_ENDED) {
-                SoundCloudTelemetryTracker.onTrackCompleted()
+                SoundCloudTelemetryTracker.onTrackCompleted(
+                    hasNext = repeatMode != RepeatMode.NONE || currentQueueIndex < _queue.size - 1
+                )
                 AchievementManager.increment("no_skip_50")
                 incrementPlayCount()
                 flushListenSession(
@@ -1442,6 +1452,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         @UnstableApi
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
             Log.e("PlayerViewModel", "ExoPlayer error: ${error.errorCodeName}", error)
+            SoundCloudTelemetryTracker.onPlaybackError(currentPosition)
 
             val cause = error.cause
             val isAuthError = cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException &&
@@ -5569,7 +5580,9 @@ query CommentsWithReactions(
                 track = finalTrack,
                 context = currentContext,
                 isManual = true,
-                startPositionMs = startPos
+                startPositionMs = startPos,
+                positionInContext = if (shuffleEnabled) null else index,
+                isPreview = isTrailerActive
             )
 
             playRobustly(index, autoPlay = autoPlay, startPosition = startPos, isCrossfade = isCrossfade, trackOverride = finalTrack)
@@ -5737,6 +5750,7 @@ query CommentsWithReactions(
     ) {
         if (manual && routeRemote("next")) return
         if (isAutoplayRadioLoading) return
+        SoundCloudTelemetryTracker.setNextTrigger(manual)
         val interruptedMix = manual && isMixPendingOrPlaying()
         val blend = isCrossfade && !interruptedMix
         if (manual && !applyingTogether && com.alananasss.kittytune.data.together.Together.active.value != null) {
