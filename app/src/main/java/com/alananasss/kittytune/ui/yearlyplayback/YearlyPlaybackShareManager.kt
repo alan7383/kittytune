@@ -298,7 +298,13 @@ object YearlyPlaybackShareManager {
      */
     fun buildShareUrl(block: Block?, target: ShareTarget = ShareTarget.COPY_LINK): String {
         val ref = getReferrerForTarget(target)
+        val shareUrn = (block as? Block.ArtBoard)?.shareUrn
+        val sharedSoundCloudItem = shareUrn?.let {
+            Regex("^soundcloud:(tracks|playlists|users):([0-9]+)$").matchEntire(it)
+        }
         val baseUrl = when {
+            sharedSoundCloudItem != null ->
+                "https://soundcloud.com/${sharedSoundCloudItem.groupValues[1]}/${sharedSoundCloudItem.groupValues[2]}"
             block is Block.SavePlaylist -> {
                 val id = YearlyPlaybackViewModel.extractPlaylistId(block.playlistUrn)
                 "https://soundcloud.com/playlists/$id"

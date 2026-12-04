@@ -573,7 +573,7 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
     val smoothDrawPosition = rememberSmoothPosition(
         positionMs = { viewModel.uiCurrentPosition },
         isPlaying = viewModel.uiIsPlaying,
-        speed = viewModel.effectsState.speed,
+        speed = viewModel.uiPlaybackSpeed,
     )
 
     val fadeBrush = remember {
@@ -1048,7 +1048,7 @@ fun PlainLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
         lineCount = lines.size,
         positionMs = { viewModel.uiCurrentPosition },
         isPlaying = { viewModel.uiIsPlaying },
-        playbackSpeed = { viewModel.effectsState.speed },
+        playbackSpeed = { viewModel.uiPlaybackSpeed },
         lastManualScrollMs = { lastUserScrollMs },
     )
 

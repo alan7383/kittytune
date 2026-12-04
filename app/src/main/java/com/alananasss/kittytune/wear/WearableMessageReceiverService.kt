@@ -103,7 +103,8 @@ class WearableMessageReceiverService : WearableListenerService() {
 
     private suspend fun executeMessage(path: String, data: ByteArray?) {
         val appContext = runCatching { applicationContext }.getOrNull()
-        val isDesktop = WearableStatePublisher.activeTargetType == WearConstants.TARGET_TYPE_DESKTOP
+        val isDesktop = WearableStatePublisher.desktopTargetId != null ||
+            WearableStatePublisher.activeTargetType == WearConstants.TARGET_TYPE_DESKTOP
         if (appContext != null) {
             ConnectManager.renewWearControlSession()
             WearableStatePublisher.ensurePhoneCapability(appContext)
@@ -247,37 +248,43 @@ class WearableMessageReceiverService : WearableListenerService() {
             }
 
             WearConstants.ACTION_LIKE_TOGGLE -> {
-                val currentTrack = MusicManager.currentTrack
-                if (currentTrack != null) {
-                    runCatching {
-                        if (appContext != null && !LikeRepository.isReady) {
-                            LikeRepository.init(appContext)
-                        }
-                        if (LikeRepository.isTrackLiked(currentTrack.id)) {
-                            LikeRepository.removeLike(currentTrack.id)
-                        } else {
-                            LikeRepository.addLike(currentTrack)
-                        }
+                if (isDesktop) {
+                    val liked = ConnectManager.peers.value[requireActiveDesktopPeerId()]?.snapshot?.isLiked == true
+                    forwardDesktopControl("like", if (liked) 0L else 1L)
+                } else {
+                    MusicManager.currentTrack?.let { track ->
+                        if (appContext != null && !LikeRepository.isReady) LikeRepository.init(appContext)
+                        if (LikeRepository.isTrackLiked(track.id)) LikeRepository.removeLike(track.id)
+                        else LikeRepository.addLike(track)
                     }
                 }
             }
 
             WearConstants.ACTION_SHUFFLE_TOGGLE -> {
-                MusicManager.onShuffleClick?.invoke()
+                if (isDesktop) {
+                    val shuffled = ConnectManager.peers.value[requireActiveDesktopPeerId()]?.snapshot?.shuffleEnabled == true
+                    forwardDesktopControl("shuffle", if (shuffled) 0L else 1L)
+                } else {
+                    MusicManager.onShuffleClick?.invoke()
+                }
             }
 
             WearConstants.ACTION_REPEAT_CYCLE -> {
-                try {
+                if (isDesktop) {
+                    val repeat = ConnectManager.peers.value[requireActiveDesktopPeerId()]?.snapshot?.repeatMode
+                    val nextRepeat = when (repeat) {
+                        "ALL" -> 2L
+                        "ONE" -> 0L
+                        else -> 1L
+                    }
+                    forwardDesktopControl("repeat", nextRepeat)
+                } else {
                     val player = MusicManager.player
-                    val nextMode = when (player.repeatMode) {
+                    player.repeatMode = when (player.repeatMode) {
                         Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
                         Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
                         else -> Player.REPEAT_MODE_OFF
                     }
-                    player.repeatMode = nextMode
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to cycle repeat mode", e)
-                        throw e
                 }
             }
 
@@ -317,13 +324,13 @@ class WearableMessageReceiverService : WearableListenerService() {
         ConnectManager.peers.value[requireActiveDesktopPeerId()]?.snapshot?.isPlaying == true
 
     private fun requireActiveDesktopPeerId(): String {
-        val id = WearableStatePublisher.activeTargetId ?: ConnectManager.selectedDevice.value
+        val id = WearableStatePublisher.desktopTargetId
         check(id != null && ConnectManager.peers.value[id]?.connected == true) { "Device is offline" }
         return id
     }
 
-    private suspend fun forwardDesktopControl(action: String) {
-        ConnectManager.commandAndAwait(requireActiveDesktopPeerId(), action)
+    private suspend fun forwardDesktopControl(action: String, value: Long = 0L) {
+        ConnectManager.commandAndAwait(requireActiveDesktopPeerId(), action, value)
     }
 
     private suspend fun forwardDesktopVolumeDelta(delta: Float) {

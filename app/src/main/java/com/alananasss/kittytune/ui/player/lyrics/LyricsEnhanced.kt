@@ -108,19 +108,24 @@ fun LyricsEnhancedView(
     val leadMs = if (isWordSyncedFormat) WORD_SYNC_LEAD_MS else LRC_LEAD_MS
     val latestLyricsSyncOffset = rememberUpdatedState(viewModel.lyricsOffset)
     val latestLeadMs = rememberUpdatedState(leadMs)
-    val latestPlaybackSpeed = rememberUpdatedState(viewModel.effectsState.speed)
+    val latestPlaybackSpeed = rememberUpdatedState(viewModel.uiPlaybackSpeed)
 
-    val playbackPositionMs = remember(viewModel.uiCurrentTrack?.id) {
-        mutableLongStateOf(MusicManager.player.currentPosition.coerceAtLeast(0L))
+    val isRemote = viewModel.isRemotePlayback
+    val playbackPositionMs = remember(lyricsSessionKey, isRemote) {
+        mutableLongStateOf(if (isRemote) viewModel.remotePositionForLyrics() else MusicManager.player.currentPosition.coerceAtLeast(0L))
     }
-    val listState = key(lyricsSessionKey) { rememberLazyListState() }
-
-    LaunchedEffect(lyricsSessionKey) {
-        playbackPositionMs.longValue = MusicManager.player.currentPosition.coerceAtLeast(0L)
-    }
+    val listState = key(lyricsSessionKey, isRemote) { rememberLazyListState() }
 
     // High-precision smooth frame interpolation loop with PLL drift tracking
-    LaunchedEffect(viewModel.uiCurrentTrack?.id, lyricsSessionKey, viewModel.effectsState.speed) {
+    LaunchedEffect(lyricsSessionKey, isRemote) {
+        if (isRemote) {
+            while (isActive) {
+                playbackPositionMs.longValue = viewModel.remotePositionForLyrics()
+                if (viewModel.uiIsPlaying) withFrameNanos { } else delay(50L)
+            }
+            return@LaunchedEffect
+        }
+
         var smoothPositionMs = MusicManager.player.currentPosition.coerceAtLeast(0L).toDouble()
         var lastOutputPositionMs = smoothPositionMs.toLong()
         var lastFrameNanos = 0L

@@ -149,7 +149,9 @@ sealed class Block {
         override val durationMs: Int,
         override val index: Int,
         override val backgroundTrack: ApiYearlyTrackStub?,
-        val textRuns: List<ArtBoardTextRun> = emptyList()
+        val textRuns: List<ArtBoardTextRun> = emptyList(),
+        val shareUrn: String? = null,
+        val playlistUrn: String? = null
     ) : Block()
 
     data class SavePlaylist(
@@ -227,3 +229,11 @@ sealed class YearlyPlaybackEvent {
     data class LikePlaylist(val urn: String, val liked: Boolean) : YearlyPlaybackEvent()
     object Close : YearlyPlaybackEvent()
 }
+
+
+internal data class WrappedHubAvailability(
+    val isChecking: Boolean = true,
+    val playlistAvailable: Map<Int, Boolean> = emptyMap(),
+    val fanStoryAvailable: Map<Int, Boolean> = emptyMap(),
+    val creatorStoryAvailable: Map<Int, Boolean> = emptyMap(),
+)

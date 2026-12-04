@@ -292,7 +292,7 @@ private fun DrawScope.drawRowText(
             val dipAndRise = DipAndRise(dip = (0.5 * animationIntensityBase).coerceIn(0.0, 0.5))
             val swell = Swell((0.1 * animationIntensityBase).coerceIn(0.0, 0.1))
 
-            syllableLayout.syllable.content.forEachIndexed { charIndex, _ ->
+            syllableLayout.displayText.forEachIndexed { charIndex, _ ->
                 val singleCharLayoutResult =
                     charLayouts.getOrNull(charIndex) ?: return@forEachIndexed
                 val charBox = charBounds.getOrNull(charIndex) ?: return@forEachIndexed
@@ -341,7 +341,7 @@ private fun DrawScope.drawRowText(
             if (showPhonetic) {
                 syllableLayout.phoneticLayoutResult?.let { phoneticLayout ->
                     val syllableMidIndex =
-                        syllableLayout.charOffsetInWord + (syllableLayout.syllable.content.length - 1) / 2f
+                        syllableLayout.charOffsetInWord + (syllableLayout.displayText.length - 1) / 2f
                     val syllableRatio =
                         if (numCharsInWord > 1) syllableMidIndex / (numCharsInWord - 1) else 0.5f
                     val awesomeStartTime =
@@ -574,7 +574,7 @@ fun KaraokeLineText(
                 }
             }
 
-            val initialLayouts by remember(precalculatedLayouts, textStyle, phoneticTextStyle, spaceWidth) {
+            val initialLayouts by remember(precalculatedLayouts, processedSyllables, textMeasurer, textStyle, phoneticTextStyle, spaceWidth) {
                 derivedStateOf {
                     precalculatedLayouts ?: measureSyllablesAndDetermineAnimation(
                         syllables = processedSyllables,

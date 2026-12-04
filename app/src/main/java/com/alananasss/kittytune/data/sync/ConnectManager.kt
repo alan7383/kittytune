@@ -17,17 +17,19 @@ data class ConnectPeerState(
     val queueVersion: String = "", val receivedAtNanos: Long = System.nanoTime(),
     val error: String = "",
 ) {
-    fun offline(): ConnectPeerState = copy(connected = false,
+    val isPlaying: Boolean get() = connected && snapshot?.isPlaying == true
+
+    fun offline(): ConnectPeerState = if (!connected) this else copy(connected = false,
         snapshot = snapshot?.copy(positionMs = position()), receivedAtNanos = System.nanoTime())
+
     fun position(): Long {
-        val s = snapshot ?: return 0L
-        val elapsed = if (connected && s.isPlaying) (System.nanoTime() - receivedAtNanos) / 1_000_000 else 0L
-        val p = s.positionMs + elapsed.coerceAtLeast(0L)
-        return s.queue.getOrNull(s.currentIndex)?.durationMs?.takeIf { it > 0 }?.let { p.coerceAtMost(it) } ?: p
+        val state = snapshot ?: return 0L
+        val elapsed = if (connected) (System.nanoTime() - receivedAtNanos) / 1_000_000 else 0L
+        return state.positionAfter(elapsed)
     }
 }
 
-/** One duplex socket per peer. No polling, wake locks, background service or audio forwarding. */
+/** One duplex socket per peer for realtime control and playback state. */
 object ConnectManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
@@ -57,8 +59,8 @@ object ConnectManager {
     private var headphonesConnected = false
     private var suppressAutomatic = false
     private var automaticJob: Job? = null
-    private var foreground = !ConnectPlatform.mobile
-    private var playing = false
+    @Volatile private var foreground = !ConnectPlatform.mobile
+    @Volatile private var playing = false
     @Volatile private var enabled = true
     @Volatile private var local: PlaybackSnapshot? = null
     private var handler: (suspend (ConnectMessage) -> Unit)? = null
@@ -108,14 +110,35 @@ object ConnectManager {
         refresh()
     }
 
+    fun releaseRenderer(provider: () -> PlaybackSnapshot?) {
+        if (snapshotProvider != provider) return
+        snapshotProvider = null
+        handler = null
+        publish(null)
+    }
+
     fun setForeground(value: Boolean) {
         foreground = value; _visible.value = value; refresh()
         if (!value) { automaticJob?.cancel() } else if (headphonesConnected) scheduleHeadphoneTransfer()
     }
     fun networkChanged() { if (active()) restart() }
-    @Synchronized fun selectDevice(id: String?) { selection.choose(id); _selectedDevice.value = selection.selectedDevice }
+    @Synchronized fun selectDevice(id: String?) {
+        selection.choose(id)
+        updateSelectedDevice()
+    }
+
     /** A remote command addresses our renderer; it is not a manual choice to pin this UI locally. */
-    @Synchronized fun activateLocalRenderer() { selection.activateLocalRenderer(); _selectedDevice.value = null }
+    @Synchronized fun activateLocalRenderer() {
+        selection.activateLocalRenderer()
+        updateSelectedDevice()
+    }
+
+    private fun updateSelectedDevice() {
+        if (_selectedDevice.value == selection.selectedDevice) return
+        _selectedDevice.value = selection.selectedDevice
+        // Refresh off the receive thread: selection can change while a link is processing a frame.
+        scope.launch { refresh() }
+    }
     fun setEnabled(value: Boolean) {
         enabled = value; _independent.value = !value
         if (!value) { automaticJob?.cancel(); selectDevice(null); SyncPlayback.claimLocal() }
@@ -185,12 +208,16 @@ object ConnectManager {
         refresh()
     }
 
-    private fun active() = ConnectPolicy.shouldConnect(enabled, SyncPlayback.enabled, ConnectPlatform.mobile, foreground, playing, wearControlActive)
+    private fun active() = ConnectPolicy.shouldConnect(
+        enabled, SyncPlayback.enabled, ConnectPlatform.mobile, foreground, playing,
+        wearControlActive, remoteControl = selectedDevice.value != null,
+    )
 
     @Synchronized fun refresh() {
         _independent.value = !SyncPlayback.enabled
         ConnectPlatform.observeHeadphones(enabled && SyncPlayback.enabled && handler != null && (foreground || playing))
-        ConnectPlatform.setActive(!ConnectPlatform.mobile || foreground || playing || wearControlActive)
+        ConnectPlatform.setActive(!ConnectPlatform.mobile || foreground || playing || wearControlActive ||
+            (enabled && SyncPlayback.enabled && selectedDevice.value != null))
         if (!active()) { closeConnections(); ConnectCloud.deactivate(); return }
         ConnectPlatform.startListener()
         if (internetControlOn()) ConnectCloud.activate() else ConnectCloud.deactivate()
@@ -290,13 +317,15 @@ object ConnectManager {
                     } else { link?.sendMessage("hello"); link?.sendState(localState(), force = true) }
                     listener.ready.complete(true)
                 } else if (text == "{\"type\":\"peer_left\"}") {
-                    updatePeer(peer.deviceId) { (it ?: ConnectPeerState(peer.deviceId, peer.label)).offline() }
+                    link?.markOffline()
                 } else link?.receive(text)
             }, departed = { error ->
                 ConnectPlatform.trace("${peer.label} $transport ended" + if (error.isNotBlank()) ": $error" else "")
                 link?.detach()
-                if (error.isNotBlank() && links[peer.deviceId] == null) updatePeer(peer.deviceId) {
-                    (it ?: ConnectPeerState(peer.deviceId, peer.label)).offline().copy(error = ConnectErrors.code(transport, error))
+                synchronized(this) {
+                    if (error.isNotBlank() && links[peer.deviceId] == null) updatePeer(peer.deviceId) {
+                        (it ?: ConnectPeerState(peer.deviceId, peer.label)).offline().copy(error = ConnectErrors.code(transport, error))
+                    }
                 }
             })
         val http = if (transport == "LAN") {
@@ -347,7 +376,7 @@ object ConnectManager {
         val id = _peers.value.values.filter { it.connected && it.snapshot?.isPlaying == true }
             .maxByOrNull { it.snapshot?.updatedAtMs ?: 0L }?.deviceId
         selection.followActivePeer(id, local?.isPlaying == true)
-        _selectedDevice.value = selection.selectedDevice
+        updateSelectedDevice()
     }
 
     class Link internal constructor(val peer: KnownDevice, val transport: String,
@@ -374,19 +403,25 @@ object ConnectManager {
         }
         @Synchronized fun sendState(state: PlaybackSnapshot?, force: Boolean = false) {
             if (peerChallenge.isEmpty()) return
-            if (state == null) { if (force) sendMessage("idle"); return }
+            if (state == null) {
+                if (force || lastSent != null) sendMessage("idle")
+                lastSent = null
+                lastQueue = ""
+                return
+            }
             val version = ConnectWire.queueVersion(state)
             val old = lastSent
+            val queueChanged = old != null && old.queue != state.queue
             val changed = old == null || old.currentIndex != state.currentIndex ||
                 old.isPlaying != state.isPlaying || old.shuffleEnabled != state.shuffleEnabled ||
                 old.repeatMode != state.repeatMode || old.volume != state.volume || old.isLiked != state.isLiked ||
                 old.isYourMixActive != state.isYourMixActive || old.speed != state.speed ||
                 old.sleepTimerEndOfTrack != state.sleepTimerEndOfTrack ||
                 (old.sleepTimerRemainingMs == null) != (state.sleepTimerRemainingMs == null) ||
-                version != lastQueue ||
+                state.durationMs != old.durationMs || queueChanged || version != lastQueue ||
                 kotlin.math.abs(state.positionMs - old.projectedPosition(state.updatedAtMs)) > 1_000L
             if (!force && !changed && state.updatedAtMs - old!!.updatedAtMs < 60_000L) return
-            val payload = if (force || lastQueue != version) state else state.copy(queue = emptyList())
+            val payload = if (force || queueChanged || lastQueue != version) state else state.copy(queue = emptyList())
             sendMessage("state", state = payload, queueVersion = version)
             lastSent = state; lastQueue = version
         }
@@ -402,10 +437,18 @@ object ConnectManager {
                     peerChallenge = message.challenge
                     peerCompression = message.compression == "gzip"
                     if (message.kind == "hello") sendMessage("welcome")
-                    updatePeer(peer.deviceId) { (it ?: ConnectPeerState(peer.deviceId, peer.label)).copy(connected = true, transport = transport, error = "", snapshot = null, queueVersion = "") }
+                    // A hello can repeat when a relay peer rejoins. Keep the last track visible,
+                    // and wait for an authenticated state before projecting it again.
+                    updateLinkedPeer {
+                        it.copy(connected = true, transport = transport, error = "", queueVersion = "",
+                            snapshot = if (it.connected) it.snapshot else it.snapshot?.copy(isPlaying = false))
+                    }
                     sendState(localState(), force = true)
                 }
                 "resync" -> sendState(localState(), force = true)
+                "idle" -> updateLinkedPeer {
+                    it.copy(connected = true, snapshot = null, queueVersion = "", error = "")
+                }
                 "state" -> {
                     // A peer built with a minifier that erased PlaybackSnapshot's
                     // List<Track> signature would send LinkedTreeMap entries. Drop the
@@ -424,7 +467,7 @@ object ConnectManager {
                         incoming.volume?.let { !it.isFinite() || it !in 0f..1f } == true) return
                     val state = incoming.copy(queue = queue, updatedAtMs = System.currentTimeMillis())
                     if (ConnectWire.queueVersion(state) != message.queueVersion) return
-                    updatePeer(peer.deviceId) { ConnectPeerState(peer.deviceId, peer.label, true, transport,
+                    updateLinkedPeer { ConnectPeerState(peer.deviceId, peer.label, true, transport,
                         state, message.queueVersion) }
                 }
                 "ack" -> pending.remove(message.id)?.complete(message)
@@ -459,9 +502,18 @@ object ConnectManager {
                 }
             }
         }
-        fun detach() {
-            if (links.remove(peer.deviceId, this)) updatePeer(peer.deviceId) {
-                (it ?: ConnectPeerState(peer.deviceId, peer.label)).offline()
+        private fun updateLinkedPeer(update: (ConnectPeerState) -> ConnectPeerState) = synchronized(ConnectManager) {
+            if (links[peer.deviceId] === this) updatePeer(peer.deviceId) {
+                update(it ?: ConnectPeerState(peer.deviceId, peer.label))
+            }
+        }
+
+        fun markOffline() = updateLinkedPeer { it.offline() }
+
+        fun detach() = synchronized(ConnectManager) {
+            if (links[peer.deviceId] === this) {
+                markOffline()
+                links.remove(peer.deviceId, this)
             }
         }
     }

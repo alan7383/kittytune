@@ -1,0 +1,59 @@
+package com.alananasss.kittytune.data.yearlyplayback
+
+import com.google.gson.JsonParser
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import org.junit.Test
+
+class YearlyPlayback2026Test {
+    @Test fun liveStoryAndArchivesChooseTheirOwnQueries() {
+        val fan = assertNotNull(YearlyPlaybackRepository.storyRequest(2026, YearlyPlaybackTarget.FAN, false))
+        val creatorProbe = assertNotNull(YearlyPlaybackRepository.storyRequest(2026, YearlyPlaybackTarget.CREATOR, true))
+        val archive = assertNotNull(YearlyPlaybackRepository.storyRequest(2025, YearlyPlaybackTarget.FAN, false))
+        assertTrue(fan.query.contains("yearlyFanPlayback2026"))
+        assertTrue(fan.query.contains("backgroundTracks"))
+        assertEquals(mapOf("includeUpsell" to false), fan.variables)
+        assertTrue(creatorProbe.query.contains("yearlyCreatorPlayback2026"))
+        assertFalse(creatorProbe.query.contains("timeline"))
+        assertTrue(archive.query.contains("yearlyFanPlayback2025"))
+        assertFalse(archive.query.contains("includeUpsell"))
+        assertNull(YearlyPlaybackRepository.storyRequest(2024, YearlyPlaybackTarget.FAN, false))
+    }
+
+    @Test fun parsesTheLiveStoryWithItsOwnAnimationTextAndPlaylist() {
+        val response = JsonParser.parseString(
+            """
+            {
+              "data": {
+                "yearlyFanPlayback2026": {
+                  "assets": [
+                    {"assetId": "animation", "url": "https://example.com/2026.riv?version=1"},
+                    {"assetId": "topArtistImage01", "url": "https://example.com/artist.jpg"}
+                  ],
+                  "timeline": [
+                    {"__typename": "ArtboardItem", "artboardId": "topArtists", "durationMs": 6000,
+                     "backgroundTrackId": null, "shareUrn": "soundcloud:tracks:42",
+                     "textRuns": [{"key":"artist1","value":"Example artist"}],
+                     "actions": [{"__typename":"TogglePlaylistLikeAction",
+                                  "playlistUrn":"soundcloud:system-playlists:your-playback:7:2026"}]}
+                  ]
+                },
+                "yearlyCreatorPlayback2026": null
+              }
+            }
+            """.trimIndent(),
+        ).asJsonObject
+
+        val story = assertNotNull(YearlyPlaybackRepository.parseSoundCloudResponse(response, YearlyPlaybackTarget.FAN, 2026))
+        val slide = story.blocks.single() as Block.ArtBoard
+        assertEquals("https://example.com/2026.riv?version=1", story.riveAssetUrl)
+        assertEquals("topArtistImage01", story.imageAssets.single().assetId)
+        assertEquals("Example artist", slide.textRuns.single().value)
+        assertEquals("soundcloud:tracks:42", slide.shareUrn)
+        assertEquals("soundcloud:system-playlists:your-playback:7:2026", slide.playlistUrn)
+        assertTrue(YearlyPlaybackRepository.parseSoundCloudResponse(response, YearlyPlaybackTarget.CREATOR, 2026)!!.blocks.isEmpty())
+    }
+}

@@ -68,7 +68,7 @@ fun FloatingLyricChip(vm: PlayerViewModel, modifier: Modifier = Modifier) {
             layout(chip.width, 0) { chip.place(0, -chip.height - gapPx) }
         },
     ) {
-        val positionState = rememberSmoothPosition({ vm.uiCurrentPosition }, vm.uiIsPlaying, vm.effectsState.speed)
+        val positionState = rememberSmoothPosition({ vm.uiCurrentPosition }, vm.uiIsPlaying, vm.uiPlaybackSpeed)
         val lyricsOffset = if (followsPlain) 0L else vm.lyricsOffset
         val activeIndex by remember(lines, lyricsOffset) {
             derivedStateOf { LyricsUtils.activeLineIndex(lines, (positionState.value + lyricsOffset).toLong()) }

@@ -57,6 +57,7 @@ object ConnectWire {
         JsonObject().apply {
             addProperty("id", track.id); addProperty("title", track.title)
             addProperty("artwork_url", track.artworkUrl); addProperty("duration", track.durationMs)
+            addProperty("full_duration", track.fullDuration)
             addProperty("source", track.source); addProperty("permalink_url", track.permalinkUrl)
             addProperty("permalink", track.permalink); addProperty("secret_token", track.secretToken)
             addProperty("user_favorite", track.isLiked); addProperty("policy", track.policy)
@@ -146,8 +147,8 @@ class ConnectReplayGuard {
 
 object ConnectPolicy {
     fun shouldConnect(enabled: Boolean, playbackSync: Boolean, mobile: Boolean, foreground: Boolean,
-        playing: Boolean, wearControl: Boolean = false): Boolean =
-        enabled && playbackSync && (!mobile || foreground || playing || wearControl)
+        playing: Boolean, wearControl: Boolean = false, remoteControl: Boolean = false): Boolean =
+        enabled && playbackSync && (!mobile || foreground || playing || wearControl || remoteControl)
 }
 
 /** Explicit device choices stay selected; incoming renderer commands retain automatic following. */

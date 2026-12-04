@@ -85,7 +85,7 @@ class YearlyPlaybackViewModel(application: Application) : AndroidViewModel(appli
     fun loadData(
         target: YearlyPlaybackTarget = YearlyPlaybackTarget.FAN,
         variant: YearlyPlaybackVariant = YearlyPlaybackVariant.CURRENT_YEAR,
-        year: Int = 2025
+        year: Int = YearlyPlaybackRepository.LATEST_WRAPPED_STORY_YEAR
     ) {
         this.target = target
         this.variant = variant
@@ -103,7 +103,7 @@ class YearlyPlaybackViewModel(application: Application) : AndroidViewModel(appli
         loadDataJob = viewModelScope.launch {
             _state.value = YearlyPlaybackState.Prepare.InitData
 
-            val result = repository.fetchData(target, variant, year)
+            val result = repository.fetchData(target, year)
             result.onSuccess { data ->
                 val loadedBlocks = data.blocks
                 if (loadedBlocks.isEmpty()) {
@@ -115,14 +115,14 @@ class YearlyPlaybackViewModel(application: Application) : AndroidViewModel(appli
                 _currentIndex.value = 0
 
                 // If authentic Rive animation URL is provided, load the Rive file and images
-                if (!data.riveAssetUrl.isNullOrEmpty()) {
+                if (!data.riveAssetUrl.isNullOrEmpty() || year == YearlyPlaybackRepository.LATEST_WRAPPED_STORY_YEAR) {
                     // Pre-populate allowedNames BEFORE loading Rive file (matches SoundCloud decompiled parity!)
                     imageAssetStore.clear()
                     data.imageAssets.forEach { imageAssetStore.allowedNames.add(it.assetId) }
                     Log.d("YearlyPlaybackVM", "Allowed ImageAsset names pre-populated: ${imageAssetStore.allowedNames}")
 
                     _state.value = YearlyPlaybackState.Prepare.InitRive(data)
-                    val loadedRive = riveFileManager.loadRiveFile(target, data.riveAssetUrl)
+                    val loadedRive = riveFileManager.loadRiveFile(target, year, data.riveAssetUrl)
                     if (loadedRive != null) {
                         _riveFile.value = loadedRive
                         _state.value = YearlyPlaybackState.Prepare.InitDownloadImages(data, loadedRive)
@@ -308,10 +308,15 @@ class YearlyPlaybackViewModel(application: Application) : AndroidViewModel(appli
             // Extract the real numeric ID from the URN (e.g. "soundcloud:playlists:1545548310" -> 1545548310L)
             // Using hashCode() as a fake ID caused 404s in the library when it tried to fetch
             // the playlist from /playlists/{hashId}. System playlists use a hash of their URN.
-            val plId = extractPlaylistId(savePlaylist.playlistUrn)
-            com.alananasss.kittytune.data.LikeRepository.togglePlaylistLike(plId, updatedLike, urn = savePlaylist.playlistUrn)
-            _events.tryEmit(YearlyPlaybackEvent.LikePlaylist(savePlaylist.playlistUrn, updatedLike))
+            setWrappedPlaylistSaved(savePlaylist.playlistUrn, updatedLike)
         }
+    }
+
+    fun setWrappedPlaylistSaved(urn: String, isSaved: Boolean) {
+        if (urn.isBlank()) return
+        val id = extractPlaylistId(urn)
+        com.alananasss.kittytune.data.LikeRepository.togglePlaylistLike(id, isSaved, urn = urn)
+        _events.tryEmit(YearlyPlaybackEvent.LikePlaylist(urn, isSaved))
     }
 
     fun onShareClicked() {

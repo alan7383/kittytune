@@ -3,12 +3,15 @@ package com.alananasss.kittytune
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.map.Mapper
 import coil.size.pxOrElse
+import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.youtubeArtworkUpgrades
 import com.alananasss.kittytune.utils.Config
 import com.alananasss.kittytune.utils.LocaleUtils
@@ -18,6 +21,13 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 class KittyTuneApp : Application(), ImageLoaderFactory {
+
+    // The playback service and Connect session outlive the activity's task.
+    private val playbackViewModels = ViewModelStore()
+    internal val playerViewModel: PlayerViewModel
+        get() = ViewModelProvider.create(playbackViewModels, ViewModelProvider.AndroidViewModelFactory.getInstance(this))[PlayerViewModel::class]
+
+    internal fun clearPlaybackViewModels() = playbackViewModels.clear()
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(LocaleUtils.updateBaseContextLocale(base))

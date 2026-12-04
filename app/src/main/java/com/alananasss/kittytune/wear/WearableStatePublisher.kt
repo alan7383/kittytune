@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.combine
 
 /**
  * Publishes authoritative playback and volume state from the phone
@@ -49,6 +50,14 @@ object WearableStatePublisher {
     var activeTargetName: String = WearConstants.TARGET_PHONE_LABEL
 
     private var desktopObserverJob: Job? = null
+
+    internal val desktopTargetId: String?
+        get() = when {
+            activeTargetType == WearConstants.TARGET_TYPE_DESKTOP ->
+                activeTargetId ?: ConnectManager.selectedDevice.value
+            activeTargetId == null -> ConnectManager.selectedDevice.value
+            else -> null
+        }
 
     /**
      * Sets the active playback target and optionally publishes state immediately.
@@ -89,9 +98,8 @@ object WearableStatePublisher {
         if (desktopObserverJob?.isActive == true) return
         val appContext = context.applicationContext
         desktopObserverJob = scope.launch {
-            ConnectManager.peers.collect {
-                publishCurrentState(appContext, immediate = false)
-            }
+            combine(ConnectManager.peers, ConnectManager.selectedDevice) { peers, selected -> peers to selected }
+                .collect { publishCurrentState(appContext, immediate = false) }
         }
     }
 
@@ -152,15 +160,14 @@ object WearableStatePublisher {
                 name = WearConstants.TARGET_PHONE_LABEL,
                 type = WearConstants.TARGET_TYPE_PHONE,
                 isConnected = true,
-                isSelected = activeTargetType == WearConstants.TARGET_TYPE_PHONE
+                isSelected = desktopTargetId == null
             )
         )
 
         // 2. Connected Desktop peers from ConnectManager
         val connectedPeers = ConnectManager.peers.value.values.filter { it.connected }
         for (peer in connectedPeers) {
-            val isSelected = activeTargetType == WearConstants.TARGET_TYPE_DESKTOP &&
-                    (activeTargetId == peer.deviceId || (activeTargetId == null && ConnectManager.selectedDevice.value == peer.deviceId))
+            val isSelected = desktopTargetId == peer.deviceId
             availableTargets.add(
                 TargetDeviceInfo(
                     id = peer.deviceId,
@@ -179,9 +186,7 @@ object WearableStatePublisher {
         appContext: Context?,
         availableTargets: List<TargetDeviceInfo>
     ): WearPlaybackState {
-        val targetId = activeTargetId
-            ?: ConnectManager.selectedDevice.value
-
+        val targetId = desktopTargetId
 
         val peerState = targetId?.let { ConnectManager.peers.value[it] }
         val snapshot = peerState?.snapshot
@@ -196,10 +201,7 @@ object WearableStatePublisher {
         val isPlaying = peerState?.connected == true && snapshot?.isPlaying == true
         val isLoading = false
         val positionMs = (peerState?.position() ?: (snapshot?.positionMs ?: 0L)).coerceAtLeast(0L)
-        val rawDuration = currentTrack?.actualDurationMs?.takeIf { it > 0L }
-            ?: currentTrack?.durationMs?.takeIf { it > 0L }
-            ?: 0L
-        val durationMs = rawDuration.coerceAtLeast(0L)
+        val durationMs = snapshot?.playbackDurationMs ?: 0L
 
         val volumeRatio = normalizeDesktopVolume(snapshot?.volume)
 
@@ -291,7 +293,7 @@ object WearableStatePublisher {
 
     internal fun buildCurrentPlaybackState(appContext: Context?): WearPlaybackState {
         val availableTargets = buildAvailableTargets()
-        return if (activeTargetType == WearConstants.TARGET_TYPE_DESKTOP) {
+        return if (desktopTargetId != null || activeTargetType == WearConstants.TARGET_TYPE_DESKTOP) {
             buildDesktopPlaybackState(appContext, availableTargets)
         } else {
             buildPhonePlaybackState(appContext, availableTargets)

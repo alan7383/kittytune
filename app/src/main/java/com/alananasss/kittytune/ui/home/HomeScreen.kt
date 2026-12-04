@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
@@ -723,6 +724,9 @@ fun HomeContent(
     onNavigate: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val wrappedGuest = remember(context, homeViewModel.userProfile?.id) {
+        com.alananasss.kittytune.data.TokenManager(context).isGuestMode()
+    }
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     val prefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences(context) }
     val historyCount = remember { history.count { it.type == "TRACK" } }
@@ -800,6 +804,15 @@ fun HomeContent(
                         onNavigate("genre_detail/$encodedTitle/$encodedQuery")
                     }
                 )
+
+                homeViewModel.userProfile?.id?.takeIf { it > 0L }?.let { userId ->
+                    com.alananasss.kittytune.ui.profile.HomeWrappedAnnouncementCard(
+                        userId = userId.toString(),
+                        isGuest = wrappedGuest,
+                        onOpenWrapped = { onNavigate("yearly_playback") },
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
 
                 if (isBannerEligible) {
                     androidx.compose.animation.AnimatedVisibility(
@@ -930,6 +943,17 @@ fun HomeContent(
                         )
                     }
                 }
+            }
+        }
+
+        item(key = "arcade") {
+            androidx.compose.material3.FilledTonalButton(
+                onClick = { onNavigate("arcade") },
+                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+            ) {
+                Icon(androidx.compose.material.icons.Icons.Rounded.Pets, contentDescription = null)
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(R.string.arcade_title))
             }
         }
 

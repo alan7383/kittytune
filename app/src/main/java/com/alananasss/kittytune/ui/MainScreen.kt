@@ -164,7 +164,7 @@ fun MainScreen(
 ) {
     val context = LocalContext.current
     val navController = rememberNavController()
-    val playerViewModel: PlayerViewModel = viewModel()
+    val playerViewModel = remember { com.alananasss.kittytune.KittyTuneApp.instance.playerViewModel }
     val homeViewModel: HomeViewModel = viewModel()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -525,7 +525,7 @@ fun MainScreen(
                 currentRoute == "deezer_login" ||
                 currentRoute == "tidal_login" ||
                 currentRoute == "qobuz_login" ||
-                currentRoute.startsWith("yearly_playback") ||
+                (currentRoute.startsWith("yearly_playback") || currentRoute == "lyric_run") ||
                 currentRoute.startsWith("listening_stats") ||
                 currentRoute == "recaps" ||
                 currentRoute.startsWith("recap/") ||
@@ -902,6 +902,7 @@ fun MainScreen(
                                         showProfileMenu = true
                                     }
                                     id == "yearly_playback" -> navController.navigate("wrapped_hub")
+                                    id == "arcade" -> navController.navigate("arcade")
                                     id == "listening_stats" -> navController.navigate("listening_stats")
                                     id == "charts" -> navController.navigate("charts")
                                     id == "together" -> navController.navigate("together")
@@ -1522,15 +1523,24 @@ fun MainScreen(
                         }
 
                         clippedComposable(
-                            route = "yearly_playback?year={year}",
+                            route = "yearly_playback_story?year={year}&target={target}",
                             arguments = listOf(
                                 navArgument("year") {
                                     type = NavType.IntType
-                                    defaultValue = 2025
+                                    defaultValue = 2026
+                                },
+                                navArgument("target") {
+                                    type = NavType.StringType
+                                    defaultValue = "FAN"
                                 }
                             )
                         ) { backStackEntry ->
-                            val requestedYear = backStackEntry.arguments?.getInt("year") ?: 2025
+                            val requestedYear = backStackEntry.arguments?.getInt("year") ?: 2026
+                            val edition = if (backStackEntry.arguments?.getString("target") == "CREATOR") {
+                                com.alananasss.kittytune.data.yearlyplayback.YearlyPlaybackTarget.CREATOR
+                            } else {
+                                com.alananasss.kittytune.data.yearlyplayback.YearlyPlaybackTarget.FAN
+                            }
                             androidx.compose.runtime.LaunchedEffect(Unit) {
                                 if (playerViewModel.uiIsPlaying) {
                                     playerViewModel.pause()
@@ -1538,6 +1548,7 @@ fun MainScreen(
                             }
                             com.alananasss.kittytune.ui.yearlyplayback.YearlyPlaybackScreen(
                                 year = requestedYear,
+                                target = edition,
                                 onClose = { navController.popBackStack() },
                                 onOpenStats = {
                                     navController.popBackStack()
@@ -1554,6 +1565,24 @@ fun MainScreen(
                             )
                         }
 
+                        clippedComposable("arcade") {
+                            com.alananasss.kittytune.ui.game.ArcadeScreen(
+                                player = playerViewModel,
+                                showRunner = false,
+                                onBack = { navController.popBackStack() },
+                                onOpenRunner = { navController.navigate("lyric_run") },
+                            )
+                        }
+
+                        clippedComposable("lyric_run") {
+                            com.alananasss.kittytune.ui.game.ArcadeScreen(
+                                player = playerViewModel,
+                                showRunner = true,
+                                onBack = { navController.popBackStack() },
+                                onOpenRunner = {},
+                            )
+                        }
+
                         clippedComposable("wrapped_hub") {
                             val tokenManager = remember { TokenManager(context) }
                             val isGuest = tokenManager.isGuestMode()
@@ -1561,8 +1590,8 @@ fun MainScreen(
                                 user = homeViewModel.userProfile,
                                 isGuest = isGuest,
                                 onBackClick = { navController.popBackStack() },
-                                onLaunchStory = { year ->
-                                    navController.navigate("yearly_playback?year=$year")
+                                onLaunchStory = { year, target ->
+                                    navController.navigate("yearly_playback_story?year=$year&target=${target.name}")
                                 },
                                 onOpenPlaylist = { playlistUrn ->
                                     val target = if (playlistUrn.startsWith("soundcloud:system-playlists:")) {
@@ -1582,8 +1611,8 @@ fun MainScreen(
                                 user = homeViewModel.userProfile,
                                 isGuest = isGuest,
                                 onBackClick = { navController.popBackStack() },
-                                onLaunchStory = { year ->
-                                    navController.navigate("yearly_playback?year=$year")
+                                onLaunchStory = { year, target ->
+                                    navController.navigate("yearly_playback_story?year=$year&target=${target.name}")
                                 },
                                 onOpenPlaylist = { playlistUrn ->
                                     val target = if (playlistUrn.startsWith("soundcloud:system-playlists:")) {

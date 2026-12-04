@@ -29,7 +29,9 @@ data class SyllableLayout(
     val firstBaseline: Float = 0f,
     val phonetic: String? = null,
     val phoneticLayoutResult: TextLayoutResult? = null,
-)
+) {
+    val displayText: String get() = textLayoutResult.layoutInput.text.text
+}
 
 @Stable
 data class WordAnimationInfo(
@@ -369,11 +371,11 @@ fun calculateStaticLineLayout(
             animInfoByWord[wordId] = WordAnimationInfo(
                 wordStartTime = layouts.minOf { it.syllable.start }.toLong(),
                 wordEndTime = layouts.maxOf { it.syllable.end }.toLong(),
-                wordContent = layouts.joinToString("") { it.syllable.content })
+                wordContent = layouts.joinToString("") { it.displayText })
             var runningCharOffset = 0
             layouts.forEach { layout ->
                 charOffsetsBySyllable[layout] = runningCharOffset
-                runningCharOffset += layout.syllable.content.length
+                runningCharOffset += layout.displayText.length
             }
         }
     }
@@ -404,7 +406,7 @@ fun trimDisplayLineTrailingSpaces(
     val processedSyllables = displayLineSyllables.toMutableList()
     var lastIndex = processedSyllables.lastIndex
 
-    while (lastIndex >= 0 && processedSyllables[lastIndex].syllable.content.isBlank()) {
+    while (lastIndex >= 0 && processedSyllables[lastIndex].displayText.isBlank()) {
         processedSyllables.removeAt(lastIndex)
         lastIndex--
     }
@@ -414,14 +416,13 @@ fun trimDisplayLineTrailingSpaces(
     }
 
     val lastLayout = processedSyllables.last()
-    val originalContent = lastLayout.syllable.content
+    val originalContent = lastLayout.displayText
     val trimmedContent = originalContent.trimEnd()
 
     if (trimmedContent.length < originalContent.length) {
         if (trimmedContent.isNotEmpty()) {
             val trimmedLayoutResult = textMeasurer.measure(trimmedContent, style)
             val trimmedLayout = lastLayout.copy(
-                syllable = lastLayout.syllable.copy(content = trimmedContent),
                 textLayoutResult = trimmedLayoutResult,
                 width = trimmedLayoutResult.size.width.toFloat()
             )

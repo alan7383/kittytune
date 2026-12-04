@@ -111,6 +111,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     com.alananasss.kittytune.data.together.TogetherPlayer {
 
     private var lastSeekTimestamp: Long = 0L
+    private var remoteDeviceId by mutableStateOf<String?>(null)
+    val isRemotePlayback: Boolean get() = remoteDeviceId != null
     private var remotePeer by mutableStateOf<ConnectPeerState?>(null)
     private var remotePosition by mutableLongStateOf(0L)
     private var remoteScrubPosition by mutableLongStateOf(0L)
@@ -120,31 +122,31 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private var applyingConnectCommand = false
     private var retryAttempts = 0
     val playbackDeviceLabel: String?
-        get() = ConnectManager.selectedDevice.value?.let { id ->
+        get() = remoteDeviceId?.let { id ->
             val peer = remotePeer
             val name = peer?.name ?: com.alananasss.kittytune.data.sync.SyncPeers.find(id)?.label.orEmpty()
             val app = com.alananasss.kittytune.KittyTuneApp.instance
             if (peer?.connected == true) app.getString(R.string.connect_playing_on, name)
             else "$name · ${app.getString(R.string.connect_offline)}"
         }
-    val uiIsLiked: Boolean get() = if (remotePeer?.snapshot != null) remotePeer?.snapshot?.isLiked ?: remoteTrackLiked else isLiked
+    val uiIsLiked: Boolean get() = if (isRemotePlayback) remotePeer?.snapshot?.isLiked ?: remoteTrackLiked else isLiked
     var uiCurrentTrack: Track?
-        get() = remotePeer?.snapshot?.let { it.queue.getOrNull(it.currentIndex) } ?: currentTrack
+        get() = if (isRemotePlayback) remotePeer?.snapshot?.currentTrack else currentTrack
         set(value) { currentTrack = value }
     var uiIsPlaying: Boolean
-        get() = if (ConnectManager.selectedDevice.value != null) remotePeer?.connected == true && remotePeer?.snapshot?.isPlaying == true else (isPlaying || (isLoading && playWhenReady))
+        get() = if (isRemotePlayback) remotePeer?.isPlaying == true else (isPlaying || (isLoading && playWhenReady))
         set(value) { isPlaying = value }
     var uiDuration: Long
-        get() = remotePeer?.snapshot?.let { it.queue.getOrNull(it.currentIndex)?.durationMs ?: 0L } ?: duration
+        get() = if (isRemotePlayback) remotePeer?.snapshot?.playbackDurationMs ?: 0L else duration
         set(value) { duration = value }
     var uiCurrentPosition: Long
-        get() = if (remotePeer?.snapshot != null) { if (isScrubbing) remoteScrubPosition else remotePosition } else currentPosition
-        set(value) { if (remotePeer?.snapshot != null) remoteScrubPosition = value else currentPosition = value }
+        get() = if (isRemotePlayback) { if (isScrubbing) remoteScrubPosition else remotePosition } else currentPosition
+        set(value) { if (isRemotePlayback) remoteScrubPosition = value else currentPosition = value }
     var uiQueueState: List<Track>
-        get() = remotePeer?.snapshot?.queue ?: queueState
+        get() = if (isRemotePlayback) remotePeer?.snapshot?.queue.orEmpty() else queueState
         set(value) { queueState = value }
     var uiCurrentQueueIndex: Int
-        get() = remotePeer?.snapshot?.currentIndex ?: currentQueueIndex
+        get() = if (isRemotePlayback) remotePeer?.snapshot?.currentIndex ?: -1 else currentQueueIndex
         set(value) { currentQueueIndex = value }
     var uiShuffleEnabled: Boolean
         get() = remotePeer?.snapshot?.shuffleEnabled ?: shuffleEnabled
@@ -152,6 +154,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var uiRepeatMode: RepeatMode
         get() = remotePeer?.snapshot?.repeatMode?.let { runCatching { RepeatMode.valueOf(it) }.getOrDefault(RepeatMode.NONE) } ?: repeatMode
         set(value) { repeatMode = value }
+
+    val uiPlaybackSpeed: Float
+        get() = if (isRemotePlayback) remotePeer?.snapshot?.playbackSpeed ?: 1f else effectsState.speed
+
+    internal fun remotePositionForLyrics(): Long =
+        if (isScrubbing) uiCurrentPosition else remotePeer?.position() ?: 0L
 
     private fun routeRemote(action: String, value: Long = 0, value2: Long = 0): Boolean {
         if (applyingConnectCommand) return false
@@ -170,8 +178,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             combine(ConnectManager.peers, ConnectManager.selectedDevice, ConnectManager.visible) { peers, id, visible ->
                 Triple(id, id?.let(peers::get), visible)
             }.collect { (id, peer, visible) ->
-                if (id != null && isPlaying) MusicManager.player.pause()
+                val previousTrack = uiCurrentTrack
+                val previousDuration = uiDuration
+                remoteDeviceId = id
                 remotePeer = peer
+                remotePosition = peer?.position() ?: 0L
+                if (id != null && MusicManager.player.isPlaying) MusicManager.player.pause()
                 val displayedTrack = uiCurrentTrack
                 val remoteLiked = peer?.snapshot?.isLiked
                 remoteTrackLiked = remoteLiked ?: (displayedTrack?.let { LikeRepository.isTrackLiked(it.id) } == true)
@@ -181,14 +193,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         if (remoteLiked) LikeRepository.addLike(displayedTrack) else LikeRepository.removeLike(displayedTrack.id)
                     }
                 }
-                val remoteSpeed = peer?.snapshot?.speed
-                if (remoteSpeed != null && ConnectManager.selectedDevice.value != null && effectsState.speed != remoteSpeed) {
-                    effectsState = effectsState.copy(speed = remoteSpeed)
-                    clearModifiedAudioFxPreset()
+                val learnedFullDuration = isRemotePlayback && previousDuration <= 45_000L && uiDuration > 45_000L &&
+                    (displayedTrack?.actualDurationMs ?: 0L) <= 45_000L
+                if (displayedTrack?.playbackKey() != previousTrack?.playbackKey() || learnedFullDuration) {
+                    loadLyrics(displayedTrack)
                 }
-                remotePosition = peer?.position() ?: 0L
                 remoteTicker?.cancel()
-                if (visible && peer?.connected == true && peer.snapshot?.isPlaying == true) {
+                if (visible && peer?.isPlaying == true) {
                     remoteTicker = viewModelScope.launch {
                         while (isActive) { if (!isScrubbing) remotePosition = peer.position(); delay(250) }
                     }
@@ -657,7 +668,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var lyricsSync by mutableStateOf(com.alananasss.kittytune.data.LyricsSync.NONE)
         private set
 
-    val lyricsOffset: Long get() = lyricsSync.offsetAt(currentPosition)
+    val lyricsOffset: Long get() = lyricsSync.offsetAt(uiCurrentPosition)
 
     var oneLineLyricsEnabled by mutableStateOf(playerPrefs.getOneLineLyricsEnabled())
     var fullPlayerCoverFeather by mutableStateOf(playerPrefs.getFullPlayerCoverFeather())
@@ -1264,6 +1275,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     currentPosition = it
                     pendingSeekPosition = null
                 }
+                ConnectManager.publish(connectSnapshot())
             }
             if (state == Player.STATE_BUFFERING) isLoading = true
 
@@ -1931,10 +1943,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 return@trackChangeHandler
             }
 
-            showInlineLyrics = false
-            lyricsLines.clear()
-            MusicManager.currentLyricsFlow.value = emptyList()
-            rawPlainLyrics = null
+            if (!isRemotePlayback) {
+                showInlineLyrics = false
+                lyricsLines.clear()
+                MusicManager.currentLyricsFlow.value = emptyList()
+                rawPlainLyrics = null
+            }
 
             val expectedTrackId = _queue.getOrNull(currentQueueIndex)?.id
             if (expectedTrackId != null && expectedTrackId != newTrack.id) {
@@ -2129,6 +2143,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     override fun onCleared() {
         remoteTicker?.cancel()
         remoteVolumeJob?.cancel()
+        ConnectManager.releaseRenderer(::connectSnapshot)
         super.onCleared()
         // The listen in progress is written here rather than dropped. This is the ending that used to lose
         // the most: an app swiped away mid-album recorded nothing at all (issue #33).
@@ -2220,7 +2235,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun togglePreciseLyricsSearch(enabled: Boolean) {
         isPreciseLyricsSearchEnabled = enabled
         playerPrefs.setPreciseLyricsSearchEnabled(enabled)
-        currentTrack?.let { loadLyrics(it) }
+        uiCurrentTrack?.let { loadLyrics(it) }
     }
 
     fun updateLyricsProvider(provider: com.alananasss.kittytune.ui.player.LyricsProvider) {
@@ -2661,20 +2676,24 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * the answer, and prefetches the next track so the lyrics are on screen the moment it starts rather than
      * ten seconds in.
      */
-    private fun loadLyrics(track: Track) {
+    private fun loadLyrics(displayedTrack: Track?) {
+        if (displayedTrack?.playbackKey() != uiCurrentTrack?.playbackKey()) return
+        val track = displayedTrack?.let {
+            if (isRemotePlayback && uiDuration > it.actualDurationMs) it.copy(fullDuration = uiDuration) else it
+        }
         lyricsJob?.cancel()
         lyricsLines.clear()
         MusicManager.currentLyricsFlow.value = emptyList()
         lyricsSync = com.alananasss.kittytune.data.LyricsSync.NONE
         MusicManager.lyricsOffsetMs = 0L
         showLyricsOffsetControls = false
-        isLyricsLoading = true
+        isLyricsLoading = track != null
         isSearchingLyrics = false
         rawPlainLyrics = null
         lyricsSelection = null
         hasManualLyricsSelection = false
         lastFetchedMxmTrackId = null
-        if (lyricSearchTrackId != track.id) {
+        if (lyricSearchTrackId != track?.id || track == null) {
             manualLyricSearchJob?.cancel()
             pendingLyricSources.clear()
             manualSearchGeneration++
@@ -2683,6 +2702,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             isManualSearchLoading = false
         }
 
+        if (track == null) {
+            manualSearchQuery = ""
+            return
+        }
         val effectiveArtist = track.displayArtist.ifBlank { track.user?.username.orEmpty() }
         val (parsedArtist, parsedTitle) = parseArtistAndTitle(track.title ?: "", effectiveArtist)
         val queries = generateSearchQueries(track.title ?: "", effectiveArtist, track.user?.username)
@@ -2692,7 +2715,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val savedSync = com.alananasss.kittytune.data.LyricsOffsetRepository.get(track.id)
             withContext(Dispatchers.Main) {
                 lyricsSync = savedSync
-                MusicManager.lyricsOffsetMs = savedSync.offsetAt(currentPosition)
+                MusicManager.lyricsOffsetMs = savedSync.offsetAt(uiCurrentPosition)
             }
 
             val variant = currentLyricsVariant()
@@ -2805,7 +2828,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         lyricsSelection = payload
         lastFetchedMxmTrackId = payload.resultId?.toLongOrNull()
             .takeIf { payload.provider == PreferredLyricsProvider.MUSIXMATCH.name && !payload.noLyrics }
-        val tr = currentTrack
+        val tr = uiCurrentTrack
         if (tr != null) {
             refineLyricVoices(tr)
             if (preloadOptions) searchLyricsInBackground(tr, manualSearchQuery)
@@ -2840,7 +2863,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val voices = lyricVoicesCache[track.id] ?: findLyricVoices(track, lines).also { lyricVoicesCache[track.id] = it }
             if (voices.size != lines.size) return@launch
             withContext(Dispatchers.Main) {
-                if (currentTrack?.id != track.id || lyricsLines.toList() != lines) return@withContext
+                if (uiCurrentTrack?.playbackKey() != track.playbackKey() || lyricsLines.toList() != lines) return@withContext
                 val voiced = lines.mapIndexed { i, line -> line.copy(singer = voices[i], agent = null) }
                 lyricsLines.clear()
                 lyricsLines.addAll(voiced)
@@ -2857,7 +2880,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val target = LyricsMatcher.Target(
             title = songTitle,
             artist = artist,
-            durationMs = track.durationMs ?: 0L,
+            durationMs = track.actualDurationMs,
             alternativeArtists = listOfNotNull(track.displayArtist, track.user?.username).filter { it.isNotBlank() },
         )
         val hit = com.alananasss.kittytune.data.network.GeniusClient.search("$songTitle $artist".trim())
@@ -3301,12 +3324,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
 
     fun reloadLyrics() {
-        currentTrack?.let { loadLyrics(it) }
+        uiCurrentTrack?.let { loadLyrics(it) }
     }
 
     fun loadCustomLyrics(content: String) {
         viewModelScope.launch {
-            val trackDuration = currentTrack?.actualDurationMs ?: 0L
+            val trackDuration = uiCurrentTrack?.actualDurationMs ?: 0L
             lyricsJob?.cancel()
             hasManualLyricsSelection = true
             val resultLines = LyricsUtils.parseLyricsContent(content, trackDuration)
@@ -3332,7 +3355,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     /** Nudges the offset here: the single one, or with two points the one nearer the playhead. */
     fun adjustLyricsOffset(amount: Long) {
-        updateLyricsSync(lyricsSync.adjustedAt(currentPosition, amount))
+        updateLyricsSync(lyricsSync.adjustedAt(uiCurrentPosition, amount))
     }
 
     fun resetLyricsOffset() {
@@ -3341,7 +3364,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     /** Puts the first sync point at the playhead, keeping the offset the lyrics have there. */
     fun pinLyricsSyncStart() {
-        updateLyricsSync(lyricsSync.withStartAt(currentPosition))
+        updateLyricsSync(lyricsSync.withStartAt(uiCurrentPosition))
     }
 
     /**
@@ -3349,20 +3372,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * first one or the two would make the lyrics drift implausibly fast.
      */
     fun pinLyricsSyncEnd(): Boolean {
-        val pinned = lyricsSync.withEndAt(currentPosition) ?: return false
+        val pinned = lyricsSync.withEndAt(uiCurrentPosition) ?: return false
         updateLyricsSync(pinned)
         return true
     }
 
     /** Back to a single offset, the one the lyrics have at the playhead. */
     fun clearLyricsSyncEnd() {
-        updateLyricsSync(lyricsSync.singleAt(currentPosition))
+        updateLyricsSync(lyricsSync.singleAt(uiCurrentPosition))
     }
 
     private fun updateLyricsSync(sync: com.alananasss.kittytune.data.LyricsSync) {
         lyricsSync = sync
-        MusicManager.lyricsOffsetMs = sync.offsetAt(currentPosition)
-        val trackId = currentTrack?.id ?: return
+        MusicManager.lyricsOffsetMs = sync.offsetAt(uiCurrentPosition)
+        val trackId = uiCurrentTrack?.id ?: return
         viewModelScope.launch(Dispatchers.IO) {
             com.alananasss.kittytune.data.LyricsOffsetRepository.put(trackId, sync)
         }
@@ -3392,7 +3415,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 LyricsMode.PLAIN
             }
             isLyricsLoading = false
-            currentTrack?.let { refineLyricVoices(it) }
+            uiCurrentTrack?.let { refineLyricVoices(it) }
         }
     }
 
@@ -3421,7 +3444,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private fun startManualLyricsSearch(query: String, provider: String, onSettled: ((LyricsMatcher.Target) -> Unit)?) {
         manualSearchProvider = provider
         if (query.isBlank()) return
-        val track = currentTrack ?: return
+        val track = uiCurrentTrack ?: return
         manualLyricSearchJob?.cancel()
         val generation = ++manualSearchGeneration
         unifiedLyricSearchResults.clear()
@@ -3437,7 +3460,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             title = track.title.orEmpty(),
             artist = effectiveArtist.trim(),
             album = track.publisherMetadata?.albumTitle,
-            durationMs = track.actualDurationMs,
+            durationMs = maxOf(track.actualDurationMs, uiDuration),
         )
         val (parsedArtist, parsedTitle) = parseArtistAndTitle(track.title ?: "", effectiveArtist)
         val target = LyricsMatcher.Target(
@@ -3492,7 +3515,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         viewModelScope.launch {
             lyricsJob?.join()
             delay(600L)
-            if (currentTrack?.id != track.id) return@launch
+            if (uiCurrentTrack?.id != track.id) return@launch
             if (lyricSearchTrackId == track.id &&
                 (isManualSearchLoading || unifiedLyricSearchResults.isNotEmpty())) return@launch
             startManualLyricsSearch(query, ManualLyricsSearch.ALL) { target -> upgradeToSyncedLyrics(track, target) }
@@ -3503,7 +3526,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * Sources that finish during the background search can improve the automatic selection's timing.
      */
     internal fun upgradeToSyncedLyrics(track: Track, target: LyricsMatcher.Target) {
-        if (currentTrack?.id != track.id || hasManualLyricsSelection || hasSelectedResultWithoutLyrics ||
+        if (uiCurrentTrack?.id != track.id || hasManualLyricsSelection || hasSelectedResultWithoutLyrics ||
             isLyricsLoading) return
         val currentTier = LyricsMatcher.syncTier(lyricsLines, rawPlainLyrics)
         val best = unifiedLyricSearchResults.firstOrNull {
@@ -3514,14 +3537,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun selectLyricResult(result: LrcLibResponse) {
-        viewModelScope.launch(Dispatchers.IO) { processLyricsResponse(result, duration) }
+        lyricsJob?.cancel()
+        lyricsJob = viewModelScope.launch(Dispatchers.IO) { processLyricsResponse(result, uiDuration) }
     }
 
     fun selectUnifiedLyricResult(result: UnifiedLyricResult, isManualPick: Boolean = true) {
-        val track = currentTrack ?: return
+        val track = uiCurrentTrack ?: return
         lyricsJob?.cancel()
         if (isManualPick) hasManualLyricsSelection = true
-        val trackDuration = track.actualDurationMs
+        val trackDuration = maxOf(track.actualDurationMs, uiDuration)
         val variant = currentLyricsVariant()
         isLyricsLoading = true
         lyricsJob = viewModelScope.launch(Dispatchers.IO) {
@@ -3598,7 +3622,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 noLyrics = finalLines.isEmpty() && finalPlain.isNullOrBlank(),
             )
             val applied = withContext(Dispatchers.Main) {
-                if (currentTrack?.id != track.id) return@withContext false
+                if (uiCurrentTrack?.id != track.id) return@withContext false
                 if (!isManualPick && (payload.isEmpty ||
                         LyricsMatcher.syncTier(payload.lines, payload.plain) <=
                             LyricsMatcher.syncTier(lyricsLines, rawPlainLyrics))
@@ -6358,7 +6382,7 @@ query CommentsWithReactions(
             return ClipWindow.forTrailer(duration, TRAILER_SNIPPET_MS, TRAILER_START)
         }
 
-    val uiClipWindow: ClipWindow? get() = clipWindow
+    val uiClipWindow: ClipWindow? get() = if (isRemotePlayback) null else clipWindow
 
     /** How long [track] is shown to be: its window in a trailer, null when it is shown at its own length. */
     fun clipLengthOf(track: Track): Long? {
@@ -6369,9 +6393,9 @@ query CommentsWithReactions(
 
     /** How far through what is shown as the song a moment is, 0 to 1. */
     fun progressOf(songMs: Float): Float {
-        val window = clipWindow
+        val window = uiClipWindow
         if (window != null) return ((songMs - window.startMs) / window.lengthMs).coerceIn(0f, 1f)
-        return if (duration > 0L) (songMs / duration).coerceIn(0f, 1f) else 0f
+        return if (uiDuration > 0L) (songMs / uiDuration).coerceIn(0f, 1f) else 0f
     }
 
     // ─── MyWave ─────────────────────────────────────────────────────────────────────────────
@@ -7595,7 +7619,8 @@ query CommentsWithReactions(
             volume = connectVolume(), isLiked = isLiked, isYourMixActive = isYourMixActive,
             speed = effectsState.speed,
             sleepTimerRemainingMs = sleepTimerRemainingMs.takeIf { isSleepTimerActive && !sleepTimerEndOfTrack },
-            sleepTimerEndOfTrack = sleepTimerEndOfTrack.takeIf { isSleepTimerActive }
+            sleepTimerEndOfTrack = sleepTimerEndOfTrack.takeIf { isSleepTimerActive },
+            durationMs = duration.takeIf { it > 0L && safeQueue[currentQueueIndex].playbackKey() == currentTrack?.playbackKey() },
         )
     }
 
@@ -7714,7 +7739,7 @@ query CommentsWithReactions(
     private fun saveStateAsync(saveQueue: Boolean = false, savePositionOnly: Boolean = false) {
         if (isRestoringSession) return
         runCatching { ConnectManager.publish(connectSnapshot()) }
-        if (syncPlaybackReady) {
+        if (syncPlaybackReady && ConnectManager.selectedDevice.value == null) {
             val q = (queueState as? List<*>)?.filterIsInstance<Track>() ?: emptyList()
             val currentId = currentTrack?.id
             val index = resolveQueueIndex(q, currentId, currentQueueIndex)
@@ -7730,7 +7755,9 @@ query CommentsWithReactions(
                 val timerEnd = sleepTimerEndOfTrack.takeIf { isSleepTimerActive }
                 viewModelScope.launch(Dispatchers.IO) {
                     runCatching {
-                        SyncPlayback.publish(q, index, position, playing, shuffle, repeat, liked, mix, spd, timerMs, timerEnd)
+                        if (ConnectManager.selectedDevice.value == null) {
+                            SyncPlayback.publish(q, index, position, playing, shuffle, repeat, liked, mix, spd, timerMs, timerEnd)
+                        }
                     }
                 }
             }
@@ -8238,7 +8265,7 @@ query CommentsWithReactions(
             val remote = SyncPlayback.current()?.takeIf {
                 it.deviceId != SyncLog.deviceId && it.updatedAtMs > lastAppliedRemotePlaybackAtMs
             }
-            if (!isPlaying && remote != null) {
+            if (!isPlaying && remote != null && ConnectManager.selectedDevice.value == null && !ConnectManager.hasLivePeer()) {
                 val safeQueue = (remote.queue as? List<*>)?.filterIsInstance<Track>() ?: emptyList()
                 val track = safeQueue.getOrNull(remote.currentIndex)
                 if (track != null && track.source != "local" && !BlockManager.isBlocked(track)) {
@@ -8310,7 +8337,8 @@ query CommentsWithReactions(
             }
             // ON_RESUME already calls this method. Fetch after the local queue refresh so it
             // cannot overwrite a newer queue received from the other device.
-            if (syncPlaybackReady && SyncPlayback.enabled) restoreSyncedPlayback()
+            if (syncPlaybackReady && SyncPlayback.enabled && ConnectManager.selectedDevice.value == null &&
+                !ConnectManager.hasLivePeer()) restoreSyncedPlayback()
         }
     }
 

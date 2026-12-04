@@ -1,37 +1,57 @@
 package com.alananasss.kittytune.data.yearlyplayback
 
 import android.content.Context
-import android.util.Log
 import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.domain.GraphQlRequest
 import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 
 /**
  * Repository for official SoundCloud Wrapped / Yearly Playback data.
  *
  * Implements parity with SoundCloud's decompiled repository:
- * - Queries SoundCloud GraphQL (`yearlyFanPlayback2025`, `yearlyCreatorPlayback2025`)
+ * - Queries the official fan and creator editions for each supported story year.
  * - Converts raw Timeline and BackgroundTracks into typed [Block] representations
  */
 class YearlyPlaybackRepository(private val context: Context) {
 
     private val api = RetrofitClient.create(context)
-    private val gson = Gson()
 
     companion object {
-        private const val TAG = "YearlyPlaybackRepo"
 
-        val TIMELINE_SCHEMA = """
+        private val TIMELINE_SCHEMA = """
             __typename
-            ... on TimelineItemBase {
+            ... on ArtboardItem {
                 backgroundTrackId
                 durationMs
+                artboardId
+                shareUrn
+                textRuns {
+                    key
+                    value
+                }
+                actions {
+                    __typename
+                    ... on DeeplinkAction {
+                        trigger
+                        deeplink
+                    }
+                    ... on TogglePlaylistLikeAction {
+                        trigger
+                        playlistUrn
+                        stateBinding
+                    }
+                }
             }
             ... on SavePlaylistItem {
+                backgroundTrackId
+                durationMs
                 artworkUrl
                 backgroundImageUrl
                 text
@@ -39,91 +59,61 @@ class YearlyPlaybackRepository(private val context: Context) {
                 inactiveTitle
                 urn
             }
-            ... on ArtboardItem {
-                artboardId
-                textRuns {
-                    key
-                    value
-                }
-            }
             ... on OpenInsightsItem {
+                backgroundTrackId
+                durationMs
                 backgroundImageUrl
                 text
                 title
             }
         """.trimIndent()
 
-        val BACKGROUND_TRACKS_SCHEMA = """
+        private val BACKGROUND_TRACKS_SCHEMA = """
             backgroundTrackId
             track {
                 __typename
-                urn
-                title
-                permalinkUrl
-                fullDuration
-                snipDuration
-                waveformUrl
-                artworkUrlTemplate
-                user {
+                ... on Track {
                     urn
-                    name
-                    username
+                    title
+                    fullDuration
+                    snipDuration
+                    waveformUrl
+                    artworkUrlTemplate
                     permalinkUrl
-                    avatarUrl
-                }
-            }
-        """.trimIndent()
-
-        val FAN_QUERY_2025 = """
-            query YearlyPlayback {
-                yearlyFanPlayback2025 {
-                    assets {
-                        assetId
-                        url
-                    }
-                    timeline {
-                        $TIMELINE_SCHEMA
-                    }
-                    backgroundTracks {
-                        $BACKGROUND_TRACKS_SCHEMA
+                    user {
+                        urn
+                        name
+                        username
+                        avatarUrl
                     }
                 }
             }
         """.trimIndent()
 
-        val CREATOR_QUERY_2025 = """
-            query YearlyPlayback {
-                yearlyCreatorPlayback2025 {
-                    assets {
-                        assetId
-                        url
-                    }
-                    timeline {
-                        $TIMELINE_SCHEMA
-                    }
-                    backgroundTracks {
-                        $BACKGROUND_TRACKS_SCHEMA
-                    }
-                }
-            }
-        """.trimIndent()
+        const val LATEST_WRAPPED_STORY_YEAR = 2026
 
-        val YOUR_2024_QUERY = """
-            query YearlyPlayback {
-                yourSc2024 {
-                    assets {
-                        assetId
-                        url
-                    }
-                    timeline {
-                        $TIMELINE_SCHEMA
-                    }
-                    backgroundTracks {
-                        $BACKGROUND_TRACKS_SCHEMA
-                    }
-                }
-            }
-        """.trimIndent()
+        internal fun storyField(year: Int, target: YearlyPlaybackTarget): String? {
+            if (year !in 2025..LATEST_WRAPPED_STORY_YEAR) return null
+            val edition = if (target == YearlyPlaybackTarget.CREATOR) "Creator" else "Fan"
+            return "yearly${edition}Playback$year"
+        }
+
+        internal fun storyRequest(year: Int, target: YearlyPlaybackTarget, previewOnly: Boolean): GraphQlRequest? {
+            val field = storyField(year, target) ?: return null
+            val supportsUpsell = year >= 2026
+            val operationArguments = if (supportsUpsell) "(\$includeUpsell: Boolean!)" else ""
+            val arguments = if (supportsUpsell) "(includeUpsell: \$includeUpsell)" else ""
+            val selection = if (previewOnly) "assets { assetId }" else """
+                assets { assetId url }
+                timeline { $TIMELINE_SCHEMA }
+                backgroundTracks { $BACKGROUND_TRACKS_SCHEMA }
+            """.trimIndent()
+            return GraphQlRequest(
+                "YearlyPlayback",
+                "query YearlyPlayback$operationArguments { $field$arguments { $selection } }",
+                if (supportsUpsell) mapOf("includeUpsell" to false) else emptyMap<String, Boolean>(),
+            )
+        }
 
         fun parseTimeline(
             timelineArray: JsonArray,
@@ -134,7 +124,7 @@ class YearlyPlaybackRepository(private val context: Context) {
             bgTracksArray.forEach { elem ->
                 if (elem.isJsonObject) {
                     val bgTrackObj = elem.asJsonObject
-                    val id = bgTrackObj.get("backgroundTrackId")?.asString
+                    val id = bgTrackObj.stringOrNull("backgroundTrackId")
                     val trackObj = if (bgTrackObj.has("track") && !bgTrackObj.get("track").isJsonNull) {
                         bgTrackObj.getAsJsonObject("track")
                     } else null
@@ -151,20 +141,20 @@ class YearlyPlaybackRepository(private val context: Context) {
             timelineArray.forEachIndexed { index, elem ->
                 if (!elem.isJsonObject) return@forEachIndexed
                 val item = elem.asJsonObject
-                val typeName = item.get("__typename")?.asString.orEmpty()
-                val bgId = item.get("backgroundTrackId")?.asString
-                val duration = item.get("durationMs")?.asInt ?: 5000
+                val typeName = item.stringOrNull("__typename").orEmpty()
+                val bgId = item.stringOrNull("backgroundTrackId")
+                val duration = item.get("durationMs")?.takeIf { it.isJsonPrimitive }?.asInt?.takeIf { it > 0 } ?: 5000
                 val bgTrack = bgId?.let { bgTracksMap[it] }
 
                 when (typeName) {
                     "ArtboardItem" -> {
-                        val artboardId = item.get("artboardId")?.asString ?: "Artboard_$index"
+                        val artboardId = item.stringOrNull("artboardId") ?: "Artboard_$index"
                         val textRuns = if (item.has("textRuns") && !item.get("textRuns").isJsonNull && item.get("textRuns").isJsonArray) {
                             item.getAsJsonArray("textRuns").mapNotNull { runElem ->
                                 if (runElem.isJsonObject) {
                                     val r = runElem.asJsonObject
-                                    val k = r.get("key")?.asString
-                                    val v = r.get("value")?.asString
+                                    val k = r.stringOrNull("key")
+                                    val v = r.stringOrNull("value")
                                     if (k != null && v != null) ArtBoardTextRun(k, v) else null
                                 } else null
                             }
@@ -177,22 +167,29 @@ class YearlyPlaybackRepository(private val context: Context) {
                                 durationMs = duration,
                                 index = index,
                                 backgroundTrack = bgTrack,
-                                textRuns = textRuns
+                                textRuns = textRuns,
+                                shareUrn = item.stringOrNull("shareUrn"),
+                                playlistUrn = item.get("actions")?.takeIf { it.isJsonArray }?.asJsonArray
+                                    ?.firstNotNullOfOrNull { action ->
+                                        action.takeIf { it.isJsonObject }?.asJsonObject
+                                            ?.takeIf { it.stringOrNull("__typename") == "TogglePlaylistLikeAction" }
+                                            ?.stringOrNull("playlistUrn")
+                                    }
                             )
                         )
                     }
                     "SavePlaylistItem" -> {
-                        val rawArtwork = item.get("artworkUrl")?.asString.orEmpty()
+                        val rawArtwork = item.stringOrNull("artworkUrl").orEmpty()
                         val artworkUrl = if (rawArtwork.isNotEmpty() && rawArtwork != "null") {
                             rawArtwork
                         } else {
                             bgTrack?.artworkUrlTemplate.orEmpty()
                         }
-                        val backgroundImageUrl = item.get("backgroundImageUrl")?.asString.orEmpty()
-                        val text = item.get("text")?.asString.orEmpty()
-                        val activeTitle = item.get("activeTitle")?.asString ?: "Save to Your Library"
-                        val inactiveTitle = item.get("inactiveTitle")?.asString ?: "Saved to Library"
-                        val urn = item.get("urn")?.asString.orEmpty()
+                        val backgroundImageUrl = item.stringOrNull("backgroundImageUrl").orEmpty()
+                        val text = item.stringOrNull("text").orEmpty()
+                        val activeTitle = item.stringOrNull("activeTitle") ?: "Save to Your Library"
+                        val inactiveTitle = item.stringOrNull("inactiveTitle") ?: "Saved to Library"
+                        val urn = item.stringOrNull("urn").orEmpty()
                         // Use the real numeric ID (not hashCode) so isPlaylistLiked matches
                         // what toggleSavePlaylist stores in LikeRepository.
                         val plId = com.alananasss.kittytune.ui.yearlyplayback.YearlyPlaybackViewModel.extractPlaylistId(urn)
@@ -214,9 +211,9 @@ class YearlyPlaybackRepository(private val context: Context) {
                         )
                     }
                     "OpenInsightsItem" -> {
-                        val title = item.get("title")?.asString.orEmpty()
-                        val text = item.get("text")?.asString.orEmpty()
-                        val backgroundImageUrl = item.get("backgroundImageUrl")?.asString.orEmpty()
+                        val title = item.stringOrNull("title").orEmpty()
+                        val text = item.stringOrNull("text").orEmpty()
+                        val backgroundImageUrl = item.stringOrNull("backgroundImageUrl").orEmpty()
                         blocks.add(
                             Block.OpenInsights(
                                 artboardId = "FinalSlide",
@@ -234,86 +231,107 @@ class YearlyPlaybackRepository(private val context: Context) {
 
             return blocks
         }
-    }
+        internal fun parseSoundCloudResponse(
+            json: JsonObject,
+            target: YearlyPlaybackTarget,
+            year: Int,
+        ): YearlyPlaybackData? {
+            val dataObj = json.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+            val key = storyField(year, target) ?: return null
+            if (!dataObj.has(key) || dataObj.get(key).isJsonNull) return YearlyPlaybackData(emptyList())
 
-    suspend fun fetchData(
-        target: YearlyPlaybackTarget = YearlyPlaybackTarget.FAN,
-        variant: YearlyPlaybackVariant = YearlyPlaybackVariant.CURRENT_YEAR,
-        requestedYear: Int = 2025
-    ): Result<YearlyPlaybackData> = withContext(Dispatchers.IO) {
-        if (requestedYear == 2025) {
-            val remoteResult = fetchFromSoundCloud(target, variant)
-            if (remoteResult.isSuccess) {
-                val data = remoteResult.getOrNull()
-                if (data != null && data.blocks.isNotEmpty()) {
-                    Log.d(TAG, "Successfully loaded authentic SoundCloud Wrapped: ${data.blocks.size} blocks, riveUrl=${data.riveAssetUrl}")
-                    return@withContext Result.success(data)
-                } else {
-                    return@withContext Result.success(YearlyPlaybackData(emptyList()))
-                }
-            } else {
-                Log.w(TAG, "SoundCloud GraphQL fetch failed: ${remoteResult.exceptionOrNull()?.message}")
-                return@withContext Result.failure(remoteResult.exceptionOrNull() ?: IllegalStateException("Failed to load SoundCloud Wrapped"))
-            }
-        }
-        Result.success(YearlyPlaybackData(emptyList()))
-    }
+            val playbackData = dataObj.get(key)?.takeIf { it.isJsonObject }?.asJsonObject ?: return YearlyPlaybackData(emptyList())
+            val timelineArray = playbackData.get("timeline")?.takeIf { it.isJsonArray }?.asJsonArray ?: return YearlyPlaybackData(emptyList())
+            val bgTracksArray = playbackData.get("backgroundTracks")?.takeIf { it.isJsonArray }?.asJsonArray ?: JsonArray()
+            val assetsArray = playbackData.get("assets")?.takeIf { it.isJsonArray }?.asJsonArray ?: JsonArray()
 
-    private suspend fun fetchFromSoundCloud(
-        target: YearlyPlaybackTarget,
-        variant: YearlyPlaybackVariant
-    ): Result<YearlyPlaybackData> = runCatching {
-        val queryStr = if (target == YearlyPlaybackTarget.FAN) FAN_QUERY_2025 else CREATOR_QUERY_2025
+            var riveUrl: String? = null
+            val imageAssets = mutableListOf<ApiYearlyPlaybackAsset>()
 
-        val request = GraphQlRequest(
-            operationName = "YearlyPlayback",
-            query = queryStr,
-            variables = emptyMap<String, Any>()
-        )
-
-        val responseJson = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
-        parseSoundCloudResponse(responseJson, target, variant)
-            ?: YearlyPlaybackData(emptyList())
-    }
-
-    private fun parseSoundCloudResponse(
-        json: JsonObject,
-        target: YearlyPlaybackTarget,
-        variant: YearlyPlaybackVariant
-    ): YearlyPlaybackData? {
-        val dataObj = json.getAsJsonObject("data") ?: return null
-        val key = if (target == YearlyPlaybackTarget.FAN) "yearlyFanPlayback2025" else "yearlyCreatorPlayback2025"
-
-        if (!dataObj.has(key) || dataObj.get(key).isJsonNull) {
-            return YearlyPlaybackData(emptyList())
-        }
-
-        val playbackData = dataObj.getAsJsonObject(key) ?: return YearlyPlaybackData(emptyList())
-        val timelineArray = playbackData.getAsJsonArray("timeline") ?: return YearlyPlaybackData(emptyList())
-        val bgTracksArray = playbackData.getAsJsonArray("backgroundTracks") ?: JsonArray()
-        val assetsArray = playbackData.getAsJsonArray("assets") ?: JsonArray()
-
-        var riveUrl: String? = null
-        val imageAssets = mutableListOf<ApiYearlyPlaybackAsset>()
-
-        assetsArray.forEach { elem ->
-            if (elem.isJsonObject) {
-                val obj = elem.asJsonObject
-                val id = obj.get("assetId")?.asString.orEmpty()
-                val url = obj.get("url")?.asString.orEmpty()
-                if (url.endsWith(".riv") || id.contains("fan") || id.contains("creator")) {
-                    riveUrl = url
-                } else if (url.isNotEmpty()) {
-                    imageAssets.add(ApiYearlyPlaybackAsset(id, url))
+            assetsArray.forEach { elem ->
+                if (elem.isJsonObject) {
+                    val obj = elem.asJsonObject
+                    val id = obj.stringOrNull("assetId").orEmpty()
+                    val url = obj.stringOrNull("url").orEmpty()
+                    if (url.substringBefore('?').endsWith(".riv", ignoreCase = true) ||
+                        (id.startsWith("ysc", ignoreCase = true) && url.isNotBlank())
+                    ) {
+                        riveUrl = url
+                    } else if (url.isNotEmpty()) {
+                        imageAssets.add(ApiYearlyPlaybackAsset(id, url))
+                    }
                 }
             }
+
+            val blocks = parseTimeline(timelineArray, bgTracksArray)
+            return YearlyPlaybackData(
+                blocks = blocks,
+                riveAssetUrl = riveUrl,
+                imageAssets = imageAssets
+            )
+        }
+    }
+
+    suspend fun isPlaybackAvailable(year: Int, target: YearlyPlaybackTarget): Boolean = withContext(Dispatchers.IO) {
+        val request = storyRequest(year, target, previewOnly = true) ?: return@withContext false
+        val field = storyField(year, target) ?: return@withContext false
+        try {
+            val response = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
+            response.getAsJsonObject("data")?.get(field)?.takeIf { it.isJsonObject }
+                ?.asJsonObject?.getAsJsonArray("assets")?.size()?.let { it > 0 } == true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    internal suspend fun fetchHubAvailability(userId: String, featuredYear: Int, isGuest: Boolean): WrappedHubAvailability =
+        withContext(Dispatchers.IO) {
+            if (isGuest || userId.isBlank()) return@withContext WrappedHubAvailability(isChecking = false)
+
+            val playlists = (featuredYear downTo 2023).map { year ->
+                async {
+                    val available = try {
+                        val playlist = api.getSystemPlaylist("soundcloud:system-playlists:your-playback:$userId:$year")
+                        playlist.id > 0 || (playlist.trackCount ?: 0) > 0 || !playlist.tracks.isNullOrEmpty()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        false
+                    }
+                    year to available
+                }
+            }
+            val fans = (2025..featuredYear).map { year ->
+                async { year to isPlaybackAvailable(year, YearlyPlaybackTarget.FAN) }
+            }
+            val creator = async { featuredYear to isPlaybackAvailable(featuredYear, YearlyPlaybackTarget.CREATOR) }
+            WrappedHubAvailability(
+                isChecking = false,
+                playlistAvailable = playlists.awaitAll().toMap(),
+                fanStoryAvailable = fans.awaitAll().toMap(),
+                creatorStoryAvailable = mapOf(creator.await()),
+            )
         }
 
-        val blocks = parseTimeline(timelineArray, bgTracksArray, gson)
-        return YearlyPlaybackData(
-            blocks = blocks,
-            riveAssetUrl = riveUrl,
-            imageAssets = imageAssets
-        )
-    }
+    suspend fun fetchData(target: YearlyPlaybackTarget, requestedYear: Int): Result<YearlyPlaybackData> =
+        withContext(Dispatchers.IO) {
+            val request = storyRequest(requestedYear, target, previewOnly = false)
+                ?: return@withContext Result.success(YearlyPlaybackData(emptyList()))
+            try {
+                val response = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
+                Result.success(parseSoundCloudResponse(response, target, requestedYear) ?: YearlyPlaybackData(emptyList()))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
+        }
+
+
 }
+
+
+private fun JsonObject.stringOrNull(name: String): String? =
+    get(name)?.takeIf { it.isJsonPrimitive }?.asString

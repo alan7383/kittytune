@@ -4,10 +4,12 @@ import android.content.Context
 import android.util.Log
 import app.rive.runtime.kotlin.core.Rive
 import com.alananasss.kittytune.data.network.ProxyManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.File
+import java.security.MessageDigest
 
 /**
  * Manages downloading, disk-caching, and Rive C++ engine loading of SoundCloud's
@@ -19,6 +21,7 @@ class RiveFileManager(
 ) {
     suspend fun loadRiveFile(
         target: YearlyPlaybackTarget,
+        year: Int,
         riveUrl: String?
     ): app.rive.runtime.kotlin.core.File? = withContext(Dispatchers.IO) {
         runCatching {
@@ -38,51 +41,56 @@ class RiveFileManager(
             Log.w(TAG, "Rive.init or fallback font registration error", err)
         }
 
-        val targetName = if (target == YearlyPlaybackTarget.FAN) "fan" else "creator"
-        val dir = File(context.cacheDir, "yearly_playback")
-        if (!dir.exists()) dir.mkdirs()
-        val cacheFile = File(dir, "$targetName-rive.riv")
-
-        val expectedMinBytes = 100_000L
-        if (!cacheFile.exists() || cacheFile.length() < expectedMinBytes) {
-            val url = riveUrl ?: "https://assets.web.soundcloud.cloud/n/animations/ysc2025-$targetName-v1.riv"
-            Log.d(TAG, "Downloading authentic SoundCloud Rive file from $url to ${cacheFile.absolutePath}")
-            try {
-                val okHttpClient = ProxyManager.getOkHttpClient(context)
-                val request = Request.Builder()
-                    .url(url)
-                    .header("User-Agent", "SoundCloud/2025.12.10-release (Android 17)")
-                    .build()
-                val response = okHttpClient.newCall(request).execute()
-                if (!response.isSuccessful) {
-                    Log.e(TAG, "Failed downloading Rive file: HTTP ${response.code}")
-                    return@withContext null
-                }
-                val body = response.body ?: return@withContext null
-                cacheFile.outputStream().use { out ->
-                    body.byteStream().copyTo(out)
-                }
-                Log.d(TAG, "Rive file downloaded successfully: ${cacheFile.length()} bytes")
-            } catch (e: Exception) {
-                Log.e(TAG, "Exception downloading Rive file", e)
-                cacheFile.delete()
-                return@withContext null
-            }
-        } else {
-            Log.d(TAG, "Using cached Rive file: ${cacheFile.absolutePath} (${cacheFile.length()} bytes)")
+        val slug = if (target == YearlyPlaybackTarget.FAN) "fans" else "creators"
+        val fallback = when {
+            year == 2026 && target == YearlyPlaybackTarget.FAN -> FALLBACK_RIVE_2026
+            year == 2025 -> "https://assets.web.soundcloud.cloud/n/animations/ysc2025-$slug-v1.riv"
+            else -> null
         }
-
-        runCatching {
-            val bytes = cacheFile.readBytes()
-            val loader = DefaultFileAssetLoader(imageAssetStore)
-            app.rive.runtime.kotlin.core.File(bytes = bytes, fileAssetLoader = loader)
-        }.onFailure { err ->
-            Log.e(TAG, "Failed to parse Rive file, deleting corrupted cache", err)
-            cacheFile.delete()
-        }.getOrNull()
+        val candidates = listOfNotNull(riveUrl?.takeIf { it.isNotBlank() }, fallback).distinct()
+        val dir = File(context.cacheDir, "yearly_playback").apply { mkdirs() }
+        val client = ProxyManager.getOkHttpClient(context)
+        for (url in candidates) {
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+            val cache = File(dir, "$year-$slug-$digest.riv")
+            try {
+                val bytes = if (cache.isFile) cache.readBytes() else {
+                    val request = Request.Builder().url(url).build()
+                    client.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) null else response.body?.bytes()
+                    } ?: continue
+                }
+                val rive = app.rive.runtime.kotlin.core.File(
+                    bytes = bytes,
+                    fileAssetLoader = DefaultFileAssetLoader(imageAssetStore),
+                )
+                if (!cache.isFile) {
+                    // A second story can read the cache while this one is still downloading.
+                    runCatching {
+                        val pending = File.createTempFile("wrapped-", ".riv", dir)
+                        try {
+                            pending.writeBytes(bytes)
+                            pending.renameTo(cache)
+                        } finally {
+                            pending.delete()
+                        }
+                    }
+                }
+                return@withContext rive
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                cache.delete()
+                Log.w(TAG, "Could not load the $year Wrapped animation ($target)", error)
+            }
+        }
+        null
     }
 
     companion object {
         private const val TAG = "RiveFileManager"
+        private const val FALLBACK_RIVE_2026 =
+            "https://assets.web.soundcloud.cloud/n/animations/fans2026-2026.11.30-90ec78.riv"
     }
 }

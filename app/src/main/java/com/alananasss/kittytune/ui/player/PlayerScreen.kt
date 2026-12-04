@@ -376,7 +376,15 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, showControls: Boolean = true) {
     var smoothDrawPosition by remember { mutableFloatStateOf(MusicManager.player.currentPosition.coerceAtLeast(0L).toFloat()) }
 
     // High-precision smooth frame interpolation loop with PLL drift tracking
-    LaunchedEffect(viewModel.uiCurrentTrack?.id) {
+    LaunchedEffect(viewModel.uiCurrentTrack?.id, viewModel.isRemotePlayback) {
+        if (viewModel.isRemotePlayback) {
+            while (isActive) {
+                smoothDrawPosition = viewModel.remotePositionForLyrics().toFloat()
+                if (viewModel.uiIsPlaying) withFrameNanos { } else delay(50L)
+            }
+            return@LaunchedEffect
+        }
+
         var smoothPosition = MusicManager.player.currentPosition.coerceAtLeast(0L).toDouble()
         var lastOutputPosition = smoothPosition.toFloat()
         var lastFrameNanos = 0L
@@ -3955,11 +3963,11 @@ private fun ClassicPlayerProgress(viewModel: PlayerViewModel, textColor: Color) 
     // bar now extrapolates at playback speed, so it moves at display rate; real seeks in
     // either direction snap instantly, while sub-tick engine noise is absorbed instead
     // of being replayed as a visible stutter.
-    LaunchedEffect(viewModel.uiCurrentTrack?.id, isDragging, totalDuration, clip, viewModel.effectsState.speed) {
+    LaunchedEffect(viewModel.uiCurrentTrack?.id, isDragging, totalDuration, clip, viewModel.uiPlaybackSpeed) {
         var anchorMs = shownOf(viewModel.uiCurrentPosition).toFloat()
         var anchoredAtMs = System.currentTimeMillis()
         var lastSampleMs = anchorMs
-        val playbackSpeed = viewModel.effectsState.speed
+        val playbackSpeed = viewModel.uiPlaybackSpeed
         while (true) {
             // withFrameMillis' lambda is a plain (non-suspend) callback, so the suspend
             // snapTo() must NOT run inside it. The frame lambda computes the target and
@@ -4267,7 +4275,7 @@ fun WaveformPlayerProgress(
 
     var hoveredComment by remember { mutableStateOf<com.alananasss.kittytune.domain.Comment?>(null) }
 
-    val speed = viewModel.effectsState.speed
+    val speed = viewModel.uiPlaybackSpeed
 
     var smoothDrawPosition by remember(waveformTrackId) { mutableFloatStateOf(MusicManager.player.currentPosition.coerceAtLeast(0L).toFloat()) }
     var isDragging by remember(waveformTrackId) { mutableStateOf(false) }
@@ -4316,7 +4324,7 @@ fun WaveformPlayerProgress(
     // by this factor in the Canvas below). While scrubbing - even on pause - the wave comes
     // back so the user sees what they are dragging through. Disable-able via the
     // "waveform on pause" setting (KEEP_AS_IS keeps the old always-waving behaviour).
-    val waveSettled = isPlaying && transportPlaying
+    val waveSettled = isPlaying && (viewModel.isRemotePlayback || transportPlaying)
     val waveAmplitude by animateFloatAsState(
         targetValue = if (waveformPauseMode == WaveformPauseMode.KEEP_AS_IS || waveSettled || isDragging) 1f else 0f,
         animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
@@ -4966,7 +4974,7 @@ fun PlayerControls(
                 contentAlignment = Alignment.Center
             ) {
                 AnimatedContent(
-                    targetState = Pair(viewModel.isLoading, viewModel.uiIsPlaying),
+                    targetState = Pair(!viewModel.isRemotePlayback && viewModel.isLoading, viewModel.uiIsPlaying),
                     transitionSpec = {
                         val springSpec = spring<Float>(dampingRatio = 0.6f, stiffness = 1000f)
                         (scaleIn(initialScale = 0.8f, animationSpec = springSpec) + fadeIn(tween(100)))
@@ -5406,11 +5414,11 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                     )
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        text = "${viewModel.effectsState.speed}x",
+                        text = "${viewModel.uiPlaybackSpeed}x",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
-                    if (viewModel.effectsState.speed != 1f) {
+                    if (viewModel.uiPlaybackSpeed != 1f) {
                         Spacer(Modifier.width(4.dp))
                         IconButton(
                             onClick = hapticAction(HapticKind.UI) { viewModel.setCustomSpeed(1f) },
@@ -5466,9 +5474,9 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                 }
             }
             Spacer(Modifier.height(24.dp)); Slider(
-            value = viewModel.effectsState.speed,
+            value = viewModel.uiPlaybackSpeed,
             onValueChange = {
-                if (it != viewModel.effectsState.speed) view.performAppHaptic(HapticFeedbackConstants.CLOCK_TICK); viewModel.setCustomSpeed(
+                if (it != viewModel.uiPlaybackSpeed) view.performAppHaptic(HapticFeedbackConstants.CLOCK_TICK); viewModel.setCustomSpeed(
                 it
             )
             },
@@ -12797,11 +12805,11 @@ fun OldPlayerProgress(viewModel: PlayerViewModel, textColor: Color) {
 
     // Same per-frame interpolation as the main player bar: a tween-per-tick collector
     // made the position stop-and-go; extrapolating between samples keeps it fluid.
-    LaunchedEffect(viewModel.uiCurrentTrack?.id, isDragging, totalDuration, clip, viewModel.effectsState.speed) {
+    LaunchedEffect(viewModel.uiCurrentTrack?.id, isDragging, totalDuration, clip, viewModel.uiPlaybackSpeed) {
         var anchorMs = shownOf(viewModel.uiCurrentPosition).toFloat()
         var anchoredAtMs = System.currentTimeMillis()
         var lastSampleMs = anchorMs
-        val playbackSpeed = viewModel.effectsState.speed
+        val playbackSpeed = viewModel.uiPlaybackSpeed
         while (true) {
             // withFrameMillis' lambda is a plain (non-suspend) callback, so the suspend
             // snapTo() must NOT run inside it. The frame lambda computes the target and
@@ -13087,7 +13095,7 @@ fun OldPlayerControls(
                         .clickable { viewModel.togglePlayPause() }
                 )
                 AnimatedContent(
-                    targetState = Pair(viewModel.isLoading, viewModel.uiIsPlaying),
+                    targetState = Pair(!viewModel.isRemotePlayback && viewModel.isLoading, viewModel.uiIsPlaying),
                     transitionSpec = { (scaleIn() + fadeIn()).togetherWith(scaleOut() + fadeOut()) },
                     label = "playPauseLoading"
                 ) { (isLoading, isPlaying) ->

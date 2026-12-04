@@ -193,7 +193,7 @@ fun YearlyPlaybackScreen(
     onOpenStats: () -> Unit,
     onNavigateToPlaylist: (String) -> Unit = {},
     modifier: Modifier = Modifier,
-    year: Int = 2025,
+    year: Int = 2026,
     target: YearlyPlaybackTarget = YearlyPlaybackTarget.FAN,
     variant: YearlyPlaybackVariant = YearlyPlaybackVariant.CURRENT_YEAR,
     viewModel: YearlyPlaybackViewModel = viewModel()
@@ -246,8 +246,8 @@ fun YearlyPlaybackScreen(
 
     androidx.compose.runtime.LaunchedEffect(year, target) {
         val selectedVariant = when (year) {
-            2025 -> YearlyPlaybackVariant.CURRENT_YEAR
-            2024 -> YearlyPlaybackVariant.PREVIOUS_YEAR
+            2026 -> YearlyPlaybackVariant.CURRENT_YEAR
+            2025 -> YearlyPlaybackVariant.PREVIOUS_YEAR
             else -> YearlyPlaybackVariant.MOCK
         }
         viewModel.loadData(target, selectedVariant, year)
@@ -479,6 +479,27 @@ fun YearlyPlaybackScreen(
                         }
                     }
 
+                    (s.block as? Block.ArtBoard)?.playlistUrn?.let { urn ->
+                        val playlistId = remember(urn) { YearlyPlaybackViewModel.extractPlaylistId(urn) }
+                        val likedPlaylists by com.alananasss.kittytune.data.LikeRepository.likedPlaylists.collectAsState()
+                        val isSaved = playlistId in likedPlaylists
+                        Row(
+                            modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Button(onClick = { viewModel.setWrappedPlaylistSaved(urn, !isSaved) }) {
+                                Text(stringResource(if (isSaved) R.string.yearly_playback_saved_to_library
+                                else R.string.yearly_playback_save_to_library))
+                            }
+                            FilledTonalButton(onClick = {
+                                viewModel.pausePlayback()
+                                onNavigateToPlaylist(urn)
+                            }) {
+                                Text(stringResource(R.string.yearly_playback_view_playlist))
+                            }
+                        }
+                    }
+
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -537,7 +558,7 @@ fun YearlyPlaybackScreen(
                 onSelectOption = { target ->
                     if (target == YearlyPlaybackShareManager.ShareTarget.SAVE_TO_DEVICE) {
                         pendingSaveFile = screenshotFile
-                        val defaultFileName = "SoundCloud_Wrapped_2025_${System.currentTimeMillis() / 1000}.png"
+                        val defaultFileName = "SoundCloud_Wrapped_${year}_${System.currentTimeMillis() / 1000}.png"
                         createDocumentLauncher.launch(defaultFileName)
                         showShareSheet = false
                         riveView?.play()

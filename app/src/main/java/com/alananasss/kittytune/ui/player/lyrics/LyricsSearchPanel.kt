@@ -115,7 +115,7 @@ fun SearchLyricsView(
     }
 
     val focusManager = LocalFocusManager.current
-    var query by remember(viewModel.currentTrack?.id, viewModel.manualSearchQuery) {
+    var query by remember(viewModel.uiCurrentTrack?.id, viewModel.manualSearchQuery) {
         mutableStateOf(viewModel.manualSearchQuery)
     }
     val runSearch: (String) -> Unit = { source ->
@@ -123,7 +123,7 @@ fun SearchLyricsView(
         focusManager.clearFocus()
     }
 
-    LaunchedEffect(viewModel.currentTrack?.id) {
+    LaunchedEffect(viewModel.uiCurrentTrack?.id) {
         val nothingYet = viewModel.unifiedLyricSearchResults.isEmpty() && !viewModel.isManualSearchLoading
         if (nothingYet && query.isNotBlank()) viewModel.searchLyricsManual(query, viewModel.manualSearchProvider)
     }

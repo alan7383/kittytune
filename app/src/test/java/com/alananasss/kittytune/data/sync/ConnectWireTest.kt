@@ -69,6 +69,24 @@ class ConnectWireTest {
         assertFalse(ConnectPolicy.shouldConnect(true, false, true, true, true))
         assertTrue(ConnectPolicy.shouldConnect(true, true, false, false, false))
     }
+    @Test fun remoteControlKeepsThePhoneConnectedInBackground() {
+        assertTrue(ConnectPolicy.shouldConnect(true, true, true, false, false, remoteControl = true))
+        assertFalse(ConnectPolicy.shouldConnect(true, false, true, false, false, remoteControl = true))
+    }
+
+    @Test fun rendererDurationOverrulesPreviewMetadata() {
+        val track = com.alananasss.kittytune.domain.Track(id = 42, title = "Go+", artworkUrl = "",
+            durationMs = 30_000L, user = null, fullDuration = 180_000L)
+        val state = PlaybackSnapshot("desktop", 1L, listOf(track), 0, 40_000L, true, false, "NONE",
+            speed = 1.5f, durationMs = 185_000L)
+        val wire = ConnectWire.seal(credentials, message(kind = "state").copy(state = state))
+        val decoded = assertNotNull(ConnectWire.open(credentials, wire)?.state)
+        assertEquals(185_000L, decoded.playbackDurationMs)
+        assertEquals(46_000L, decoded.positionAfter(4_000L))
+        assertEquals(180_000L, decoded.copy(durationMs = null).playbackDurationMs)
+        assertEquals(30_000L, decoded.copy(durationMs = 30_000L).playbackDurationMs)
+    }
+
     @Test fun timelineUsesMonotonicTimeAndFreezesOnDisconnect() {
         val track = com.alananasss.kittytune.domain.Track(id = 42L, title = "Test", artworkUrl = "",
             durationMs = 180_000L, user = null)

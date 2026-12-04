@@ -8,6 +8,7 @@ import android.content.pm.ServiceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import androidx.annotation.OptIn
 import androidx.core.app.ServiceCompat
@@ -21,18 +22,20 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
+import com.alananasss.kittytune.KittyTuneApp
 import com.alananasss.kittytune.MainActivity
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.ui.widget.MusicWidget
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.local.NotificationExtraButton
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.sync.ConnectManager
+import com.alananasss.kittytune.data.sync.ConnectSessionPlayer
 import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -78,6 +81,8 @@ class PlaybackService : MediaLibraryService() {
     private var discordRpc: DiscordRPC? = null
     private var automotiveLyricsJob: Job? = null
     private var automotiveLyricsGeneration = 0
+    private var connectSessionPlayer: ConnectSessionPlayer? = null
+    private var remoteWakeLock: PowerManager.WakeLock? = null
     private var currentForwardingPlayer: KittyTuneForwardingPlayer? = null
     private lateinit var prefs: PlayerPreferences
     private var wearPositionSyncJob: Job? = null
@@ -190,9 +195,29 @@ class PlaybackService : MediaLibraryService() {
                 if (swappedCount > 0) {
                     MusicManager.lastPlayer?.removeListener(serviceListener)
                     MusicManager.player.addListener(serviceListener)
-                    mediaSession?.player = createForwardingPlayer()
+                    val localPlayer = createForwardingPlayer()
+                    if (mediaSession?.player !== connectSessionPlayer) mediaSession?.player = localPlayer
                 }
             }
+        }
+
+        val remotePlayer = ConnectSessionPlayer()
+        connectSessionPlayer = remotePlayer
+        serviceScope.launch {
+            combine(ConnectManager.selectedDevice, ConnectManager.peers) { id, peers -> id to id?.let(peers::get) }
+                .distinctUntilChanged().collect { (id, peer) ->
+                    val session = mediaSession ?: return@collect
+                    val activePlayer = if (id == null) {
+                        currentForwardingPlayer ?: return@collect
+                    } else {
+                        remotePlayer.update(peer)
+                        remotePlayer
+                    }
+                    if (session.player !== activePlayer) session.player = activePlayer
+                    setRemoteWakeLock(peer?.isPlaying == true)
+                    syncPeriodicPositionTicker()
+                    requestUpdate(delayed = false)
+                }
         }
 
         // Keep a connected controller so that Media3 automatically posts the notification
@@ -326,8 +351,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun syncPeriodicPositionTicker() {
-        val isPlaying = try { MusicManager.player.isPlaying } catch (_: Exception) { false }
-        if (isPlaying) {
+        if (mediaSession?.player?.isPlaying == true) {
             if (wearPositionSyncJob?.isActive != true) {
                 wearPositionSyncJob = serviceScope.launch {
                     while (isActive) {
@@ -339,6 +363,18 @@ class PlaybackService : MediaLibraryService() {
         } else {
             wearPositionSyncJob?.cancel()
             wearPositionSyncJob = null
+        }
+    }
+
+    @android.annotation.SuppressLint("WakelockTimeout")
+    private fun setRemoteWakeLock(playing: Boolean) {
+        if (playing && remoteWakeLock == null) {
+            remoteWakeLock = getSystemService(PowerManager::class.java)
+                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:connect")
+                ?.apply { acquire() }
+        } else if (!playing) {
+            remoteWakeLock?.release()
+            remoteWakeLock = null
         }
     }
 
@@ -366,6 +402,11 @@ class PlaybackService : MediaLibraryService() {
     @OptIn(UnstableApi::class)
     private fun updateMedia3CustomLayout() {
         val session = mediaSession ?: return
+        if (session.player === connectSessionPlayer) {
+            session.setCustomLayout(emptyList())
+            session.connectedControllers.forEach { session.setCustomLayout(it, emptyList()) }
+            return
+        }
         val currentTrack = MusicManager.currentTrack ?: return
         val player = MusicManager.player
         val isLiked = LikeRepository.isTrackLiked(currentTrack.id)
@@ -476,6 +517,8 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        // Clearing the phone's task must not end the session controlling another renderer.
+        if (ConnectManager.selectedDevice.value != null) return
         if (prefs.getStopOnTaskClear()) {
             wearPositionSyncJob?.cancel()
             wearPositionSyncJob = null
@@ -484,6 +527,7 @@ class PlaybackService : MediaLibraryService() {
             player.stop()
             player.clearMediaItems()
             MusicManager.currentTrack = null
+            KittyTuneApp.instance.clearPlaybackViewModels()
             MusicManager.updateRainPlayback()
             MusicWidget.update(this)
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -909,6 +953,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        setRemoteWakeLock(false)
         wearPositionSyncJob?.cancel()
         wearPositionSyncJob = null
         volumeReceiver?.let {

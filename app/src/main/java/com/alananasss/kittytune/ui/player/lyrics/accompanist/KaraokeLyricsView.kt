@@ -186,7 +186,8 @@ fun KaraokeLyricsView(
         }
     }
 
-    val currentTimeMs: () -> Int = currentPosition
+    val latestPosition by rememberUpdatedState(currentPosition)
+    val latestScrubbing by rememberUpdatedState(isScrubbing)
     val timeProvider: () -> Int = currentPosition
 
     val accompanimentToMainMap = remember(lyrics.lines) {
@@ -245,7 +246,7 @@ fun KaraokeLyricsView(
 
     val lyricsFocusState by remember(lyrics, effectiveEndTimes, accompanimentToMainMap, haveDotsIntro) {
         derivedStateOf {
-            val time = currentTimeMs()
+            val time = latestPosition()
             val activeIndex = lyrics.lines.indices.findLast { idx ->
                 time >= lyrics.lines[idx].start && time < effectiveEndTimes[idx]
             }
@@ -293,7 +294,7 @@ fun KaraokeLyricsView(
 
     val isManualScrolling by remember {
         derivedStateOf {
-            (listState.isScrollInProgress && !scrollInCode.value) || isSnapScroll.value || isScrubbing || isReturning.value
+            (listState.isScrollInProgress && !scrollInCode.value) || isSnapScroll.value || latestScrubbing || isReturning.value
         }
     }
 
@@ -325,7 +326,7 @@ fun KaraokeLyricsView(
         stableOffsetPx,
     ) {
         androidx.compose.runtime.snapshotFlow {
-            Triple(lyricsFocusState.firstIndex, isScrubbing, isReadingByHand)
+            Triple(lyricsFocusState.firstIndex, latestScrubbing, isReadingByHand)
         }.collectLatest { (firstIndex, scrubbing, readingByHand) ->
             if (readingByHand && !scrubbing) return@collectLatest
             if (firstIndex in lyrics.lines.indices) {
