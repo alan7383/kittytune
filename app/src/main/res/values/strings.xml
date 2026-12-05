@@ -4150,11 +4150,10 @@
 <string name="settings_cat_privacy">Privacy</string>
 <string name="sc_telemetry_title">SoundCloud telemetry</string>
 <string name="sc_telemetry_entry_sub">Choose what is sent to SoundCloud: plays, minutes, Wrapped</string>
-<string name="sc_telemetry_intro">SoundCloud builds your history, your listening stats and your year-end Wrapped from the listening reports its app sends. KittyTune can send the same reports, in the same format, so your listening here counts there too. Nothing else about you is sent, and each part below can be turned off.</string>
+<string name="sc_telemetry_intro">SoundCloud builds your history, your listening stats and your year-end Wrapped from the listening reports its app sends. KittyTune sends the same reports, in the same format, so your listening here counts there too. The official app also reports your taps, the screens you open, your searches and the ads you see: KittyTune leaves all of that out, because none of it counts toward your stats. Nothing else about you is sent, and each part below can be turned off.</string>
 <string name="sc_telemetry_group_what">What is shared</string>
 <string name="sc_telemetry_plays_title">Report plays to SoundCloud</string>
 <string name="sc_telemetry_plays_sub">Plays, minutes listened and skips of SoundCloud tracks. Needed for your history, stats and Wrapped, and counts toward the artists\' plays. Off: nothing is sent.</string>
-<string name="sc_telemetry_guest_title">Count plays in guest mode</string>
 <string name="sc_telemetry_guest_sub">Without an account, plays are sent anonymously: they count for the artists, not for anyone\'s Wrapped.</string>
 <string name="sc_telemetry_contexts_title">Recently played playlists and stations</string>
 <string name="sc_telemetry_contexts_sub">Adds the playlists, stations and profiles you play from to Recently played on SoundCloud.</string>

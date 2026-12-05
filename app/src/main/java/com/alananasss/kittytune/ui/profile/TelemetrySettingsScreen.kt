@@ -20,7 +20,6 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Route
@@ -65,7 +64,6 @@ fun TelemetrySettingsScreen(onBackClick: () -> Unit) {
     SoundCloudTelemetryTracker.init(context)
 
     var plays by remember { mutableStateOf(prefs.getSoundCloudHistorySyncEnabled()) }
-    var guest by remember { mutableStateOf(prefs.getScTelemetryCountGuest()) }
     var contexts by remember { mutableStateOf(prefs.getScTelemetryContextsEnabled()) }
     var source by remember { mutableStateOf(prefs.getScTelemetrySourceEnabled()) }
     var device by remember { mutableStateOf(prefs.getScTelemetryDeviceEnabled()) }
@@ -80,6 +78,7 @@ fun TelemetrySettingsScreen(onBackClick: () -> Unit) {
     val sent by SoundCloudTelemetryTracker.sentCount.collectAsState()
     val lastError by SoundCloudTelemetryTracker.lastError.collectAsState()
     val log by SoundCloudTelemetryTracker.log.collectAsState()
+    var logExpanded by remember { mutableStateOf(false) }
     val timeFormat = remember { DateFormat.getTimeInstance(DateFormat.MEDIUM) }
 
     SettingsScaffold(
@@ -128,21 +127,24 @@ fun TelemetrySettingsScreen(onBackClick: () -> Unit) {
 
             item {
                 SettingsGroupTitle(stringResource(R.string.sc_telemetry_group_what))
+                // A guest has no account: plays go out anonymously, and the account-only rows
+                // (linking, Recently played) do not apply, so they are not shown.
                 SwitchGroup(
-                    buildList {
-                        add(TelemetrySwitch(R.string.sc_telemetry_plays_title, R.string.sc_telemetry_plays_sub, Icons.Rounded.PlayCircle, plays, "pref_sc_sync") {
+                    enabled = !privateSession,
+                    rows = buildList {
+                        val playsSub = if (isGuest) R.string.sc_telemetry_guest_sub else R.string.sc_telemetry_plays_sub
+                        add(TelemetrySwitch(R.string.sc_telemetry_plays_title, playsSub, Icons.Rounded.PlayCircle, plays, "pref_sc_sync") {
                             plays = it; prefs.setSoundCloudHistorySyncEnabled(it)
                         })
-                        if (plays && !isGuest) add(TelemetrySwitch(R.string.sc_telemetry_link_title, R.string.sc_telemetry_link_sub, Icons.Rounded.AccountCircle, link) {
-                            link = it; prefs.setScTelemetryLinkAccountEnabled(it)
-                        })
-                        if (plays && isGuest) add(TelemetrySwitch(R.string.sc_telemetry_guest_title, R.string.sc_telemetry_guest_sub, Icons.Rounded.Person, guest) {
-                            guest = it; prefs.setScTelemetryCountGuest(it)
-                        })
-                        if (plays) {
+                        if (plays && !isGuest) {
+                            add(TelemetrySwitch(R.string.sc_telemetry_link_title, R.string.sc_telemetry_link_sub, Icons.Rounded.AccountCircle, link) {
+                                link = it; prefs.setScTelemetryLinkAccountEnabled(it)
+                            })
                             add(TelemetrySwitch(R.string.sc_telemetry_contexts_title, R.string.sc_telemetry_contexts_sub, Icons.Rounded.History, contexts) {
                                 contexts = it; prefs.setScTelemetryContextsEnabled(it)
                             })
+                        }
+                        if (plays) {
                             add(TelemetrySwitch(R.string.sc_telemetry_source_title, R.string.sc_telemetry_source_sub, Icons.Rounded.Route, source) {
                                 source = it; prefs.setScTelemetrySourceEnabled(it)
                             })
@@ -157,7 +159,8 @@ fun TelemetrySettingsScreen(onBackClick: () -> Unit) {
             if (plays) item {
                 SettingsGroupTitle(stringResource(R.string.sc_telemetry_group_which))
                 SwitchGroup(
-                    listOf(
+                    enabled = !privateSession,
+                    rows = listOf(
                         TelemetrySwitch(R.string.sc_telemetry_downloads_title, R.string.sc_telemetry_downloads_sub, Icons.Rounded.DownloadDone, downloads) {
                             downloads = it; prefs.setScTelemetryDownloadsEnabled(it)
                         },
@@ -224,7 +227,7 @@ fun TelemetrySettingsScreen(onBackClick: () -> Unit) {
                     )
                 }
             } else {
-                items(log, key = { "${it.timestamp}-${it.action}-${it.positionMs}" }) { entry ->
+                items(if (logExpanded) log else log.take(LOG_PREVIEW), key = { "${it.timestamp}-${it.action}-${it.positionMs}" }) { entry ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -256,10 +259,21 @@ fun TelemetrySettingsScreen(onBackClick: () -> Unit) {
                         }
                     }
                 }
+                if (log.size > LOG_PREVIEW) item(key = "log-toggle") {
+                    androidx.compose.material3.TextButton(onClick = { logExpanded = !logExpanded }) {
+                        Text(
+                            if (logExpanded) stringResource(R.string.detail_show_less)
+                            else "${stringResource(R.string.listening_stats_show_all)} (${log.size})"
+                        )
+                    }
+                }
             }
         }
     }
 }
+
+/** The log keeps the last 100 reports in memory; the page shows the newest few unless expanded. */
+private const val LOG_PREVIEW = 8
 
 private fun formatPosition(ms: Long): String {
     val total = ms / 1000
@@ -276,7 +290,7 @@ private class TelemetrySwitch(
 )
 
 @Composable
-private fun SwitchGroup(rows: List<TelemetrySwitch>) {
+private fun SwitchGroup(rows: List<TelemetrySwitch>, enabled: Boolean = true) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         rows.forEachIndexed { i, row ->
             SettingsItem(
@@ -287,7 +301,8 @@ private fun SwitchGroup(rows: List<TelemetrySwitch>) {
                 hasSwitch = true,
                 switchState = row.checked,
                 onSwitchChange = row.onChange,
-                highlightKey = row.highlightKey
+                highlightKey = row.highlightKey,
+                enabled = enabled
             )
         }
     }

@@ -4147,11 +4147,10 @@
     <string name="settings_cat_privacy">Adatvédelem</string>
     <string name="sc_telemetry_title">SoundCloud telemetria</string>
     <string name="sc_telemetry_entry_sub">Mi kerüljön a SoundCloudhoz: lejátszások, percek, Wrapped</string>
-    <string name="sc_telemetry_intro">A SoundCloud az alkalmazása által küldött hallgatási jelentésekből állítja össze az előzményeidet, a statisztikáidat és az év végi Wrappedet. A KittyTune ugyanezeket a jelentéseket tudja küldeni, ugyanabban a formátumban, így az itteni hallgatásod ott is számít. Rólad semmi más nem kerül elküldésre, és alább minden rész kikapcsolható.</string>
+    <string name="sc_telemetry_intro">A SoundCloud az alkalmazása által küldött hallgatási jelentésekből készíti az előzményeidet, a statisztikáidat és az év végi Wrappedet. A KittyTune ugyanezeket a jelentéseket küldi, ugyanabban a formátumban, így az itteni hallgatásod ott is számít. A hivatalos alkalmazás a koppintásaidat, a megnyitott képernyőket, a kereséseidet és a látott hirdetéseket is jelenti: a KittyTune mindezt kihagyja, mert egyik sem számít bele a statisztikáidba. Semmi más nem kerül elküldésre rólad, és az alábbi részek mindegyike kikapcsolható.</string>
     <string name="sc_telemetry_group_what">Mi kerül megosztásra</string>
     <string name="sc_telemetry_plays_title">Lejátszások jelentése a SoundCloudnak</string>
     <string name="sc_telemetry_plays_sub">SoundCloud-számok lejátszásai, hallgatott percei és átugrásai. Kell az előzményekhez, a statisztikákhoz és a Wrappedhez, és beleszámít az előadók lejátszásaiba. Kikapcsolva: semmi sem kerül elküldésre.</string>
-    <string name="sc_telemetry_guest_title">Lejátszások számolása vendég módban</string>
     <string name="sc_telemetry_guest_sub">Fiók nélkül a lejátszások névtelenül mennek el: az előadóknak számítanak, de senki Wrappedjébe nem.</string>
     <string name="sc_telemetry_contexts_title">Nemrég játszott lejátszási listák és állomások</string>
     <string name="sc_telemetry_contexts_sub">Hozzáadja a lejátszott listákat, állomásokat és profilokat a SoundCloud „Nemrég játszott” részéhez.</string>

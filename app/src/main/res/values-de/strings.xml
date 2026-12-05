@@ -4143,11 +4143,10 @@
     <string name="settings_cat_privacy">Datenschutz</string>
     <string name="sc_telemetry_title">SoundCloud-Telemetrie</string>
     <string name="sc_telemetry_entry_sub">Festlegen, was an SoundCloud geht: Wiedergaben, Minuten, Wrapped</string>
-    <string name="sc_telemetry_intro">SoundCloud erstellt deinen Verlauf, deine Hörstatistiken und deinen Jahresrückblick (Wrapped) aus den Hörberichten, die seine App sendet. KittyTune kann dieselben Berichte im selben Format senden, damit dein Hören hier auch dort zählt. Sonst wird nichts über dich gesendet, und jeder Teil unten lässt sich abschalten.</string>
+    <string name="sc_telemetry_intro">SoundCloud erstellt deinen Verlauf, deine Hörstatistiken und dein Wrapped zum Jahresende aus den Hörberichten seiner App. KittyTune sendet dieselben Berichte im selben Format, damit dein Hören hier auch dort zählt. Die offizielle App meldet außerdem deine Tipps, geöffnete Bildschirme, Suchen und gesehene Werbung: KittyTune lässt all das weg, denn nichts davon zählt für deine Statistiken. Sonst wird nichts über dich gesendet, und jeder Teil unten lässt sich abschalten.</string>
     <string name="sc_telemetry_group_what">Was geteilt wird</string>
     <string name="sc_telemetry_plays_title">Wiedergaben an SoundCloud melden</string>
     <string name="sc_telemetry_plays_sub">Wiedergaben, gehörte Minuten und Überspringen von SoundCloud-Titeln. Nötig für Verlauf, Statistiken und Wrapped und zählt für die Wiedergaben der Künstler. Aus: Es wird nichts gesendet.</string>
-    <string name="sc_telemetry_guest_title">Wiedergaben im Gastmodus zählen</string>
     <string name="sc_telemetry_guest_sub">Ohne Konto werden Wiedergaben anonym gesendet: Sie zählen für die Künstler, aber für kein Wrapped.</string>
     <string name="sc_telemetry_contexts_title">Zuletzt gespielte Playlists und Stationen</string>
     <string name="sc_telemetry_contexts_sub">Fügt die Playlists, Stationen und Profile, aus denen du spielst, zu „Zuletzt gespielt“ auf SoundCloud hinzu.</string>

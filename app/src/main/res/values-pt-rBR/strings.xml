@@ -4136,11 +4136,10 @@
     <string name="settings_cat_privacy">Privacidade</string>
     <string name="sc_telemetry_title">Telemetria do SoundCloud</string>
     <string name="sc_telemetry_entry_sub">Escolha o que vai para o SoundCloud: reproduções, minutos, Wrapped</string>
-    <string name="sc_telemetry_intro">O SoundCloud monta seu histórico, suas estatísticas e seu Wrapped de fim de ano a partir dos relatórios de audição que o app dele envia. O KittyTune pode enviar os mesmos relatórios, no mesmo formato, para que o que você ouve aqui conte lá também. Nada mais sobre você é enviado, e cada parte abaixo pode ser desativada.</string>
+    <string name="sc_telemetry_intro">O SoundCloud monta seu histórico, suas estatísticas e seu Wrapped de fim de ano a partir dos relatórios de audição que o app dele envia. O KittyTune envia os mesmos relatórios, no mesmo formato, para que o que você ouve aqui conte lá também. O app oficial também informa seus toques, as telas que você abre, suas buscas e os anúncios vistos: o KittyTune deixa tudo isso de fora, porque nada disso conta para suas estatísticas. Nada mais sobre você é enviado, e cada parte abaixo pode ser desativada.</string>
     <string name="sc_telemetry_group_what">O que é compartilhado</string>
     <string name="sc_telemetry_plays_title">Informar reproduções ao SoundCloud</string>
     <string name="sc_telemetry_plays_sub">Reproduções, minutos ouvidos e pulos de faixas do SoundCloud. Necessário para histórico, estatísticas e Wrapped, e conta para as reproduções dos artistas. Desativado: nada é enviado.</string>
-    <string name="sc_telemetry_guest_title">Contar reproduções no modo convidado</string>
     <string name="sc_telemetry_guest_sub">Sem conta, as reproduções são enviadas de forma anônima: contam para os artistas, não para o Wrapped de ninguém.</string>
     <string name="sc_telemetry_contexts_title">Playlists e estações recentes</string>
     <string name="sc_telemetry_contexts_sub">Adiciona as playlists, estações e perfis que você toca a \"Tocados recentemente\" no SoundCloud.</string>

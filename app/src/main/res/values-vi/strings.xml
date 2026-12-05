@@ -4143,11 +4143,10 @@
     <string name="settings_cat_privacy">Quyền riêng tư</string>
     <string name="sc_telemetry_title">Dữ liệu đo lường SoundCloud</string>
     <string name="sc_telemetry_entry_sub">Chọn những gì gửi tới SoundCloud: lượt nghe, số phút, Wrapped</string>
-    <string name="sc_telemetry_intro">SoundCloud tạo lịch sử, thống kê nghe nhạc và Wrapped cuối năm của bạn từ các báo cáo nghe mà ứng dụng của họ gửi. KittyTune có thể gửi đúng các báo cáo đó, cùng định dạng, để những gì bạn nghe ở đây cũng được tính ở đó. Không có thông tin nào khác về bạn được gửi, và từng phần bên dưới đều có thể tắt.</string>
+    <string name="sc_telemetry_intro">SoundCloud tạo lịch sử, thống kê nghe nhạc và Wrapped cuối năm của bạn từ các báo cáo nghe mà ứng dụng của họ gửi. KittyTune gửi đúng các báo cáo đó, cùng định dạng, để những gì bạn nghe ở đây cũng được tính ở đó. Ứng dụng chính thức còn báo cáo các lần chạm, màn hình bạn mở, tìm kiếm và quảng cáo bạn xem: KittyTune bỏ qua tất cả, vì không thứ nào trong đó được tính vào thống kê của bạn. Không có thông tin nào khác về bạn được gửi, và mỗi phần bên dưới đều có thể tắt.</string>
     <string name="sc_telemetry_group_what">Những gì được chia sẻ</string>
     <string name="sc_telemetry_plays_title">Báo cáo lượt nghe cho SoundCloud</string>
     <string name="sc_telemetry_plays_sub">Lượt nghe, số phút đã nghe và lượt bỏ qua của các bài SoundCloud. Cần cho lịch sử, thống kê và Wrapped, đồng thời được tính vào lượt nghe của nghệ sĩ. Tắt: không gửi gì cả.</string>
-    <string name="sc_telemetry_guest_title">Tính lượt nghe ở chế độ khách</string>
     <string name="sc_telemetry_guest_sub">Không có tài khoản, lượt nghe được gửi ẩn danh: tính cho nghệ sĩ, không vào Wrapped của ai.</string>
     <string name="sc_telemetry_contexts_title">Danh sách phát và trạm nghe gần đây</string>
     <string name="sc_telemetry_contexts_sub">Thêm các danh sách phát, trạm và hồ sơ bạn nghe vào mục \"Đã phát gần đây\" trên SoundCloud.</string>

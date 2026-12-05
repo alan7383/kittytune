@@ -4140,11 +4140,10 @@
     <string name="settings_cat_privacy">Gizlilik</string>
     <string name="sc_telemetry_title">SoundCloud telemetrisi</string>
     <string name="sc_telemetry_entry_sub">SoundCloud\'a neyin gideceğini seç: dinlemeler, dakikalar, Wrapped</string>
-    <string name="sc_telemetry_intro">SoundCloud geçmişini, dinleme istatistiklerini ve yıl sonu Wrapped\'ını kendi uygulamasının gönderdiği dinleme raporlarından oluşturur. KittyTune aynı raporları aynı biçimde gönderebilir, böylece burada dinlediklerin orada da sayılır. Seninle ilgili başka hiçbir şey gönderilmez ve aşağıdaki her bölüm kapatılabilir.</string>
+    <string name="sc_telemetry_intro">SoundCloud geçmişini, dinleme istatistiklerini ve yıl sonu Wrapped\'ını uygulamasının gönderdiği dinleme raporlarından oluşturur. KittyTune aynı raporları aynı biçimde gönderir, böylece burada dinlediklerin orada da sayılır. Resmi uygulama dokunuşlarını, açtığın ekranları, aramalarını ve gördüğün reklamları da bildirir: KittyTune bunların hiçbirini göndermez, çünkü hiçbiri istatistiklerine sayılmaz. Hakkında başka hiçbir şey gönderilmez ve aşağıdaki her bölüm kapatılabilir.</string>
     <string name="sc_telemetry_group_what">Neler paylaşılıyor</string>
     <string name="sc_telemetry_plays_title">Dinlemeleri SoundCloud\'a bildir</string>
     <string name="sc_telemetry_plays_sub">SoundCloud parçalarının dinlemeleri, dinlenen dakikalar ve atlamalar. Geçmiş, istatistikler ve Wrapped için gerekir ve sanatçıların dinlenmelerine sayılır. Kapalı: hiçbir şey gönderilmez.</string>
-    <string name="sc_telemetry_guest_title">Misafir modunda dinlemeleri say</string>
     <string name="sc_telemetry_guest_sub">Hesap olmadan dinlemeler anonim gönderilir: sanatçılar için sayılır, kimsenin Wrapped\'ına girmez.</string>
     <string name="sc_telemetry_contexts_title">Son çalınan çalma listeleri ve istasyonlar</string>
     <string name="sc_telemetry_contexts_sub">Çaldığın çalma listelerini, istasyonları ve profilleri SoundCloud\'daki \"Son çalınanlar\"a ekler.</string>

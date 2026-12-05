@@ -3073,8 +3073,6 @@ class PlayerPreferences(context: Context) {
     fun getScTelemetryWifiOnly(): Boolean = prefs.getBoolean("sc_telemetry_wifi_only", false)
     fun setScTelemetryWifiOnly(enabled: Boolean) = prefs.edit { putBoolean("sc_telemetry_wifi_only", enabled) }
 
-    fun getScTelemetryCountGuest(): Boolean = prefs.getBoolean("sc_telemetry_guest", true)
-    fun setScTelemetryCountGuest(enabled: Boolean) = prefs.edit { putBoolean("sc_telemetry_guest", enabled) }
 
     fun getProxyEnabled(): Boolean = prefs.getBoolean(KEY_PROXY_ENABLED, false)
 

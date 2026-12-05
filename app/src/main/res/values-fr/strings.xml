@@ -4140,11 +4140,10 @@
     <string name="settings_cat_privacy">Confidentialité</string>
     <string name="sc_telemetry_title">Télémétrie SoundCloud</string>
     <string name="sc_telemetry_entry_sub">Choisir ce qui part chez SoundCloud : écoutes, minutes, Wrapped</string>
-    <string name="sc_telemetry_intro">SoundCloud construit votre historique, vos statistiques d\'écoute et votre Wrapped de fin d\'année à partir des rapports d\'écoute envoyés par son app. KittyTune peut envoyer les mêmes rapports, au même format, pour que vos écoutes ici comptent là-bas aussi. Rien d\'autre sur vous n\'est envoyé, et chaque partie ci-dessous peut être désactivée.</string>
+    <string name="sc_telemetry_intro">SoundCloud construit votre historique, vos statistiques d\'écoute et votre Wrapped de fin d\'année à partir des rapports d\'écoute envoyés par son app. KittyTune envoie les mêmes rapports, au même format, pour que vos écoutes ici comptent aussi là-bas. L\'app officielle envoie aussi vos appuis, les écrans ouverts, vos recherches et les pubs vues : KittyTune laisse tout ça de côté, car rien de tout ça ne compte dans vos statistiques. Rien d\'autre sur vous n\'est envoyé, et chaque partie ci-dessous peut être désactivée.</string>
     <string name="sc_telemetry_group_what">Ce qui est partagé</string>
     <string name="sc_telemetry_plays_title">Envoyer les écoutes à SoundCloud</string>
     <string name="sc_telemetry_plays_sub">Écoutes, minutes écoutées et passages des titres SoundCloud. Nécessaire pour l\'historique, les stats et le Wrapped, et compte dans les écoutes des artistes. Désactivé : rien n\'est envoyé.</string>
-    <string name="sc_telemetry_guest_title">Compter les écoutes en mode invité</string>
     <string name="sc_telemetry_guest_sub">Sans compte, les écoutes partent de façon anonyme : elles comptent pour les artistes, pas pour un Wrapped.</string>
     <string name="sc_telemetry_contexts_title">Playlists et stations récentes</string>
     <string name="sc_telemetry_contexts_sub">Ajoute les playlists, stations et profils que vous écoutez à « Écoutés récemment » sur SoundCloud.</string>

@@ -4144,11 +4144,10 @@
     <string name="settings_cat_privacy">Конфиденциальность</string>
     <string name="sc_telemetry_title">Телеметрия SoundCloud</string>
     <string name="sc_telemetry_entry_sub">Что отправлять в SoundCloud: прослушивания, минуты, Wrapped</string>
-    <string name="sc_telemetry_intro">SoundCloud строит вашу историю, статистику прослушиваний и итоговый Wrapped по отчётам о прослушивании, которые отправляет его приложение. KittyTune может отправлять те же отчёты в том же формате, чтобы прослушивания здесь учитывались и там. Ничего другого о вас не отправляется, и каждую часть ниже можно отключить.</string>
+    <string name="sc_telemetry_intro">SoundCloud строит вашу историю, статистику прослушиваний и итоговый Wrapped по отчётам о прослушивании, которые отправляет его приложение. KittyTune отправляет те же отчёты в том же формате, чтобы прослушивания здесь учитывались и там. Официальное приложение также сообщает о ваших нажатиях, открытых экранах, поиске и просмотренной рекламе: KittyTune всё это не отправляет, потому что на вашу статистику это не влияет. Больше ничего о вас не отправляется, и каждую часть ниже можно отключить.</string>
     <string name="sc_telemetry_group_what">Что передаётся</string>
     <string name="sc_telemetry_plays_title">Сообщать о прослушиваниях в SoundCloud</string>
     <string name="sc_telemetry_plays_sub">Прослушивания, прослушанные минуты и пропуски треков SoundCloud. Нужно для истории, статистики и Wrapped, а также засчитывается артистам. Выключено: ничего не отправляется.</string>
-    <string name="sc_telemetry_guest_title">Учитывать прослушивания в гостевом режиме</string>
     <string name="sc_telemetry_guest_sub">Без аккаунта прослушивания отправляются анонимно: они засчитываются артистам, но ни в чей Wrapped.</string>
     <string name="sc_telemetry_contexts_title">Недавние плейлисты и станции</string>
     <string name="sc_telemetry_contexts_sub">Добавляет плейлисты, станции и профили, из которых вы слушаете, в «Недавно прослушанное» на SoundCloud.</string>
