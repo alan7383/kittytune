@@ -310,10 +310,12 @@ fun ListeningStatsScreen(
                 val (shownReport, shownStyle) = shownPair ?: (null to style)
                 // The recaps sit above whichever layout is chosen: they are built from the same history
                 // and are the way back into a finished month, season or year.
+                // The Recap style is itself the recap of the period, so it does not repeat them.
                 val recaps: @Composable () -> Unit = {
                     RecapCarouselSection(
                         onOpenRecap = onOpenRecap,
                         onSeeAll = onOpenRecaps,
+                        compact = shownStyle == StatsStyle.COMPACT,
                         modifier = Modifier.padding(bottom = 4.dp),
                     )
                 }
@@ -355,7 +357,6 @@ fun ListeningStatsScreen(
                             onOpen = { openList = it },
                             onTrackClick = onTrackClick,
                             onArtistClick = onArtistClick,
-                            header = recaps
                         )
                     }
                 }

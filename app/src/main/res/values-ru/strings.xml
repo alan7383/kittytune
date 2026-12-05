@@ -1429,7 +1429,7 @@
     <string name="playlist_duration_years_days">%1$d г %2$d дн</string>
     <string name="stats_style_overview">Обзор</string>
     <string name="stats_style_compact">Компактный</string>
-    <string name="stats_style_story">Итоги</string>
+    <string name="stats_style_story">Сводка</string>
     <string name="stats_story_you_listened">Вы слушали музыку</string>
     <string name="stats_story_numbers">Прослушиваний: %1$d · треков: %2$d · исполнителей: %3$d</string>
     <string name="stats_story_top_artist">Ваш исполнитель №1</string>
