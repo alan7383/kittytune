@@ -79,7 +79,9 @@ fun CodecBadge(
         val codecStr = f.sampleMimeType?.substringAfter("audio/")?.uppercase() ?: ""
         val bitrateStr = if (f.bitrate > 0) "${f.bitrate / 1000} kbps" else ""
         val rateStr = if (f.sampleRate > 0) "${f.sampleRate / 1000.0}".removeSuffix(".0") + " kHz" else ""
-        listOf(codecStr, bitrateStr, rateStr).filter { it.isNotEmpty() }.joinToString(" • ")
+        // The bit depth is what tells a 16-bit file from a Hi-Res one at the same rate.
+        val depthStr = media3DepthLabel(f.pcmEncoding).orEmpty()
+        listOf(codecStr, bitrateStr, depthStr, rateStr).filter { it.isNotEmpty() }.joinToString(" • ")
     }
 
     val usbBadge = if (usbStatus.bitPerfectActive && prefs.getUsbShowStatus()) {

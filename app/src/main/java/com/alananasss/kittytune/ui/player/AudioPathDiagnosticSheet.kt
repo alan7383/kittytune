@@ -274,7 +274,7 @@ private object Api34DiagnosticHelper {
     }
 }
 
-private fun media3DepthLabel(pcmEncoding: Int): String? = when (pcmEncoding) {
+internal fun media3DepthLabel(pcmEncoding: Int): String? = when (pcmEncoding) {
     androidx.media3.common.C.ENCODING_PCM_16BIT -> "16-bit"
     androidx.media3.common.C.ENCODING_PCM_24BIT,
     androidx.media3.common.C.ENCODING_PCM_24BIT_BIG_ENDIAN -> "24-bit"
