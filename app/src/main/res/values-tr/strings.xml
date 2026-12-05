@@ -409,8 +409,6 @@
     <string name="lyrics_manual_search">Manuel Arama</string>
     <string name="lyrics_wrong">Şarkı sözleri yanlış mı?</string>
     <string name="lyrics_search_hint">Şarkı sözü ara…</string>
-    <string name="lyrics_mode_synced">Senkronize</string>
-    <string name="lyrics_mode_plain">Düz Metin</string>
     <string name="lyrics_copy_text">Metni kopyala</string>
     <string name="lyrics_sync">Senkronizasyon</string>
     <string name="lyrics_search_now_showing">Şu an gösterilen: %1$s</string>
@@ -1137,8 +1135,6 @@
     <string name="about_role_translation_hu_desc">Crowdin üzerinde tam Macarca yerelleştirme</string>
     <string name="about_role_translation_qa">Çeviriler ve QA</string>
     <string name="about_role_translation_qa_desc">Çeviriler, testler ve öneriler</string>
-    <string name="about_role_qa">QA ve Geri Bildirim</string>
-    <string name="about_role_qa_desc">Uygulama testleri, tablet geri bildirimleri ve öneriler</string>
     <string name="about_role_community_contrib">Kod ve Topluluk</string>
     <string name="about_role_community_contrib_desc">Katkılar, geri bildirimler ve öneriler</string>
     <string name="about_credits_contribute_section">Katkıda bulunmak ister misiniz?</string>
@@ -1611,7 +1607,6 @@
     <string name="listening_stats_period_year_short">Yıl</string>
     <string name="listening_stats_previous_period">Önceki dönem</string>
     <string name="listening_stats_next_period">Sonraki dönem</string>
-    <string name="listening_stats_period_week_last">Geçen Hafta</string>
     <string name="listening_stats_period_month_current">Bu Ay</string>
     <string name="listening_stats_period_month_last">Geçen Ay</string>
     <string name="listening_stats_period_year_current">Bu Yıl</string>
@@ -1625,7 +1620,6 @@
     <string name="listening_stats_active_days_count">Müzik dinlenen %1$d gün</string>
     <string name="listening_stats_title">Dinleme İstatistikleri</string>
     <string name="listening_stats_subtitle">Dinleme alışkanlıkların</string>
-    <string name="listening_stats_period_week">Bu Hafta</string>
     <string name="listening_stats_period_all">Tüm Zamanlar</string>
     <string name="listening_stats_night">Gece</string>
     <string name="listening_stats_morning">Sabah</string>
@@ -1661,7 +1655,6 @@
     <string name="stats_style_compact">Kompakt</string>
     <string name="stats_style_story">Özet</string>
     <string name="stats_story_you_listened">Dinleme süren</string>
-    <string name="stats_story_numbers">%1$d çalma · %2$d parça · %3$d sanatçı</string>
     <string name="stats_story_top_artist">En çok dinlediğin sanatçı</string>
     <string name="stats_story_top_track">En çok dinlediğin parça</string>
     <string name="stats_story_track_times">%1$d kez çalındı · %2$s</string>
@@ -1784,8 +1777,6 @@
     <string name="pref_norm_info_title">Ses Seviyesi Normalleştirmesini Anlama</string>
     <string name="pref_norm_info_body_1">Farklı şarkılar genellikle farklı ses yüksekliği seviyelerinde kaydedilir. Ses normalleştirme, her şarkının sürekli ayar yapmana gerek kalmadan tutarlı ve rahat bir ses seviyesinde çalması için parçalarını otomatik olarak dengeler.</string>
     <string name="pref_norm_info_body_2">Nasıl çalışır:\n• KittyTune her şarkının gerçek ses yüksekliğini (LUFS cinsinden) ölçer.\n• Çalma sırasında ses seviyesi, seçtiğin hedef seviyeye uyacak şekilde dinamik olarak ayarlanır.\n• Entegre bir sınırlayıcı her türlü bozulmayı veya kırpılmayı önler.\n\nSeviyeler:\n• Sessiz (-19 LUFS): Gece dinleme veya kulaklıklar için idealdir.\n• Normal (-14 LUFS): Spotify ve YouTube tarafından kullanılan standart.\n• Yüksek (-11 LUFS): Gürültülü ortamlar veya dış mekan hoparlörleri için en iyisi.</string>
-    <string name="pref_sc_sync_title">SoundCloud Geçmiş Senkronizasyonu</string>
-    <string name="pref_sc_sync_sub">Dinlenen parçaları, çalma listelerini, istasyonları ve görüntülenme sayılarını SoundCloud hesabınla senkronize eder. Gizli dinleme için kapatabilirsin.</string>
     <string name="history_title">Geçmiş</string>
     <string name="history_tab_tracks">Dinleme Geçmişi</string>
     <string name="history_tab_contexts">Son Çalınanlar</string>
@@ -2485,9 +2476,6 @@
     <string name="tidal_web_login">TIDAL Web girişi</string>
     <string name="tidal_web_login_desc">WebView üzerinden TIDAL ile giriş yap. KittyTune, yüksek kaliteli yayın için kullanılan TIDAL çerezlerini ve tarayıcı kimlik doğrulama jetonlarını kaydeder.</string>
     <string name="tidal_cookie_saved">TIDAL girişi kaydedildi.</string>
-    <string name="pref_lyrics_ui_style_title">Şarkı Sözü Arayüz Tarzı</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music (Mocharealm, Varsayılan)</string>
-    <string name="pref_lyrics_ui_style_classic">Klasik</string>
     <string name="pref_lyrics_effects_category">Görsel Efektler ve Animasyonlar</string>
     <string name="pref_lyrics_line_blur_title">Etkin Olmayan Satırları Bulanıklaştır</string>
     <string name="pref_lyrics_line_blur_desc">Geçerli vokale olan uzaklığa göre satırları kademeli olarak bulanıklaştırır</string>
@@ -3041,8 +3029,6 @@
     <string name="chart_country_cz">Çekya</string>
     <string name="chart_genre_all">Tümü</string>
     <string name="chart_genre_electronic">Elektronik</string>
-    <string name="wave_now_playing">Şimdi dalganda çalıyor</string>
-    <string name="home_from_your_artists_sub">Beğendiğin sanatçıların yayımladığı en yeni parçalar</string>
     <string name="home_releases_this_friday">Bu Cuma</string>
     <string name="home_releases_last_friday">Geçen Cuma</string>
     <string name="home_releases_earlier">Daha önce</string>
@@ -3199,7 +3185,6 @@
     <string name="lyrics_quick_tab_features">Özellikler</string>
     <string name="full_player_bg_style">Oynatıcı arka planı</string>
     <string name="full_player_bg_apple_music">Akışkan (Apple Music)</string>
-    <string name="full_player_bg_apple_music_fact">AGSL gölgelendiricileriyle güçlendirilmiş dinamik akışkan ızgara</string>
     <string name="full_player_bg_blur">Bulanık</string>
     <string name="full_player_bg_gradient">Gradyan</string>
     <string name="full_player_bg_pure_black">Saf Siyah</string>
@@ -3209,7 +3194,6 @@
     <string name="lyrics_style_scale">Ölçekle</string>
     <string name="lyrics_style_focus">Odaklan</string>
     <string name="lyrics_style_scale_focus">Ölçekle ve Odaklan</string>
-    <string name="pref_lyrics_display_style">Söz animasyonu stili</string>
     <string name="pref_lyrics_active_scale_title">Etkin satırı büyütme</string>
     <string name="pref_lyrics_active_scale_desc">Çalınan satırı diğer satırlardan daha büyük yap</string>
     <string name="pref_lyrics_one_line_title">Tek satır modu</string>
@@ -3339,7 +3323,6 @@
     <string name="game_wave_title">Dalgayı ye</string>
     <string name="game_score">Yenen: %1$d</string>
     <string name="game_best">En iyi: %1$d</string>
-    <string name="game_of_total">/ %1$d</string>
     <string name="game_idle">Oynamak için dokun</string>
     <string name="game_wave_idle">Yeni bir şeye aç mısın?</string>
     <string name="game_eat_hint">Yuttuğun her kapak çalmaya başlar. Kaydır veya oklara dokun.</string>
@@ -3356,7 +3339,6 @@
     <string name="game_down">Aşağı</string>
     <string name="game_left">Sol</string>
     <string name="game_right">Sağ</string>
-    <string name="game_hint">Tahtayı kaydır veya oklara dokun • yılan yedikçe hızlanır</string>
     <string name="diag_hero_title">Ses yolu tanılaması</string>
     <string name="diag_hero_open">Yolu görüntüle</string>
     <string name="diag_hero_sub_waiting">Oynatma bekleniyor…</string>
