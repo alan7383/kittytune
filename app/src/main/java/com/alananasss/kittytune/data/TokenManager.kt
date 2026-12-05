@@ -150,6 +150,7 @@ class TokenManager(private val context: Context) {
         VibesRepository.clear()
         context.getSharedPreferences("home_cache", Context.MODE_PRIVATE).edit().clear().apply()
         context.getSharedPreferences("library_prefs", Context.MODE_PRIVATE).edit().clear().apply()
+        com.alananasss.kittytune.ui.library.LibraryUploadsCache.clearOnLogout(context)
 
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             try {

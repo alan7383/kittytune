@@ -93,6 +93,7 @@
 # Home feed cache is serialized with Gson. Keep its generic List<Track/Playlist/...>
 # field signatures so a cached feed is not decoded as LinkedTreeMap.
 -keep class com.alananasss.kittytune.ui.home.HomeCacheData { *; }
+-keep class com.alananasss.kittytune.ui.library.LibraryUploadsSnapshot { *; }
 -keep class com.alananasss.kittytune.ui.home.HomeSectionCache { *; }
 -keep class com.alananasss.kittytune.ui.home.ChartRepository$CachedChart { *; }
 -keep class com.alananasss.kittytune.ui.home.** { *; }
