@@ -132,7 +132,7 @@ object SyncService {
     /** @return the pairing details in [code], or null when it is not one of ours. */
     fun parsePairingCode(code: String): PairingPayload? = runCatching {
         val json = String(Base64.getUrlDecoder().decode(code.trim()))
-        gson.fromJson(json, PairingPayload::class.java)?.let { payload ->
+        gson.fromJson(json, PairingPayload::class.java)?.normalized()?.let { payload ->
             val host = payload.host.ifBlank { payload.addresses.firstOrNull().orEmpty() }
             if (host.isNotBlank() && payload.secret.isNotBlank() && payload.port in 1..65535) {
                 if (payload.host.isBlank()) payload.copy(host = host) else payload
@@ -275,7 +275,7 @@ object SyncService {
                     if (read < contentLength) return respond(output, 400)
 
                     val request = runCatching {
-                        gson.fromJson(body.decodeToString(), SyncExchange::class.java)
+                        gson.fromJson(body.decodeToString(), SyncExchange::class.java)?.normalized()
                     }.getOrNull() ?: return respond(output, 400)
 
                     val reply = runBlocking {
@@ -500,3 +500,27 @@ data class SyncExchange(
 
 /** Where the secret goes. Must match the desktop, which refuses anything else. */
 const val PAIRING_HEADER = SyncService.PAIRING_HEADER
+
+/**
+ * Gson leaves a field an older peer did not send as null, whatever its Kotlin type says. A pairing code
+ * from before [PairingPayload.addresses] existed made sync iterate null and crash the app
+ * (NullPointerException in SyncClient.exchange). Everything read off the wire goes through these.
+ */
+@Suppress("USELESS_CAST")
+internal fun PairingPayload.normalized(): PairingPayload = copy(
+    host = (host as String?).orEmpty(),
+    secret = (secret as String?).orEmpty(),
+    deviceId = (deviceId as String?).orEmpty(),
+    deviceName = (deviceName as String?).orEmpty(),
+    platform = (platform as String?).orEmpty(),
+    addresses = (addresses as List<String?>?).orEmpty().filterNotNull(),
+)
+
+@Suppress("USELESS_CAST")
+internal fun SyncExchange.normalized(): SyncExchange = copy(
+    deviceId = (deviceId as String?).orEmpty(),
+    deviceName = (deviceName as String?).orEmpty(),
+    marks = (marks as Map<String, Long>?).orEmpty(),
+    events = (events as List<SyncEvent?>?).orEmpty().filterNotNull(),
+    callback = callback?.normalized(),
+)

@@ -4149,4 +4149,6 @@
     <string name="sc_telemetry_previews_sub">Meldet auch die kurzen Ausschnitte im Trailer-Modus.</string>
     <string name="sc_telemetry_wifi_title">Nur über WLAN senden</string>
     <string name="sc_telemetry_wifi_sub">Berichte warten auf dem Gerät, bis du im WLAN bist.</string>
+    <string name="playlist_full_tracks_not_added">Diese Playlist ist voll: SoundCloud speichert höchstens 500 Titel pro Playlist, daher wurden %d Titel nicht hinzugefügt.</string>
+    <string name="playlist_sync_failed">Die Playlist konnte auf SoundCloud nicht aktualisiert werden. Die Änderung wurde rückgängig gemacht, versuche es erneut.</string>
 </resources>

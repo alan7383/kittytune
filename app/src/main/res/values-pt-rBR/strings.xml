@@ -4142,4 +4142,6 @@
     <string name="sc_telemetry_previews_sub">Também informa os trechos curtos tocados no modo trailer.</string>
     <string name="sc_telemetry_wifi_title">Enviar só no Wi-Fi</string>
     <string name="sc_telemetry_wifi_sub">Os relatórios esperam no dispositivo até você estar no Wi-Fi.</string>
+    <string name="playlist_full_tracks_not_added">Esta playlist está cheia: o SoundCloud guarda até 500 faixas por playlist, então %d faixa(s) não foram adicionadas.</string>
+    <string name="playlist_sync_failed">Não foi possível atualizar a playlist no SoundCloud. A alteração foi desfeita, tente novamente.</string>
 </resources>

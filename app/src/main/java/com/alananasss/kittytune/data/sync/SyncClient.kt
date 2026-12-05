@@ -74,7 +74,8 @@ object SyncClient {
      * @return what happened, never a thrown exception: this runs from a button and every failure
      *   here is a normal outcome of two devices being on different networks.
      */
-    suspend fun exchange(peer: PairingPayload): Result = withContext(Dispatchers.IO) {
+    suspend fun exchange(rawPeer: PairingPayload): Result = withContext(Dispatchers.IO) {
+        val peer = rawPeer.normalized()
         val (marks, events) = try {
             SyncLog.marks() to SyncLog.eventsToSend(SyncLog.peerMarks(peer.deviceId), peer.deviceId)
         } catch (failure: IOException) {
@@ -146,7 +147,7 @@ object SyncClient {
                     return Result.Failed("HTTP ${response.code}")
                 }
                 val body = response.body?.string().orEmpty()
-                val reply = runCatching { gson.fromJson(body, SyncExchange::class.java) }.getOrNull()
+                val reply = runCatching { gson.fromJson(body, SyncExchange::class.java)?.normalized() }.getOrNull()
                     ?: return Result.Failed("malformed reply")
 
                 val applied = SyncApply.mergeAndApply(reply.events)

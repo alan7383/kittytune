@@ -917,6 +917,9 @@ fun PlaylistDetailScreen(
 
         val newTracks = mutableListOf<Track>()
         val newDownloadedPlaylists = mutableListOf<Playlist>()
+        // The whole track list SoundCloud holds for a playlist this account owns, when it was read in full.
+        var ownedRemoteTrackIds: List<Long>? = null
+        var ownedRemoteFetchedAt = 0L
 
         try {
             if (playerViewModel.currentUserId == 0L) {
@@ -1537,6 +1540,7 @@ fun PlaylistDetailScreen(
                                     }
                                 }
                             } else {
+                                val playlistFetchedAt = System.currentTimeMillis()
                                 val playlistObj = when {
                                     isSystemPlaylistRoute -> {
                                         if (cleanIdStr.startsWith("http://") || cleanIdStr.startsWith("https://") || cleanIdStr.contains("soundcloud.com") || cleanIdStr.contains("discover/sets/")) {
@@ -1662,6 +1666,13 @@ fun PlaylistDetailScreen(
                             val isOwnedByCurrentAccount = (playlistUser?.id != null && playlistUser?.id != 0L && playlistUser?.id == currentUserId) ||
                                 (!currentUsername.isNullOrBlank() && (playlistObj.user?.username?.equals(currentUsername, ignoreCase = true) == true || playlistUser?.username?.equals(currentUsername, ignoreCase = true) == true))
                             isUserCreated = currentIdLong < 0 || (localInDb?.isUserCreated == true) || isOwnedByCurrentAccount
+                            if (isOwnedByCurrentAccount && currentIdLong > 0 && stableId == currentIdLong &&
+                                !isSystemPlaylistRoute && !isArtistStation && !isTrackStation &&
+                                com.alananasss.kittytune.data.PlaylistTrackEdits.isComplete(playlistObj.trackCount, playlistObj.tracks)
+                            ) {
+                                ownedRemoteTrackIds = playlistObj.tracks.orEmpty().map { it.id }
+                                ownedRemoteFetchedAt = playlistFetchedAt
+                            }
                             playlistSharing = playlistObj.sharing
                             playlistDescription = com.alananasss.kittytune.utils.SoundCloudLocalizationUtils.localizeSectionSubtitle(playlistObj.description, context)
                             playlistTagList = playlistObj.tagList
@@ -1705,7 +1716,13 @@ fun PlaylistDetailScreen(
         }
 
             if (stableId != 0L && playlistId != "likes" && playlistId != "downloads" && playlistId != "local_files" && !playlistId.startsWith("vk_playlist:")) {
-                val localDbTracks = db.getTracksForPlaylistSync(stableId)
+                // For a playlist this account owns, SoundCloud is the truth. A local ref it does not hold —
+                // a track past its 500, or one removed on another device — used to be added back here, so
+                // the phone showed 503 tracks where SoundCloud and the desktop had 500 (issue #171).
+                val droppedRefs = ownedRemoteTrackIds?.let { remoteIds ->
+                    DownloadManager.reconcileOwnedPlaylistRefs(stableId, remoteIds, ownedRemoteFetchedAt)
+                }.orEmpty()
+                val localDbTracks = db.getTracksForPlaylistSync(stableId).filter { it.id !in droppedRefs }
                 if (localDbTracks.isNotEmpty()) {
                     val localMappedTracks = localDbTracks.map { local -> local.toTrack() }
                     if (newTracks.isEmpty()) {
@@ -3124,6 +3141,10 @@ fun PlaylistDetailScreen(
                         scope.launch {
                             try {
                                 val onlinePlaylist = api.getPlaylist(currentIdLong)
+                                // A list read short would go back short and delete what it missed (issue #171).
+                                check(com.alananasss.kittytune.data.PlaylistTrackEdits.isComplete(onlinePlaylist.trackCount, onlinePlaylist.tracks)) {
+                                    "incomplete track list for playlist $currentIdLong"
+                                }
                                 val request = PlaylistUpdateRequest(
                                     trackUrns = (onlinePlaylist.tracks ?: emptyList()).filter { it.id > 0 }
                                         .map { "soundcloud:tracks:${it.id}" },

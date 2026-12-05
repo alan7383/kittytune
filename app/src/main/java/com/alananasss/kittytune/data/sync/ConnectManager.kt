@@ -132,7 +132,7 @@ object ConnectManager {
             backgroundGrace = false
             refresh()
         }
-        foreground = value; _visible.value = value; refresh()
+        foreground = value; _visible.value = value; scope.launch { refresh() }
         if (!value) { automaticJob?.cancel() } else if (headphonesConnected) scheduleHeadphoneTransfer()
     }
     fun networkChanged() { if (active()) restart() }
@@ -189,11 +189,32 @@ object ConnectManager {
             }
         }
     }
+    /**
+     * Keeps the links up for a moment after playback stops. Every track change stops playback for an
+     * instant, and in the background that used to tear down every link and the LAN server and bring them
+     * straight back up, between two songs, on the main thread.
+     */
+    @Volatile private var stopGrace = false
+    private var stopGraceJob: Job? = null
+    private const val STOP_GRACE_MS = 15_000L
+
+    private fun playingChanged() {
+        stopGraceJob?.cancel(); stopGraceJob = null
+        stopGrace = !playing
+        if (!playing) stopGraceJob = scope.launch {
+            delay(STOP_GRACE_MS)
+            stopGrace = false
+            refresh()
+        }
+        // Off the caller's thread: this is the player's main thread, and refresh() can close sockets.
+        scope.launch { refresh() }
+    }
+
     fun publish(snapshot: PlaybackSnapshot?) {
         local = snapshot
         val wasPlaying = playing
         playing = snapshot?.isPlaying == true
-        if (wasPlaying != playing) refresh()
+        if (wasPlaying != playing) playingChanged()
         links.values.forEach { it.sendState(snapshot) }
         if (!playing) followActivePeer()
     }
@@ -232,14 +253,14 @@ object ConnectManager {
 
     private fun active() = ConnectPolicy.shouldConnect(
         enabled, SyncPlayback.enabled, ConnectPlatform.mobile, foreground, playing,
-        wearControlActive, remoteControl = selectedDevice.value != null, petWidget = petWidgetPresent, grace = backgroundGrace,
+        wearControlActive, remoteControl = selectedDevice.value != null, petWidget = petWidgetPresent, grace = backgroundGrace || stopGrace,
     )
 
     @Synchronized fun refresh() {
         _independent.value = !SyncPlayback.enabled
         ConnectPlatform.observeHeadphones(enabled && SyncPlayback.enabled && handler != null && (foreground || playing))
         val watchForPet = petWidgetPresent && enabled && SyncPlayback.enabled && !SyncPeers.isEmpty()
-        ConnectPlatform.setActive(!ConnectPlatform.mobile || foreground || playing || wearControlActive || watchForPet || backgroundGrace ||
+        ConnectPlatform.setActive(!ConnectPlatform.mobile || foreground || playing || wearControlActive || watchForPet || backgroundGrace || stopGrace ||
             (enabled && SyncPlayback.enabled && selectedDevice.value != null))
         if (!active()) { closeConnections(); ConnectCloud.deactivate(); return }
         ConnectPlatform.startListener()
@@ -403,7 +424,19 @@ object ConnectManager {
     }
 
     class Link internal constructor(val peer: KnownDevice, val transport: String,
-        private val send: (String) -> Boolean, val close: () -> Unit, val dialer: String = SyncLog.deviceId) {
+        private val send: (String) -> Boolean, private val disconnect: () -> Unit, val dialer: String = SyncLog.deviceId) {
+        private val detached = java.util.concurrent.atomic.AtomicBoolean()
+
+        /**
+         * Ends this link once, whoever gets there first.
+         *
+         * The socket is closed only by the caller that detached the link. A LAN socket that is already
+         * closing holds its own lock while it calls back into [detach]; closing it again from here — under
+         * this object's lock, from the main thread when playback stops — waited on that socket while the
+         * socket waited on us. The main thread froze for good and the app could not be opened again until
+         * it was force-stopped.
+         */
+        val close: () -> Unit = { if (detach()) disconnect() }
         private val credentials = credentials(peer)
         private val session = UUID.randomUUID().toString()
         private val challenge = UUID.randomUUID().toString()
@@ -414,27 +447,96 @@ object ConnectManager {
         private val commands = kotlinx.coroutines.sync.Mutex()
         private var lastSent: PlaybackSnapshot? = null
         private var lastQueue = ""
+        private var versionOf: List<Track>? = null
+        private var versionOfSize = -1
+        private var cachedVersion = ""
+        private val sessionJob = SupervisorJob(scope.coroutineContext[Job])
+        /**
+         * Encoding (JSON, gzip, AES) and sending run off the caller's thread, in order. Callers include
+         * the main thread on every track change, and the first send of a 5000-track queue is not cheap.
+         */
+        private val sender = ConnectFrameSender(CoroutineScope(scope.coroutineContext + sessionJob),
+            encode = { message, compress -> ConnectWire.seal(credentials, message, compress) },
+            send = { frame -> send(frame) },
+            failed = {
+                ConnectPlatform.trace("send failed $transport")
+                // Not inline: closing takes ConnectManager's lock, which callers such as attach() hold
+                // before the link's.
+                scope.launch { close() }
+            }, capacity = 4096)
+        /** Whether the peer takes queues of any length ([ConnectQueueParts]). Known from its hello. */
+        @Volatile private var peerTakesParts = false
+        private val partsOut = QueuePartsSender()
+        private val partsIn = QueuePartsReceiver()
+        private val legacyView = LegacyQueueView()
         @Synchronized fun sendMessage(kind: String, id: String = "", action: String = "", value: Long = 0, value2: Long = 0,
             state: PlaybackSnapshot? = null, trackId: Long? = null, queueVersion: String = "",
-            ok: Boolean = false, error: String = "") {
+            ok: Boolean = false, error: String = "", queueRef: String = "",
+            keys: List<String>? = null, tracks: List<Track>? = null) {
             val message = ConnectMessage(kind = kind, sender = SyncLog.deviceId, session = session,
                 sequence = ++sequence, id = id, action = action, value = value, value2 = value2, state = state,
                 challenge = challenge, replyTo = peerChallenge,
-                trackId = trackId, queueVersion = queueVersion, ok = ok, error = error, compression = "gzip")
-            runCatching { send(ConnectWire.seal(credentials, message, compress = peerCompression)) }
-                .onFailure { ConnectPlatform.trace("send failed $transport ${it.javaClass.simpleName}"); close() }
+                trackId = trackId, queueVersion = queueVersion, ok = ok, error = error, compression = "gzip",
+                features = if (kind == "hello" || kind == "welcome") ConnectQueueParts.FEATURE else "",
+                queueRef = queueRef, keys = keys, tracks = tracks)
+            if (!sender.enqueue(message, peerCompression)) scope.launch { close() }
         }
-        @Synchronized fun sendState(state: PlaybackSnapshot?, force: Boolean = false) {
+        /**
+         * Sends a message whose [state] carries a queue: as parts ahead of it to a peer that takes
+         * them, cut to the window it expects for an older one.
+         */
+        @Synchronized fun sendWithQueue(kind: String, state: PlaybackSnapshot, id: String = "", action: String = "",
+            value: Long = 0, value2: Long = 0, trackId: Long? = null, queueVersion: String = "") {
+            if (state.queue.isEmpty()) {
+                sendMessage(kind, id, action, value, value2, state, trackId, queueVersion); return
+            }
+            if (!peerTakesParts) {
+                val outgoing = if (kind == "command") legacyView.forCommand(state) else state
+                sendMessage(kind, id, action, value, value2, outgoing, trackId, queueVersion); return
+            }
+            val version = queueVersionOf(state)
+            for (part in partsOut.parts(state.queue, version)) {
+                sendMessage("queue_part", queueVersion = version, value = part.offset.toLong(),
+                    value2 = part.total.toLong(), keys = part.keys, tracks = part.tracks)
+            }
+            sendMessage(kind, id, action, value, value2, state.copy(queue = emptyList()), trackId, queueVersion,
+                queueRef = version)
+        }
+        private fun queueVersionOf(state: PlaybackSnapshot): String {
+            if (versionOf !== state.queue || versionOfSize != state.queue.size) {
+                cachedVersion = ConnectWire.queueVersion(state)
+                versionOf = state.queue
+                versionOfSize = state.queue.size
+            }
+            return cachedVersion
+        }
+        private var lastResyncNanos = 0L
+        /** Asks for the whole state again; at most every few seconds, so nothing can loop on it. */
+        @Synchronized private fun requestResync() {
+            val now = System.nanoTime()
+            if (lastResyncNanos != 0L && now - lastResyncNanos < 3_000_000_000L) return
+            lastResyncNanos = now
+            sendMessage("resync")
+        }
+        /** The queue a message refers to by [ConnectMessage.queueRef], put back in its state. */
+        private fun withReferencedQueue(message: ConnectMessage): ConnectMessage? {
+            val state = message.state ?: return message
+            if (message.queueRef.isBlank() || (state.queue as? List<*>)?.isNotEmpty() == true) return message
+            val queue = partsIn.queue(message.queueRef) ?: return null
+            return message.copy(state = state.copy(queue = queue))
+        }
+        @Synchronized fun sendState(fullState: PlaybackSnapshot?, force: Boolean = false) {
             if (peerChallenge.isEmpty()) return
-            if (state == null) {
+            if (fullState == null) {
                 if (force || lastSent != null) sendMessage("idle")
                 lastSent = null
                 lastQueue = ""
                 return
             }
-            val version = ConnectWire.queueVersion(state)
+            val state = if (peerTakesParts) fullState else legacyView.of(fullState).first
+            val version = queueVersionOf(state)
             val old = lastSent
-            val queueChanged = old != null && old.queue != state.queue
+            val queueChanged = old != null && old.queue !== state.queue && old.queue != state.queue
             val changed = old == null || old.currentIndex != state.currentIndex ||
                 old.isPlaying != state.isPlaying || old.shuffleEnabled != state.shuffleEnabled ||
                 old.repeatMode != state.repeatMode || old.volume != state.volume || old.isLiked != state.isLiked ||
@@ -445,7 +547,7 @@ object ConnectManager {
                 kotlin.math.abs(state.positionMs - old.projectedPosition(state.updatedAtMs)) > 1_000L
             if (!force && !changed && state.updatedAtMs - old!!.updatedAtMs < 60_000L) return
             val payload = if (force || queueChanged || lastQueue != version) state else state.copy(queue = emptyList())
-            sendMessage("state", state = payload, queueVersion = version)
+            sendWithQueue("state", payload, queueVersion = version)
             lastSent = state; lastQueue = version
         }
         fun receive(text: String) {
@@ -459,6 +561,9 @@ object ConnectManager {
                     if (message.challenge.length !in 16..64) return
                     peerChallenge = message.challenge
                     peerCompression = message.compression == "gzip"
+                    // A new session over there: it holds none of the tracks this one sent.
+                    peerTakesParts = ConnectQueueParts.supports(message.features)
+                    synchronized(this) { partsOut.reset(); partsIn.reset(); lastSent = null; lastQueue = "" }
                     if (message.kind == "hello") sendMessage("welcome")
                     // A hello can repeat when a relay peer rejoins. Keep the last track visible,
                     // and wait for an authenticated state before projecting it again.
@@ -468,7 +573,9 @@ object ConnectManager {
                     }
                     sendState(localState(), force = true)
                 }
-                "resync" -> sendState(localState(), force = true)
+                "resync" -> { partsOut.reset(); sendState(localState(), force = true) }
+                "queue_part" -> if (!partsIn.accept(message.queueVersion, message.value.toInt(), message.value2.toInt(),
+                        message.keys, message.tracks)) requestResync()
                 "idle" -> updateLinkedPeer {
                     it.copy(connected = true, snapshot = null, queueVersion = "", error = "")
                 }
@@ -476,7 +583,8 @@ object ConnectManager {
                     // A peer built with a minifier that erased PlaybackSnapshot's
                     // List<Track> signature would send LinkedTreeMap entries. Drop the
                     // frame rather than letting them reach the player's queue.
-                    val payload = message.state ?: return
+                    // Parts missing (a frame lost, a reconnect): ask for everything again.
+                    val payload = withReferencedQueue(message)?.state ?: run { requestResync(); return }
                     val old = _peers.value[peer.deviceId]
                     if ((payload.queue as? List<*>)?.isEmpty() == true && old?.queueVersion != message.queueVersion) {
                         sendMessage("resync")
@@ -484,7 +592,7 @@ object ConnectManager {
                     }
                     val incoming = payload.withConnectQueue(old?.snapshot, message.queueVersion, old?.queueVersion.orEmpty()) ?: return
                     val queue = incoming.queue
-                    if (incoming.deviceId != peer.deviceId || queue.size !in 1..500 ||
+                    if (incoming.deviceId != peer.deviceId || queue.size !in 1..ConnectQueueParts.MAX_TRACKS ||
                         incoming.currentIndex !in queue.indices || incoming.positionMs < 0 ||
                         incoming.repeatMode !in listOf("NONE", "ALL", "ONE") ||
                         incoming.volume?.let { !it.isFinite() || it !in 0f..1f } == true) return
@@ -494,7 +602,18 @@ object ConnectManager {
                         state, message.queueVersion) }
                 }
                 "ack" -> pending.remove(message.id)?.complete(message)
-                "command" -> scope.launch {
+                "command" -> {
+                    // Resolved now: parts of a later queue may replace these before it runs.
+                    val resolved = withReferencedQueue(message)
+                    if (resolved == null) {
+                        sendMessage("ack", id = message.id, error = "Queue incomplete; try again")
+                        requestResync()
+                    } else runCommand(resolved)
+                }
+            }
+        }
+        private fun runCommand(message: ConnectMessage) {
+                scope.launch {
                     commands.lock()
                     try {
                     if (message.state != null && message.state.sanitized() == null) {
@@ -512,8 +631,10 @@ object ConnectManager {
                         withContext(Dispatchers.Main) {
                             val current = snapshotProvider?.invoke()
                             if (message.trackId != null) require(current?.queue?.getOrNull(current.currentIndex)?.id == message.trackId) { "Track changed; try again" }
-                            if (message.queueVersion.isNotBlank()) require(current != null && ConnectWire.queueVersion(current) == message.queueVersion) { "Queue changed; try again" }
-                            requireNotNull(handler) { "Player is starting" }.invoke(message)
+                            // An older peer saw, and indexes into, the window of 500 it was sent.
+                            val (seen, offset) = if (current == null || peerTakesParts) current to 0 else legacyView.of(current)
+                            if (message.queueVersion.isNotBlank()) require(seen != null && ConnectWire.queueVersion(seen) == message.queueVersion) { "Queue changed; try again" }
+                            requireNotNull(handler) { "Player is starting" }.invoke(message.withQueueOffset(offset))
                         }
                     }
                     // Ordered websocket delivery makes the new queue visible before a transfer ACK.
@@ -523,7 +644,6 @@ object ConnectManager {
                         error = result.exceptionOrNull()?.message?.take(100).orEmpty())
                     } finally { commands.unlock() }
                 }
-            }
         }
         private fun updateLinkedPeer(update: (ConnectPeerState) -> ConnectPeerState) = synchronized(ConnectManager) {
             if (links[peer.deviceId] === this) updatePeer(peer.deviceId) {
@@ -533,11 +653,18 @@ object ConnectManager {
 
         fun markOffline() = updateLinkedPeer { it.offline() }
 
-        fun detach() = synchronized(ConnectManager) {
-            if (links[peer.deviceId] === this) {
-                markOffline()
-                links.remove(peer.deviceId, this)
+        /** @return whether this call is the one that detached the link. */
+        fun detach(): Boolean {
+            if (!detached.compareAndSet(false, true)) return false
+            sender.close()
+            sessionJob.cancel()
+            synchronized(ConnectManager) {
+                if (links[peer.deviceId] === this) {
+                    markOffline()
+                    links.remove(peer.deviceId, this)
+                }
             }
+            return true
         }
     }
 
@@ -598,9 +725,11 @@ object ConnectManager {
         val deferred = CompletableDeferred<ConnectMessage>()
         pending[id] = deferred
         try {
-            link.sendMessage("command", id = id, action = action, value = value, value2 = value2, state = state,
-                trackId = remote?.snapshot?.queue?.getOrNull(remote.snapshot.currentIndex)?.id.takeIf { action == "seek" },
-                queueVersion = queueVersion)
+            val trackId = remote?.snapshot?.queue?.getOrNull(remote.snapshot.currentIndex)?.id.takeIf { action == "seek" }
+            if (state != null) link.sendWithQueue("command", state, id = id, action = action, value = value,
+                value2 = value2, trackId = trackId, queueVersion = queueVersion)
+            else link.sendMessage("command", id = id, action = action, value = value, value2 = value2,
+                trackId = trackId, queueVersion = queueVersion)
             val ack = withTimeout(if (action == "transfer") 30_000L else 8_000L) { deferred.await() }
             check(ack.ok) { ack.error.ifBlank { "Command rejected" } }
         } finally { pending.remove(id) }
@@ -651,3 +780,11 @@ object ConnectManager {
 }
 
 const val ConnectLanPort = 47654
+
+/** Indices an older peer took from its window of the queue, moved to where they are in the whole. */
+internal fun ConnectMessage.withQueueOffset(offset: Int): ConnectMessage = when {
+    offset == 0 -> this
+    action in listOf("queue", "remove", "queue_next") -> copy(value = value + offset)
+    action == "move" -> copy(value = value + offset, value2 = value2 + offset)
+    else -> this
+}

@@ -4149,4 +4149,6 @@
     <string name="sc_telemetry_previews_sub">Báo cáo cả các đoạn ngắn phát trong chế độ trailer.</string>
     <string name="sc_telemetry_wifi_title">Chỉ gửi qua Wi-Fi</string>
     <string name="sc_telemetry_wifi_sub">Báo cáo chờ trên thiết bị cho đến khi bạn dùng Wi-Fi.</string>
+    <string name="playlist_full_tracks_not_added">Danh sách phát này đã đầy: SoundCloud chỉ giữ tối đa 500 bài mỗi danh sách, nên %d bài chưa được thêm.</string>
+    <string name="playlist_sync_failed">Không thể cập nhật danh sách phát trên SoundCloud. Thay đổi đã được hoàn tác, hãy thử lại.</string>
 </resources>

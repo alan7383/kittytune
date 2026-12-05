@@ -4146,4 +4146,6 @@
     <string name="sc_telemetry_previews_sub">Fragman modunda çalınan kısa bölümleri de bildirir.</string>
     <string name="sc_telemetry_wifi_title">Yalnızca Wi-Fi ile gönder</string>
     <string name="sc_telemetry_wifi_sub">Raporlar Wi-Fi\'ye bağlanana kadar cihazda bekler.</string>
+    <string name="playlist_full_tracks_not_added">Bu çalma listesi dolu: SoundCloud bir çalma listesinde en fazla 500 parça tutar, bu yüzden %d parça eklenmedi.</string>
+    <string name="playlist_sync_failed">Çalma listesi SoundCloud\'da güncellenemedi. Değişiklik geri alındı, tekrar deneyin.</string>
 </resources>

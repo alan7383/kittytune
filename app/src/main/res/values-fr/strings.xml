@@ -4146,4 +4146,6 @@
     <string name="sc_telemetry_previews_sub">Envoie aussi les courts extraits lus en mode bande-annonce.</string>
     <string name="sc_telemetry_wifi_title">Envoyer en Wi-Fi uniquement</string>
     <string name="sc_telemetry_wifi_sub">Les rapports attendent sur l\'appareil jusqu\'à ce que vous soyez en Wi-Fi.</string>
+    <string name="playlist_full_tracks_not_added">Cette playlist est pleine : SoundCloud garde 500 titres par playlist, donc %d titre(s) n\'ont pas été ajoutés.</string>
+    <string name="playlist_sync_failed">Impossible de mettre à jour la playlist sur SoundCloud. La modification a été annulée, réessayez.</string>
 </resources>

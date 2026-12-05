@@ -139,7 +139,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
     val uiIsLiked: Boolean get() = if (isRemotePlayback) remotePeer?.snapshot?.isLiked ?: remoteTrackLiked else isLiked
     var uiCurrentTrack: Track?
-        get() = if (isRemotePlayback) remotePeer?.snapshot?.currentTrack else currentTrack
+        get() = if (isRemotePlayback) com.alananasss.kittytune.data.sync.RemoteQueueArtwork.withCover(remotePeer?.snapshot?.currentTrack) else currentTrack
         set(value) { currentTrack = value }
     var uiIsPlaying: Boolean
         get() = if (isRemotePlayback) remotePeer?.isPlaying == true else (isPlaying || (isLoading && playWhenReady))
@@ -151,7 +151,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         get() = if (isRemotePlayback) { if (isScrubbing) remoteScrubPosition else remotePosition } else currentPosition
         set(value) { if (isRemotePlayback) remoteScrubPosition = value else currentPosition = value }
     var uiQueueState: List<Track>
-        get() = if (isRemotePlayback) remotePeer?.snapshot?.queue.orEmpty() else queueState
+        get() = if (isRemotePlayback) com.alananasss.kittytune.data.sync.RemoteQueueArtwork.withCovers(remotePeer?.snapshot?.queue.orEmpty()) else queueState
         set(value) { queueState = value }
     var uiCurrentQueueIndex: Int
         get() = if (isRemotePlayback) remotePeer?.snapshot?.currentIndex ?: -1 else currentQueueIndex
@@ -207,6 +207,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
         }
         viewModelScope.launch {
+            DownloadManager.playlistEditEvents.collect { event ->
+                _uiEvent.emit(
+                    when (event) {
+                        is DownloadManager.PlaylistEditEvent.Full -> getString(R.string.playlist_full_tracks_not_added, event.rejected)
+                        is DownloadManager.PlaylistEditEvent.SyncFailed -> getString(R.string.playlist_sync_failed)
+                    }
+                )
+            }
+        }
+        viewModelScope.launch {
             combine(ConnectManager.peers, ConnectManager.selectedDevice, ConnectManager.visible) { peers, id, visible ->
                 Triple(id, id?.let(peers::get), visible)
             }.collect { (id, peer, visible) ->
@@ -214,6 +224,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val previousDuration = uiDuration
                 remoteDeviceId = id
                 remotePeer = peer
+                peer?.snapshot?.let { remote ->
+                    viewModelScope.launch(Dispatchers.IO) {
+                        com.alananasss.kittytune.data.sync.RemoteQueueArtwork.fill(remote.queue, remote.currentIndex) { ids -> api.getTracksByIds(ids) }
+                    }
+                }
                 remotePosition = peer?.position() ?: 0L
                 if (id != null && MusicManager.player.isPlaying) MusicManager.player.pause()
                 val displayedTrack = uiCurrentTrack
@@ -5160,9 +5175,8 @@ query CommentsWithReactions(
     ) {
         if (!applyingConnectCommand && autoPlay && ConnectManager.selectedDevice.value != null && tracks.isNotEmpty()) {
             val index = startIndex.coerceIn(0, tracks.lastIndex)
-            val start = if (tracks.size > 500) (index - 250).coerceIn(0, tracks.size - 500) else 0
-            val state = PlaybackSnapshot(SyncLog.deviceId, System.currentTimeMillis(), tracks.drop(start).take(500),
-                index - start, startAtPositionMs ?: pendingSeekPosition ?: 0L, true, false, uiRepeatMode.name)
+            val state = PlaybackSnapshot(SyncLog.deviceId, System.currentTimeMillis(), tracks,
+                index, startAtPositionMs ?: pendingSeekPosition ?: 0L, true, false, uiRepeatMode.name)
             ConnectManager.command(ConnectManager.selectedDevice.value!!, "transfer", state = state)
             pendingSeekPosition = null
             return
@@ -6405,7 +6419,7 @@ query CommentsWithReactions(
     fun insertNext(tracks: List<Track>) {
         val cleanTracks = BlockManager.filterBlocked(tracks)
         if (cleanTracks.isEmpty()) return
-        val portable = cleanTracks.take(500)
+        val portable = cleanTracks
         if (routeRemote("insert_next", state = PlaybackSnapshot(
                 SyncLog.deviceId, System.currentTimeMillis(), portable, 0, 0L, false, false, "NONE"
             ))) return
@@ -7985,7 +7999,7 @@ query CommentsWithReactions(
     fun addToQueue(tracks: List<Track>) {
         if (!applyingConnectCommand && ConnectManager.selectedDevice.value != null && tracks.isNotEmpty()) {
             ConnectManager.command(ConnectManager.selectedDevice.value!!, "append", state = PlaybackSnapshot(
-                SyncLog.deviceId, System.currentTimeMillis(), tracks.take(500), 0, 0, false, false, "NONE"))
+                SyncLog.deviceId, System.currentTimeMillis(), tracks, 0, 0, false, false, "NONE"))
             return
         }
 
@@ -8023,14 +8037,28 @@ query CommentsWithReactions(
         return audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() /
             audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
     }
+    private var connectQueueSource: List<*>? = null
+    private var connectQueueSourceSize = -1
+    private var connectQueueCopy: List<Track> = emptyList()
+    private fun connectQueueCopy(): List<Track> {
+        val raw = queueState as? List<*> ?: return emptyList()
+        if (raw !== connectQueueSource || raw.size != connectQueueSourceSize) {
+            connectQueueCopy = raw.filterIsInstance<Track>()
+            connectQueueSource = raw
+            connectQueueSourceSize = raw.size
+        }
+        return connectQueueCopy
+    }
+
     private fun connectSnapshot(): PlaybackSnapshot? {
-        val safeQueue = (queueState as? List<*>)?.filterIsInstance<Track>() ?: emptyList()
+        // The whole queue: Connect carries any length, and cuts it itself for an older peer. The same
+        // list comes back while the queue is unchanged, so nothing downstream redoes its work.
+        val safeQueue = connectQueueCopy()
         if (safeQueue.isEmpty() || currentQueueIndex !in safeQueue.indices) return null
-        val start = if (safeQueue.size > 500) (currentQueueIndex - 250).coerceIn(0, safeQueue.size - 500) else 0
         val track = safeQueue[currentQueueIndex]
         return PlaybackSnapshot(
-            SyncLog.deviceId, System.currentTimeMillis(), safeQueue.drop(start).take(500),
-            currentQueueIndex - start, currentPosition.coerceAtLeast(0L), isPlaying, shuffleEnabled, repeatMode.name,
+            SyncLog.deviceId, System.currentTimeMillis(), safeQueue,
+            currentQueueIndex, currentPosition.coerceAtLeast(0L), isPlaying, shuffleEnabled, repeatMode.name,
             volume = connectVolume(), isLiked = isLiked, isYourMixActive = isYourMixActive,
             speed = effectsState.speed,
             sleepTimerRemainingMs = sleepTimerRemainingMs.takeIf { isSleepTimerActive && !sleepTimerEndOfTrack },
@@ -8101,8 +8129,7 @@ query CommentsWithReactions(
             "queue", "remove", "queue_next" -> {
                 val state = connectSnapshot() ?: error("Queue is empty")
                 require(command.value in state.queue.indices.map { it.toLong() }) { "Invalid queue item" }
-                val start = if (queueState.size > 500) (currentQueueIndex - 250).coerceIn(0, queueState.size - 500) else 0
-                val index = command.value.toInt() + start
+                val index = command.value.toInt()
                 when (command.action) {
                     "queue" -> skipToQueueItem(index)
                     "queue_next" -> playQueueItemNext(index)
@@ -8115,12 +8142,11 @@ query CommentsWithReactions(
             "move" -> {
                 val state = connectSnapshot() ?: error("Queue is empty")
                 require(command.value in 0L until state.queue.size.toLong() && command.value2 in 0L until state.queue.size.toLong())
-                val start = if (queueState.size > 500) (currentQueueIndex - 250).coerceIn(0, queueState.size - 500) else 0
-                moveQueueItem(command.value.toInt() + start, command.value2.toInt() + start)
+                moveQueueItem(command.value.toInt(), command.value2.toInt())
             }
             "append", "insert_next" -> {
                 val tracks = command.state?.queue ?: error("No tracks")
-                require(tracks.size in 1..500 && tracks.none { it.source == "local" })
+                require(tracks.size in 1..com.alananasss.kittytune.data.sync.ConnectQueueParts.MAX_TRACKS && tracks.none { it.source == "local" })
                 if (command.action == "insert_next") {
                     val playable = BlockManager.filterBlocked(tracks)
                     require(playable.isNotEmpty()) { "No playable tracks" }
@@ -8132,7 +8158,7 @@ query CommentsWithReactions(
             "transfer" -> {
                 ConnectManager.selectDevice(null)
                 val remote = requireNotNull(command.state) { "No playback state" }
-                require(remote.queue.size in 1..500 && remote.currentIndex in remote.queue.indices) { "Invalid queue" }
+                require(remote.queue.size in 1..com.alananasss.kittytune.data.sync.ConnectQueueParts.MAX_TRACKS && remote.currentIndex in remote.queue.indices) { "Invalid queue" }
                 require(remote.positionMs >= 0 && remote.repeatMode in listOf("NONE", "ALL", "ONE")) { "Invalid playback state" }
                 val track = remote.queue[remote.currentIndex]
                 require(track.source != "local") { "Local files are unavailable on another device" }
