@@ -55,7 +55,11 @@ class CreditsRepositoryTest {
         assertNotNull(all.firstOrNull { it.name.contains("VeX") })
         assertNotNull(all.firstOrNull { it.name.contains("jason-fastner007") })
         assertNotNull(all.firstOrNull { it.name.contains("mattdotcat") })
-        assertNotNull(all.firstOrNull { it.name.contains("The-S3NS3") })
+        assertEquals(
+            listOf("alananasss", "S3NS", "ilgiova237", "sneow"),
+            all.take(4).map { it.name }
+        )
+        assertEquals("about_role_right_hand", all[1].roleResKey)
         assertNotNull(all.firstOrNull { it.name.contains("kivoyoso") })
         assertNotNull(all.firstOrNull { it.name.contains("wynriu") })
         assertNotNull(all.firstOrNull { it.name.contains("dyr00l") })

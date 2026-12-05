@@ -478,8 +478,6 @@
     <string name="lyrics_manual_search">Tìm kiếm thủ công</string>
     <string name="lyrics_wrong">Sai lời bài hát?</string>
     <string name="lyrics_search_hint">Tìm lời bài hát…</string>
-    <string name="lyrics_mode_synced">Khớp nhạc</string>
-    <string name="lyrics_mode_plain">Văn bản thuần</string>
     <string name="lyrics_copy_text">Sao chép văn bản</string>
     <string name="lyrics_sync">Đồng bộ</string>
     <string name="menu_play_next">Phát tiếp theo</string>
@@ -747,7 +745,7 @@
     <string name="icon_name_portugal">Bồ Đào Nha</string>
     <string name="icon_name_qatar">Qatar</string>
     <string name="icon_name_saudi_arabia">Ả Rập Xê Út</string>
-    <string name="icon_name_scotland">Scotland</string>
+    <string name="icon_name_scotland">Xcốt-len</string>
     <string name="icon_name_senegal">Senegal</string>
     <string name="icon_name_south_africa">Nam Phi</string>
     <string name="icon_name_south_korea">Hàn Quốc</string>
@@ -1072,8 +1070,10 @@
     <string name="about_role_translation_hu_desc">Bản dịch tiếng Hungary đầy đủ trên Crowdin</string>
     <string name="about_role_translation_qa">Bản dịch &amp; Đảm bảo chất lượng (QA)</string>
     <string name="about_role_translation_qa_desc">Dịch thuật, kiểm thử &amp; góp ý</string>
-    <string name="about_role_qa">QA &amp; Đóng góp ý kiến</string>
-    <string name="about_role_qa_desc">Kiểm thử ứng dụng, phản hồi giao diện máy tính bảng &amp; đề xuất</string>
+    <string name="about_role_right_hand">Cánh tay phải của người sáng lập</string>
+    <string name="about_role_right_hand_desc">Giúp phát triển dự án bằng các đề xuất, thử nghiệm ứng dụng và phản hồi về trải nghiệm trên máy tính bảng</string>
+    <string name="about_role_audio_performance">Nhà phát triển</string>
+    <string name="about_role_audio_performance_desc">Một thành viên đóng góp chủ chốt, giúp KittyTune hoạt động mượt mà và ổn định hơn nhờ những cải tiến về phát âm thanh và hiệu năng.</string>
     <string name="about_role_community_contrib">Mã nguồn &amp; Cộng đồng</string>
     <string name="about_role_community_contrib_desc">Đóng góp, phản hồi &amp; đề xuất</string>
     <string name="about_credits_contribute_section">Muốn đóng góp?</string>
@@ -1205,7 +1205,7 @@
     <string name="ach_obsessed_200_desc">Nghe CÙNG MỘT bài hát 200 lần</string>
     <string name="ach_night_shift_pro_title">Ma cà rồng</string>
     <string name="ach_night_shift_pro_desc">Nghe liền 8 giờ từ 22h tối đến 6h sáng</string>
-    <string name="ach_marathon_title">Marathon</string>
+    <string name="ach_marathon_title">Maratông</string>
     <string name="ach_marathon_desc">Nghe liên tục không nghỉ suốt 8 giờ</string>
     <string name="ach_no_skip_50_title">Kiên định</string>
     <string name="ach_no_skip_50_desc">Nghe trọn vẹn 50 bài hát không bỏ qua</string>
@@ -1564,7 +1564,6 @@
     <string name="listening_stats_previous_period">Kỳ trước</string>
     <string name="listening_stats_next_period">Kỳ tiếp theo</string>
     <string name="listening_stats_period_week_current">7 ngày qua</string>
-    <string name="listening_stats_period_week_last">Tuần trước</string>
     <string name="listening_stats_period_month_current">Tháng này</string>
     <string name="listening_stats_period_month_last">Tháng trước</string>
     <string name="listening_stats_period_year_current">Năm nay</string>
@@ -1579,7 +1578,6 @@
     <string name="listening_stats_active_days_count">%1$d ngày có nghe</string>
     <string name="listening_stats_title">Thống kê nghe nhạc</string>
     <string name="listening_stats_subtitle">Thói quen nghe nhạc của bạn</string>
-    <string name="listening_stats_period_week">Tuần này</string>
     <string name="listening_stats_period_all">Mọi thời đại</string>
     <string name="listening_stats_night">Ban đêm</string>
     <string name="listening_stats_morning">Buổi sáng</string>
@@ -1615,7 +1613,6 @@
     <string name="stats_style_compact">Gọn</string>
     <string name="stats_style_story">Tổng kết</string>
     <string name="stats_story_you_listened">Bạn đã nghe</string>
-    <string name="stats_story_numbers">%1$d lượt · %2$d bài · %3$d nghệ sĩ</string>
     <string name="stats_story_top_artist">Nghệ sĩ số 1</string>
     <string name="stats_story_top_track">Bài hát số 1</string>
     <string name="stats_story_track_times">Đã phát %1$d lần · %2$s</string>
@@ -1745,8 +1742,6 @@
     <string name="pref_norm_info_title">Tìm hiểu về chuẩn hóa âm lượng</string>
     <string name="pref_norm_info_body_1">Các bài hát khác nhau thường được thu âm ở các mức âm lượng không giống nhau. Tính năng chuẩn hóa âm lượng sẽ tự động cân bằng các bản nhạc để mỗi bài hát đều phát ở mức âm lượng đồng đều, dễ chịu mà không cần bạn phải tự tay điều chỉnh liên tục.</string>
     <string name="pref_norm_info_body_2">Cách thức hoạt động:\n• KittyTune đo lường độ ồn thực tế của từng bài hát (theo chuẩn LUFS).\n• Trong quá trình phát, âm lượng được tự động điều chỉnh phù hợp với mức đích bạn chọn.\n• Bộ hạn chế tích hợp sẽ ngăn chặn hoàn toàn hiện tượng vỡ tiếng hoặc méo âm.\n\nCác mức âm lượng:\n• Nhỏ (-19 LUFS): Lý tưởng khi nghe vào ban đêm hoặc qua tai nghe.\n• Bình thường (-14 LUFS): Tiêu chuẩn tiêu chuẩn hóa được Spotify &amp; YouTube sử dụng.\n• Lớn (-11 LUFS): Phù hợp nhất cho môi trường ồn ào hoặc khi nghe bằng loa ngoài trời.</string>
-    <string name="pref_sc_sync_title">Đồng bộ lịch sử SoundCloud</string>
-    <string name="pref_sc_sync_sub">Đồng bộ bài hát, danh sách phát, trạm phát đã nghe và số lượt phát với tài khoản SoundCloud của bạn. Tắt đi để nghe ở chế độ ẩn danh.</string>
     <string name="history_title">Lịch sử</string>
     <string name="history_tab_tracks">Lịch sử nghe</string>
     <string name="history_tab_contexts">Đã phát gần đây</string>
@@ -2488,9 +2483,6 @@
     <string name="tidal_web_login">Đăng nhập TIDAL Web</string>
     <string name="tidal_web_login_desc">Đăng nhập vào TIDAL trong WebView. KittyTune lưu cookie TIDAL và mã thông báo xác thực trình duyệt để phát nhạc chất lượng cao.</string>
     <string name="tidal_cookie_saved">Đã lưu thông tin đăng nhập TIDAL.</string>
-    <string name="pref_lyrics_ui_style_title">Kiểu giao diện lời bài hát</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music (Mocharealm, Mặc định)</string>
-    <string name="pref_lyrics_ui_style_classic">Cổ điển</string>
     <string name="pref_lyrics_effects_category">Hiệu ứng hình ảnh &amp; Hoạt ảnh</string>
     <string name="pref_lyrics_line_blur_title">Làm mờ các dòng không phát</string>
     <string name="pref_lyrics_line_blur_desc">Làm mờ dần các dòng lời dựa trên khoảng cách so với giọng hát hiện tại</string>
@@ -2984,9 +2976,8 @@
     <string name="wave_mode_favorites">Yêu thích</string>
     <string name="wave_mode_discover">Khám phá</string>
     <string name="wave_mode_popular">Phổ biến</string>
-    <string name="wave_now_playing">Hiện đang trong làn sóng của bạn</string>
     <string name="chart_kind_country">Quốc gia của bạn</string>
-    <string name="chart_kind_top">Top 50</string>
+    <string name="chart_kind_top">50 bài hàng đầu</string>
     <string name="chart_kind_trending">Mới &amp; đang lên</string>
     <string name="chart_genre_all">Tất cả</string>
     <string name="chart_genre_pop">Pop</string>
@@ -3023,7 +3014,6 @@
     <string name="artist_clip_views">%s lượt xem</string>
     <string name="artist_clip_failed">Không thể phát video này</string>
     <string name="home_from_your_artists">Phát hành mới</string>
-    <string name="home_from_your_artists_sub">Nghệ sĩ bạn thích mới phát hành, theo thứ Sáu ra mắt</string>
     <string name="home_releases_this_friday">Thứ Sáu này</string>
     <string name="home_releases_last_friday">Thứ Sáu trước</string>
     <string name="home_releases_earlier">Trước đó</string>
@@ -3204,7 +3194,7 @@
     <string name="together_suggest">Đề xuất</string>
     <string name="together_suggested_by">Được đề xuất bởi %s</string>
     <string name="together_suggestions">Đề xuất</string>
-    <string name="together_title">Together</string>
+    <string name="together_title">Nghe cùng nhau</string>
     <string name="together_tracks">Bài hát</string>
     <string name="together_up_next">Tiếp theo</string>
     <string name="together_your_name">Tên của bạn</string>
@@ -3388,7 +3378,6 @@
     <string name="lyrics_quick_tab_features">Tính năng</string>
     <string name="full_player_bg_style">Hình nền trình phát</string>
     <string name="full_player_bg_apple_music">Chuyển động (Apple Music)</string>
-    <string name="full_player_bg_apple_music_fact">Lưới chuyển động mượt mà với shader AGSL</string>
     <string name="full_player_bg_blur">Làm mờ</string>
     <string name="full_player_bg_gradient">Chuyển sắc</string>
     <string name="full_player_bg_pure_black">Đen tuyền</string>
@@ -3398,7 +3387,6 @@
     <string name="lyrics_style_scale">Thu phóng</string>
     <string name="lyrics_style_focus">Tiêu điểm</string>
     <string name="lyrics_style_scale_focus">Thu phóng &amp; Tiêu điểm</string>
-    <string name="pref_lyrics_display_style">Kiểu hiệu ứng lời bài hát</string>
     <string name="pref_lyrics_active_scale_title">Phóng to dòng đang phát</string>
     <string name="pref_lyrics_active_scale_desc">Làm dòng hiện tại lớn hơn các dòng khác</string>
     <string name="pref_lyrics_one_line_title">Chế độ một dòng</string>
@@ -3566,7 +3554,6 @@
     <string name="game_wave_title">Ăn làn sóng</string>
     <string name="game_score">Đã ăn: %1$d</string>
     <string name="game_best">Cao nhất: %1$d</string>
-    <string name="game_of_total">/ %1$d</string>
     <string name="game_idle">Chạm để chơi</string>
     <string name="game_wave_idle">Thèm thứ gì mới không?</string>
     <string name="game_eat_hint">Mỗi ảnh bìa bạn nuốt sẽ bắt đầu phát. Vuốt hoặc dùng các mũi tên.</string>
@@ -3583,7 +3570,6 @@
     <string name="game_down">Xuống</string>
     <string name="game_left">Trái</string>
     <string name="game_right">Phải</string>
-    <string name="game_hint">Vuốt trên bảng hoặc chạm vào mũi tên • rắn sẽ nhanh dần khi ăn</string>
     <string name="diag_hero_title">Chẩn đoán đường âm thanh</string>
     <string name="diag_hero_open">Xem đường dẫn</string>
     <string name="diag_hero_sub_waiting">Đang chờ phát…</string>
@@ -3861,11 +3847,9 @@
     <string name="audio_fx_preset_one_effect">1 hiệu ứng</string>
     <string name="audio_fx_preset_effects">%1$d hiệu ứng</string>
     <string name="audio_fx_preset_name_too_long">Tên này quá dài</string>
-    <string name="audio_fx_presets_empty">Lưu âm thanh bạn đang nghe và bật lại chỉ với một chạm.</string>
     <string name="audio_fx_delete_preset_body">“%1$s” sẽ bị xóa. Âm thanh hiện tại không thay đổi.</string>
     <string name="fx_explore_title">Tất cả hiệu ứng</string>
     <string name="fx_explore_subtitle">Bật hiệu ứng ngay tại đây và ghim những hiệu ứng yêu thích vào lưới của bạn.</string>
-    <string name="fx_explore_summary">%1$d đang bật · %2$d trong lưới</string>
     <string name="fx_search_hint">Tìm hiệu ứng</string>
     <string name="fx_filter_all">Tất cả</string>
     <string name="fx_filter_active">Đang bật (%1$d)</string>
@@ -3928,29 +3912,19 @@
     <string name="fx_export_done_title">Đã xuất xong</string>
     <string name="fx_export_failed_title">Xuất thất bại</string>
     <string name="fx_export_hide">Ẩn</string>
-    <string name="fx_export_show_in_folder">Hiện trong thư mục</string>
     <string name="fx_export_retry">Thử lại</string>
     <string name="fx_export_start">Xuất</string>
     <string name="fx_export_stop">Dừng xuất</string>
-    <string name="fx_export_choose_folder">Chọn nơi lưu tệp xuất</string>
     <string name="fx_export_applied">Những gì sẽ được áp dụng</string>
     <string name="fx_export_none">Chưa bật hiệu ứng nào: tệp sẽ giống hệt bản gốc.</string>
     <string name="fx_export_ambient_note">Âm thanh nền phát song song với nhạc và không có trong tệp.</string>
-    <string name="fx_export_format">Định dạng</string>
-    <string name="fx_export_format_mp3">320 kbps · phát được ở mọi nơi</string>
-    <string name="fx_export_format_flac">Không nén mất dữ liệu · tệp lớn hơn</string>
-    <string name="fx_export_format_wav">Không nén · tệp lớn nhất</string>
     <string name="fx_export_format_m4a">AAC 256 kbps · phát được ở mọi nơi</string>
     <string name="fx_export_size">≈ %s MB</string>
     <string name="fx_export_file">Tệp</string>
     <string name="fx_export_file_name">Tên tệp</string>
-    <string name="fx_export_folder">Thư mục</string>
-    <string name="fx_export_change">Đổi</string>
     <string name="fx_export_background_hint">Bạn có thể đóng cửa sổ này: quá trình xuất vẫn tiếp tục và bảng hiệu ứng hiển thị tiến độ.</string>
-    <string name="fx_export_done_body">Bài hát đã được lưu với các hiệu ứng bạn đang nghe.</string>
     <string name="fx_export_failed_protected">Bài hát được bảo vệ chỉ có thể phát, không thể lưu thành tệp. Hãy thử bài khác.</string>
     <string name="fx_export_failed_unavailable">Không tải được bài này. Kiểm tra kết nối và thử lại.</string>
-    <string name="fx_export_failed_write">Không thể ghi tệp vào %s. Hãy chọn thư mục khác.</string>
     <string name="fx_export_failed_other">Đã xảy ra lỗi khi xuất. Hãy thử lại.</string>
     <string name="fx_export_done_toast">Đã lưu kèm hiệu ứng: %s</string>
     <string name="fx_export_speed">Tốc độ</string>
@@ -4007,7 +3981,6 @@
     <string name="yearly_playback_ready_desc">Wrapped %1$s của bạn đã sẵn sàng! Khám phá lại các bài hát, nghệ sĩ, bối cảnh hàng đầu và bản sao âm nhạc.</string>
     <string name="yearly_playback_top_artists_label">Nghệ sĩ hàng đầu</string>
     <string name="yearly_playback_top_tracks_label">Bài hát hàng đầu</string>
-    <string name="yearly_playback_save_to_library">Lưu vào thư viện</string>
     <string name="yearly_playback_saved_to_library">Đã lưu vào thư viện</string>
     <string name="yearly_playback_pick_track">Mở một bài hát</string>
     <string name="yearly_playback_pick_artist">Mở một nghệ sĩ</string>

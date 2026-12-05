@@ -478,8 +478,6 @@
     <string name="lyrics_manual_search">Manuelle Suche</string>
     <string name="lyrics_wrong">Falscher Songtext?</string>
     <string name="lyrics_search_hint">Songtext suchen…</string>
-    <string name="lyrics_mode_synced">Synchronisiert</string>
-    <string name="lyrics_mode_plain">Einfach</string>
     <string name="lyrics_copy_text">Text kopieren</string>
     <string name="lyrics_sync">Synchro</string>
     <string name="menu_play_next">Als Nächstes abspielen</string>
@@ -533,7 +531,7 @@
     <string name="context_album">Album • %1$s</string>
     <string name="detail_track_title">Info</string>
     <string name="detail_likers">Likes</string>
-    <string name="detail_reposters">Reposts</string>
+    <string name="detail_reposters">Geteilte Beiträge</string>
     <string name="detail_in_playlists">Erscheint in</string>
     <string name="detail_related">Ähnliche Titel</string>
     <string name="detail_no_one_yet">Noch niemand</string>
@@ -544,7 +542,7 @@
     <string name="detail_see_comments">Kommentare ansehen (%1$s)</string>
     <string name="detail_stats_plays">Wiedergaben</string>
     <string name="detail_stats_likes">Likes</string>
-    <string name="detail_stats_reposts">Reposts</string>
+    <string name="detail_stats_reposts">Geteilte Beiträge</string>
     <string name="detail_release_date">Veröffentlicht</string>
     <string name="detail_genre">Genre</string>
     <string name="detail_tags">Tags</string>
@@ -606,7 +604,7 @@
     <string name="profile_tab_tracks">Titel</string>
     <string name="profile_tab_albums">Alben</string>
     <string name="profile_tab_likes">Likes</string>
-    <string name="profile_tab_reposts">Reposts</string>
+    <string name="profile_tab_reposts">Geteilte Beiträge</string>
     <string name="profile_tab_comments">Kommentare</string>
     <string name="profile_comment_on_track">zu %1$s</string>
     <string name="profile_about">Über</string>
@@ -1086,8 +1084,10 @@
     <string name="about_role_translation_hu_desc">Vollständige ungarische Lokalisierung auf Crowdin</string>
     <string name="about_role_translation_qa">Übersetzungen &amp; QA</string>
     <string name="about_role_translation_qa_desc">Übersetzungen, Tests &amp; Vorschläge</string>
-    <string name="about_role_qa">Qualitätssicherung und Feedback</string>
-    <string name="about_role_qa_desc">App-Tests, Tablet-Feedback &amp; Vorschläge</string>
+    <string name="about_role_right_hand">Rechte Hand des Gründers</string>
+    <string name="about_role_right_hand_desc">Hilft mit Vorschlägen, App-Tests und Feedback zur Tablet-Nutzung, das Projekt weiterzuentwickeln</string>
+    <string name="about_role_audio_performance">Entwickler</string>
+    <string name="about_role_audio_performance_desc">Ein wichtiger Mitwirkender, der KittyTune mit seiner Arbeit an Audiowiedergabe und Performance flüssiger und zuverlässiger macht.</string>
     <string name="about_role_community_contrib">Code und Community-Beiträge</string>
     <string name="about_role_community_contrib_desc">Beiträge, Feedback &amp; Vorschläge</string>
     <string name="about_credits_contribute_section">Mitmachen &amp; beitragen?</string>
@@ -1408,7 +1408,7 @@
     <string name="pet_pattern_bicolor">Zweifarbig</string>
     <string name="pet_pattern_calico">Glückskatze</string>
     <string name="pet_pattern_classic">Klassisch</string>
-    <string name="pet_pattern_points">Colourpoint</string>
+    <string name="pet_pattern_points">Point-Zeichnung</string>
     <string name="pet_pattern_solid">Einfarbig</string>
     <string name="pet_pattern_tabby">Getigert</string>
     <string name="pet_perso_balanced">Ausgeglichen</string>
@@ -1578,7 +1578,6 @@
     <string name="listening_stats_previous_period">Vorheriger Zeitraum</string>
     <string name="listening_stats_next_period">Nächster Zeitraum</string>
     <string name="listening_stats_period_week_current">Letzte 7 Tage</string>
-    <string name="listening_stats_period_week_last">Letzte Woche</string>
     <string name="listening_stats_period_month_current">Diesen Monat</string>
     <string name="listening_stats_period_month_last">Letzten Monat</string>
     <string name="listening_stats_period_year_current">Dieses Jahr</string>
@@ -1593,7 +1592,6 @@
     <string name="listening_stats_active_days_count">%1$d Tage mit Wiedergabe</string>
     <string name="listening_stats_title">Hörstatistiken</string>
     <string name="listening_stats_subtitle">Deine Hörgewohnheiten</string>
-    <string name="listening_stats_period_week">Diese Woche</string>
     <string name="listening_stats_period_all">Gesamt</string>
     <string name="listening_stats_night">Nacht</string>
     <string name="listening_stats_morning">Morgen</string>
@@ -1629,7 +1627,6 @@
     <string name="stats_style_compact">Kompakt</string>
     <string name="stats_style_story">Rückblick</string>
     <string name="stats_story_you_listened">Du hast gehört</string>
-    <string name="stats_story_numbers">%1$d Wiedergaben · %2$d Titel · %3$d Künstler</string>
     <string name="stats_story_top_artist">Dein Top-Künstler</string>
     <string name="stats_story_top_track">Dein Top-Titel</string>
     <string name="stats_story_track_times">%1$d× gespielt · %2$s</string>
@@ -1747,7 +1744,7 @@
     <string name="recognition_released">Veröffentlicht %1$s</string>
     <string name="stat_plays">Wiedergaben</string>
     <string name="stat_likes">Likes</string>
-    <string name="stat_reposts">Reposts</string>
+    <string name="stat_reposts">Geteilte Beiträge</string>
     <string name="stat_comments">Kommentare</string>
     <string name="about_kofi_title">Unterstütze KittyTune</string>
     <string name="about_kofi_desc">Dieses Projekt ist völlig kostenlos und Open-Source. Wenn du meine Arbeit genießt, denke darüber nach die Entwicklung unterstützen, indem du mir einen Kaffee auf Ko-fi kaufst!</string>
@@ -1759,8 +1756,6 @@
     <string name="pref_norm_info_title">Normalisierung der Lautstärke verstehen</string>
     <string name="pref_norm_info_body_1">Verschiedene Lieder werden oft auf unterschiedlichen Lautstärkestufen aufgenommen. Die Lautstärke-Normalisierung gleicht deine Titel automatisch aus, sodass jedes Lied mit einer konsistenten, bequemen Lautstärke gespielt wird, ohne dass du es ständig anpassen musst.</string>
     <string name="pref_norm_info_body_2">Wie es funktioniert:\n• KittyTune misst die wahre Lautstärke jedes Liedes (in LUFS).\n• Während der Wiedergabe wird die Lautstärke dynamisch an das gewünschte Zielniveau angepasst.\n• Ein integrierter Begrenzer verhindert Verzerrungen oder Clipping.\n\nStufen:\n• Ruhig (-19 LUFS): Ideal für Nacht-Hörer oder Kopfhörer.\n• Normal (-14 LUFS): Der Standard, den Spotify &amp; YouTube verwenden.\n• Laut (-11 LUFS): Am besten für laute Umgebungen oder Outdoor-Lautsprecher.</string>
-    <string name="pref_sc_sync_title">SoundCloud-Verlauf Synchronisation</string>
-    <string name="pref_sc_sync_sub">Synchronisiert gehörte Songs, Playlists, Sender und Wiedergabezahlen mit deinem SoundCloud-Konto. Deaktiviere diese Option für die Wiedergabe im Inkognito-Modus.</string>
     <string name="history_title">Verlauf</string>
     <string name="history_tab_tracks">Hörverlauf</string>
     <string name="history_tab_contexts">Kürzlich abgespielt</string>
@@ -2230,7 +2225,7 @@
     <string name="account_stat_likes">Likes</string>
     <string name="account_stat_followers">Follower</string>
     <string name="account_stat_following">Folge ich</string>
-    <string name="account_stat_reposts">Reposts</string>
+    <string name="account_stat_reposts">Geteilte Beiträge</string>
     <string name="account_stat_quota">Upload-Kontingent</string>
     <string name="account_quota_unlimited">Unbegrenzte Uploads</string>
     <string name="account_quota_remaining">%1$s verbleibend</string>
@@ -2386,7 +2381,7 @@
     <string name="pref_haptics_subtitle">Vibrationen im Takt der Musik und der Beats</string>
     <string name="pref_haptics_app_section">App- &amp; Interface-Haptik</string>
     <string name="pref_haptics_app_sub">Physisches Feedback beim Tippen auf Tasten, Navigation und Schieberegler</string>
-    <string name="label_haptics_title">Haptics</string>
+    <string name="label_haptics_title">Haptik</string>
     <string name="haptic_mode_disabled">Deaktiviert</string>
     <string name="haptic_mode_enabled">Aktiviert</string>
     <string name="haptic_mode_stronger">Sehr stark</string>
@@ -2502,9 +2497,6 @@
     <string name="tidal_web_login">TIDAL-Web-Anmeldung</string>
     <string name="tidal_web_login_desc">Melde dich in der WebView bei TIDAL an. Kittytune speichert die TIDAL-Cookies und Browser-Auth-Token, die für Streaming in hoher Qualität verwendet werden.</string>
     <string name="tidal_cookie_saved">TIDAL-Anmeldung gespeichert.</string>
-    <string name="pref_lyrics_ui_style_title">Stil der Songtext-Oberfläche</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music (Mocharealm, Standard)</string>
-    <string name="pref_lyrics_ui_style_classic">Klassisch</string>
     <string name="pref_lyrics_effects_category">Visuelle Effekte &amp; Animationen</string>
     <string name="pref_lyrics_line_blur_title">Inaktive Zeilen weichzeichnen</string>
     <string name="pref_lyrics_line_blur_desc">Zeichnet Zeilen zunehmend weich, je weiter sie von der aktuellen Gesangszeile entfernt sind</string>
@@ -2984,7 +2976,6 @@
     <string name="wave_mode_favorites">Favoriten</string>
     <string name="wave_mode_discover">Entdecken</string>
     <string name="wave_mode_popular">Beliebt</string>
-    <string name="wave_now_playing">Gerade in deiner Welle</string>
     <string name="chart_kind_country">Dein Land</string>
     <string name="chart_kind_top">Top 50</string>
     <string name="chart_kind_trending">Neu &amp; aufsteigend</string>
@@ -3023,7 +3014,6 @@
     <string name="artist_clip_views">%s Aufrufe</string>
     <string name="artist_clip_failed">Dieses Video kann nicht abgespielt werden</string>
     <string name="home_from_your_artists">Neuerscheinungen</string>
-    <string name="home_from_your_artists_sub">Was die Künstler, die du magst, veröffentlicht haben — nach ihrem Freitag</string>
     <string name="home_releases_this_friday">Diesen Freitag</string>
     <string name="home_releases_last_friday">Letzter Freitag</string>
     <string name="home_releases_earlier">Früher</string>
@@ -3217,7 +3207,7 @@
     <string name="together_suggest">Vorschlagen</string>
     <string name="together_suggested_by">Vorgeschlagen von %s</string>
     <string name="together_suggestions">Vorschläge</string>
-    <string name="together_title">Together</string>
+    <string name="together_title">Gemeinsam hören</string>
     <string name="together_tracks">Titel</string>
     <string name="together_up_next">Als Nächstes</string>
     <string name="together_your_name">Ihr Name</string>
@@ -3372,7 +3362,7 @@
     <string name="color_hint_default">Standard</string>
     <string name="color_hint_bright">Hell</string>
     <string name="color_spec_2025_label">SPEC 2025 (M3)</string>
-    <string name="color_spec_2021_label">SPEC 2021 (Legacy)</string>
+    <string name="color_spec_2021_label">SPEC 2021 (älter)</string>
     <string name="color_hex_copied">Hex-Code kopiert</string>
     <string name="color_palette_system_dynamic">System Dynamisch</string>
     <string name="mix_artists_section">Künstler</string>
@@ -3388,7 +3378,6 @@
     <string name="lyrics_quick_tab_features">Funktionen</string>
     <string name="full_player_bg_style">Player-Hintergrund</string>
     <string name="full_player_bg_apple_music">Fließend (Apple Music)</string>
-    <string name="full_player_bg_apple_music_fact">Dynamisches Fluid-Mesh über AGSL-Shader</string>
     <string name="full_player_bg_blur">Weichzeichnen</string>
     <string name="full_player_bg_gradient">Farbverlauf</string>
     <string name="full_player_bg_pure_black">Echtes Schwarz</string>
@@ -3398,7 +3387,6 @@
     <string name="lyrics_style_scale">Skalierung</string>
     <string name="lyrics_style_focus">Fokus</string>
     <string name="lyrics_style_scale_focus">Skalierung &amp; Fokus</string>
-    <string name="pref_lyrics_display_style">Songtext-Animationsstil</string>
     <string name="pref_lyrics_active_scale_title">Vergrößerung der aktiven Zeile</string>
     <string name="pref_lyrics_active_scale_desc">Aktuelle Zeile größer als inaktive anzeigen</string>
     <string name="pref_lyrics_one_line_title">Einzeiliger Modus</string>
@@ -3566,7 +3554,6 @@
     <string name="game_wave_title">Die Welle fressen</string>
     <string name="game_score">Gefressen: %1$d</string>
     <string name="game_best">Bestwert: %1$d</string>
-    <string name="game_of_total">von %1$d</string>
     <string name="game_idle">Zum Spielen tippen</string>
     <string name="game_wave_idle">Lust auf etwas Neues?</string>
     <string name="game_eat_hint">Jedes verschluckte Cover startet die Wiedergabe. Wische oder nutze die Pfeile.</string>
@@ -3583,7 +3570,6 @@
     <string name="game_down">Runter</string>
     <string name="game_left">Links</string>
     <string name="game_right">Rechts</string>
-    <string name="game_hint">Wische über das Feld oder tippe auf die Pfeile • die Schlange wird beim Fressen schneller</string>
     <string name="diag_hero_title">Diagnose des Audiopfads</string>
     <string name="diag_hero_open">Pfad anzeigen</string>
     <string name="diag_hero_sub_waiting">Warte auf Wiedergabe…</string>
@@ -3598,7 +3584,7 @@
     <string name="diag_chip_depth">Bittiefe</string>
     <string name="diag_chip_bitrate">Bitrate</string>
     <string name="diag_chip_channels">Kanäle</string>
-    <string name="diag_resampler">Resampler</string>
+    <string name="diag_resampler">Abtastratenwandler</string>
     <string name="diag_resampler_native">Nativ 1:1 (kein Resampling)</string>
     <string name="diag_resampler_src">SRC-Resampler (%1$s → %2$s)</string>
     <string name="diag_equalizer">Equalizer</string>
@@ -3830,7 +3816,7 @@
     <string name="track_info_label">Label</string>
     <string name="track_info_plays">Wiedergaben</string>
     <string name="track_info_likes">Likes</string>
-    <string name="track_info_reposts">Reposts</string>
+    <string name="track_info_reposts">Geteilte Beiträge</string>
     <string name="track_info_comments">Kommentare</string>
     <string name="pref_feed_video_samples">YouTube-Videoausschnitte</string>
     <string name="pref_feed_video_samples_desc">Stumme Musikvideoausschnitte anzeigen, wenn kein animiertes Cover verfügbar ist</string>
@@ -3861,11 +3847,9 @@
     <string name="audio_fx_preset_one_effect">1 Effekt</string>
     <string name="audio_fx_preset_effects">%1$d Effekte</string>
     <string name="audio_fx_preset_name_too_long">Dieser Name ist zu lang</string>
-    <string name="audio_fx_presets_empty">Behalte den aktuellen Klang und hol ihn mit einem Tippen zurück.</string>
     <string name="audio_fx_delete_preset_body">„%1$s“ wird gelöscht. Der aktuelle Klang bleibt, wie er ist.</string>
     <string name="fx_explore_title">Alle Effekte</string>
     <string name="fx_explore_subtitle">Schalte Effekte direkt hier ein und hefte deine Favoriten an dein Raster.</string>
-    <string name="fx_explore_summary">%1$d an · %2$d im Raster</string>
     <string name="fx_search_hint">Effekte suchen</string>
     <string name="fx_filter_all">Alle</string>
     <string name="fx_filter_active">An (%1$d)</string>
@@ -3915,7 +3899,7 @@
     <string name="effect_tip_trance_gate">Zerhackt den Klang in rhythmische Impulse.</string>
     <string name="game_score_label">Gefressen</string>
     <string name="game_best_label">Rekord</string>
-    <string name="fx_cat_power">Power</string>
+    <string name="fx_cat_power">Leistung</string>
     <string name="fx_cat_spatial">Raum</string>
     <string name="fx_cat_ambience">Ambiente</string>
     <string name="fx_cat_retro">Retro</string>
@@ -3928,29 +3912,19 @@
     <string name="fx_export_done_title">Export abgeschlossen</string>
     <string name="fx_export_failed_title">Export fehlgeschlagen</string>
     <string name="fx_export_hide">Ausblenden</string>
-    <string name="fx_export_show_in_folder">Im Ordner anzeigen</string>
     <string name="fx_export_retry">Erneut versuchen</string>
     <string name="fx_export_start">Exportieren</string>
     <string name="fx_export_stop">Export stoppen</string>
-    <string name="fx_export_choose_folder">Speicherort für Exporte wählen</string>
     <string name="fx_export_applied">Was angewendet wird</string>
     <string name="fx_export_none">Kein Effekt ist aktiv: Die Datei klingt genau wie das Original.</string>
     <string name="fx_export_ambient_note">Die Ambient-Klangkulisse läuft neben der Musik und ist nicht enthalten.</string>
-    <string name="fx_export_format">Format</string>
-    <string name="fx_export_format_mp3">320 kbps · läuft überall</string>
-    <string name="fx_export_format_flac">Verlustfrei · größere Datei</string>
-    <string name="fx_export_format_wav">Unkomprimiert · größte Datei</string>
     <string name="fx_export_format_m4a">AAC 256 kbps · läuft überall</string>
     <string name="fx_export_size">≈ %s MB</string>
     <string name="fx_export_file">Datei</string>
     <string name="fx_export_file_name">Dateiname</string>
-    <string name="fx_export_folder">Ordner</string>
-    <string name="fx_export_change">Ändern</string>
     <string name="fx_export_background_hint">Du kannst dieses Fenster schließen: Der Export läuft weiter und das Effekt-Panel zeigt den Fortschritt.</string>
-    <string name="fx_export_done_body">Dein Titel wurde mit den Effekten gespeichert, die du hörst.</string>
     <string name="fx_export_failed_protected">Geschützte Titel können abgespielt, aber nicht als Datei gespeichert werden. Versuche einen anderen Titel.</string>
     <string name="fx_export_failed_unavailable">Dieser Titel konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.</string>
-    <string name="fx_export_failed_write">Die Datei konnte nicht in %s geschrieben werden. Wähle einen anderen Ordner.</string>
     <string name="fx_export_failed_other">Beim Export ist etwas schiefgelaufen. Versuche es erneut.</string>
     <string name="fx_export_done_toast">Mit Effekten gespeichert: %s</string>
     <string name="fx_export_speed">Geschwindigkeit</string>
@@ -3999,7 +3973,7 @@
     <string name="yearly_playback_archive_2026_subtitle">Dein Playback 2026 • Offizielle Story</string>
     <string name="yearly_playback_archive_playlist_subtitle">Deine Top-Tracks Playlist von %1$d</string>
     <string name="yearly_playback_checking_status">Verfügbarkeit wird geprüft…</string>
-    <string name="yearly_playback_creator_edition">Creator</string>
+    <string name="yearly_playback_creator_edition">Künstler</string>
     <string name="yearly_playback_fan_edition">Fan</string>
     <string name="yearly_playback_home_cta">Wrapped öffnen</string>
     <string name="yearly_playback_home_dismiss">Ausblenden</string>
@@ -4007,7 +3981,6 @@
     <string name="yearly_playback_ready_desc">Dein %1$s Wrapped ist bereit! Erlebe deine Top-Tracks, Künstler, Szenen und deinen Musik-Doppelgänger.</string>
     <string name="yearly_playback_top_artists_label">Top-Künstler</string>
     <string name="yearly_playback_top_tracks_label">Top-Tracks</string>
-    <string name="yearly_playback_save_to_library">In Mediathek speichern</string>
     <string name="yearly_playback_saved_to_library">In Mediathek gespeichert</string>
     <string name="yearly_playback_pick_track">Titel öffnen</string>
     <string name="yearly_playback_pick_artist">Künstler öffnen</string>
@@ -4031,7 +4004,7 @@
     <string name="arcade_bricks_sub">Zielen, abprallen, die Wand zerlegen</string>
     <string name="arcade_merge">2048</string>
     <string name="arcade_merge_sub">Schieben und verschmelzen bis 2048</string>
-    <string name="arcade_mines">Minesweeper</string>
+    <string name="arcade_mines">Minenräumer</string>
     <string name="arcade_mines_sub">Finde alle Minen, ohne eine auszulösen</string>
     <string name="arcade_score">Punkte</string>
     <string name="arcade_stack">Kitty Stack</string>
@@ -4070,10 +4043,10 @@
     <string name="snake_classic_sub">Der Klassiker, ohne Musik</string>
     <string name="snake_play_music">Songs abspielen</string>
     <string name="snake_treat_hint">Friss die Leckerlis, beiß dir nicht in den Schwanz.</string>
-    <string name="stack_b2b">Back-to-back</string>
+    <string name="stack_b2b">In Folge</string>
     <string name="stack_clear_1">Single</string>
-    <string name="stack_clear_2">Double</string>
-    <string name="stack_clear_3">Triple</string>
+    <string name="stack_clear_2">Doppel</string>
+    <string name="stack_clear_3">Dreifach</string>
     <string name="stack_clear_4">4 Reihen!</string>
     <string name="stack_hard_drop">Fallen lassen</string>
     <string name="stack_hint">Tippen zum Drehen · Wischen zum Bewegen · Nach unten wischen zum Fallen, schnell wischen zum Fallenlassen</string>
@@ -4139,7 +4112,7 @@
     <string name="pet_settings_home_icon">Symbol auf dem Startbildschirm</string>
     <string name="pet_settings_home_icon_sub">%1$s als App-Symbol</string>
     <string name="release_kind_album">Album</string>
-    <string name="release_kind_track">Track</string>
+    <string name="release_kind_track">Titel</string>
     <string name="settings_cat_privacy">Datenschutz</string>
     <string name="sc_telemetry_title">SoundCloud-Telemetrie</string>
     <string name="sc_telemetry_entry_sub">Festlegen, was an SoundCloud geht: Wiedergaben, Minuten, Wrapped</string>

@@ -330,8 +330,6 @@
     <string name="lyrics_manual_search">Ручной поиск</string>
     <string name="lyrics_wrong">Неверный текст песни?</string>
     <string name="lyrics_search_hint">Поиск текста …</string>
-    <string name="lyrics_mode_synced">Синхронизировано</string>
-    <string name="lyrics_mode_plain">Текст</string>
     <string name="lyrics_copy_text">Скопировать текст</string>
     <string name="lyrics_sync">Синхронный перевод</string>
     <string name="menu_play_next">Включить следующим</string>
@@ -888,8 +886,10 @@
     <string name="about_role_translation_hu_desc">Полная венгерская локализация на Crowdin</string>
     <string name="about_role_translation_qa">Перевод и тестирование</string>
     <string name="about_role_translation_qa_desc">Переводы, тестирование и отзывы</string>
-    <string name="about_role_qa">Тестирование и отзывы</string>
-    <string name="about_role_qa_desc">Тестирование приложения, отзывы для планшетов и предложения</string>
+    <string name="about_role_right_hand">Правая рука создателя</string>
+    <string name="about_role_right_hand_desc">Помогает развивать проект: предлагает идеи, тестирует приложение и делится отзывами о работе на планшетах</string>
+    <string name="about_role_audio_performance">Разработчик</string>
+    <string name="about_role_audio_performance_desc">Один из ключевых участников проекта. Работа над воспроизведением звука и производительностью помогает ему сделать KittyTune более плавным и надёжным.</string>
     <string name="about_role_community_contrib">Код и сообщество</string>
     <string name="about_role_community_contrib_desc">Вклад в разработку, отзывы и предложения</string>
     <string name="about_credits_contribute_section">Хотите помочь?</string>
@@ -1380,7 +1380,6 @@
     <string name="listening_stats_previous_period">Предыдущий период</string>
     <string name="listening_stats_next_period">Следующий период</string>
     <string name="listening_stats_period_week_current">Последние 7 дней</string>
-    <string name="listening_stats_period_week_last">На прошлой неделе</string>
     <string name="listening_stats_period_month_current">В этом месяце</string>
     <string name="listening_stats_period_month_last">В прошлом месяце</string>
     <string name="listening_stats_period_year_current">В этом году</string>
@@ -1395,7 +1394,6 @@
     <string name="listening_stats_active_days_count">%1$d дн с прослушиванием</string>
     <string name="listening_stats_title">Статистика прослушиваний</string>
     <string name="listening_stats_subtitle">Ваши привычки прослушивания</string>
-    <string name="listening_stats_period_week">На этой неделе</string>
     <string name="listening_stats_period_all">Все время</string>
     <string name="listening_stats_night">Ночь</string>
     <string name="listening_stats_morning">Утро</string>
@@ -1431,7 +1429,6 @@
     <string name="stats_style_compact">Компактный</string>
     <string name="stats_style_story">Сводка</string>
     <string name="stats_story_you_listened">Вы слушали музыку</string>
-    <string name="stats_story_numbers">Прослушиваний: %1$d · треков: %2$d · исполнителей: %3$d</string>
     <string name="stats_story_top_artist">Ваш исполнитель №1</string>
     <string name="stats_story_top_track">Ваш трек №1</string>
     <string name="stats_story_track_times">Раз прослушан: %1$d · %2$s</string>
@@ -1530,8 +1527,6 @@
     <string name="comment_reply">Ответить</string>
     <string name="comment_creator_liked_this">%1$s оценил(а) этот комментарий</string>
     <string name="comment_artist_fallback">Автор</string>
-    <string name="pref_sc_sync_title">Синхронизация истории SoundCloud</string>
-    <string name="pref_sc_sync_sub">Синхронизирует прослушанные треки, плейлисты, станции и счетчик просмотров с вашей учетной записью SoundCloud. Отключите для приватного прослушивания.</string>
     <string name="history_title">История</string>
     <string name="history_tab_tracks">История прослушиваний</string>
     <string name="history_tab_contexts">Недавно воспроизведенные</string>
@@ -2419,9 +2414,6 @@
     <string name="pref_lyrics_paxsenix_key">API-ключ Paxsenix</string>
     <string name="pref_lyrics_paxsenix_key_sub">Необходим для Apple Music, Spotify и Paxsenix Musixmatch</string>
     <string name="pref_lyrics_providers_category">Источники текстов песен</string>
-    <string name="pref_lyrics_ui_style_classic">Классический</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music (Mocharealm, по умолчанию)</string>
-    <string name="pref_lyrics_ui_style_title">Стиль интерфейса текста песен</string>
     <string name="pref_lyrics_under_cover">Текст песни под обложкой</string>
     <string name="pref_lyrics_under_cover_above">Над названием и исполнителем</string>
     <string name="pref_lyrics_under_cover_always">Всегда показывать под обложкой</string>
@@ -2990,7 +2982,6 @@
     <string name="wave_mode_favorites">Любимое</string>
     <string name="wave_mode_discover">Незнакомое</string>
     <string name="wave_mode_popular">Популярное</string>
-    <string name="wave_now_playing">Сейчас в волне</string>
     <string name="chart_kind_country">Твоя страна</string>
     <string name="chart_kind_top">Топ-50</string>
     <string name="chart_kind_trending">Новое и набирающее</string>
@@ -3029,7 +3020,6 @@
     <string name="artist_clip_views">%s просмотров</string>
     <string name="artist_clip_failed">Этот клип не воспроизводится</string>
     <string name="home_from_your_artists">Новые релизы</string>
-    <string name="home_from_your_artists_sub">Новинки от ваших исполнителей, по пятницам выхода</string>
     <string name="home_releases_this_friday">Эта пятница</string>
     <string name="home_releases_last_friday">Прошлая пятница</string>
     <string name="home_releases_earlier">Раньше</string>
@@ -3252,7 +3242,7 @@
     <string name="together_suggest">Предложить</string>
     <string name="together_suggested_by">Предложено: %s</string>
     <string name="together_suggestions">Предложения</string>
-    <string name="together_title">Together</string>
+    <string name="together_title">Слушать вместе</string>
     <string name="together_tracks">Треки</string>
     <string name="together_up_next">Далее</string>
     <string name="together_your_name">Ваше имя</string>
@@ -3456,7 +3446,6 @@
     <string name="lyrics_quick_tab_features">Функции</string>
     <string name="full_player_bg_style">Фон плеера</string>
     <string name="full_player_bg_apple_music">Плавный (Apple Music)</string>
-    <string name="full_player_bg_apple_music_fact">Динамический градиент на шейдерах AGSL</string>
     <string name="full_player_bg_blur">Размытие</string>
     <string name="full_player_bg_gradient">Градиент</string>
     <string name="full_player_bg_pure_black">Чистый чёрный</string>
@@ -3466,7 +3455,6 @@
     <string name="lyrics_style_scale">Масштаб</string>
     <string name="lyrics_style_focus">Фокус</string>
     <string name="lyrics_style_scale_focus">Масштаб и фокус</string>
-    <string name="pref_lyrics_display_style">Стиль анимации текста</string>
     <string name="pref_lyrics_active_scale_title">Увеличение активной строки</string>
     <string name="pref_lyrics_active_scale_desc">Делает текущую строку крупнее остальных</string>
     <string name="pref_lyrics_one_line_title">Однострочный режим</string>
@@ -3589,7 +3577,6 @@
     <string name="game_wave_title">Съесть волну</string>
     <string name="game_score">Съедено: %1$d</string>
     <string name="game_best">Рекорд: %1$d</string>
-    <string name="game_of_total">из %1$d</string>
     <string name="game_idle">Тапни, чтобы играть</string>
     <string name="game_wave_idle">Охота за новинками</string>
     <string name="game_eat_hint">Каждая съеденная обложка включается. Свайпай или жми стрелки.</string>
@@ -3606,7 +3593,6 @@
     <string name="game_down">Вниз</string>
     <string name="game_left">Влево</string>
     <string name="game_right">Вправо</string>
-    <string name="game_hint">Свайпай по полю или жми стрелки • змейка ускоряется, когда ест</string>
     <string name="diag_hero_title">Диагностика аудиотракта</string>
     <string name="diag_hero_open">Смотреть тракт</string>
     <string name="diag_hero_sub_waiting">Ожидание воспроизведения…</string>
@@ -3862,11 +3848,9 @@
     <string name="audio_fx_preset_one_effect">1 эффект</string>
     <string name="audio_fx_preset_effects">Эффектов: %1$d</string>
     <string name="audio_fx_preset_name_too_long">Слишком длинное название</string>
-    <string name="audio_fx_presets_empty">Сохраните текущее звучание и возвращайте его одним нажатием.</string>
     <string name="audio_fx_delete_preset_body">«%1$s» будет удалён. Текущее звучание не изменится.</string>
     <string name="fx_explore_title">Все эффекты</string>
     <string name="fx_explore_subtitle">Включайте эффекты прямо здесь и закрепляйте любимые в своей сетке.</string>
-    <string name="fx_explore_summary">Вкл.: %1$d · в сетке: %2$d</string>
     <string name="fx_search_hint">Поиск эффектов</string>
     <string name="fx_filter_all">Все</string>
     <string name="fx_filter_active">Вкл. (%1$d)</string>
@@ -3929,29 +3913,19 @@
     <string name="fx_export_done_title">Экспорт завершён</string>
     <string name="fx_export_failed_title">Не удалось экспортировать</string>
     <string name="fx_export_hide">Скрыть</string>
-    <string name="fx_export_show_in_folder">Показать в папке</string>
     <string name="fx_export_retry">Повторить</string>
     <string name="fx_export_start">Экспортировать</string>
     <string name="fx_export_stop">Остановить экспорт</string>
-    <string name="fx_export_choose_folder">Выберите, куда сохранять экспорт</string>
     <string name="fx_export_applied">Что будет применено</string>
     <string name="fx_export_none">Ни один эффект не включён: файл будет звучать точно как оригинал.</string>
     <string name="fx_export_ambient_note">Фоновая атмосфера играет рядом с музыкой и не входит в файл.</string>
-    <string name="fx_export_format">Формат</string>
-    <string name="fx_export_format_mp3">320 кбит/с · играет везде</string>
-    <string name="fx_export_format_flac">Без потерь · файл больше</string>
-    <string name="fx_export_format_wav">Без сжатия · самый большой файл</string>
     <string name="fx_export_format_m4a">AAC 256 кбит/с · играет везде</string>
     <string name="fx_export_size">≈ %s МБ</string>
     <string name="fx_export_file">Файл</string>
     <string name="fx_export_file_name">Имя файла</string>
-    <string name="fx_export_folder">Папка</string>
-    <string name="fx_export_change">Изменить</string>
     <string name="fx_export_background_hint">Можно закрыть это окно: экспорт продолжится, а панель эффектов покажет прогресс.</string>
-    <string name="fx_export_done_body">Трек сохранён с эффектами, которые вы слышите.</string>
     <string name="fx_export_failed_protected">Защищённые треки можно слушать, но нельзя сохранить в файл. Попробуйте другой трек.</string>
     <string name="fx_export_failed_unavailable">Не удалось загрузить этот трек. Проверьте подключение и попробуйте снова.</string>
-    <string name="fx_export_failed_write">Не удалось записать файл в %s. Выберите другую папку.</string>
     <string name="fx_export_failed_other">Во время экспорта что-то пошло не так. Попробуйте снова.</string>
     <string name="fx_export_done_toast">Сохранено с эффектами: %s</string>
     <string name="fx_export_speed">Скорость</string>
@@ -4008,7 +3982,6 @@
     <string name="yearly_playback_ready_desc">Ваш Wrapped %1$s готов! Вспомните главные треки, исполнителей, сцены и вашего музыкального двойника в десктоп-истории.</string>
     <string name="yearly_playback_top_artists_label">Лучшие артисты</string>
     <string name="yearly_playback_top_tracks_label">Лучшие треки</string>
-    <string name="yearly_playback_save_to_library">Сохранить в медиатеку</string>
     <string name="yearly_playback_saved_to_library">Сохранено в медиатеку</string>
     <string name="yearly_playback_pick_track">Открыть трек</string>
     <string name="yearly_playback_pick_artist">Открыть исполнителя</string>

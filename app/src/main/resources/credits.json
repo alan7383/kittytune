@@ -21,27 +21,19 @@
       "order": 1
     },
     {
-      "github": "imsawiq",
-      "role": "about_role_community_contrib",
-      "badge": "Core Desktop",
+      "github": "The-S3NS3",
+      "name": "S3NS",
+      "role": "about_role_right_hand",
+      "badge": "Tablet QA & Feedback",
       "category": "dev",
       "order": 2
     },
     {
-      "github": "VeXEveryOne",
-      "name": "VeX (VeXEveryOne)",
-      "role": "about_role_community_contrib",
-      "badge": "Connect & Sync",
+      "github": "ilgiova237",
+      "role": "about_role_audio_performance",
+      "badge": "Audio & Performance",
       "category": "dev",
       "order": 3
-    },
-    {
-      "github": "jason-fastner007",
-      "name": "Jason-Marshall Fastner (jason-fastner007)",
-      "role": "about_role_community_contrib",
-      "badge": "Dev • 🇩🇪 Deutsch",
-      "category": "dev",
-      "order": 4
     },
     {
       "github": "sneoww98",
@@ -49,21 +41,37 @@
       "role": "about_role_community_contrib",
       "badge": "Code • Bugs • Ideas",
       "category": "dev",
+      "order": 4
+    },
+    {
+      "github": "imsawiq",
+      "role": "about_role_community_contrib",
+      "badge": "Core Desktop",
+      "category": "dev",
       "order": 5
     },
     {
-      "github": "ilgiova237",
+      "github": "VeXEveryOne",
+      "name": "VeX (VeXEveryOne)",
       "role": "about_role_community_contrib",
-      "badge": "Desktop Contributor",
+      "badge": "Connect & Sync",
       "category": "dev",
       "order": 6
+    },
+    {
+      "github": "jason-fastner007",
+      "name": "Jason-Marshall Fastner (jason-fastner007)",
+      "role": "about_role_community_contrib",
+      "badge": "Dev • 🇩🇪 Deutsch",
+      "category": "dev",
+      "order": 7
     },
     {
       "github": "wynriu",
       "role": "about_role_translation_vi",
       "badge": "🇻🇳 Tiếng Việt",
       "category": "translation",
-      "order": 7
+      "order": 8
     },
     {
       "name": "Егор Белоусов (kivoyoso)",
@@ -72,7 +80,7 @@
       "role": "about_role_translation_ru",
       "badge": "🇷🇺 Русский",
       "category": "translation",
-      "order": 8
+      "order": 9
     },
     {
       "name": "mattdotcat",
@@ -80,13 +88,6 @@
       "badge": "🇭🇺 Magyar",
       "role": "about_role_translation_hu",
       "category": "translation",
-      "order": 9
-    },
-    {
-      "github": "The-S3NS3",
-      "role": "about_role_qa",
-      "badge": "Tablet QA & Feedback",
-      "category": "community",
       "order": 10
     },
     {
