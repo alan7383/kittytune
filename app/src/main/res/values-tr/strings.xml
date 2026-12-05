@@ -287,7 +287,7 @@
     <string name="effect_bass_boost">Bas Güçlendirme</string>
     <string name="effect_8d">8D Ses</string>
     <string name="effect_muffled">Boğuk Ses</string>
-    <string name="effect_reverb">Reverb</string>
+    <string name="effect_reverb">Yankı</string>
     <string name="effect_vintage_mp3">Nostaljik MP3</string>
     <string name="fx_vintage_mp3_desc">2000\'ler Lo-Fi MP3 çalar ve düşük bitrate sıkıştırması</string>
     <string name="label_vintage_mp3_compression">Sıkıştırma: %1$d%% (%2$s)</string>
@@ -383,7 +383,7 @@
     <string name="preset_chiptune_gameboy">Game Boy DMG</string>
     <string name="preset_chiptune_nes">NES 8-Bit</string>
     <string name="preset_chiptune_arcade">Arcade 1982</string>
-    <string name="effect_shimmer_reverb">Shimmer</string>
+    <string name="effect_shimmer_reverb">Parıltılı yankı</string>
     <string name="fx_shimmer_reverb_desc">Göksel parıltı izleri için bir oktav yukarı perde döngüsüne sahip devasa ambiyans reverb</string>
     <string name="label_shimmer_size">Katedral boyutu: %1$d%%</string>
     <string name="label_shimmer_mix">Parıltı ışıltısı: %1$d%%</string>
@@ -479,8 +479,6 @@
     <string name="lyrics_manual_search">Manuel Arama</string>
     <string name="lyrics_wrong">Şarkı sözleri yanlış mı?</string>
     <string name="lyrics_search_hint">Şarkı sözü ara…</string>
-    <string name="lyrics_mode_synced">Senkronize</string>
-    <string name="lyrics_mode_plain">Düz Metin</string>
     <string name="lyrics_copy_text">Metni kopyala</string>
     <string name="lyrics_sync">Senkronizasyon</string>
     <string name="lyrics_search_now_showing">Şu an gösterilen: %1$s</string>
@@ -1246,8 +1244,10 @@
     <string name="about_role_translation_hu_desc">Crowdin üzerinde tam Macarca yerelleştirme</string>
     <string name="about_role_translation_qa">Çeviriler ve QA</string>
     <string name="about_role_translation_qa_desc">Çeviriler, testler ve öneriler</string>
-    <string name="about_role_qa">QA ve Geri Bildirim</string>
-    <string name="about_role_qa_desc">Uygulama testleri, tablet geri bildirimleri ve öneriler</string>
+    <string name="about_role_right_hand">Projenin yaratıcısının sağ kolu</string>
+    <string name="about_role_right_hand_desc">Önerileri, uygulama testleri ve tablet deneyimine dair geri bildirimleriyle projenin gelişimine katkı sağlıyor</string>
+    <string name="about_role_audio_performance">Geliştirici</string>
+    <string name="about_role_audio_performance_desc">Ses oynatma ve performans üzerine çalışarak KittyTune’un daha akıcı ve güvenilir olmasına katkı sağlayan önemli bir geliştirici.</string>
     <string name="about_role_community_contrib">Kod ve Topluluk</string>
     <string name="about_role_community_contrib_desc">Katkılar, geri bildirimler ve öneriler</string>
     <string name="about_credits_contribute_section">Katkıda bulunmak ister misiniz?</string>
@@ -1743,7 +1743,6 @@
     <string name="listening_stats_previous_period">Önceki dönem</string>
     <string name="listening_stats_next_period">Sonraki dönem</string>
     <string name="listening_stats_period_week_current">Son 7 gün</string>
-    <string name="listening_stats_period_week_last">Geçen Hafta</string>
     <string name="listening_stats_period_month_current">Bu Ay</string>
     <string name="listening_stats_period_month_last">Geçen Ay</string>
     <string name="listening_stats_period_year_current">Bu Yıl</string>
@@ -1758,7 +1757,6 @@
     <string name="listening_stats_active_days_count">Müzik dinlenen %1$d gün</string>
     <string name="listening_stats_title">Dinleme İstatistikleri</string>
     <string name="listening_stats_subtitle">Dinleme alışkanlıkların</string>
-    <string name="listening_stats_period_week">Bu Hafta</string>
     <string name="listening_stats_period_all">Tüm Zamanlar</string>
     <string name="listening_stats_night">Gece</string>
     <string name="listening_stats_morning">Sabah</string>
@@ -1794,7 +1792,6 @@
     <string name="stats_style_compact">Kompakt</string>
     <string name="stats_style_story">Özet</string>
     <string name="stats_story_you_listened">Dinleme süren</string>
-    <string name="stats_story_numbers">%1$d çalma · %2$d parça · %3$d sanatçı</string>
     <string name="stats_story_top_artist">En çok dinlediğin sanatçı</string>
     <string name="stats_story_top_track">En çok dinlediğin parça</string>
     <string name="stats_story_track_times">%1$d kez çalındı · %2$s</string>
@@ -1811,7 +1808,7 @@
     <string name="sleep_timer_fade_title">Kademeli Ses Kısma</string>
     <string name="sleep_timer_fade_subtitle">Ses seviyesi %1$d saniye içinde kademeli olarak azalacak</string>
     <string name="label_duration">Geçiş süresi</string>
-    <string name="pref_crossfade_title">Crossfade</string>
+    <string name="pref_crossfade_title">Yumuşak geçiş</string>
     <string name="pref_crossfade_sub">Parçalar arasında boşluk bırakmadan pürüzsüz geçiş yap</string>
     <string name="automix">Automix (Beta)</string>
     <string name="automix_desc">Ritim eşlemeli geçişler: crossfade sırasında ana vuruşları, tempoyu ve armonik tonları hizalar</string>
@@ -1881,7 +1878,7 @@
     <string name="sort_title_az">Başlık (A-Z)</string>
     <string name="sort_artist_az">Sanatçı (A-Z)</string>
     <string name="action_play">Çal</string>
-    <string name="action_pause">Pause</string>
+    <string name="action_pause">Duraklat</string>
     <string name="recognize_music">Müziği Tanı</string>
     <string name="recognition_history_title">Geçmiş</string>
     <string name="dialog_clear_history_title">Geçmiş temizlensin mi?</string>
@@ -1924,8 +1921,6 @@
     <string name="pref_norm_info_title">Ses Seviyesi Normalleştirmesini Anlama</string>
     <string name="pref_norm_info_body_1">Farklı şarkılar genellikle farklı ses yüksekliği seviyelerinde kaydedilir. Ses normalleştirme, her şarkının sürekli ayar yapmana gerek kalmadan tutarlı ve rahat bir ses seviyesinde çalması için parçalarını otomatik olarak dengeler.</string>
     <string name="pref_norm_info_body_2">Nasıl çalışır:\n• KittyTune her şarkının gerçek ses yüksekliğini (LUFS cinsinden) ölçer.\n• Çalma sırasında ses seviyesi, seçtiğin hedef seviyeye uyacak şekilde dinamik olarak ayarlanır.\n• Entegre bir sınırlayıcı her türlü bozulmayı veya kırpılmayı önler.\n\nSeviyeler:\n• Sessiz (-19 LUFS): Gece dinleme veya kulaklıklar için idealdir.\n• Normal (-14 LUFS): Spotify ve YouTube tarafından kullanılan standart.\n• Yüksek (-11 LUFS): Gürültülü ortamlar veya dış mekan hoparlörleri için en iyisi.</string>
-    <string name="pref_sc_sync_title">SoundCloud Geçmiş Senkronizasyonu</string>
-    <string name="pref_sc_sync_sub">Dinlenen parçaları, çalma listelerini, istasyonları ve görüntülenme sayılarını SoundCloud hesabınla senkronize eder. Gizli dinleme için kapatabilirsin.</string>
     <string name="history_title">Geçmiş</string>
     <string name="history_tab_tracks">Dinleme Geçmişi</string>
     <string name="history_tab_contexts">Son Çalınanlar</string>
@@ -2693,9 +2688,6 @@
     <string name="tidal_web_login">TIDAL Web girişi</string>
     <string name="tidal_web_login_desc">WebView üzerinden TIDAL ile giriş yap. KittyTune, yüksek kaliteli yayın için kullanılan TIDAL çerezlerini ve tarayıcı kimlik doğrulama jetonlarını kaydeder.</string>
     <string name="tidal_cookie_saved">TIDAL girişi kaydedildi.</string>
-    <string name="pref_lyrics_ui_style_title">Şarkı Sözü Arayüz Tarzı</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music (Mocharealm, Varsayılan)</string>
-    <string name="pref_lyrics_ui_style_classic">Klasik</string>
     <string name="pref_lyrics_effects_category">Görsel Efektler ve Animasyonlar</string>
     <string name="pref_lyrics_line_blur_title">Etkin Olmayan Satırları Bulanıklaştır</string>
     <string name="pref_lyrics_line_blur_desc">Geçerli vokale olan uzaklığa göre satırları kademeli olarak bulanıklaştırır</string>
@@ -3214,8 +3206,6 @@
     <string name="chart_genre_country">Country</string>
     <string name="chart_genre_latin">Latin</string>
     <string name="chart_genre_folk">Folk</string>
-    <string name="wave_now_playing">Şimdi dalganda çalıyor</string>
-    <string name="home_from_your_artists_sub">Beğendiğin sanatçıların yayımladığı en yeni parçalar</string>
     <string name="home_releases_this_friday">Bu Cuma</string>
     <string name="home_releases_last_friday">Geçen Cuma</string>
     <string name="home_releases_earlier">Daha önce</string>
@@ -3338,7 +3328,7 @@
     <string name="category_genre_electro">Elektronik</string>
     <string name="category_genre_soul">Soul</string>
     <string name="slot_connect">Bağlan</string>
-    <string name="deezer_proxy_url">Deezer proxy</string>
+    <string name="deezer_proxy_url">Deezer proxy sunucusu</string>
     <string name="pref_home_my_wave_desc">Ana ekranda MyWave kartını göster</string>
     <string name="pref_home_charts_desc">Ana ekranda listeler kartını göster</string>
     <string name="keywords_my_wave">mywave, wave, dalga, radyo, akış, miks, öneriler</string>
@@ -3385,7 +3375,6 @@
     <string name="lyrics_quick_tab_features">Özellikler</string>
     <string name="full_player_bg_style">Oynatıcı arka planı</string>
     <string name="full_player_bg_apple_music">Akışkan (Apple Music)</string>
-    <string name="full_player_bg_apple_music_fact">AGSL gölgelendiricileriyle güçlendirilmiş dinamik akışkan ızgara</string>
     <string name="full_player_bg_blur">Bulanık</string>
     <string name="full_player_bg_gradient">Gradyan</string>
     <string name="full_player_bg_pure_black">Saf Siyah</string>
@@ -3395,7 +3384,6 @@
     <string name="lyrics_style_scale">Ölçekle</string>
     <string name="lyrics_style_focus">Odaklan</string>
     <string name="lyrics_style_scale_focus">Ölçekle ve Odaklan</string>
-    <string name="pref_lyrics_display_style">Söz animasyonu stili</string>
     <string name="pref_lyrics_active_scale_title">Etkin satırı büyütme</string>
     <string name="pref_lyrics_active_scale_desc">Çalınan satırı diğer satırlardan daha büyük yap</string>
     <string name="pref_lyrics_one_line_title">Tek satır modu</string>
@@ -3563,7 +3551,6 @@
     <string name="game_wave_title">Dalgayı ye</string>
     <string name="game_score">Yenen: %1$d</string>
     <string name="game_best">En iyi: %1$d</string>
-    <string name="game_of_total">/ %1$d</string>
     <string name="game_idle">Oynamak için dokun</string>
     <string name="game_wave_idle">Yeni bir şeye aç mısın?</string>
     <string name="game_eat_hint">Yuttuğun her kapak çalmaya başlar. Kaydır veya oklara dokun.</string>
@@ -3580,7 +3567,6 @@
     <string name="game_down">Aşağı</string>
     <string name="game_left">Sol</string>
     <string name="game_right">Sağ</string>
-    <string name="game_hint">Tahtayı kaydır veya oklara dokun • yılan yedikçe hızlanır</string>
     <string name="diag_hero_title">Ses yolu tanılaması</string>
     <string name="diag_hero_open">Yolu görüntüle</string>
     <string name="diag_hero_sub_waiting">Oynatma bekleniyor…</string>
@@ -3858,11 +3844,9 @@
     <string name="audio_fx_preset_one_effect">1 efekt</string>
     <string name="audio_fx_preset_effects">%1$d efekt</string>
     <string name="audio_fx_preset_name_too_long">Bu ad çok uzun</string>
-    <string name="audio_fx_presets_empty">Şu an duyduğun sesi kaydet, tek dokunuşla geri getir.</string>
     <string name="audio_fx_delete_preset_body">“%1$s” silinecek. Şu anki ses değişmez.</string>
     <string name="fx_explore_title">Tüm efektler</string>
     <string name="fx_explore_subtitle">Efektleri doğrudan buradan aç, en çok kullandıklarını ızgarana sabitle.</string>
-    <string name="fx_explore_summary">%1$d açık · ızgarada %2$d</string>
     <string name="fx_search_hint">Efekt ara</string>
     <string name="fx_filter_all">Tümü</string>
     <string name="fx_filter_active">Açık (%1$d)</string>
@@ -3925,29 +3909,19 @@
     <string name="fx_export_done_title">Dışa aktarma tamamlandı</string>
     <string name="fx_export_failed_title">Dışa aktarma başarısız</string>
     <string name="fx_export_hide">Gizle</string>
-    <string name="fx_export_show_in_folder">Klasörde göster</string>
     <string name="fx_export_retry">Tekrar dene</string>
     <string name="fx_export_start">Dışa aktar</string>
     <string name="fx_export_stop">Dışa aktarmayı durdur</string>
-    <string name="fx_export_choose_folder">Dışa aktarımların kaydedileceği yeri seç</string>
     <string name="fx_export_applied">Uygulanacaklar</string>
     <string name="fx_export_none">Hiçbir efekt açık değil: dosya tam olarak orijinal gibi duyulacak.</string>
     <string name="fx_export_ambient_note">Ortam sesi müziğin yanında çalar ve dosyaya dahil edilmez.</string>
-    <string name="fx_export_format">Biçim</string>
-    <string name="fx_export_format_mp3">320 kbps · her yerde çalar</string>
-    <string name="fx_export_format_flac">Kayıpsız · daha büyük dosya</string>
-    <string name="fx_export_format_wav">Sıkıştırılmamış · en büyük dosya</string>
     <string name="fx_export_format_m4a">AAC 256 kbps · her yerde çalar</string>
     <string name="fx_export_size">≈ %s MB</string>
     <string name="fx_export_file">Dosya</string>
     <string name="fx_export_file_name">Dosya adı</string>
-    <string name="fx_export_folder">Klasör</string>
-    <string name="fx_export_change">Değiştir</string>
     <string name="fx_export_background_hint">Bu pencereyi kapatabilirsin: dışa aktarma devam eder ve efekt paneli ilerlemeyi gösterir.</string>
-    <string name="fx_export_done_body">Parçan duyduğun efektlerle kaydedildi.</string>
     <string name="fx_export_failed_protected">Korumalı parçalar çalınabilir ama dosya olarak kaydedilemez. Başka bir parça dene.</string>
     <string name="fx_export_failed_unavailable">Bu parça yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
-    <string name="fx_export_failed_write">Dosya %s konumuna yazılamadı. Başka bir klasör seç.</string>
     <string name="fx_export_failed_other">Dışa aktarma sırasında bir sorun oluştu. Tekrar dene.</string>
     <string name="fx_export_done_toast">Efektlerle kaydedildi: %s</string>
     <string name="fx_export_speed">Hız</string>
@@ -4004,7 +3978,6 @@
     <string name="yearly_playback_ready_desc">%1$s Wrapped özetin hazır! En çok dinlediğin parçaları, sanatçıları, sahneleri ve müzik ikizini masaüstü deneyiminde yeniden keşfet.</string>
     <string name="yearly_playback_top_artists_label">En İyi Sanatçılar</string>
     <string name="yearly_playback_top_tracks_label">En Çok Dinlenenler</string>
-    <string name="yearly_playback_save_to_library">Kitaplığa kaydet</string>
     <string name="yearly_playback_saved_to_library">Kitaplığa kaydedildi</string>
     <string name="yearly_playback_pick_track">Parça aç</string>
     <string name="yearly_playback_pick_artist">Sanatçı aç</string>

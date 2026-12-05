@@ -273,7 +273,7 @@
     <string name="audio_fx_saved_presets">Presets enregistrés</string>
     <string name="fx_active_count">%1$d actifs</string>
     <string name="fx_reset_speed">Vitesse normale</string>
-    <string name="player_pitch">Pitch</string>
+    <string name="player_pitch">Hauteur</string>
     <string name="player_speed">Vitesse</string>
     <string name="pref_precise_speed">Vitesse précise</string>
     <string name="pref_precise_speed_sub">Pas de 0.05x au lieu de 0.1x</string>
@@ -282,7 +282,7 @@
     <string name="effect_bass_boost">Renforcement des basses</string>
     <string name="effect_8d">Audio 8D</string>
     <string name="effect_muffled">Étouffé</string>
-    <string name="effect_reverb">Reverb</string>
+    <string name="effect_reverb">Réverbération</string>
     <string name="effect_vintage_mp3">Vieux MP3</string>
     <string name="fx_vintage_mp3_desc">Compression Lo-Fi et texture baladeur MP3 des années 2000</string>
     <string name="label_vintage_mp3_compression">Compression : %1$d%% (%2$s)</string>
@@ -378,14 +378,14 @@
     <string name="preset_chiptune_gameboy">Game Boy DMG</string>
     <string name="preset_chiptune_nes">NES 8-Bit</string>
     <string name="preset_chiptune_arcade">Arcade 1982</string>
-    <string name="effect_shimmer_reverb">Shimmer</string>
+    <string name="effect_shimmer_reverb">Réverbération scintillante</string>
     <string name="fx_shimmer_reverb_desc">Réverbération céleste infinie avec harmonisation pitch +1 octave</string>
     <string name="label_shimmer_size">Taille cathédrale : %1$d%%</string>
     <string name="label_shimmer_mix">Scintillement : %1$d%%</string>
     <string name="preset_shimmer_cloud">Nappe éthérée</string>
     <string name="preset_shimmer_angel">Chœur angélique</string>
     <string name="preset_shimmer_hall">Cathédrale</string>
-    <string name="effect_rotary_speaker">Rotary</string>
+    <string name="effect_rotary_speaker">Haut-parleur rotatif</string>
     <string name="fx_rotary_speaker_desc">Enceinte tournante vintage avec effet Doppler oscillant et rotation stéréo 3D</string>
     <string name="label_rotary_speed">Vitesse : %1$d%%</string>
     <string name="label_rotary_depth">Profondeur : %1$d%%</string>
@@ -448,7 +448,7 @@
     <string name="preset_asmr_whisper">Tout Près</string>
     <string name="preset_asmr_studio">Studio Intime</string>
     <string name="preset_asmr_sheen">Ultra Présence</string>
-    <string name="effect_night_drive">Night Drive</string>
+    <string name="effect_night_drive">Balade nocturne</string>
     <string name="fx_night_drive_desc">Ambiance voiture de nuit sur autoroute avec acoustique habitacle et caisson de basses</string>
     <string name="label_night_drive_cabin">Acoustique habitacle : %1$d%%</string>
     <string name="label_night_drive_road">Caisson &amp; asphalte : %1$d%%</string>
@@ -474,8 +474,6 @@
     <string name="lyrics_manual_search">Recherche manuelle</string>
     <string name="lyrics_wrong">Paroles incorrectes ?</string>
     <string name="lyrics_search_hint">Chercher paroles…</string>
-    <string name="lyrics_mode_synced">Synchro</string>
-    <string name="lyrics_mode_plain">Texte</string>
     <string name="lyrics_copy_text">Copier le texte</string>
     <string name="lyrics_sync">Synchro</string>
     <string name="lyrics_search_now_showing">Affiché : %1$s</string>
@@ -520,7 +518,7 @@
     <string name="vibe_rnb">R&amp;B</string>
     <string name="vibe_rock">Rock</string>
     <string name="vibe_chill">Détente</string>
-    <string name="vibe_dancy">Dance</string>
+    <string name="vibe_dancy">Danse</string>
     <string name="vibe_euphoric">Euphorique</string>
     <string name="vibe_happy">Heureux</string>
     <string name="vibe_majestic">Majestueux</string>
@@ -544,8 +542,8 @@
     <string name="context_station">Station • %1$s</string>
     <string name="context_album">Album • %1$s</string>
     <string name="detail_track_title">Infos</string>
-    <string name="detail_likers">Likes</string>
-    <string name="detail_reposters">Reposts</string>
+    <string name="detail_likers">J’aime</string>
+    <string name="detail_reposters">Republications</string>
     <string name="detail_in_playlists">Apparaît dans</string>
     <string name="detail_related">Titres similaires</string>
     <string name="detail_no_one_yet">Personne pour l\'instant</string>
@@ -555,8 +553,8 @@
     <string name="detail_see_similar">Voir titres similaires &amp; fans</string>
     <string name="detail_see_comments">Voir les commentaires (%1$s)</string>
     <string name="detail_stats_plays">Écoutes</string>
-    <string name="detail_stats_likes">Likes</string>
-    <string name="detail_stats_reposts">Reposts</string>
+    <string name="detail_stats_likes">J’aime</string>
+    <string name="detail_stats_reposts">Republications</string>
     <string name="detail_release_date">Sortie</string>
     <string name="detail_genre">Genre</string>
     <string name="detail_tags">Tags</string>
@@ -603,8 +601,8 @@
     <string name="profile_tab_popular">Populaires</string>
     <string name="profile_tab_tracks">Titres</string>
     <string name="profile_tab_albums">Albums</string>
-    <string name="profile_tab_likes">Likes</string>
-    <string name="profile_tab_reposts">Reposts</string>
+    <string name="profile_tab_likes">J’aime</string>
+    <string name="profile_tab_reposts">Republications</string>
     <string name="profile_tab_comments">Commentaires</string>
     <string name="profile_comment_on_track">sur %1$s</string>
     <string name="profile_about">À propos</string>
@@ -899,7 +897,7 @@
     <string name="custom_lyrics_title">Importer Lyricsfile (YAML)</string>
     <string name="custom_lyrics_desc_1">Le format Lyricsfile est un format YAML ouvert pour les paroles synchronisées ligne par ligne ou mot par mot (Karaoké). Il permet une précision d\'affichage parfaite pour chaque mot.</string>
     <string name="custom_lyrics_desc_2">Vous pouvez importer un fichier .lyricsfile.yaml ou .lrc depuis votre appareil pour tester la synchronisation en direct sur KittyTune !</string>
-    <string name="custom_lyrics_doc">Documentation: https://lrclib.net/lyricsfile</string>
+    <string name="custom_lyrics_doc">Documentation : https://lrclib.net/lyricsfile</string>
     <string name="btn_import_yaml">+ Importer YAML</string>
     <string name="align_left">Gauche</string>
     <string name="align_center">Centré</string>
@@ -1104,7 +1102,7 @@
     <string name="about_credits_translation_section">Traductions</string>
     <string name="about_credits_community_section">Communauté &amp; QA</string>
     <string name="about_credits_filter_all">Tous</string>
-    <string name="about_credits_filter_dev">Dev</string>
+    <string name="about_credits_filter_dev">Développement</string>
     <string name="about_credits_filter_translation">Traductions</string>
     <string name="about_credits_filter_community">Communauté</string>
     <string name="about_role_dev">Créateur &amp; Développeur principal</string>
@@ -1117,8 +1115,10 @@
     <string name="about_role_translation_hu_desc">Traduction complète en hongrois sur Crowdin</string>
     <string name="about_role_translation_qa">Traductions &amp; QA</string>
     <string name="about_role_translation_qa_desc">Traductions, tests &amp; retours d\'expérience</string>
-    <string name="about_role_qa">QA &amp; Retours</string>
-    <string name="about_role_qa_desc">Tests de l\'application, retours tablette &amp; suggestions</string>
+    <string name="about_role_right_hand">Bras droit du créateur</string>
+    <string name="about_role_right_hand_desc">Aide à faire évoluer le projet grâce à ses suggestions, ses tests et ses retours sur l’expérience tablette</string>
+    <string name="about_role_audio_performance">Développeur</string>
+    <string name="about_role_audio_performance_desc">Un contributeur clé qui aide à rendre KittyTune plus fluide et plus fiable, notamment grâce à son travail sur la lecture audio et les performances.</string>
     <string name="about_role_community_contrib">Code &amp; Communauté</string>
     <string name="about_role_community_contrib_desc">Contributions, retours &amp; suggestions</string>
     <string name="about_credits_contribute_section">Envie de contribuer ?</string>
@@ -1653,7 +1653,6 @@
     <string name="listening_stats_previous_period">Période précédente</string>
     <string name="listening_stats_next_period">Période suivante</string>
     <string name="listening_stats_period_week_current">7 derniers jours</string>
-    <string name="listening_stats_period_week_last">Semaine dernière</string>
     <string name="listening_stats_period_month_current">Ce mois-ci</string>
     <string name="listening_stats_period_month_last">Mois dernier</string>
     <string name="listening_stats_period_year_current">Cette année</string>
@@ -1668,7 +1667,6 @@
     <string name="listening_stats_active_days_count">%1$d jours d\'écoute</string>
     <string name="listening_stats_title">Stats d\'écoute</string>
     <string name="listening_stats_subtitle">Vos habitudes musicales</string>
-    <string name="listening_stats_period_week">Cette semaine</string>
     <string name="listening_stats_period_all">Tout</string>
     <string name="listening_stats_night">Nuit</string>
     <string name="listening_stats_morning">Matin</string>
@@ -1704,7 +1702,6 @@
     <string name="stats_style_compact">Compact</string>
     <string name="stats_style_story">Récap</string>
     <string name="stats_story_you_listened">Vous avez écouté</string>
-    <string name="stats_story_numbers">%1$d écoutes · %2$d titres · %3$d artistes</string>
     <string name="stats_story_top_artist">Votre artiste n°1</string>
     <string name="stats_story_top_track">Votre titre n°1</string>
     <string name="stats_story_track_times">Joué %1$d× · %2$s</string>
@@ -1784,7 +1781,7 @@
     <string name="recognition_released">Sorti le %1$s</string>
     <string name="stat_plays">Écoutes</string>
     <string name="stat_likes">J’aime</string>
-    <string name="stat_reposts">Reposts</string>
+    <string name="stat_reposts">Republications</string>
     <string name="stat_comments">Commentaires</string>
     <string name="cover_copy_link">Copier le lien</string>
     <string name="cover_saved">Image sauvegardée</string>
@@ -1799,8 +1796,6 @@
     <string name="about_website_title">Site web</string>
     <string name="about_downloads_title">Autres plateformes</string>
     <string name="about_downloads_desc">Windows, Linux, macOS</string>
-    <string name="pref_sc_sync_title">Synchronisation de l\'historique SoundCloud</string>
-    <string name="pref_sc_sync_sub">Synchronise les titres écoutés, playlists, stations et le compteur de vues sur votre compte SoundCloud. Désactivez pour une écoute privée.</string>
     <string name="history_title">Historique</string>
     <string name="history_tab_tracks">Historique des écoutes</string>
     <string name="history_tab_contexts">Écoutés récemment</string>
@@ -2564,9 +2559,6 @@
     <string name="tidal_web_login">Connexion Web TIDAL</string>
     <string name="tidal_web_login_desc">Connectez-vous à TIDAL dans la WebView. Kittytune enregistre vos cookies et jetons TIDAL pour la lecture et le streaming haute fidélité.</string>
     <string name="tidal_cookie_saved">Connexion TIDAL enregistrée.</string>
-    <string name="pref_lyrics_ui_style_title">Style d\'affichage des paroles</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music (Mocharealm, par défaut)</string>
-    <string name="pref_lyrics_ui_style_classic">Classique</string>
     <string name="pref_lyrics_effects_category">Effets visuels et animations</string>
     <string name="pref_lyrics_line_blur_title">Lignes inactives floutées</string>
     <string name="pref_lyrics_line_blur_desc">Floute progressivement les lignes selon leur éloignement de la voix actuelle</string>
@@ -3098,7 +3090,6 @@
     <string name="wave_mode_favorites">Favoris</string>
     <string name="wave_mode_discover">Découverte</string>
     <string name="wave_mode_popular">Populaire</string>
-    <string name="wave_now_playing">En ce moment dans votre vague</string>
     <string name="chart_kind_country">Ton pays</string>
     <string name="chart_kind_top">Top 50</string>
     <string name="chart_kind_trending">Nouveautés du moment</string>
@@ -3109,7 +3100,7 @@
     <string name="chart_genre_rock">Rock</string>
     <string name="chart_genre_rnb">R&amp;B</string>
     <string name="chart_genre_country">Country</string>
-    <string name="chart_genre_latin">Latin</string>
+    <string name="chart_genre_latin">Musique latine</string>
     <string name="chart_genre_folk">Folk</string>
     <string name="chart_country_ru">Russie</string>
     <string name="chart_country_us">États-Unis</string>
@@ -3207,7 +3198,6 @@
     <string name="discord_rpc_btn_listen_along">Écouter ensemble</string>
     <string name="artist_monthly_listeners">%,d auditeurs par mois</string>
     <string name="home_from_your_artists">Nouveautés</string>
-    <string name="home_from_your_artists_sub">Ce que les artistes que vous aimez ont publié, groupé par vendredi de sortie</string>
     <string name="home_releases_this_friday">Ce vendredi</string>
     <string name="home_releases_last_friday">Vendredi dernier</string>
     <string name="home_releases_earlier">Plus tôt</string>
@@ -3385,7 +3375,6 @@
     <string name="lyrics_quick_tab_features">Fonctions</string>
     <string name="full_player_bg_style">Arrière-plan du lecteur</string>
     <string name="full_player_bg_apple_music">Fluide (Apple Music)</string>
-    <string name="full_player_bg_apple_music_fact">Maillage fluide dynamique animé par shaders AGSL</string>
     <string name="full_player_bg_blur">Flou</string>
     <string name="full_player_bg_gradient">Dégradé</string>
     <string name="full_player_bg_pure_black">Noir absolu</string>
@@ -3393,9 +3382,8 @@
     <string name="lyrics_quick_scrolling">Défilement</string>
     <string name="lyrics_style_standard">Standard</string>
     <string name="lyrics_style_scale">Échelle</string>
-    <string name="lyrics_style_focus">Focus</string>
+    <string name="lyrics_style_focus">Concentration</string>
     <string name="lyrics_style_scale_focus">Échelle &amp; Focus</string>
-    <string name="pref_lyrics_display_style">Style d\'animation des paroles</string>
     <string name="pref_lyrics_active_scale_title">Grossissement de la ligne active</string>
     <string name="pref_lyrics_active_scale_desc">Agrandit la ligne en cours par rapport aux autres</string>
     <string name="pref_lyrics_one_line_title">Mode une seule ligne</string>
@@ -3563,7 +3551,6 @@
     <string name="game_wave_title">Manger la vague</string>
     <string name="game_score">Mangés : %1$d</string>
     <string name="game_best">Meilleur : %1$d</string>
-    <string name="game_of_total">sur %1$d</string>
     <string name="game_idle">Touchez pour jouer</string>
     <string name="game_wave_idle">Envie de nouveauté ?</string>
     <string name="game_eat_hint">Chaque pochette avalée lance la lecture. Faites glisser ou utilisez les flèches.</string>
@@ -3580,7 +3567,6 @@
     <string name="game_down">Bas</string>
     <string name="game_left">Gauche</string>
     <string name="game_right">Droite</string>
-    <string name="game_hint">Faites glisser sur le plateau ou touchez les flèches • le serpent accélère en mangeant</string>
     <string name="diag_hero_title">Diagnostic du chemin audio</string>
     <string name="diag_hero_open">Voir le chemin</string>
     <string name="diag_hero_sub_waiting">En attente de lecture…</string>
@@ -3858,11 +3844,9 @@
     <string name="audio_fx_preset_one_effect">1 effet</string>
     <string name="audio_fx_preset_effects">%1$d effets</string>
     <string name="audio_fx_preset_name_too_long">Ce nom est trop long</string>
-    <string name="audio_fx_presets_empty">Garde le son que tu entends et retrouve-le en un geste.</string>
     <string name="audio_fx_delete_preset_body">« %1$s » sera supprimé. Le son actuel ne change pas.</string>
     <string name="fx_explore_title">Tous les effets</string>
     <string name="fx_explore_subtitle">Active les effets directement ici, et épingle tes préférés à ta grille.</string>
-    <string name="fx_explore_summary">%1$d actifs · %2$d dans ta grille</string>
     <string name="fx_search_hint">Rechercher un effet</string>
     <string name="fx_filter_all">Tous</string>
     <string name="fx_filter_active">Actifs (%1$d)</string>
@@ -3925,29 +3909,19 @@
     <string name="fx_export_done_title">Export terminé</string>
     <string name="fx_export_failed_title">L\'export a échoué</string>
     <string name="fx_export_hide">Masquer</string>
-    <string name="fx_export_show_in_folder">Afficher dans le dossier</string>
     <string name="fx_export_retry">Réessayer</string>
     <string name="fx_export_start">Exporter</string>
     <string name="fx_export_stop">Arrêter l\'export</string>
-    <string name="fx_export_choose_folder">Choisir où enregistrer les exports</string>
     <string name="fx_export_applied">Ce qui sera appliqué</string>
     <string name="fx_export_none">Aucun effet n\'est activé : le fichier sonnera exactement comme l\'original.</string>
     <string name="fx_export_ambient_note">Le son d\'ambiance joue à côté de la musique et n\'est pas inclus.</string>
-    <string name="fx_export_format">Format</string>
-    <string name="fx_export_format_mp3">320 kbps · lisible partout</string>
-    <string name="fx_export_format_flac">Sans perte · fichier plus lourd</string>
-    <string name="fx_export_format_wav">Non compressé · le plus lourd</string>
     <string name="fx_export_format_m4a">AAC 256 kbps · lisible partout</string>
     <string name="fx_export_size">≈ %s Mo</string>
     <string name="fx_export_file">Fichier</string>
     <string name="fx_export_file_name">Nom du fichier</string>
-    <string name="fx_export_folder">Dossier</string>
-    <string name="fx_export_change">Changer</string>
     <string name="fx_export_background_hint">Tu peux fermer cette fenêtre : l\'export continue et le panneau des effets affiche sa progression.</string>
-    <string name="fx_export_done_body">Ton titre a été enregistré avec les effets que tu entends.</string>
     <string name="fx_export_failed_protected">Les titres protégés peuvent être écoutés, pas enregistrés en fichier. Essaie avec un autre titre.</string>
     <string name="fx_export_failed_unavailable">Ce titre n\'a pas pu être chargé. Vérifie ta connexion et réessaie.</string>
-    <string name="fx_export_failed_write">Impossible d\'écrire le fichier dans %s. Choisis un autre dossier.</string>
     <string name="fx_export_failed_other">Un problème est survenu pendant l\'export. Réessaie.</string>
     <string name="fx_export_done_toast">Enregistré avec les effets : %s</string>
     <string name="fx_export_speed">Vitesse</string>
@@ -4004,7 +3978,6 @@
     <string name="yearly_playback_ready_desc">Votre Wrapped %1$s est disponible ! Revivez vos meilleurs titres, artistes, scènes et votre double musical.</string>
     <string name="yearly_playback_top_artists_label">Meilleurs artistes</string>
     <string name="yearly_playback_top_tracks_label">Meilleurs titres</string>
-    <string name="yearly_playback_save_to_library">Enregistrer dans la bibliothèque</string>
     <string name="yearly_playback_saved_to_library">Enregistré dans la bibliothèque</string>
     <string name="yearly_playback_pick_track">Ouvrir un titre</string>
     <string name="yearly_playback_pick_artist">Ouvrir un artiste</string>

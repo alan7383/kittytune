@@ -479,8 +479,6 @@
 <string name="lyrics_manual_search">Manual Search</string>
 <string name="lyrics_wrong">Wrong lyrics?</string>
 <string name="lyrics_search_hint">Search lyrics&#8230;</string>
-<string name="lyrics_mode_synced">Synced</string>
-<string name="lyrics_mode_plain">Plain</string>
 <string name="lyrics_copy_text">Copy text</string>
 <string name="lyrics_sync">Synchro</string>
 <string name="lyrics_search_now_showing">Now showing: %1$s</string>
@@ -1246,8 +1244,10 @@
 <string name="about_role_translation_hu_desc">Full Hungarian localization on Crowdin</string>
 <string name="about_role_translation_qa">Translations &amp; QA</string>
 <string name="about_role_translation_qa_desc">Translations, testing &amp; suggestions</string>
-<string name="about_role_qa">QA &amp; Feedback</string>
-<string name="about_role_qa_desc">App testing, tablet feedback &amp; suggestions</string>
+<string name="about_role_right_hand">Creator’s right-hand man</string>
+<string name="about_role_right_hand_desc">Helps shape the project with suggestions, app testing, and feedback on the tablet experience</string>
+<string name="about_role_audio_performance">Developer</string>
+<string name="about_role_audio_performance_desc">A key contributor who helps make KittyTune smoother and more reliable through his work on audio playback and performance.</string>
 <string name="about_role_community_contrib">Code &amp; Community</string>
 <string name="about_role_community_contrib_desc">Contributions, feedback &amp; suggestions</string>
 <string name="about_credits_contribute_section">Want to contribute?</string>
@@ -1743,7 +1743,6 @@
 <string name="listening_stats_previous_period">Previous period</string>
 <string name="listening_stats_next_period">Next period</string>
 <string name="listening_stats_period_week_current">Last 7 Days</string>
-<string name="listening_stats_period_week_last">Last Week</string>
 <string name="listening_stats_period_month_current">This Month</string>
 <string name="listening_stats_period_month_last">Last Month</string>
 <string name="listening_stats_period_year_current">This Year</string>
@@ -1758,7 +1757,6 @@
 <string name="listening_stats_active_days_count">%1$d days with listening</string>
 <string name="listening_stats_title">Listening Stats</string>
 <string name="listening_stats_subtitle">Your listening habits</string>
-<string name="listening_stats_period_week">This Week</string>
 <string name="listening_stats_period_all">All Time</string>
 <string name="listening_stats_night">Night</string>
 <string name="listening_stats_morning">Morning</string>
@@ -1794,7 +1792,6 @@
 <string name="stats_style_compact">Compact</string>
 <string name="stats_style_story">Recap</string>
 <string name="stats_story_you_listened">You listened for</string>
-<string name="stats_story_numbers">%1$d plays · %2$d tracks · %3$d artists</string>
 <string name="stats_story_top_artist">Your top artist</string>
 <string name="stats_story_top_track">Your top track</string>
 <string name="stats_story_track_times">Played %1$d× · %2$s</string>
@@ -1924,8 +1921,6 @@
 <string name="pref_norm_info_title">Understanding Volume Normalization</string>
 <string name="pref_norm_info_body_1">Different songs are often recorded at different loudness levels. Volume normalization automatically balances your tracks so that every song plays at a consistent, comfortable volume without you needing to adjust it constantly.</string>
 <string name="pref_norm_info_body_2">How it works:\n• KittyTune measures the true loudness of each song (in LUFS).\n• During playback, volume is dynamically adjusted to match your selected target level.\n• An integrated limiter prevents any distortion or clipping.\n\nLevels:\n• Quiet (-19 LUFS): Ideal for nighttime listening or headphones.\n• Normal (-14 LUFS): The standard used by Spotify &amp; YouTube.\n• Loud (-11 LUFS): Best for noisy environments or outdoor speakers.</string>
-<string name="pref_sc_sync_title">SoundCloud History Sync</string>
-<string name="pref_sc_sync_sub">Syncs listened tracks, playlists, stations, and view counts to your SoundCloud account. Turn off for incognito playback.</string>
 <string name="history_title">History</string>
 <string name="history_tab_tracks">Listening History</string>
 <string name="history_tab_contexts">Recently Played</string>
@@ -2693,9 +2688,6 @@
 <string name="tidal_web_login">TIDAL Web login</string>
 <string name="tidal_web_login_desc">Log in with TIDAL in the WebView. Kittytune saves the TIDAL cookies and browser auth tokens used for high quality streaming.</string>
 <string name="tidal_cookie_saved">TIDAL login saved.</string>
-<string name="pref_lyrics_ui_style_title">Lyrics Interface Style</string>
-<string name="pref_lyrics_ui_style_enhanced">Apple Music (Mocharealm, Default)</string>
-<string name="pref_lyrics_ui_style_classic">Classic</string>
 <string name="pref_lyrics_effects_category">Visual Effects &amp; Animations</string>
 <string name="pref_lyrics_line_blur_title">Blurred Inactive Lines</string>
 <string name="pref_lyrics_line_blur_desc">Blurs lines progressively based on distance from current vocal</string>
@@ -3300,8 +3292,6 @@
 <string name="chart_genre_country">Country</string>
 <string name="chart_genre_latin">Latin</string>
 <string name="chart_genre_folk">Folk</string>
-<string name="wave_now_playing">Now in your wave</string>
-<string name="home_from_your_artists_sub">What the artists you like have put out, by the Friday it came out</string>
 <string name="home_releases_this_friday">This Friday</string>
 <string name="home_releases_last_friday">Last Friday</string>
 <string name="home_releases_earlier">Earlier</string>
@@ -3471,7 +3461,6 @@
 <string name="lyrics_quick_tab_features">Features</string>
 <string name="full_player_bg_style">Player background</string>
 <string name="full_player_bg_apple_music">Fluid (Apple Music)</string>
-<string name="full_player_bg_apple_music_fact">Dynamic fluid mesh powered by AGSL shaders</string>
 <string name="full_player_bg_blur">Blur</string>
 <string name="full_player_bg_gradient">Gradient</string>
 <string name="full_player_bg_pure_black">Pure Black</string>
@@ -3481,7 +3470,6 @@
 <string name="lyrics_style_scale">Scale</string>
 <string name="lyrics_style_focus">Focus</string>
 <string name="lyrics_style_scale_focus">Scale &amp; Focus</string>
-<string name="pref_lyrics_display_style">Lyrics animation style</string>
 <string name="pref_lyrics_active_scale_title">Active line magnification</string>
 <string name="pref_lyrics_active_scale_desc">Make the current line larger than inactive ones</string>
 <string name="pref_lyrics_one_line_title">Single line mode</string>
@@ -3612,7 +3600,6 @@
 <string name="game_wave_title">Eat the wave</string>
 <string name="game_score">Eaten: %1$d</string>
 <string name="game_best">Best: %1$d</string>
-<string name="game_of_total">of %1$d</string>
 <string name="game_idle">Tap to play</string>
 <string name="game_wave_idle">Hungry for something new?</string>
 <string name="game_eat_hint">Every cover you swallow starts playing. Swipe or use the arrows.</string>
@@ -3629,7 +3616,6 @@
 <string name="game_down">Down</string>
 <string name="game_left">Left</string>
 <string name="game_right">Right</string>
-<string name="game_hint">Swipe the board or tap the arrows • the snake speeds up as it eats</string>
 <string name="diag_hero_title">Audio path diagnostics</string>
 <string name="diag_hero_open">View path</string>
 <string name="diag_hero_sub_waiting">Waiting for playback…</string>
@@ -3868,11 +3854,9 @@
     <string name="audio_fx_preset_one_effect">1 effect</string>
     <string name="audio_fx_preset_effects">%1$d effects</string>
     <string name="audio_fx_preset_name_too_long">That name is too long</string>
-    <string name="audio_fx_presets_empty">Keep the sound you hear now and bring it back in one tap.</string>
     <string name="audio_fx_delete_preset_body">“%1$s” will be deleted. What you hear now does not change.</string>
     <string name="fx_explore_title">All effects</string>
     <string name="fx_explore_subtitle">Turn effects on right here, and pin the ones you use most to your grid.</string>
-    <string name="fx_explore_summary">%1$d on · %2$d in your grid</string>
     <string name="fx_search_hint">Search effects</string>
     <string name="fx_filter_all">All</string>
     <string name="fx_filter_active">On (%1$d)</string>
@@ -3935,29 +3919,19 @@
     <string name="fx_export_done_title">Export finished</string>
     <string name="fx_export_failed_title">Export failed</string>
     <string name="fx_export_hide">Hide</string>
-    <string name="fx_export_show_in_folder">Show in folder</string>
     <string name="fx_export_retry">Try again</string>
     <string name="fx_export_start">Export</string>
     <string name="fx_export_stop">Stop export</string>
-    <string name="fx_export_choose_folder">Choose where to save exports</string>
     <string name="fx_export_applied">What will be applied</string>
     <string name="fx_export_none">No effect is on: the file will sound exactly like the original.</string>
     <string name="fx_export_ambient_note">The ambient soundscape plays beside the music and is not included.</string>
-    <string name="fx_export_format">Format</string>
-    <string name="fx_export_format_mp3">320 kbps · plays everywhere</string>
-    <string name="fx_export_format_flac">Lossless · bigger file</string>
-    <string name="fx_export_format_wav">Uncompressed · biggest file</string>
     <string name="fx_export_format_m4a">AAC 256 kbps · plays everywhere</string>
     <string name="fx_export_size">≈ %s MB</string>
     <string name="fx_export_file">File</string>
     <string name="fx_export_file_name">File name</string>
-    <string name="fx_export_folder">Folder</string>
-    <string name="fx_export_change">Change</string>
     <string name="fx_export_background_hint">You can close this window: the export keeps going and the effects panel shows its progress.</string>
-    <string name="fx_export_done_body">Your track was saved with the effects you hear.</string>
     <string name="fx_export_failed_protected">Protected tracks can be played, not saved as a file. Try another track.</string>
     <string name="fx_export_failed_unavailable">This track could not be loaded. Check your connection and try again.</string>
-    <string name="fx_export_failed_write">The file could not be written to %s. Choose another folder.</string>
     <string name="fx_export_failed_other">Something went wrong while exporting. Try again.</string>
     <string name="fx_export_done_toast">Saved with effects: %s</string>
     <string name="fx_export_speed">Speed</string>
@@ -4014,7 +3988,6 @@
     <string name="yearly_playback_ready_desc">Your %1$s Wrapped is ready! Relive your top tracks, artists, scenes, and musical doppelganger.</string>
     <string name="yearly_playback_top_artists_label">Top Artists</string>
     <string name="yearly_playback_top_tracks_label">Top Tracks</string>
-    <string name="yearly_playback_save_to_library">Save to library</string>
     <string name="yearly_playback_saved_to_library">Saved to library</string>
     <string name="yearly_playback_pick_track">Open a track</string>
     <string name="yearly_playback_pick_artist">Open an artist</string>
