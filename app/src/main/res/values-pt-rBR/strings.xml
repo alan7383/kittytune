@@ -407,8 +407,6 @@
     <string name="lyrics_manual_search">Busca manual</string>
     <string name="lyrics_wrong">Letra incorreta?</string>
     <string name="lyrics_search_hint">Buscar letras…</string>
-    <string name="lyrics_mode_synced">Sincronizada</string>
-    <string name="lyrics_mode_plain">Sem sincronização</string>
     <string name="lyrics_copy_text">Copiar texto</string>
     <string name="lyrics_sync">Sincronização</string>
     <string name="lyrics_search_now_showing">Exibindo: %1$s</string>
@@ -1126,8 +1124,6 @@
     <string name="about_role_translation_hu_desc">Tradução completa para o húngaro no Crowdin</string>
     <string name="about_role_translation_qa">Tradução e testes</string>
     <string name="about_role_translation_qa_desc">Traduções, testes e sugestões</string>
-    <string name="about_role_qa">Testes e feedback</string>
-    <string name="about_role_qa_desc">Testes do app, feedback sobre tablets e sugestões</string>
     <string name="about_role_community_contrib">Código e comunidade</string>
     <string name="about_role_community_contrib_desc">Contribuições, feedback e sugestões</string>
     <string name="about_credits_contribute_section">Quer contribuir?</string>
@@ -1591,7 +1587,6 @@
     <string name="listening_stats_period_year_short">Ano</string>
     <string name="listening_stats_previous_period">Período anterior</string>
     <string name="listening_stats_next_period">Próximo período</string>
-    <string name="listening_stats_period_week_last">Semana passada</string>
     <string name="listening_stats_period_month_current">Este mês</string>
     <string name="listening_stats_period_month_last">Mês passado</string>
     <string name="listening_stats_period_year_current">Este ano</string>
@@ -1605,7 +1600,6 @@
     <string name="listening_stats_active_days_count">%1$d dias ouvindo</string>
     <string name="listening_stats_title">Estatísticas de reprodução</string>
     <string name="listening_stats_subtitle">Seus hábitos de escuta</string>
-    <string name="listening_stats_period_week">Esta semana</string>
     <string name="listening_stats_period_all">Desde o início</string>
     <string name="listening_stats_night">Noite</string>
     <string name="listening_stats_morning">Manhã</string>
@@ -1641,7 +1635,6 @@
     <string name="stats_style_compact">Compacto</string>
     <string name="stats_style_story">Retrospectiva</string>
     <string name="stats_story_you_listened">Você ouviu por</string>
-    <string name="stats_story_numbers">%1$d reproduções · %2$d faixas · %3$d artistas</string>
     <string name="stats_story_top_artist">Seu artista mais ouvido</string>
     <string name="stats_story_top_track">Sua faixa mais tocada</string>
     <string name="stats_story_track_times">Tocou %1$d vezes · %2$s</string>
@@ -1769,8 +1762,6 @@
     <string name="pref_norm_info_title">Entenda a normalização de volume</string>
     <string name="pref_norm_info_body_1">Músicas diferentes costumam ser gravadas em níveis de volume diferentes. A normalização equilibra o volume das faixas automaticamente para manter uma escuta confortável sem que você precise ajustar o volume toda hora.</string>
     <string name="pref_norm_info_body_2">Como funciona:\n• O KittyTune mede a intensidade sonora de cada música em LUFS.\n• Durante a reprodução, o volume se ajusta dinamicamente ao nível selecionado.\n• Um limitador integrado evita distorção e cortes por saturação.\n\nNíveis:\n• Baixo (-19 LUFS): ideal à noite ou com fones.\n• Normal (-14 LUFS): padrão do Spotify e do YouTube.\n• Alto (-11 LUFS): ideal para locais barulhentos ou caixas de som ao ar livre.</string>
-    <string name="pref_sc_sync_title">Sincronizar histórico com o SoundCloud</string>
-    <string name="pref_sc_sync_sub">Sincronize faixas ouvidas, playlists, estações e contagens de reprodução com sua conta. Desative para ouvir no modo anônimo.</string>
     <string name="history_title">Histórico</string>
     <string name="history_tab_tracks">Histórico de reprodução</string>
     <string name="history_tab_contexts">Reproduzidos recentemente</string>
@@ -2465,9 +2456,6 @@
     <string name="tidal_web_login">Login do TIDAL pela web</string>
     <string name="tidal_web_login_desc">Entre no TIDAL pelo navegador interno. O KittyTune salva os cookies e tokens do navegador usados para reprodução em alta qualidade.</string>
     <string name="tidal_cookie_saved">Login do TIDAL salvo.</string>
-    <string name="pref_lyrics_ui_style_title">Estilo da interface de letras</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music (Mocharealm, padrão)</string>
-    <string name="pref_lyrics_ui_style_classic">Clássico</string>
     <string name="pref_lyrics_effects_category">Efeitos visuais e animações</string>
     <string name="pref_lyrics_line_blur_title">Desfocar linhas inativas</string>
     <string name="pref_lyrics_line_blur_desc">Aumente o desfoque quanto mais longe a linha estiver do verso atual</string>
@@ -3017,8 +3005,6 @@
     <string name="chart_genre_all">Todos</string>
     <string name="chart_genre_electronic">Eletrônica</string>
     <string name="chart_genre_latin">Música latina</string>
-    <string name="wave_now_playing">Tocando na sua rádio</string>
-    <string name="home_from_your_artists_sub">Lançamentos dos artistas que você curte, agrupados pela sexta-feira de lançamento</string>
     <string name="home_releases_this_friday">Esta sexta-feira</string>
     <string name="home_releases_last_friday">Sexta-feira passada</string>
     <string name="home_releases_earlier">Anteriores</string>
@@ -3170,7 +3156,6 @@
     <string name="lyrics_quick_tab_features">Recursos</string>
     <string name="full_player_bg_style">Fundo do player</string>
     <string name="full_player_bg_apple_music">Fluido (Apple Music)</string>
-    <string name="full_player_bg_apple_music_fact">Malha fluida dinâmica com shaders AGSL</string>
     <string name="full_player_bg_blur">Desfoque</string>
     <string name="full_player_bg_gradient">Degradê</string>
     <string name="full_player_bg_pure_black">Preto puro</string>
@@ -3180,7 +3165,6 @@
     <string name="lyrics_style_scale">Ampliação</string>
     <string name="lyrics_style_focus">Concentração</string>
     <string name="lyrics_style_scale_focus">Ampliação e foco</string>
-    <string name="pref_lyrics_display_style">Estilo da animação das letras</string>
     <string name="pref_lyrics_active_scale_title">Ampliar a linha atual</string>
     <string name="pref_lyrics_active_scale_desc">Deixe a linha atual maior que as outras</string>
     <string name="pref_lyrics_one_line_title">Modo de uma linha</string>
@@ -3310,7 +3294,6 @@
     <string name="game_wave_title">Coma a onda</string>
     <string name="game_score">Devoradas: %1$d</string>
     <string name="game_best">Recorde: %1$d</string>
-    <string name="game_of_total">de %1$d</string>
     <string name="game_idle">Toque para jogar</string>
     <string name="game_wave_idle">Com fome de novidades?</string>
     <string name="game_eat_hint">Cada capa que você engole começa a tocar. Deslize ou use as setas.</string>
@@ -3327,7 +3310,6 @@
     <string name="game_down">Baixo</string>
     <string name="game_left">Esquerda</string>
     <string name="game_right">Direita</string>
-    <string name="game_hint">Deslize no tabuleiro ou toque nas setas • A cobra acelera conforme come</string>
     <string name="diag_hero_title">Diagnóstico do caminho de áudio</string>
     <string name="diag_hero_open">Ver caminho</string>
     <string name="diag_hero_sub_waiting">Aguardando reprodução…</string>
