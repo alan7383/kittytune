@@ -4008,7 +4008,6 @@
     <string name="yearly_playback_home_cta">Wrapped megnyitása</string>
     <string name="yearly_playback_home_dismiss">Elrejtés</string>
     <string name="yearly_playback_hours_label">Óra</string>
-    <string name="yearly_playback_live_badge">Elérhető</string>
     <string name="yearly_playback_ready_desc">A(z) %1$s Wrapped elkészült! Éld át újra a legjobb számaidat, előadóidat, színtereidet és zenei hasonmásodat.</string>
     <string name="yearly_playback_top_artists_label">Kedvenc előadók</string>
     <string name="yearly_playback_top_tracks_label">Kedvenc számok</string>

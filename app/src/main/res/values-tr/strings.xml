@@ -4001,7 +4001,6 @@
     <string name="yearly_playback_home_cta">Wrapped\'ı Aç</string>
     <string name="yearly_playback_home_dismiss">Gizle</string>
     <string name="yearly_playback_hours_label">Saat</string>
-    <string name="yearly_playback_live_badge">Yayında</string>
     <string name="yearly_playback_ready_desc">%1$s Wrapped özetin hazır! En çok dinlediğin parçaları, sanatçıları, sahneleri ve müzik ikizini masaüstü deneyiminde yeniden keşfet.</string>
     <string name="yearly_playback_top_artists_label">En İyi Sanatçılar</string>
     <string name="yearly_playback_top_tracks_label">En Çok Dinlenenler</string>
