@@ -2651,7 +2651,8 @@
     <string name="deezer_proxy_disabled">Doğrudan bağlantı</string>
     <string name="deezer_clear_proxy">Deezer vekil sunucusunu temizle</string>
     <string name="deezer_audio_quality">Deezer ses kalitesi</string>
-    <string name="deezer_quality_flac">FLAC</string>
+    <string name="deezer_quality_flac">FLAC (16 bit/44,1 kHz)</string>
+    <string name="deezer_quality_flac_hires">FLAC Hi-Res (24 bit/192 kHz\'e kadar)</string>
     <string name="deezer_quality_mp3_320">MP3 320 kbps</string>
     <string name="deezer_quality_mp3_128">MP3 128 kbps</string>
     <string name="deezer_fast_mode">Hızlı Deezer yüklemesi</string>

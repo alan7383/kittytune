@@ -2332,7 +2332,8 @@
     <string name="deezer_proxy_render">Render szerver</string>
     <string name="deezer_proxy_url_helper">Ezt csak egyéni gazdagép:port HTTP proxyhoz vagy más dzmedia alap URL-hez használd.</string>
     <string name="deezer_proxy_url_placeholder">proxy.example.com:3128 vagy https://your-dzmedia.onrender.com</string>
-    <string name="deezer_quality_flac">FLAC</string>
+    <string name="deezer_quality_flac">FLAC (16 bit/44,1 kHz)</string>
+    <string name="deezer_quality_flac_hires">FLAC Hi-Res (legfeljebb 24 bit/192 kHz)</string>
     <string name="deezer_quality_mp3_128">MP3 128 kbps</string>
     <string name="deezer_quality_mp3_320">MP3 320 kbps</string>
     <string name="deezer_reset_resolver">Deezer feloldó visszaállítása</string>

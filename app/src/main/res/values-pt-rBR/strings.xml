@@ -2651,7 +2651,8 @@
     <string name="deezer_proxy_disabled">Conexão direta</string>
     <string name="deezer_clear_proxy">Limpar proxy do Deezer</string>
     <string name="deezer_audio_quality">Qualidade de áudio do Deezer</string>
-    <string name="deezer_quality_flac">FLAC</string>
+    <string name="deezer_quality_flac">FLAC (16 bits/44,1 kHz)</string>
+    <string name="deezer_quality_flac_hires">FLAC Hi-Res (até 24 bits/192 kHz)</string>
     <string name="deezer_quality_mp3_320">MP3 320 kbps</string>
     <string name="deezer_quality_mp3_128">MP3 128 kbps</string>
     <string name="deezer_fast_mode">Carregamento rápido no Deezer</string>

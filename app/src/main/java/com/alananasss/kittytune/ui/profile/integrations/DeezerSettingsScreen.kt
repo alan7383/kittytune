@@ -217,6 +217,7 @@ fun DeezerSettingsScreen(
                 Column {
                     DeezerAudioQuality.entries.forEach { quality ->
                         val label = when (quality) {
+                            DeezerAudioQuality.FLAC_24 -> stringResource(R.string.deezer_quality_flac_hires)
                             DeezerAudioQuality.FLAC -> stringResource(R.string.deezer_quality_flac)
                             DeezerAudioQuality.MP3_320 -> stringResource(R.string.deezer_quality_mp3_320)
                             DeezerAudioQuality.MP3_128 -> stringResource(R.string.deezer_quality_mp3_128)
@@ -298,6 +299,7 @@ fun DeezerSettingsScreen(
     }
 
     val qualityLabel = when (audioQuality) {
+        DeezerAudioQuality.FLAC_24 -> stringResource(R.string.deezer_quality_flac_hires)
         DeezerAudioQuality.FLAC -> stringResource(R.string.deezer_quality_flac)
         DeezerAudioQuality.MP3_320 -> stringResource(R.string.deezer_quality_mp3_320)
         DeezerAudioQuality.MP3_128 -> stringResource(R.string.deezer_quality_mp3_128)

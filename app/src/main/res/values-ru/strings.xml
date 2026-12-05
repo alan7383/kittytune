@@ -2338,7 +2338,8 @@
     <string name="deezer_proxy_render">Сервер Render</string>
     <string name="deezer_proxy_url_helper">Используйте только для HTTP-прокси хост:порт или базового URL dzmedia.</string>
     <string name="deezer_proxy_url_placeholder">proxy.example.com:3128 или https://your-dzmedia.onrender.com</string>
-    <string name="deezer_quality_flac">FLAC</string>
+    <string name="deezer_quality_flac">FLAC (16 бит/44,1 кГц)</string>
+    <string name="deezer_quality_flac_hires">FLAC Hi-Res (до 24 бит/192 кГц)</string>
     <string name="deezer_quality_mp3_128">MP3 128 кбит/с</string>
     <string name="deezer_quality_mp3_320">MP3 320 кбит/с</string>
     <string name="deezer_reset_resolver">Сбросить резолвер Deezer</string>

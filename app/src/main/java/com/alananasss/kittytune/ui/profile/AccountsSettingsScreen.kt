@@ -118,6 +118,7 @@ fun AccountsSettingsScreen(
 
     val deezerQuality = prefs.getDeezerAudioQuality()
     val deezerSubtitle = when (deezerQuality) {
+        DeezerAudioQuality.FLAC_24 -> stringResource(R.string.deezer_quality_flac_hires)
         DeezerAudioQuality.FLAC -> stringResource(R.string.deezer_quality_flac)
         DeezerAudioQuality.MP3_320 -> stringResource(R.string.deezer_quality_mp3_320)
         DeezerAudioQuality.MP3_128 -> stringResource(R.string.deezer_quality_mp3_128)
