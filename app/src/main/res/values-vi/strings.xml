@@ -405,8 +405,6 @@
     <string name="lyrics_manual_search">Tìm kiếm thủ công</string>
     <string name="lyrics_wrong">Sai lời bài hát?</string>
     <string name="lyrics_search_hint">Tìm lời bài hát…</string>
-    <string name="lyrics_mode_synced">Khớp nhạc</string>
-    <string name="lyrics_mode_plain">Văn bản thuần</string>
     <string name="lyrics_copy_text">Sao chép văn bản</string>
     <string name="lyrics_sync">Đồng bộ</string>
     <string name="lyrics_search_now_showing">Đang hiển thị: %1$s</string>
@@ -1115,8 +1113,6 @@
     <string name="about_role_translation_hu_desc">Bản dịch tiếng Hungary đầy đủ trên Crowdin</string>
     <string name="about_role_translation_qa">Bản dịch &amp; Đảm bảo chất lượng (QA)</string>
     <string name="about_role_translation_qa_desc">Dịch thuật, kiểm thử &amp; góp ý</string>
-    <string name="about_role_qa">QA &amp; Đóng góp ý kiến</string>
-    <string name="about_role_qa_desc">Kiểm thử ứng dụng, phản hồi giao diện máy tính bảng &amp; đề xuất</string>
     <string name="about_role_community_contrib">Mã nguồn &amp; Cộng đồng</string>
     <string name="about_role_community_contrib_desc">Đóng góp, phản hồi &amp; đề xuất</string>
     <string name="about_credits_contribute_section">Muốn đóng góp?</string>
@@ -1592,7 +1588,6 @@
     <string name="listening_stats_period_year_short">Năm</string>
     <string name="listening_stats_previous_period">Kỳ trước</string>
     <string name="listening_stats_next_period">Kỳ tiếp theo</string>
-    <string name="listening_stats_period_week_last">Tuần trước</string>
     <string name="listening_stats_period_month_current">Tháng này</string>
     <string name="listening_stats_period_month_last">Tháng trước</string>
     <string name="listening_stats_period_year_current">Năm nay</string>
@@ -1606,7 +1601,6 @@
     <string name="listening_stats_active_days_count">%1$d ngày có nghe</string>
     <string name="listening_stats_title">Thống kê nghe nhạc</string>
     <string name="listening_stats_subtitle">Thói quen nghe nhạc của bạn</string>
-    <string name="listening_stats_period_week">Tuần này</string>
     <string name="listening_stats_period_all">Mọi thời đại</string>
     <string name="listening_stats_night">Ban đêm</string>
     <string name="listening_stats_morning">Buổi sáng</string>
@@ -1642,7 +1636,6 @@
     <string name="stats_style_compact">Gọn</string>
     <string name="stats_style_story">Tổng kết</string>
     <string name="stats_story_you_listened">Bạn đã nghe</string>
-    <string name="stats_story_numbers">%1$d lượt · %2$d bài · %3$d nghệ sĩ</string>
     <string name="stats_story_top_artist">Nghệ sĩ số 1</string>
     <string name="stats_story_top_track">Bài hát số 1</string>
     <string name="stats_story_track_times">Đã phát %1$d lần · %2$s</string>
@@ -1769,8 +1762,6 @@
     <string name="pref_norm_info_title">Tìm hiểu về chuẩn hóa âm lượng</string>
     <string name="pref_norm_info_body_1">Các bài hát khác nhau thường được thu âm ở các mức âm lượng không giống nhau. Tính năng chuẩn hóa âm lượng sẽ tự động cân bằng các bản nhạc để mỗi bài hát đều phát ở mức âm lượng đồng đều, dễ chịu mà không cần bạn phải tự tay điều chỉnh liên tục.</string>
     <string name="pref_norm_info_body_2">Cách thức hoạt động:\n• KittyTune đo lường độ ồn thực tế của từng bài hát (theo chuẩn LUFS).\n• Trong quá trình phát, âm lượng được tự động điều chỉnh phù hợp với mức đích bạn chọn.\n• Bộ hạn chế tích hợp sẽ ngăn chặn hoàn toàn hiện tượng vỡ tiếng hoặc méo âm.\n\nCác mức âm lượng:\n• Nhỏ (-19 LUFS): Lý tưởng khi nghe vào ban đêm hoặc qua tai nghe.\n• Bình thường (-14 LUFS): Tiêu chuẩn tiêu chuẩn hóa được Spotify &amp; YouTube sử dụng.\n• Lớn (-11 LUFS): Phù hợp nhất cho môi trường ồn ào hoặc khi nghe bằng loa ngoài trời.</string>
-    <string name="pref_sc_sync_title">Đồng bộ lịch sử SoundCloud</string>
-    <string name="pref_sc_sync_sub">Đồng bộ bài hát, danh sách phát, trạm phát đã nghe và số lượt phát với tài khoản SoundCloud của bạn. Tắt đi để nghe ở chế độ ẩn danh.</string>
     <string name="history_title">Lịch sử</string>
     <string name="history_tab_tracks">Lịch sử nghe</string>
     <string name="history_tab_contexts">Đã phát gần đây</string>
@@ -2460,9 +2451,6 @@
     <string name="tidal_web_login">Đăng nhập TIDAL Web</string>
     <string name="tidal_web_login_desc">Đăng nhập vào TIDAL trong WebView. KittyTune lưu cookie TIDAL và mã thông báo xác thực trình duyệt để phát nhạc chất lượng cao.</string>
     <string name="tidal_cookie_saved">Đã lưu thông tin đăng nhập TIDAL.</string>
-    <string name="pref_lyrics_ui_style_title">Kiểu giao diện lời bài hát</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music (Mocharealm, Mặc định)</string>
-    <string name="pref_lyrics_ui_style_classic">Cổ điển</string>
     <string name="pref_lyrics_effects_category">Hiệu ứng hình ảnh &amp; Hoạt ảnh</string>
     <string name="pref_lyrics_line_blur_title">Làm mờ các dòng không phát</string>
     <string name="pref_lyrics_line_blur_desc">Làm mờ dần các dòng lời dựa trên khoảng cách so với giọng hát hiện tại</string>
@@ -3018,8 +3006,6 @@
     <string name="chart_genre_electronic">Điện tử</string>
     <string name="chart_genre_country">Đồng quê</string>
     <string name="chart_genre_folk">Dân ca</string>
-    <string name="wave_now_playing">Hiện đang trong làn sóng của bạn</string>
-    <string name="home_from_your_artists_sub">Nghệ sĩ bạn thích mới phát hành, theo thứ Sáu ra mắt</string>
     <string name="home_releases_this_friday">Thứ Sáu này</string>
     <string name="home_releases_last_friday">Thứ Sáu trước</string>
     <string name="home_releases_earlier">Trước đó</string>
@@ -3177,7 +3163,6 @@
     <string name="lyrics_quick_tab_features">Tính năng</string>
     <string name="full_player_bg_style">Hình nền trình phát</string>
     <string name="full_player_bg_apple_music">Chuyển động (Apple Music)</string>
-    <string name="full_player_bg_apple_music_fact">Lưới chuyển động mượt mà với shader AGSL</string>
     <string name="full_player_bg_blur">Làm mờ</string>
     <string name="full_player_bg_gradient">Chuyển sắc</string>
     <string name="full_player_bg_pure_black">Đen tuyền</string>
@@ -3187,7 +3172,6 @@
     <string name="lyrics_style_scale">Thu phóng</string>
     <string name="lyrics_style_focus">Tiêu điểm</string>
     <string name="lyrics_style_scale_focus">Thu phóng &amp; Tiêu điểm</string>
-    <string name="pref_lyrics_display_style">Kiểu hiệu ứng lời bài hát</string>
     <string name="pref_lyrics_active_scale_title">Phóng to dòng đang phát</string>
     <string name="pref_lyrics_active_scale_desc">Làm dòng hiện tại lớn hơn các dòng khác</string>
     <string name="pref_lyrics_one_line_title">Chế độ một dòng</string>
@@ -3316,7 +3300,6 @@
     <string name="game_wave_title">Ăn làn sóng</string>
     <string name="game_score">Đã ăn: %1$d</string>
     <string name="game_best">Cao nhất: %1$d</string>
-    <string name="game_of_total">/ %1$d</string>
     <string name="game_idle">Chạm để chơi</string>
     <string name="game_wave_idle">Thèm thứ gì mới không?</string>
     <string name="game_eat_hint">Mỗi ảnh bìa bạn nuốt sẽ bắt đầu phát. Vuốt hoặc dùng các mũi tên.</string>
@@ -3333,7 +3316,6 @@
     <string name="game_down">Xuống</string>
     <string name="game_left">Trái</string>
     <string name="game_right">Phải</string>
-    <string name="game_hint">Vuốt trên bảng hoặc chạm vào mũi tên • rắn sẽ nhanh dần khi ăn</string>
     <string name="diag_hero_title">Chẩn đoán đường âm thanh</string>
     <string name="diag_hero_open">Xem đường dẫn</string>
     <string name="diag_hero_sub_waiting">Đang chờ phát…</string>
