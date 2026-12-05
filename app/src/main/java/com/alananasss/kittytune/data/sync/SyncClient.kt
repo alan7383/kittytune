@@ -76,7 +76,7 @@ object SyncClient {
      */
     suspend fun exchange(peer: PairingPayload): Result = withContext(Dispatchers.IO) {
         val (marks, events) = try {
-            SyncLog.marks() to SyncLog.all()
+            SyncLog.marks() to SyncLog.eventsToSend(SyncLog.peerMarks(peer.deviceId), peer.deviceId)
         } catch (failure: IOException) {
             return@withContext Result.Failed(describe(failure, peer))
         }
@@ -84,11 +84,7 @@ object SyncClient {
             deviceId = SyncLog.deviceId,
             deviceName = SyncLog.deviceName,
             marks = marks,
-            events = SyncMerge.eventsToSend(
-                events,
-                SyncLog.peerMarks(peer.deviceId),
-                peer.deviceId,
-            ),
+            events = events,
             // Only when we are actually reachable. Handing over an address that answers nothing would
             // have the peer retrying it for ever instead of waiting to be called.
             callback = SyncService.selfPairing().takeIf { SyncService.isRunning },

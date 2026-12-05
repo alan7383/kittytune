@@ -324,7 +324,7 @@ object SyncService {
             deviceId = SyncLog.deviceId,
             deviceName = SyncLog.deviceName,
             marks = SyncLog.marks(),
-            events = SyncMerge.eventsToSend(SyncLog.all(), request.marks, request.deviceId),
+            events = SyncLog.eventsToSend(request.marks, request.deviceId),
             callback = selfPairing().takeIf { isRunning },
             playback = SyncPlayback.current(),
             relayUrl = ConnectManager.relayUrl.ifBlank { null },

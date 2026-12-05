@@ -158,7 +158,7 @@ object SyncLikes {
     }
 
     fun likeEventCount(): Int = runCatching {
-        SyncLog.all().count { it.kind == SyncKinds.LIKE || it.kind == SyncKinds.PLAYLIST_LIKE }
+        SyncLog.countKinds(setOf(SyncKinds.LIKE, SyncKinds.PLAYLIST_LIKE))
     }.getOrDefault(0)
 
     private fun resolveTracks(): Map<Long, Resolved> {
@@ -212,7 +212,7 @@ object SyncLikes {
         atMs > otherAtMs || (atMs == otherAtMs && deviceId > otherDeviceId)
 
     private fun likeEvents(): List<Pair<SyncEvent, LikePayload>> =
-        runCatching { SyncLog.all() }.getOrDefault(emptyList())
+        runCatching { SyncLog.ofKind(SyncKinds.LIKE) }.getOrDefault(emptyList())
             .asSequence()
             .filter { it.kind == SyncKinds.LIKE }
             .mapNotNull { event ->
@@ -223,7 +223,7 @@ object SyncLikes {
             .toList()
 
     private fun playlistEvents(): List<Pair<SyncEvent, PlaylistLikePayload>> =
-        runCatching { SyncLog.all() }.getOrDefault(emptyList())
+        runCatching { SyncLog.ofKind(SyncKinds.PLAYLIST_LIKE) }.getOrDefault(emptyList())
             .asSequence()
             .filter { it.kind == SyncKinds.PLAYLIST_LIKE }
             .mapNotNull { event ->
