@@ -465,8 +465,6 @@
     <string name="lyrics_manual_search">Ручной поиск</string>
     <string name="lyrics_wrong">Неверный текст песни?</string>
     <string name="lyrics_search_hint">Поиск текста &#8230;</string>
-    <string name="lyrics_mode_synced">Синхронизировано</string>
-    <string name="lyrics_mode_plain">Текст</string>
     <string name="lyrics_copy_text">Скопировать текст</string>
     <string name="lyrics_sync">Синхронный перевод</string>
     <string name="lyrics_search_now_showing">Сейчас отображается: %1$s</string>
@@ -1219,8 +1217,6 @@
     <string name="about_role_translation_hu_desc">Полная венгерская локализация на Crowdin</string>
     <string name="about_role_translation_qa">Перевод и тестирование</string>
     <string name="about_role_translation_qa_desc">Переводы, тестирование и отзывы</string>
-    <string name="about_role_qa">Тестирование и отзывы</string>
-    <string name="about_role_qa_desc">Тестирование приложения, отзывы для планшетов и предложения</string>
     <string name="about_role_community_contrib">Код и сообщество</string>
     <string name="about_role_community_contrib_desc">Вклад в разработку, отзывы и предложения</string>
     <string name="about_credits_contribute_section">Хотите помочь?</string>
@@ -1710,7 +1706,6 @@
     <string name="listening_stats_period_year_short">Год</string>
     <string name="listening_stats_previous_period">Предыдущий период</string>
     <string name="listening_stats_next_period">Следующий период</string>
-    <string name="listening_stats_period_week_last">На прошлой неделе</string>
     <string name="listening_stats_period_month_current">В этом месяце</string>
     <string name="listening_stats_period_month_last">В прошлом месяце</string>
     <string name="listening_stats_period_year_current">В этом году</string>
@@ -1725,7 +1720,6 @@
     <string name="listening_stats_active_days_count">%1$d дн. с прослушиванием</string>
     <string name="listening_stats_title">Статистика прослушиваний</string>
     <string name="listening_stats_subtitle">Ваши привычки прослушивания</string>
-    <string name="listening_stats_period_week">На этой неделе</string>
     <string name="listening_stats_period_all">Все время</string>
     <string name="listening_stats_night">Ночь</string>
     <string name="listening_stats_morning">Утро</string>
@@ -1761,7 +1755,6 @@
     <string name="stats_style_compact">Компактный</string>
     <string name="stats_style_story">Итоги</string>
     <string name="stats_story_you_listened">Вы слушали музыку</string>
-    <string name="stats_story_numbers">Прослушиваний: %1$d · треков: %2$d · исполнителей: %3$d</string>
     <string name="stats_story_top_artist">Ваш исполнитель №1</string>
     <string name="stats_story_top_track">Ваш трек №1</string>
     <string name="stats_story_track_times">Раз прослушан: %1$d · %2$s</string>
@@ -1891,8 +1884,6 @@
     <string name="pref_norm_info_title">Нормализация звука</string>
     <string name="pref_norm_info_body_1">Различные песни часто записываются на различных уровнях громкости. Нормализация громкости автоматически балансирует Ваши треки таким образом, чтобы каждая песня играла с постоянной, удобной громкостью без необходимости ее постоянной настройки.</string>
     <string name="pref_norm_info_body_2">Как это работает:\n• KittyTune измеряет истинную громкость каждой песни (в LUFS).\n• При воспроизведении громкость динамически корректируется в соответствии с выбранным целевым уровнем.\n• Интегрированный ограничитель предотвращает любые искажения или вырезки.\n\nУровни:\n• Тихий (-19 LUFS): Идеально подходит для ночного прослушивания или наушников.\n• Нормальный (-14 LUFS): Стандарт, используемый Spotify &amp; YouTube.\n• Loud (-11 LUFS): Лучшее место для шума или динамиков на открытом воздухе.</string>
-    <string name="pref_sc_sync_title">Синхронизация истории SoundCloud</string>
-    <string name="pref_sc_sync_sub">Синхронизирует прослушанные треки, плейлисты, станции и счетчик просмотров с вашей учетной записью SoundCloud. Отключите для приватного прослушивания.</string>
     <string name="history_title">История</string>
     <string name="history_tab_tracks">История прослушиваний</string>
     <string name="history_tab_contexts">Недавно воспроизведенные</string>
@@ -2612,9 +2603,6 @@
     <string name="tidal_web_login">Вход в TIDAL через веб-интерфейс</string>
     <string name="tidal_web_login_desc">Войдите в TIDAL через встроенный браузер. KittyTune сохранит cookies и токены браузера для высококачественного стриминга.</string>
     <string name="tidal_cookie_saved">Вход в TIDAL сохранён.</string>
-    <string name="pref_lyrics_ui_style_title">Стиль интерфейса текста песен</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music (Mocharealm, по умолчанию)</string>
-    <string name="pref_lyrics_ui_style_classic">Классический</string>
     <string name="pref_lyrics_effects_category">Визуальные эффекты и анимации</string>
     <string name="pref_lyrics_line_blur_title">Размытие неактивных строк</string>
     <string name="pref_lyrics_line_blur_desc">Постепенное размытие строк в зависимости от расстояния до текущей</string>
@@ -3183,8 +3171,6 @@
     <string name="chart_genre_country">Кантри</string>
     <string name="chart_genre_latin">Латинская</string>
     <string name="chart_genre_folk">Фолк</string>
-    <string name="wave_now_playing">Сейчас в волне</string>
-    <string name="home_from_your_artists_sub">Новинки от ваших исполнителей, по пятницам выхода</string>
     <string name="home_releases_this_friday">Эта пятница</string>
     <string name="home_releases_last_friday">Прошлая пятница</string>
     <string name="home_releases_earlier">Раньше</string>
@@ -3345,7 +3331,6 @@
     <string name="lyrics_quick_tab_features">Функции</string>
     <string name="full_player_bg_style">Фон плеера</string>
     <string name="full_player_bg_apple_music">Плавный (Apple Music)</string>
-    <string name="full_player_bg_apple_music_fact">Динамический градиент на шейдерах AGSL</string>
     <string name="full_player_bg_blur">Размытие</string>
     <string name="full_player_bg_gradient">Градиент</string>
     <string name="full_player_bg_pure_black">Чистый чёрный</string>
@@ -3355,7 +3340,6 @@
     <string name="lyrics_style_scale">Масштаб</string>
     <string name="lyrics_style_focus">Фокус</string>
     <string name="lyrics_style_scale_focus">Масштаб и фокус</string>
-    <string name="pref_lyrics_display_style">Стиль анимации текста</string>
     <string name="pref_lyrics_active_scale_title">Увеличение активной строки</string>
     <string name="pref_lyrics_active_scale_desc">Делает текущую строку крупнее остальных</string>
     <string name="pref_lyrics_one_line_title">Однострочный режим</string>
@@ -3485,7 +3469,6 @@
     <string name="game_wave_title">Съесть волну</string>
     <string name="game_score">Съедено: %1$d</string>
     <string name="game_best">Рекорд: %1$d</string>
-    <string name="game_of_total">из %1$d</string>
     <string name="game_idle">Тапни, чтобы играть</string>
     <string name="game_wave_idle">Охота за новинками</string>
     <string name="game_eat_hint">Каждая съеденная обложка включается. Свайпай или жми стрелки.</string>
@@ -3502,7 +3485,6 @@
     <string name="game_down">Вниз</string>
     <string name="game_left">Влево</string>
     <string name="game_right">Вправо</string>
-    <string name="game_hint">Свайпай по полю или жми стрелки • змейка ускоряется, когда ест</string>
     <string name="diag_hero_title">Диагностика аудиотракта</string>
     <string name="diag_hero_open">Смотреть тракт</string>
     <string name="diag_hero_sub_waiting">Ожидание воспроизведения…</string>
