@@ -402,8 +402,6 @@
     <string name="lyrics_manual_search">Kézi keresés</string>
     <string name="lyrics_wrong">Hibás szöveg?</string>
     <string name="lyrics_search_hint">Keresés…</string>
-    <string name="lyrics_mode_synced">Szinkron</string>
-    <string name="lyrics_mode_plain">Szöveg</string>
     <string name="lyrics_copy_text">Szöveg másolása</string>
     <string name="lyrics_sync">Szinkron</string>
     <string name="lyrics_search_now_showing">Most látható: %1$s</string>
@@ -1124,8 +1122,6 @@
     <string name="about_role_translation_hu_desc">Teljes magyar lokalizáció a Crowdinon</string>
     <string name="about_role_translation_qa">Fordítások &amp; QA</string>
     <string name="about_role_translation_qa_desc">Fordítások, tesztelés és javaslatok</string>
-    <string name="about_role_qa">QA és visszajelzés</string>
-    <string name="about_role_qa_desc">Alkalmazástesztelés, táblagép visszajelzések és javaslatok</string>
     <string name="about_role_community_contrib">Kód &amp; Közösség</string>
     <string name="about_role_community_contrib_desc">Hozzájárulások, visszajelzések és javaslatok</string>
     <string name="about_credits_contribute_section">Szeretnél hozzájárulni?</string>
@@ -1594,7 +1590,6 @@
     <string name="listening_stats_period_year_short">Év</string>
     <string name="listening_stats_previous_period">Előző időszak</string>
     <string name="listening_stats_next_period">Következő időszak</string>
-    <string name="listening_stats_period_week_last">Múlt héten</string>
     <string name="listening_stats_period_month_current">Ebben a hónapban</string>
     <string name="listening_stats_period_month_last">Múlt hónapban</string>
     <string name="listening_stats_period_year_current">Idén</string>
@@ -1608,7 +1603,6 @@
     <string name="listening_stats_active_days_count">%1$d nap hallgatással</string>
     <string name="listening_stats_title">Hallgatási statisztikák</string>
     <string name="listening_stats_subtitle">A zenehallgatási szokásaid</string>
-    <string name="listening_stats_period_week">Ez a hét</string>
     <string name="listening_stats_period_all">Összesen</string>
     <string name="listening_stats_night">Éjjel</string>
     <string name="listening_stats_morning">Reggel</string>
@@ -1644,7 +1638,6 @@
     <string name="stats_style_compact">Tömör</string>
     <string name="stats_style_story">Összegzés</string>
     <string name="stats_story_you_listened">Ennyit hallgattál</string>
-    <string name="stats_story_numbers">%1$d hallgatás · %2$d szám · %3$d előadó</string>
     <string name="stats_story_top_artist">Első számú előadód</string>
     <string name="stats_story_top_track">Első számú számod</string>
     <string name="stats_story_track_times">%1$d× szólt · %2$s</string>
@@ -1770,8 +1763,6 @@
     <string name="pref_norm_info_title">A hangerő normalizálásról</string>
     <string name="pref_norm_info_body_1">A különböző dalokat gyakran eltérő hangerővel rögzítik. A hangerő normalizálás automatikusan kiegyenlíti a számokat, így minden dal egyenletes, kényelmes hangerővel szólal meg anélkül, hogy folyamatosan állítanod kellene rajta.</string>
     <string name="pref_norm_info_body_2">Hogyan működik:\n• A KittyTune megméri az egyes dalok valós hangerejét (LUFS-ban).\n• Lejátszás közben a hangerő dinamikusan igazodik a kiválasztott célszinthez.\n• Egy beépített limiter megakadályozza a torzítást vagy levágást.\n\nSzintek:\n• Csendes (-19 LUFS): Ideális éjszakai zenehallgatáshoz vagy fejhallgatóhoz.\n• Normál (-14 LUFS): A Spotify és YouTube által használt szabvány.\n• Hangos (-11 LUFS): A legjobb zajos környezetben vagy kültéri hangszórókhoz.</string>
-    <string name="pref_sc_sync_title">SoundCloud előzmények szinkronizálása</string>
-    <string name="pref_sc_sync_sub">Szinkronizálja a lejátszott számokat, lejátszási listákat, rádiókat és a megtekintések számát a SoundCloud fiókjával. Kapcsolja ki a privát zenehallgatáshoz.</string>
     <string name="history_title">Előzmények</string>
     <string name="history_tab_tracks">Lejátszási előzmények</string>
     <string name="history_tab_contexts">Nemrég játszott</string>
@@ -2460,9 +2451,6 @@
     <string name="tidal_web_login">TIDAL Webes bejelentkezés</string>
     <string name="tidal_web_login_desc">Jelentkezz be a TIDAL-be a WebView-ban. A KittyTune elmenti a TIDAL sütiket és böngésző tokeneket a magas minőségű streameléshez.</string>
     <string name="tidal_cookie_saved">TIDAL bejelentkezés elmentve.</string>
-    <string name="pref_lyrics_ui_style_title">Dalszöveg felület stílusa</string>
-    <string name="pref_lyrics_ui_style_enhanced">Apple Music (Mocharealm, alapértelmezett)</string>
-    <string name="pref_lyrics_ui_style_classic">Klasszikus</string>
     <string name="pref_lyrics_effects_category">Vizuális effektek és animációk</string>
     <string name="pref_lyrics_line_blur_title">Inaktív sorok elhomályosítása</string>
     <string name="pref_lyrics_line_blur_desc">Sorok fokozatos homályosítása az éppen szóló énektől való távolság alapján</string>
@@ -3015,8 +3003,6 @@
     <string name="chart_genre_all">Összes</string>
     <string name="chart_genre_electronic">Elektronika</string>
     <string name="chart_genre_folk">Népzene</string>
-    <string name="wave_now_playing">Most a te hullámodban</string>
-    <string name="home_from_your_artists_sub">Amit a kedvenceid kiadtak, a kiádás péntekéje szerint</string>
     <string name="home_releases_this_friday">E pénteken</string>
     <string name="home_releases_last_friday">Múlt péntek</string>
     <string name="home_releases_earlier">Korábban</string>
@@ -3172,7 +3158,6 @@
     <string name="lyrics_quick_tab_features">Funkciók</string>
     <string name="full_player_bg_style">Lejátszó háttér</string>
     <string name="full_player_bg_apple_music">Folyékony (Apple Music)</string>
-    <string name="full_player_bg_apple_music_fact">Dinamikus folyékony háló AGSL shaderekkel</string>
     <string name="full_player_bg_blur">Elmosás</string>
     <string name="full_player_bg_gradient">Színátmenet</string>
     <string name="full_player_bg_pure_black">Tiszta fekete</string>
@@ -3182,7 +3167,6 @@
     <string name="lyrics_style_scale">Méretezés</string>
     <string name="lyrics_style_focus">Fókusz</string>
     <string name="lyrics_style_scale_focus">Méret és Fókusz</string>
-    <string name="pref_lyrics_display_style">Dalszöveg animáció stílusa</string>
     <string name="pref_lyrics_active_scale_title">Aktív sor nagyítása</string>
     <string name="pref_lyrics_active_scale_desc">Az aktuális sor nagyobb megjelenítése</string>
     <string name="pref_lyrics_one_line_title">Egysoros mód</string>
@@ -3311,7 +3295,6 @@
     <string name="game_wave_title">Edd meg a hullámot</string>
     <string name="game_score">Megevett: %1$d</string>
     <string name="game_best">Legjobb: %1$d</string>
-    <string name="game_of_total">/ %1$d</string>
     <string name="game_idle">Koppints a játékhoz</string>
     <string name="game_wave_idle">Éhes vagy valami újra?</string>
     <string name="game_eat_hint">Minden lenyelt borító elindítja a lejátszást. Húzd az ujjad, vagy használd a nyilakat.</string>
@@ -3328,7 +3311,6 @@
     <string name="game_down">Le</string>
     <string name="game_left">Balra</string>
     <string name="game_right">Jobbra</string>
-    <string name="game_hint">Húzd az ujjad a táblán, vagy koppints a nyilakra • a kígyó evés közben gyorsul</string>
     <string name="diag_hero_title">Hangút diagnosztika</string>
     <string name="diag_hero_open">Útvonal megtekintése</string>
     <string name="diag_hero_sub_waiting">Várakozás a lejátszásra…</string>
