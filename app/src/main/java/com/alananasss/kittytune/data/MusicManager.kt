@@ -1421,19 +1421,22 @@ object MusicManager {
                 var effOutgoingGrid = outgoingGrid
                 var effIncomingGrid = incomingGrid
                 if (effectivePlan != null && (effOutgoingGrid == null || effIncomingGrid == null)) {
-                    runCatching {
-                        val ctx = appContext ?: return@runCatching
-                        val dao = com.alananasss.kittytune.data.local.AppDatabase.getDatabase(ctx).beatInfoDao()
-                        val (outB, inB) = withContext(Dispatchers.IO) {
-                            val b1 = if (effOutgoingGrid == null) dao.getBeatInfo(effectivePlan.currentId) else null
-                            val b2 = if (effIncomingGrid == null) dao.getBeatInfo(effectivePlan.nextId) else null
-                            b1 to b2
-                        }
-                        if (effOutgoingGrid == null && outB != null && outB.bpm > 0f && outB.confidence >= 0.3f) {
-                            effOutgoingGrid = com.alananasss.kittytune.audio.automix.BeatPhaseLock.Grid.of(outB.trustedAnchorMs, outB.bpm)
-                        }
-                        if (effIncomingGrid == null && inB != null && inB.bpm > 0f && inB.confidence >= 0.3f) {
-                            effIncomingGrid = com.alananasss.kittytune.audio.automix.BeatPhaseLock.Grid.of(inB.trustedAnchorMs, inB.bpm)
+                    val ctx = appContext
+                    if (ctx != null) {
+                        try {
+                            val dao = com.alananasss.kittytune.data.local.AppDatabase.getDatabase(ctx).beatInfoDao()
+                            val (outB, inB) = withContext(Dispatchers.IO) {
+                                val b1 = if (effOutgoingGrid == null) dao.getBeatInfo(effectivePlan.currentId) else null
+                                val b2 = if (effIncomingGrid == null) dao.getBeatInfo(effectivePlan.nextId) else null
+                                b1 to b2
+                            }
+                            if (effOutgoingGrid == null && outB != null && outB.bpm > 0f && outB.confidence >= 0.3f) {
+                                effOutgoingGrid = com.alananasss.kittytune.audio.automix.BeatPhaseLock.Grid.of(outB.trustedAnchorMs, outB.bpm)
+                            }
+                            if (effIncomingGrid == null && inB != null && inB.bpm > 0f && inB.confidence >= 0.3f) {
+                                effIncomingGrid = com.alananasss.kittytune.audio.automix.BeatPhaseLock.Grid.of(inB.trustedAnchorMs, inB.bpm)
+                            }
+                        } catch (_: Throwable) {
                         }
                     }
                 }
@@ -1929,7 +1932,7 @@ object MusicManager {
     }
 
     fun updateRainPlayback() {
-        val action = {
+        val action: () -> Unit = {
             val isMusicPlaying = try {
                 val p1 = _player1
                 val p2 = _player2
@@ -1938,7 +1941,8 @@ object MusicManager {
             } catch (_: Exception) {
                 false
             }
-            rainPlayer?.setMusicPlaying(isMusicPlaying)
+            val rp = rainPlayer
+            if (rp != null) rp.setMusicPlaying(isMusicPlaying)
         }
         if (Looper.myLooper() == Looper.getMainLooper()) {
             action()

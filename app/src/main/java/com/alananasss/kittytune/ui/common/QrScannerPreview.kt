@@ -99,7 +99,7 @@ fun QrScannerPreview(
                 image.close()
             }
 
-            runCatching {
+            try {
                 provider?.unbindAll()
                 provider?.bindToLifecycle(
                     lifecycleOwner,
@@ -107,11 +107,11 @@ fun QrScannerPreview(
                     preview,
                     analysis,
                 )
-            }
+            } catch (_: Throwable) {}
         }, ContextCompat.getMainExecutor(context))
 
         onDispose {
-            runCatching { provider?.unbindAll() }
+            try { provider?.unbindAll() } catch (_: Throwable) {}
             analysisExecutor.shutdown()
         }
     }

@@ -94,20 +94,20 @@ object LyricsCache {
     fun put(trackId: Long, entry: Entry) {
         val normalized = entry.withProviderTimings()
         remember(trackId, normalized)
-        runCatching { File(dir, "$trackId.json").writeText(gson.toJson(normalized)) }
+        try { File(dir, "$trackId.json").writeText(gson.toJson(normalized)) } catch (_: Throwable) {}
     }
 
     /** Drops the entry for one track, so the next play resolves it again from the network. */
     fun invalidate(trackId: Long) {
         memory.remove(trackId)
         synchronized(memoryOrder) { memoryOrder.remove(trackId) }
-        runCatching { File(dir, "$trackId.json").delete() }
+        try { File(dir, "$trackId.json").delete() } catch (_: Throwable) {}
     }
 
     fun clear() {
         memory.clear()
         synchronized(memoryOrder) { memoryOrder.clear() }
-        runCatching { dir.listFiles()?.forEach { it.delete() } }
+        try { dir.listFiles()?.forEach { it.delete() } } catch (_: Throwable) {}
     }
 
     private fun readFromDisk(trackId: Long): Entry? = runCatching {

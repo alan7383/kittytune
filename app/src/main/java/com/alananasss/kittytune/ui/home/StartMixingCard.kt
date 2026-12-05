@@ -595,7 +595,7 @@ private fun MixOptionsDialog(
                 }
             }
 
-            runCatching {
+            try {
                 val api = RetrofitClient.create()
                 val res = api.searchUsers(q, limit = 8)
                 res.collection.forEach { user ->
@@ -612,7 +612,7 @@ private fun MixOptionsDialog(
                         )
                     }
                 }
-            }
+            } catch (_: Throwable) {}
             list
         }
         artistSuggestions = results

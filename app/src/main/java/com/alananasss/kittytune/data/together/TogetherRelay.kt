@@ -214,7 +214,7 @@ internal class TogetherRelay(private val clientId: String) {
                         updateConnected()
                         NetLog.w("together", "Lost ${describe(uri)}", cause)
                     }
-                    runCatching { mqtt.close() }
+                    try { mqtt.close() } catch (_: Throwable) {}
                     dropped.complete(Unit)
                 }
 
@@ -236,8 +236,8 @@ internal class TogetherRelay(private val clientId: String) {
                     mqtt.subscribe(topics, IntArray(topics.size) { 1 }).waitForCompletion(SUBSCRIBE_TIMEOUT_MS)
                 }
             } catch (t: Throwable) {
-                runCatching { mqtt.disconnectForcibly(0, 500) }
-                runCatching { mqtt.close() }
+                try { mqtt.disconnectForcibly(0, 500) } catch (_: Throwable) {}
+                try { mqtt.close() } catch (_: Throwable) {}
                 throw t
             }
             lost = dropped
@@ -260,7 +260,7 @@ internal class TogetherRelay(private val clientId: String) {
         }
 
         fun unsubscribe(topics: Array<String>) {
-            runCatching { client?.unsubscribe(topics) }
+            try { client?.unsubscribe(topics) } catch (_: Throwable) {}
         }
 
         fun publish(topic: String, payload: ByteArray, qos: Int, retained: Boolean) {
@@ -274,8 +274,8 @@ internal class TogetherRelay(private val clientId: String) {
             client = null
             connected = false
             updateConnected()
-            runCatching { mqtt.disconnect().waitForCompletion(2_000L) }
-            runCatching { mqtt.close() }
+            try { mqtt.disconnect().waitForCompletion(2_000L) } catch (_: Throwable) {}
+            try { mqtt.close() } catch (_: Throwable) {}
             lost.complete(Unit)
         }
     }

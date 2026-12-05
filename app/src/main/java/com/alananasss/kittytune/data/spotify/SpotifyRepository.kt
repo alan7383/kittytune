@@ -115,7 +115,7 @@ object SpotifyRepository {
                         }
                         !response.isSuccessful -> {
                             Log.w(TAG, "Spotify request failed with HTTP ${response.code} for $url")
-                            FetchOutcome.GIVE_UP
+                            outcome = FetchOutcome.GIVE_UP
                         }
                         else -> {
                             val bodyStr = response.body?.string()

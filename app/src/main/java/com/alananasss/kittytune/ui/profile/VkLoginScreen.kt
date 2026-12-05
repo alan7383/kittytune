@@ -85,7 +85,7 @@ fun VkLoginScreen(
                     cookieManager.setAcceptCookie(true)
                     cookieManager.setAcceptThirdPartyCookies(this, true)
 
-                    val handleAuthCheck: (String) -> Boolean = { targetUrl ->
+                    val handleAuthCheck: (String) -> Unit = { targetUrl ->
                         if (!authHandled) {
                             checkAuthIntercept(
                                 currentUrl = targetUrl,
@@ -157,7 +157,7 @@ fun VkLoginScreen(
                                     }
                                 }
                             )
-                        } else false
+                        }
                     }
 
                     webViewClient = object : WebViewClient() {
@@ -245,7 +245,7 @@ private fun checkAuthIntercept(
     scope: CoroutineScope,
     cookieManager: CookieManager,
     onSuccess: (remixsid: String?, remixnsid: String?, remixdsid: String?, token: String?, userId: Long) -> Unit
-): Boolean {
+) {
     Log.d(TAG, "Checking URL for VK Auth: $currentUrl")
     cookieManager.flush()
 
@@ -309,7 +309,7 @@ private fun checkAuthIntercept(
                 scope.launch(Dispatchers.Main) {
                     onSuccess(remixsid, remixnsid, remixdsid, token, userId)
                 }
-                return true
+                return
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error parsing OAuth callback: ${e.message}", e)
@@ -342,11 +342,9 @@ private fun checkAuthIntercept(
             scope.launch(Dispatchers.Main) {
                 onSuccess(remixsid, remixnsid, remixdsid, null, userId)
             }
-            return true
+            return
         }
     }
-
-    return false
 }
 
 private fun extractUserIdFromJwt(token: String): Long {

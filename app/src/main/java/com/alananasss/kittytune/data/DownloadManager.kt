@@ -374,7 +374,7 @@ object DownloadManager {
                     complete = true
                     return targetDoc.uri.toString()
                 } finally {
-                    if (!complete) runCatching { targetDoc.delete() }
+                    if (!complete) try { targetDoc.delete() } catch (_: Throwable) {}
                 }
             } catch (e: Exception) {
                 e.printStackTrace(); throw e

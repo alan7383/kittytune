@@ -130,10 +130,10 @@ fun DeezerLoginScreen(
     DisposableEffect(Unit) {
         onDispose {
             handler.removeCallbacksAndMessages(null)
-            runCatching {
+            try {
                 mainWebView?.stopLoading()
                 mainWebView?.destroy()
-            }
+            } catch (_: Throwable) {}
         }
     }
 
@@ -300,11 +300,11 @@ fun DeezerLoginScreen(
                 key(popup) {
                     DisposableEffect(popup) {
                         onDispose {
-                            runCatching {
+                            try {
                                 (popup.parent as? ViewGroup)?.removeView(popup)
                                 popup.stopLoading()
                                 popup.destroy()
-                            }
+                            } catch (_: Throwable) {}
                         }
                     }
                     Box(

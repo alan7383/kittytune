@@ -1029,7 +1029,7 @@ class PlaybackService : MediaLibraryService() {
         wearPositionSyncJob?.cancel()
         wearPositionSyncJob = null
         volumeReceiver?.let {
-            runCatching { unregisterReceiver(it) }
+            try { unregisterReceiver(it) } catch (_: Throwable) {}
             volumeReceiver = null
         }
         com.alananasss.kittytune.wear.WearableStatePublisher.publishStoppedState(this)

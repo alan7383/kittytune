@@ -975,7 +975,7 @@
                 if (searchQuery.trim() != query.trim()) return@launch
                 withContext(Dispatchers.IO) {
                     top.forEach { track ->
-                        runCatching { com.alananasss.kittytune.data.StreamResolver.resolveStreamWithDrm(getApplication(), track) }
+                        try { com.alananasss.kittytune.data.StreamResolver.resolveStreamWithDrm(getApplication(), track) } catch (_: Throwable) {}
                     }
                 }
             }

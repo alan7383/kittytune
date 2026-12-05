@@ -322,10 +322,10 @@ object AutoEqRepository {
                 gainsDb = gains,
                 preampDb = preamp,
             )
-            runCatching {
+            try {
                 cache.parentFile?.mkdirs()
                 cache.writeText(gson.toJson(data))
-            }
+            } catch (_: Throwable) {}
             data
         }
 

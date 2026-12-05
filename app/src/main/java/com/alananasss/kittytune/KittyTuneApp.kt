@@ -41,9 +41,9 @@ class KittyTuneApp : Application(), ImageLoaderFactory {
         LocaleUtils.applyAppLanguage(this)
         Config.init(applicationContext)
 
-        runCatching {
+        try {
             app.rive.runtime.kotlin.core.Rive.init(this)
-        }
+        } catch (_: Throwable) {}
 
         val activeLocale = LocaleUtils.getLocale(this)
         YouTube.locale = YouTubeLocale(
@@ -69,9 +69,9 @@ class KittyTuneApp : Application(), ImageLoaderFactory {
         com.zionhuang.kugou.KuGou.socketFactory =
             com.alananasss.kittytune.data.zapret.ZapretManager.bypassSocketFactory()
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            runCatching {
+            try {
                 com.alananasss.kittytune.data.zapret.ZapretManager.autoConfigureOnce(this@KittyTuneApp)
-            }
+            } catch (_: Throwable) {}
         }
 
         // Paired once, in step from then on. Costs nothing until something is paired: no port is opened

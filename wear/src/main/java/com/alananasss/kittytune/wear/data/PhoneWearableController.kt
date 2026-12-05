@@ -276,8 +276,8 @@ class PhoneWearableController(
 
     /** Releases Data Layer registrations; the connection poll dies with the owning scope. */
     fun cleanup() {
-        runCatching { dataClient.removeListener(this) }
-        runCatching { capabilityClient.removeListener(this) }
+        try { dataClient.removeListener(this) } catch (_: Throwable) {}
+        try { capabilityClient.removeListener(this) } catch (_: Throwable) {}
         listenerRegistered = false
         connectionPollJob?.cancel()
         connectionPollJob = null

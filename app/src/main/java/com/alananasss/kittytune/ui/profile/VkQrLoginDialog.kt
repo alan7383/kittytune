@@ -225,11 +225,11 @@ fun VkQrLoginDialog(
                                 qrData?.authUrl?.takeIf { it.isNotBlank() }?.let { authUrl ->
                                     FilledTonalButton(
                                         onClick = hapticAction(HapticKind.UI) {
-                                            runCatching {
+                                            try {
                                                 context.startActivity(
                                                     Intent(Intent.ACTION_VIEW, Uri.parse(authUrl))
                                                 )
-                                            }
+                                            } catch (_: Throwable) {}
                                         },
                                         shapes = ButtonDefaults.shapes(),
                                         modifier = Modifier.fillMaxWidth()

@@ -6,11 +6,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import com.alananasss.kittytune.ui.player.lyrics.isCjkCodePoint
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeSyllable
-import com.mocharealm.accompanist.lyrics.ui.utils.isArabic
-import com.mocharealm.accompanist.lyrics.ui.utils.isDevanagari
-import com.mocharealm.accompanist.lyrics.ui.utils.isPunctuation
-import com.mocharealm.accompanist.lyrics.ui.utils.isPureCjk
+import java.lang.Character.UnicodeBlock
+import java.lang.Character.UnicodeScript
 import kotlin.math.pow
 
 @Stable
@@ -96,10 +95,35 @@ fun calculateRowRenderData(
     }
 }
 
+private fun Char.isKaraokePunctuation(): Boolean = when (category) {
+    CharCategory.CONNECTOR_PUNCTUATION,
+    CharCategory.DASH_PUNCTUATION,
+    CharCategory.START_PUNCTUATION,
+    CharCategory.END_PUNCTUATION,
+    CharCategory.INITIAL_QUOTE_PUNCTUATION,
+    CharCategory.FINAL_QUOTE_PUNCTUATION,
+    CharCategory.OTHER_PUNCTUATION -> true
+    else -> this == '～'
+}
+
+internal fun String.isPunctuationOnly(): Boolean =
+    isNotEmpty() && all { it.isWhitespace() || it.isKaraokePunctuation() }
+
+private fun Int.isKaraokeCjk(): Boolean = isCjkCodePoint() || when (UnicodeBlock.of(this)) {
+    // Kana marks such as ー and combining dakuten have Common or Inherited script.
+    UnicodeBlock.HIRAGANA, UnicodeBlock.KATAKANA, UnicodeBlock.CJK_SYMBOLS_AND_PUNCTUATION -> true
+    else -> false
+}
+
 fun String.shouldUseSimpleAnimation(): Boolean {
-    val cleanedStr = this.filter { !it.isWhitespace() && !it.toString().isPunctuation() }
-    if (cleanedStr.isEmpty()) return false
-    return cleanedStr.isPureCjk() || cleanedStr.any { it.isArabic() || it.isDevanagari() }
+    val text = filterNot { it.isWhitespace() || it.isKaraokePunctuation() }
+    if (text.isEmpty()) return false
+    // Keep joined letters intact in Arabic and Devanagari, and avoid animating individual CJK glyphs.
+    return text.codePoints().allMatch { it.isKaraokeCjk() } ||
+        text.codePoints().anyMatch {
+            val script = UnicodeScript.of(it)
+            script == UnicodeScript.ARABIC || script == UnicodeScript.DEVANAGARI
+        }
 }
 
 fun groupIntoWords(syllables: List<KaraokeSyllable>): List<List<KaraokeSyllable>> {

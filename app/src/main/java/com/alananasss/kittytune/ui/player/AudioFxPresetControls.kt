@@ -170,8 +170,7 @@ internal fun AudioFxPresetsSection(
             onConfirm = { name ->
                 if (viewModel.saveAudioFxPreset(name)) {
                     onDismissSaveDialog()
-                    true
-                } else false
+                }
             },
             onDismiss = onDismissSaveDialog,
         )
@@ -185,8 +184,7 @@ internal fun AudioFxPresetsSection(
             onConfirm = { newName ->
                 if (viewModel.renameAudioFxPreset(name, newName)) {
                     presetToRename = null
-                    true
-                } else false
+                }
             },
             onDismiss = { presetToRename = null },
         )
@@ -336,7 +334,7 @@ internal fun AudioFxPresetNameDialog(
     initialName: String,
     confirmLabel: String,
     nameError: (String) -> AudioFxPresetNameError?,
-    onConfirm: (String) -> Boolean,
+    onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var field by remember { mutableStateOf(TextFieldValue(initialName, TextRange(0, initialName.length))) }

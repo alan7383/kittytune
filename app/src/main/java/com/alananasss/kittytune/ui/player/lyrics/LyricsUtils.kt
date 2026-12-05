@@ -62,7 +62,7 @@ fun String.toLyricsWrappingUnits(): List<String> {
     return units
 }
 
-private fun Int.isCjkCodePoint(): Boolean =
+internal fun Int.isCjkCodePoint(): Boolean =
     when (Character.UnicodeScript.of(this)) {
         Character.UnicodeScript.HAN,
         Character.UnicodeScript.HANGUL,

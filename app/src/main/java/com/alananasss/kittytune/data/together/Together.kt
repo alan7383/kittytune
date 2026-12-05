@@ -284,7 +284,7 @@ object Together {
         if (appContext == null) {
             appContext = app
             _isHostLocked.value = prefs()?.getBoolean(KEY_HOST_LOCKED, false) ?: false
-            runCatching {
+            try {
                 val playerPrefs = com.alananasss.kittytune.data.local.PlayerPreferences(app)
                 discordAvatarUrl = playerPrefs.getDiscordAvatarUrl()
                 val tm = com.alananasss.kittytune.data.TokenManager(app)
@@ -293,14 +293,14 @@ object Together {
                 } else {
                     null
                 }
-            }
+            } catch (_: Throwable) {}
         }
         syncDiscordAvatarIfNeeded(app)
     }
 
     fun syncDiscordAvatarIfNeeded(context: Context) {
         val app = context.applicationContext
-        runCatching {
+        try {
             val playerPrefs = com.alananasss.kittytune.data.local.PlayerPreferences(app)
             val token = playerPrefs.getDiscordToken()?.trim()
             if (token.isNullOrEmpty()) {
@@ -327,7 +327,7 @@ object Together {
                     }
                 }
             }
-        }
+        } catch (_: Throwable) {}
     }
 
     fun setHostLocked(locked: Boolean) {

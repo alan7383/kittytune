@@ -68,7 +68,7 @@ object ConnectLanServer {
     @Synchronized fun stop() {
         val running = server ?: return
         server = null
-        runCatching { running.stop(500) }
+        try { running.stop(500) } catch (_: Throwable) {}
         links.values.forEach { it.detach() }; links.clear()
     }
 }

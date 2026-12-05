@@ -205,12 +205,12 @@ fun EditTransitionScreen(
             AppDatabase.getDatabase(context).beatInfoDao().getBeatInfo(id)
         }.getOrNull()
         if (beatInfoA?.bpm?.let { it > 0f } != true) {
-            runCatching {
+            try {
                 com.alananasss.kittytune.audio.automix.AutomixManager.maybeAnalyzeBeat(
                     trackA,
                     com.alananasss.kittytune.audio.automix.BeatAnalysisPriority.IMMEDIATE,
                 )
-            }
+            } catch (_: Throwable) {}
             com.alananasss.kittytune.audio.automix.AutomixManager.onBeatAnalysisCompleted.collect { done ->
                 if (done == id) {
                     beatInfoA = runCatching {
@@ -226,12 +226,12 @@ fun EditTransitionScreen(
             AppDatabase.getDatabase(context).beatInfoDao().getBeatInfo(id)
         }.getOrNull()
         if (beatInfoB?.bpm?.let { it > 0f } != true) {
-            runCatching {
+            try {
                 com.alananasss.kittytune.audio.automix.AutomixManager.maybeAnalyzeBeat(
                     trackB,
                     com.alananasss.kittytune.audio.automix.BeatAnalysisPriority.IMMEDIATE,
                 )
-            }
+            } catch (_: Throwable) {}
             com.alananasss.kittytune.audio.automix.AutomixManager.onBeatAnalysisCompleted.collect { done ->
                 if (done == id) {
                     beatInfoB = runCatching {

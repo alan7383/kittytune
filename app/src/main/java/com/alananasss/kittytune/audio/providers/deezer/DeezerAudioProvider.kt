@@ -1474,10 +1474,10 @@ object DeezerAudioProvider {
         val expiresSeconds = httpUrl.queryParameterIgnoreCase("X-Amz-Expires")?.toLongOrNull()
         val date = httpUrl.queryParameterIgnoreCase("X-Amz-Date")
         if (expiresSeconds != null && date != null) {
-            runCatching {
+            try {
                 val issuedAt = LocalDateTime.parse(date, AMAZON_DATE).toInstant(ZoneOffset.UTC).toEpochMilli()
                 return (issuedAt + expiresSeconds * 1000L - 30_000L).coerceAtLeast(now + 60_000L)
-            }
+            } catch (_: Throwable) {}
         }
         return now + STREAM_CACHE_MS
     }

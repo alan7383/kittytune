@@ -164,12 +164,12 @@ fun SettingsItem(
         baseColor
     }
 
-    val onToggleOrClick = {
+    val onToggleOrClick: () -> Unit = {
         haptics.perform(if (hasSwitch && onClick == null) HapticKind.UI else HapticKind.MEDIUM)
         if (hasSwitch && onSwitchChange != null && onClick == null) {
             onSwitchChange(!switchState)
-        } else {
-            onClick?.invoke()
+        } else if (onClick != null) {
+            onClick()
         }
     }
 

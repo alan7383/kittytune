@@ -67,7 +67,7 @@ class RiveFileManager(
                 )
                 if (!cache.isFile) {
                     // A second story can read the cache while this one is still downloading.
-                    runCatching {
+                    try {
                         val pending = File.createTempFile("wrapped-", ".riv", dir)
                         try {
                             pending.writeBytes(bytes)
@@ -75,7 +75,7 @@ class RiveFileManager(
                         } finally {
                             pending.delete()
                         }
-                    }
+                    } catch (_: Throwable) {}
                 }
                 return@withContext rive
             } catch (cancelled: CancellationException) {

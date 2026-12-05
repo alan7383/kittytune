@@ -138,7 +138,7 @@ fun ConnectPanel(onClose: (() -> Unit)? = null) {
         }
         context.registerReceiver(receiver, filter)
         onDispose {
-            runCatching { context.unregisterReceiver(receiver) }
+            try { context.unregisterReceiver(receiver) } catch (_: Throwable) {}
         }
     }
 

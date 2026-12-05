@@ -68,7 +68,7 @@ internal object GamePlaytime {
 
     private val ledger = PlaytimeLedger(
         read = { runCatching { prefs.all.mapValues { (_, v) -> (v as? Number)?.toLong() ?: 0L } }.getOrDefault(emptyMap()) },
-        write = { key, value -> runCatching { prefs.edit().putLong(key, value).apply() } },
+        write = { key, value -> try { prefs.edit().putLong(key, value).apply() } catch (_: Throwable) {} },
     )
 
     fun add(game: GameId, ms: Long) {

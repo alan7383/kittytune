@@ -27,10 +27,10 @@ object NetLog {
         val cause = error?.let { " (${describe(it)})" }.orEmpty()
         lines.addLast("${time.format(Instant.now())} $level/$area: $message$cause")
         while (lines.size > MAX_LINES) lines.removeFirst()
-        runCatching {
+        try {
             if (level == "W") android.util.Log.w(TAG, "$area: $message$cause")
             else android.util.Log.i(TAG, "$area: $message")
-        }
+        } catch (_: Throwable) {}
     }
 
     /** The log as text, with what is needed to read it (version and platform first). */

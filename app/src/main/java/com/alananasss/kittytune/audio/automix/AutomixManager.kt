@@ -81,9 +81,9 @@ object AutomixManager {
     // and the DEFAULT reset hit the wrong thread. Priority belongs to the thread, so own it.
     private val analysisDispatcher = Executors.newFixedThreadPool(2) { runnable ->
         Thread({
-            runCatching {
+            try {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-            }
+            } catch (_: Throwable) {}
             runnable.run()
         }, "automix-analysis").apply { isDaemon = true }
     }.asCoroutineDispatcher()

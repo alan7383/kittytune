@@ -196,7 +196,7 @@ object AiDetectionManager {
                 val modelFile = File(getModelsDir(context), MODEL_FILENAME)
                 val options = Interpreter.Options().apply {
                     setNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(2, 4))
-                    runCatching { setUseXNNPACK(true) }
+                    try { setUseXNNPACK(true) } catch (_: Throwable) {}
                 }
                 interpreter = Interpreter(modelFile, options)
                 _downloadState.value = ModelDownloadState.Ready
@@ -633,7 +633,7 @@ object AiDetectionManager {
                         }
                     } catch (_: Exception) {
                     } finally {
-                        runCatching { extractor.release() }
+                        try { extractor.release() } catch (_: Throwable) {}
                     }
                 }
                 resolvedUri.startsWith("file://") || resolvedUri.startsWith("/") -> {
@@ -651,7 +651,7 @@ object AiDetectionManager {
                             }
                         } catch (_: Exception) {
                         } finally {
-                            runCatching { extractor.release() }
+                            try { extractor.release() } catch (_: Throwable) {}
                         }
                     }
                 }
@@ -671,7 +671,7 @@ object AiDetectionManager {
                         }
                     } catch (_: Exception) {
                     } finally {
-                        runCatching { extractor.release() }
+                        try { extractor.release() } catch (_: Throwable) {}
                     }
                 }
             }
@@ -694,7 +694,7 @@ object AiDetectionManager {
                 )
                 if (localScores.isNotEmpty()) return localScores
             } finally {
-                runCatching { extractor.release() }
+                try { extractor.release() } catch (_: Throwable) {}
             }
         }
 
@@ -738,7 +738,7 @@ object AiDetectionManager {
             Log.w(TAG, "Direct stream sampling failed for track ${track.id}: ${e.message}")
             return emptyList()
         } finally {
-            runCatching { extractor.release() }
+            try { extractor.release() } catch (_: Throwable) {}
         }
     }
 
@@ -783,7 +783,7 @@ object AiDetectionManager {
                 if (!checkActive()) break
                 val targetUs = if (durationUs > 16_000_000L) (durationUs * r).toLong() else 0L
                 extractor.seekTo(targetUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                runCatching { codec.flush() }
+                try { codec.flush() } catch (_: Throwable) {}
 
                 val floatSamples = decodeFourSecondsWithCodec(
                     extractor = extractor,
@@ -821,7 +821,7 @@ object AiDetectionManager {
                     if (!checkActive()) break
                     val targetUs = (durationUs * r).toLong()
                     extractor.seekTo(targetUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                    runCatching { codec.flush() }
+                    try { codec.flush() } catch (_: Throwable) {}
 
                     val floatSamples = decodeFourSecondsWithCodec(
                         extractor = extractor,
@@ -846,8 +846,8 @@ object AiDetectionManager {
             }
         } catch (_: Exception) {
         } finally {
-            runCatching { codec.stop() }
-            runCatching { codec.release() }
+            try { codec.stop() } catch (_: Throwable) {}
+            try { codec.release() } catch (_: Throwable) {}
         }
 
         return chunkScores
@@ -995,12 +995,12 @@ object AiDetectionManager {
                             }
                         }
                     } finally {
-                        runCatching { extractor.release() }
+                        try { extractor.release() } catch (_: Throwable) {}
                     }
                 } catch (e: Exception) {
                     Log.d(TAG, "HLS segment decode error: ${e.message}")
                 } finally {
-                    runCatching { tempFile.delete() }
+                    try { tempFile.delete() } catch (_: Throwable) {}
                 }
             }
         }
@@ -1048,7 +1048,7 @@ object AiDetectionManager {
 
             return extractor to audioFormat
         } catch (_: Exception) {
-            runCatching { extractor.release() }
+            try { extractor.release() } catch (_: Throwable) {}
             return null
         }
     }
@@ -1086,8 +1086,8 @@ object AiDetectionManager {
         } catch (_: Exception) {
             return null
         } finally {
-            runCatching { codec.stop() }
-            runCatching { codec.release() }
+            try { codec.stop() } catch (_: Throwable) {}
+            try { codec.release() } catch (_: Throwable) {}
         }
     }
 

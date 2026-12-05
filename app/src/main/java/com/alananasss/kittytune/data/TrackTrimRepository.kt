@@ -48,7 +48,7 @@ object TrackTrimRepository {
             return
         }
         synchronized(cache) { cache[trackId] = trim }
-        runCatching {
+        try {
             dao.putTrackTrim(
                 TrackTrimRow(
                     trackId = trackId,
@@ -57,12 +57,12 @@ object TrackTrimRepository {
                     updatedAt = System.currentTimeMillis(),
                 )
             )
-        }
+        } catch (_: Throwable) {}
     }
 
     suspend fun remove(trackId: Long) {
         synchronized(cache) { cache[trackId] = TrackTrim.none() }
-        runCatching { dao.deleteTrackTrim(trackId) }
+        try { dao.deleteTrackTrim(trackId) } catch (_: Throwable) {}
     }
 
     /** Which tracks have one, for a screen that wants to list them. */

@@ -129,10 +129,10 @@ class YearlyPlaybackRepository(private val context: Context) {
                         bgTrackObj.getAsJsonObject("track")
                     } else null
                     if (id != null && trackObj != null) {
-                        runCatching {
+                        try {
                             val stub = gson.fromJson(trackObj, ApiYearlyTrackStub::class.java)
                             bgTracksMap[id] = stub
-                        }
+                        } catch (_: Throwable) {}
                     }
                 }
             }

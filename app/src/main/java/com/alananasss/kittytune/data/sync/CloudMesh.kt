@@ -102,7 +102,7 @@ internal class CloudMesh(
                 if (result.isSuccess) {
                     preferredRoute[broker.name] = route
                     NetLog.i("cloud", "Connected to ${describe(uri)} in ${System.currentTimeMillis() - started} ms")
-                    runCatching { onConnected(index) }
+                    try { onConnected(index) } catch (_: Throwable) {}
                     return true
                 }
                 NetLog.w("cloud", "Could not reach ${describe(uri)} after ${System.currentTimeMillis() - started} ms", result.exceptionOrNull())
@@ -121,12 +121,12 @@ internal class CloudMesh(
                         update()
                         NetLog.w("cloud", "Lost ${describe(uri)}", cause)
                     }
-                    runCatching { mqtt.close() }
+                    try { mqtt.close() } catch (_: Throwable) {}
                     dropped.complete(Unit)
                 }
 
                 override fun messageArrived(topic: String, message: MqttMessage) {
-                    runCatching { onMessage(topic, message.payload, index) }
+                    try { onMessage(topic, message.payload, index) } catch (_: Throwable) {}
                 }
 
                 override fun deliveryComplete(token: IMqttDeliveryToken?) = Unit
@@ -144,8 +144,8 @@ internal class CloudMesh(
                 val current = topics.toTypedArray()
                 if (current.isNotEmpty()) mqtt.subscribe(current, IntArray(current.size) { 1 }).waitForCompletion(5_000L)
             } catch (t: Throwable) {
-                runCatching { mqtt.disconnectForcibly(0, 500) }
-                runCatching { mqtt.close() }
+                try { mqtt.disconnectForcibly(0, 500) } catch (_: Throwable) {}
+                try { mqtt.close() } catch (_: Throwable) {}
                 throw t
             }
             lost = dropped
@@ -159,11 +159,11 @@ internal class CloudMesh(
         }
 
         fun subscribe(wanted: Array<String>) {
-            runCatching { client?.subscribe(wanted, IntArray(wanted.size) { 1 }) }
+            try { client?.subscribe(wanted, IntArray(wanted.size) { 1 }) } catch (_: Throwable) {}
         }
 
         fun unsubscribe(gone: Array<String>) {
-            runCatching { client?.unsubscribe(gone) }
+            try { client?.unsubscribe(gone) } catch (_: Throwable) {}
         }
 
         fun publish(topic: String, payload: ByteArray, qos: Int, retained: Boolean): Boolean {
@@ -177,10 +177,10 @@ internal class CloudMesh(
             client = null
             connected = false
             farewell?.let { (topic, payload) ->
-                runCatching { mqtt.publish(topic, MqttMessage(payload).apply { qos = 1; isRetained = true }).waitForCompletion(1_500L) }
+                try { mqtt.publish(topic, MqttMessage(payload).apply { qos = 1; isRetained = true }).waitForCompletion(1_500L) } catch (_: Throwable) {}
             }
-            runCatching { mqtt.disconnect().waitForCompletion(1_500L) }
-            runCatching { mqtt.close() }
+            try { mqtt.disconnect().waitForCompletion(1_500L) } catch (_: Throwable) {}
+            try { mqtt.close() } catch (_: Throwable) {}
             lost.complete(Unit)
         }
     }

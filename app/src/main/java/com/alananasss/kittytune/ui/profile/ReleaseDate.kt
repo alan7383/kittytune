@@ -47,7 +47,7 @@ internal object ReleaseDate {
         val text = raw?.trim().orEmpty()
         if (text.isEmpty()) return null
         // A bare date, which is what catalogues give.
-        runCatching { return LocalDate.parse(text.take(10)) }
+        try { return LocalDate.parse(text.take(10)) } catch (_: Throwable) {}
         val date = TIMESTAMP_FORMATS.firstNotNullOfOrNull { pattern ->
             runCatching { SimpleDateFormat(pattern, Locale.US).parse(text) }.getOrNull()
         } ?: return null

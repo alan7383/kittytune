@@ -23,7 +23,7 @@ object SyncApply {
         val events = SyncLog.merge(incoming)
         projectListens(if (needsListenReplay) SyncLog.ofKind(SyncKinds.LISTEN) else events)
         if (events.any { it.kind == SyncKinds.LIKE || it.kind == SyncKinds.PLAYLIST_LIKE }) {
-            runCatching { SyncLikes.reconcile() }
+            try { SyncLikes.reconcile() } catch (_: Throwable) {}
         }
         events
     }

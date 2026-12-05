@@ -222,10 +222,10 @@ class TransitionPreviewPlayer(
             TempoMatchMode.AUTO -> if (canMatch) ratio else 1f
         }
         deckB?.takeIf { !it.failed }?.let { deck ->
-            runCatching {
+            try {
                 // Pitch lock preserved via Sonic
                 deck.player.playbackParameters = PlaybackParameters(beatLockRatio)
-            }
+            } catch (_: Throwable) {}
         }
     }
 
@@ -236,7 +236,7 @@ class TransitionPreviewPlayer(
         config = config.copy(userNudgeOffsetMs = incomingStartMs)
         if (!audioRunning) return
         deckB?.takeIf { !it.failed }?.let { deck ->
-            runCatching { deck.player.seekTo(incomingEntryMs(deck.player.duration)) }
+            try { deck.player.seekTo(incomingEntryMs(deck.player.duration)) } catch (_: Throwable) {}
         }
     }
 
@@ -269,16 +269,16 @@ class TransitionPreviewPlayer(
         audioRunning = false
         zoneEntered = false
         deckA?.takeIf { !it.failed }?.let { deck ->
-            runCatching {
+            try {
                 deck.player.pause()
                 deck.player.seekTo(previewStartMs(deck.player.duration))
-            }
+            } catch (_: Throwable) {}
         }
         deckB?.takeIf { !it.failed }?.let { deck ->
-            runCatching {
+            try {
                 deck.player.pause()
                 deck.player.seekTo(incomingEntryMs(deck.player.duration))
-            }
+            } catch (_: Throwable) {}
         }
     }
 
@@ -318,7 +318,7 @@ class TransitionPreviewPlayer(
             // keeps the floor instead of fading the run into silence.
             val incomingAlive = deckB?.let { !it.failed } == true
             deckA?.takeIf { !it.failed }?.let { deck ->
-                runCatching { if (incomingAlive) deck.player.pause() }
+                try { if (incomingAlive) deck.player.pause() } catch (_: Throwable) {}
                 deck.player.volume = if (incomingAlive) 0f else 1f
             }
             deckB?.takeIf { !it.failed }?.player?.volume = 1f
@@ -405,7 +405,7 @@ class TransitionPreviewPlayer(
         val zoneEnd = zoneStart + (beats * beatMs).toLong()
         if (zoneEnd <= zoneStart) return
         if (deck.player.currentPosition >= zoneEnd) {
-            runCatching { deck.player.seekTo(zoneStart) }
+            try { deck.player.seekTo(zoneStart) } catch (_: Throwable) {}
         }
     }
 
@@ -415,16 +415,16 @@ class TransitionPreviewPlayer(
     fun restartRun() {
         zoneEntered = false
         deckA?.takeIf { !it.failed }?.let {
-            runCatching {
+            try {
                 it.player.seekTo(previewStartMs(it.player.duration))
                 if (startRequested) it.player.play()
-            }
+            } catch (_: Throwable) {}
         }
         deckB?.takeIf { !it.failed }?.let {
-            runCatching {
+            try {
                 it.player.pause()
                 it.player.seekTo(incomingEntryMs(it.player.duration))
-            }
+            } catch (_: Throwable) {}
         }
     }
 
@@ -432,8 +432,8 @@ class TransitionPreviewPlayer(
     // only the seam itself is wanted.
     fun seekZoneStart() {
         zoneEntered = false
-        deckA?.takeIf { !it.failed }?.let { runCatching { it.player.seekTo(zoneStartMs(it.player.duration, trackA)) } }
-        deckB?.takeIf { !it.failed }?.let { runCatching { it.player.seekTo(incomingEntryMs(it.player.duration)) } }
+        deckA?.takeIf { !it.failed }?.let { try { it.player.seekTo(zoneStartMs(it.player.duration, trackA)) } catch (_: Throwable) {} }
+        deckB?.takeIf { !it.failed }?.let { try { it.player.seekTo(incomingEntryMs(it.player.duration)) } catch (_: Throwable) {} }
     }
 
     // Seeks both decks to the run's own start: deck A at the run-in position (the zone
@@ -441,13 +441,13 @@ class TransitionPreviewPlayer(
     private fun seekPreviewStart() {
         zoneEntered = false
         deckA?.takeIf { !it.failed }?.let {
-            runCatching { it.player.seekTo(previewStartMs(it.player.duration)) }
+            try { it.player.seekTo(previewStartMs(it.player.duration)) } catch (_: Throwable) {}
         }
         deckB?.takeIf { !it.failed }?.let {
-            runCatching {
+            try {
                 it.player.pause()
                 it.player.seekTo(incomingEntryMs(it.player.duration))
-            }
+            } catch (_: Throwable) {}
         }
     }
 
@@ -484,13 +484,13 @@ class TransitionPreviewPlayer(
         if (!mainPlaybackPaused) {
             // The preview owns the speakers while it runs; the main PlaybackService yields
             // (the same hand-over the Wrapped story player performs).
-            runCatching {
+            try {
                 if (MusicManager.player.isPlaying) MusicManager.player.pause()
-            }
+            } catch (_: Throwable) {}
             mainPlaybackPaused = true
         }
         seekPreviewStart()
-        decks.forEach { deck -> runCatching {
+        decks.forEach { deck -> try {
             if (deck === deckB) {
                 // The beat-lock rides along for the moment the zone opens; the deck itself
                 // waits paused at its entry until updateFrame releases it.
@@ -498,7 +498,7 @@ class TransitionPreviewPlayer(
             } else {
                 deck.player.play()
             }
-        } }
+        } catch (_: Throwable) {} }
         audioRunning = true
     }
 
@@ -551,11 +551,11 @@ class TransitionPreviewPlayer(
     // Releases the incoming deck into the zone: seeked to its entry, stretched, playing.
     private fun releaseIncomingDeck() {
         deckB?.takeIf { !it.failed }?.let { deck ->
-            runCatching {
+            try {
                 deck.player.playbackParameters = PlaybackParameters(beatLockRatio)
                 deck.player.seekTo(incomingEntryMs(deck.player.duration))
                 deck.player.play()
-            }
+            } catch (_: Throwable) {}
         }
     }
 
@@ -668,7 +668,7 @@ class TransitionPreviewPlayer(
     private fun markFailed(player: ExoPlayer) {
         listOfNotNull(deckA, deckB).firstOrNull { it.player === player }?.let { deck ->
             deck.failed = true
-            runCatching { deck.player.pause() }
+            try { deck.player.pause() } catch (_: Throwable) {}
         }
     }
 

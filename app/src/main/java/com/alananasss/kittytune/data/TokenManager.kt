@@ -142,7 +142,7 @@ class TokenManager(private val context: Context) {
             .apply()
 
         com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = null
-        runCatching { com.alananasss.kittytune.data.local.PlayerPreferences(context).setCachedAvatarUrl(null) }
+        try { com.alananasss.kittytune.data.local.PlayerPreferences(context).setCachedAvatarUrl(null) } catch (_: Throwable) {}
 
         LikeRepository.clear()
         RepostRepository.clear()

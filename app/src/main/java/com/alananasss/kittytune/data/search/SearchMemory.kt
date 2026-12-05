@@ -124,7 +124,7 @@ object RecentVisits {
         }
         clean
     } catch (e: Throwable) {
-        runCatching { getPrefs()?.edit()?.remove(KEY)?.apply() }
+        try { getPrefs()?.edit()?.remove(KEY)?.apply() } catch (_: Throwable) {}
         emptyList()
     }
 }

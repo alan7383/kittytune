@@ -102,7 +102,7 @@ object ConnectManager {
     private const val CLOUD_WAIT_MS = 45_000L
 
     fun importRelayUrl(url: String?) {
-        if (!url.isNullOrBlank() && relayUrl.isBlank()) runCatching { relayUrl = url }
+        if (!url.isNullOrBlank() && relayUrl.isBlank()) try { relayUrl = url } catch (_: Throwable) {}
     }
 
     fun configure(provider: () -> PlaybackSnapshot?, execute: suspend (ConnectMessage) -> Unit) {
@@ -172,7 +172,7 @@ object ConnectManager {
             suppressAutomatic = false
             // Only pause our renderer; never pause a PC selected by the user.
             if (ConnectPlatform.autoHeadphones && selectedDevice.value == null && playing) scope.launch {
-                runCatching { executeLocal("pause") }
+                try { executeLocal("pause") } catch (_: Throwable) {}
             }
         } else scheduleHeadphoneTransfer()
     }

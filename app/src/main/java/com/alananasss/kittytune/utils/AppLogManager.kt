@@ -140,7 +140,7 @@ object AppLogManager {
         var currentPosition = 0L
 
         fun readPlayerState() {
-            runCatching {
+            try {
                 isPlaying = MusicManager.player.isPlaying
                 playbackState = when (MusicManager.player.playbackState) {
                     Player.STATE_IDLE -> "IDLE"
@@ -150,7 +150,7 @@ object AppLogManager {
                     else -> "UNKNOWN"
                 }
                 currentPosition = MusicManager.player.currentPosition
-            }
+            } catch (_: Throwable) {}
         }
 
         if (Looper.myLooper() == Looper.getMainLooper()) {

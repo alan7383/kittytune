@@ -124,7 +124,7 @@ private fun findRootViewModelInstance(view: RiveAnimationView): ViewModelInstanc
         val instance = vm.createDefaultInstance()
         artboard.viewModelInstance = instance
         view.stateMachines.forEach { sm ->
-            runCatching { sm.viewModelInstance = instance }
+            try { sm.viewModelInstance = instance } catch (_: Throwable) {}
         }
         instance
     }.getOrNull()
@@ -154,8 +154,8 @@ private fun applyBooleanStatesToRive(
         view.stateMachines.forEach { sm ->
             val inputNames = runCatching { sm.inputNames }.getOrDefault(emptyList())
             when {
-                key in inputNames -> runCatching { view.setBooleanState(sm.name, key, value) }
-                bareKey in inputNames -> runCatching { view.setBooleanState(sm.name, bareKey, value) }
+                key in inputNames -> try { view.setBooleanState(sm.name, key, value) } catch (_: Throwable) {}
+                bareKey in inputNames -> try { view.setBooleanState(sm.name, bareKey, value) } catch (_: Throwable) {}
             }
         }
     }
@@ -229,9 +229,9 @@ fun AnimationBlock(
             lastArtboardRef.value = artBoard.artboardId
             val vm = findRootViewModelInstance(riveAnimationView)
             artBoard.textRuns.forEach { run ->
-                runCatching { riveAnimationView.setTextRunValue(run.key, run.value) }
+                try { riveAnimationView.setTextRunValue(run.key, run.value) } catch (_: Throwable) {}
                 resolveViewModelProperty(vm, run.key)?.let { (inst, propName) ->
-                    runCatching { inst.getStringProperty(propName).value = run.value }
+                    try { inst.getStringProperty(propName).value = run.value } catch (_: Throwable) {}
                 }
             }
             applyBooleanStatesToRive(riveAnimationView, latestBooleanStates)
@@ -243,9 +243,9 @@ fun AnimationBlock(
     }
 
     LaunchedEffect(artBoard.artboardId, booleanStates) {
-        runCatching {
+        try {
             applyBooleanStatesToRive(riveAnimationView, booleanStates)
-        }
+        } catch (_: Throwable) {}
     }
 
     LaunchedEffect(artBoard.artboardId, artBoard.actions, boundTriggerGeneration) {
@@ -280,9 +280,9 @@ fun AnimationBlock(
 
     LaunchedEffect(isPaused) {
         // Only pause/resume — never restart the animation
-        runCatching {
+        try {
             if (isPaused) riveAnimationView.pause() else riveAnimationView.play()
-        }
+        } catch (_: Throwable) {}
     }
 
     AndroidView(

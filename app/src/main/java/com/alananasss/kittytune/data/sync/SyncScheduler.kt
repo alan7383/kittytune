@@ -87,7 +87,7 @@ object SyncScheduler {
         if (heartbeat != null) return
         heartbeat = scope.launch {
             if (SyncPeers.anyDialable()) {
-                runCatching { syncAll("startup") }
+                try { syncAll("startup") } catch (_: Throwable) {}
             }
             delay(FIRST_RUN_DELAY_MS)
             var lastPassAtMs = System.currentTimeMillis()
@@ -108,7 +108,7 @@ object SyncScheduler {
 
                 if (movedNetwork || now - lastPassAtMs >= HEARTBEAT_MS) {
                     lastPassAtMs = now
-                    runCatching { syncAll(if (movedNetwork) "network changed" else "heartbeat") }
+                    try { syncAll(if (movedNetwork) "network changed" else "heartbeat") } catch (_: Throwable) {}
                 }
                 delay(TICK_MS)
             }
@@ -144,14 +144,14 @@ object SyncScheduler {
         pending?.cancel()
         pending = scope.launch {
             delay(DEBOUNCE_MS)
-            runCatching { syncAll(reason) }
+            try { syncAll(reason) } catch (_: Throwable) {}
         }
     }
 
     fun triggerImmediateSync(reason: String = "immediate") {
         if (!SyncPeers.anyDialable()) return
         scope.launch {
-            runCatching { syncAll(reason) }
+            try { syncAll(reason) } catch (_: Throwable) {}
         }
     }
 

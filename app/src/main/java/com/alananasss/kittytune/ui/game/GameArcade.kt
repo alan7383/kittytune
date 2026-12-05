@@ -138,7 +138,7 @@ internal object GameRecords {
     fun offer(key: String, value: Int, lowerIsBetter: Boolean = false): Int {
         val old = best(key)
         val better = if (lowerIsBetter) old == 0 || value in 1 until old else value > old
-        if (better) runCatching { prefs.edit().putInt(key, value).apply() }
+        if (better) try { prefs.edit().putInt(key, value).apply() } catch (_: Throwable) {}
         return if (better) value else old
     }
 }
@@ -260,7 +260,7 @@ internal fun ArcadeScreen(
 ) {
     val scheme = MaterialTheme.colorScheme
     val focus = remember { FocusRequester() }
-    LaunchedEffect(current) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(current) { try { focus.requestFocus() } catch (_: Throwable) {} }
     Surface(
         modifier = modifier
             .focusRequester(focus)

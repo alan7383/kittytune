@@ -183,11 +183,11 @@ object ChartRepository {
             if (tracks.isNotEmpty()) {
                 val stamped = System.currentTimeMillis() to tracks
                 countryCache[key] = stamped
-                runCatching {
+                try {
                     val file = chartCacheFile(context, key)
                     file.parentFile?.mkdirs()
                     file.writeText(gson.toJson(CachedChart(stamped.first, tracks)))
-                }
+                } catch (_: Throwable) {}
             }
             tracks
         }

@@ -1111,7 +1111,7 @@ private fun AppleVolumeRow(modifier: Modifier = Modifier) {
         if (max <= 0) return
         val target = (fraction * max).roundToInt().coerceIn(0, max)
         volumeFraction = target.toFloat() / max
-        runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0) }
+        try { am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0) } catch (_: Throwable) {}
     }
 
     Row(

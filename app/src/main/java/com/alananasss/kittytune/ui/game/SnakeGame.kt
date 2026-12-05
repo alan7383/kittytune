@@ -161,10 +161,10 @@ object SnakeGameLauncher {
         }.getOrDefault(0)
 
     fun saveBestScore(context: Context, score: Int) {
-        runCatching {
+        try {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putInt(KEY_BEST, score).apply()
-        }
+        } catch (_: Throwable) {}
     }
 
     private const val KEY_MUSIC = "play_music"
@@ -181,10 +181,10 @@ object SnakeGameLauncher {
 
     fun changePlayMusic(on: Boolean) {
         playMusic = on
-        runCatching {
+        try {
             com.alananasss.kittytune.KittyTuneApp.instance.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putBoolean(KEY_MUSIC, on).apply()
-        }
+        } catch (_: Throwable) {}
     }
 
     /** Best score without a context, for the arcade's cards. */

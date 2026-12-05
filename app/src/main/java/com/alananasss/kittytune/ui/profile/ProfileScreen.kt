@@ -1365,11 +1365,11 @@ fun ModernProfileHeader(
                         modifier = if (vkLink != null) {
                             Modifier.hapticClickable {
                                 // The badge looked tappable but did nothing; it now opens the VK page.
-                                runCatching {
+                                try {
                                     context.startActivity(
                                         Intent(Intent.ACTION_VIEW, Uri.parse(vkLink))
                                     )
-                                }
+                                } catch (_: Throwable) {}
                             }
                         } else {
                             Modifier

@@ -8166,7 +8166,7 @@ query CommentsWithReactions(
 
     private fun saveStateAsync(saveQueue: Boolean = false, savePositionOnly: Boolean = false) {
         if (isRestoringSession) return
-        runCatching { ConnectManager.publish(connectSnapshot()) }
+        try { ConnectManager.publish(connectSnapshot()) } catch (_: Throwable) {}
         if (syncPlaybackReady && ConnectManager.selectedDevice.value == null) {
             val q = (queueState as? List<*>)?.filterIsInstance<Track>() ?: emptyList()
             val currentId = currentTrack?.id
@@ -8182,11 +8182,11 @@ query CommentsWithReactions(
                 val timerMs = sleepTimerRemainingMs.takeIf { isSleepTimerActive && !sleepTimerEndOfTrack }
                 val timerEnd = sleepTimerEndOfTrack.takeIf { isSleepTimerActive }
                 viewModelScope.launch(Dispatchers.IO) {
-                    runCatching {
+                    try {
                         if (ConnectManager.selectedDevice.value == null) {
                             SyncPlayback.publish(q, index, position, playing, shuffle, repeat, liked, mix, spd, timerMs, timerEnd)
                         }
-                    }
+                    } catch (_: Throwable) {}
                 }
             }
         }
@@ -8196,7 +8196,7 @@ query CommentsWithReactions(
         val s = shuffleEnabled
         val r = repeatMode
         if (savePositionOnly) {
-            viewModelScope.launch(Dispatchers.IO) { runCatching { playerPrefs.savePosition(p) } }
+            viewModelScope.launch(Dispatchers.IO) { try { playerPrefs.savePosition(p) } catch (_: Throwable) {} }
             return
         }
         // All non-position saves are coalesced through the same 500ms debounced job:
@@ -8215,9 +8215,9 @@ query CommentsWithReactions(
             val freshIndex = currentQueueIndex
             val qSnapshot = (_queue.toList() as? List<*>)?.filterIsInstance<Track>() ?: emptyList()
             withContext(Dispatchers.IO) {
-                runCatching {
+                try {
                     playerPrefs.savePlaybackState(freshT, freshP, qSnapshot, freshC, freshS, freshR, freshIndex)
-                }
+                } catch (_: Throwable) {}
             }
         }
     }
@@ -8686,7 +8686,7 @@ query CommentsWithReactions(
 
     /** An active local play always takes precedence over a remote restore. */
     private suspend fun restoreSyncedPlayback() {
-        runCatching { SyncScheduler.syncAll("playback restore") }
+        try { SyncScheduler.syncAll("playback restore") } catch (_: Throwable) {}
         // The links come back a moment after the app does. Restoring before then would adopt a stale register
         // as a new session while the other device is still playing.
         if (!isPlaying && !SyncPeers.isEmpty() && !ConnectManager.hasLivePeer()) {

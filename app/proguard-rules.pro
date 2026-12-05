@@ -168,9 +168,9 @@
 -dontwarn org.chromium.support_lib_boundary.**
 -keep class com.alananasss.kittytune.ui.common.SafeWebView { *; }
 
-# Accompanist Lyrics (Karaoke models & layout)
--keep class com.mocharealm.accompanist.** { *; }
--dontwarn com.mocharealm.accompanist.**
+# Accompanist Lyrics Core (Karaoke models)
+-keep class com.mocharealm.accompanist.lyrics.core.** { *; }
+-dontwarn com.mocharealm.accompanist.lyrics.core.**
 
 # Core & dynamic strings resolution
 -keep class com.alananasss.kittytune.core.** { *; }

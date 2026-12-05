@@ -106,14 +106,14 @@ object SyncDiscovery {
                 val packet = DatagramPacket(buffer, buffer.size)
                 val received = runCatching { bound.receive(packet); true }.getOrDefault(false)
                 if (!received) break
-                runCatching { answer(bound, packet) }
+                try { answer(bound, packet) } catch (_: Throwable) {}
             }
         }
     }
 
     @Synchronized
     fun stopResponder() {
-        runCatching { socket?.close() }
+        try { socket?.close() } catch (_: Throwable) {}
         socket = null
         responder?.cancel()
         responder = null
@@ -156,7 +156,7 @@ object SyncDiscovery {
             val query = gson.toJson(Beacon(kt = QUERY, want = deviceId ?: WILDCARD)).toByteArray()
             val found = LinkedHashMap<String, Found>()
 
-            runCatching {
+            try {
                 // An ephemeral socket, not the responder's: replies come back to the port the query
                 // left from, and mixing the two would have the responder consuming its own answers.
                 DatagramSocket().use { asking ->
@@ -164,9 +164,9 @@ object SyncDiscovery {
                     asking.soTimeout = 200
 
                     for (target in broadcastAddresses()) {
-                        runCatching {
+                        try {
                             asking.send(DatagramPacket(query, query.size, target, DISCOVERY_PORT))
-                        }
+                        } catch (_: Throwable) {}
                     }
 
                     val deadline = System.currentTimeMillis() + timeoutMs
@@ -197,7 +197,7 @@ object SyncDiscovery {
                         if (deviceId != null) break
                     }
                 }
-            }
+            } catch (_: Throwable) {}
             found.values.toList()
         }
 
@@ -209,14 +209,14 @@ object SyncDiscovery {
      */
     private fun broadcastAddresses(): List<InetAddress> {
         val addresses = mutableListOf<InetAddress>()
-        runCatching { addresses.add(InetAddress.getByName("255.255.255.255")) }
-        runCatching {
+        try { addresses.add(InetAddress.getByName("255.255.255.255")) } catch (_: Throwable) {}
+        try {
             NetworkInterface.getNetworkInterfaces().asSequence()
                 .filter { it.isUp && !it.isLoopback }
                 .flatMap { it.interfaceAddresses.asSequence() }
                 .mapNotNull { it.broadcast }
                 .forEach { addresses.add(it) }
-        }
+        } catch (_: Throwable) {}
         return addresses.distinct()
     }
 

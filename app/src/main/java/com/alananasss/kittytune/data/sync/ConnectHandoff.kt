@@ -22,7 +22,7 @@ internal object ConnectHandoff {
         } catch (failure: Exception) {
             // Resume only after confirming that the destination is silent. A lost ACK is ambiguous.
             if (runCatching { execute(target, "pause", null, 0) }.isSuccess && latest.isPlaying) {
-                runCatching { execute(source, "play", null, 0) }
+                try { execute(source, "play", null, 0) } catch (_: Throwable) {}
             }
             throw failure
         }

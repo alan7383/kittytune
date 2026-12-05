@@ -175,7 +175,7 @@ object SyncService {
                     ready.complete(true)
                     listener
                 } catch (failure: Exception) {
-                    runCatching { socket?.close() }
+                    try { socket?.close() } catch (_: Throwable) {}
                     startup = null
                     ready.complete(false)
                     NetLog.w("sync", "Listener failed to bind port $port", failure)
@@ -187,7 +187,7 @@ object SyncService {
                 val socket = runCatching { bound.accept() }.getOrNull() ?: break
                 // One coroutine per connection. There is at most one peer and one request in flight, so
                 // this never has more than a couple alive.
-                scope.launch { runCatching { serve(socket) } }
+                scope.launch { try { serve(socket) } catch (_: Throwable) {} }
             }
             synchronized(this@SyncService) {
                 if (server === bound) stop()
@@ -199,7 +199,7 @@ object SyncService {
     @Synchronized
     fun stop() {
         ConnectLanServer.stop()
-        runCatching { server?.close() }
+        try { server?.close() } catch (_: Throwable) {}
         server = null
         startup?.complete(false)
         startup = null

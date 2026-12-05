@@ -325,9 +325,9 @@ internal fun AudioFxExportSheet(viewModel: PlayerViewModel, effects: List<AudioF
                     secondaryIsDanger = true,
                 )
                 is AudioFxExporter.State.Done -> ActionGroup(
-                    secondary = stringResource(R.string.fx_export_share) to { runCatching { context.startActivity(AudioFxExporter.shareIntent(s.uri)) } },
+                    secondary = stringResource(R.string.fx_export_share) to { try { context.startActivity(AudioFxExporter.shareIntent(s.uri)) } catch (_: Throwable) {} },
                     primary = stringResource(R.string.fx_export_open) to {
-                        runCatching { context.startActivity(AudioFxExporter.openIntent(s.uri)) }
+                        try { context.startActivity(AudioFxExporter.openIntent(s.uri)) } catch (_: Throwable) {}
                         close()
                     },
                     primaryIcon = Icons.AutoMirrored.Rounded.OpenInNew,

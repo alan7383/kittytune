@@ -209,7 +209,6 @@ dependencies {
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
-    implementation(libs.accompanist.lyrics.ui)
     implementation(libs.accompanist.lyrics.core)
     implementation(libs.smooth.corner.rect)
     implementation(libs.material)

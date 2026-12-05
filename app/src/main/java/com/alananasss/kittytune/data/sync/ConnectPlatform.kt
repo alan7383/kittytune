@@ -38,8 +38,8 @@ internal object ConnectPlatform {
                 override fun onAudioDevicesAdded(devices: Array<out android.media.AudioDeviceInfo>) = changed()
                 override fun onAudioDevicesRemoved(devices: Array<out android.media.AudioDeviceInfo>) = changed()
             }
-            runCatching { audio?.registerAudioDeviceCallback(callback, android.os.Handler(android.os.Looper.getMainLooper()))
-                audioCallback = callback }
+            try { audio?.registerAudioDeviceCallback(callback, android.os.Handler(android.os.Looper.getMainLooper()))
+                audioCallback = callback } catch (_: Throwable) {}
         } else if (!active || !autoHeadphones) {
             audioCallback?.let { audio?.unregisterAudioDeviceCallback(it) }; audioCallback = null
         }
@@ -90,10 +90,10 @@ internal object ConnectPlatform {
                         if (network == current) { current = null; ConnectManager.networkChanged() }
                     }
                 }
-                runCatching { connectivity?.registerDefaultNetworkCallback(callback); networkCallback = callback }
+                try { connectivity?.registerDefaultNetworkCallback(callback); networkCallback = callback } catch (_: Throwable) {}
             }
         } else {
-            networkCallback?.let { runCatching { connectivity?.unregisterNetworkCallback(it) } }
+            networkCallback?.let { try { connectivity?.unregisterNetworkCallback(it) } catch (_: Throwable) {} }
             networkCallback = null
             SyncScheduler.stop(); SyncService.stop()
         }

@@ -55,12 +55,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastRoundToInt
+import com.alananasss.kittytune.ui.player.lyrics.isRtlText
 import com.mocharealm.accompanist.lyrics.core.model.ISyncedLine
 import com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeAlignment
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
 import com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine
-import com.mocharealm.accompanist.lyrics.ui.utils.isRtl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
@@ -448,7 +448,7 @@ fun KaraokeLyricsView(
                     val isLineRtl =
                         when (line) {
                             is KaraokeLine -> {
-                                remember(line.syllables) { line.syllables.any { it.content.isRtl() } }
+                                remember(line.syllables) { line.syllables.any { isRtlText(it.content) } }
                             }
                             else -> false
                         }
@@ -523,7 +523,7 @@ fun KaraokeLyricsView(
                                             is SyncedLine -> when {
                                                 isVisualCenterAligned -> KaraokeAlignment.Unspecified
                                                 isVisualRightAligned -> KaraokeAlignment.End
-                                                l.content.isRtl() -> KaraokeAlignment.End
+                                                isRtlText(l.content) -> KaraokeAlignment.End
                                                 else -> KaraokeAlignment.Start
                                             }
                                             else -> KaraokeAlignment.Start
@@ -630,7 +630,7 @@ fun KaraokeLyricsView(
                             }
 
                             is SyncedLine -> {
-                                val isLineRtlSynced = remember(line.content) { line.content.isRtl() }
+                                val isLineRtlSynced = remember(line.content) { isRtlText(line.content) }
                                 // The current plain line sweeps top-to-bottom when the Sweep
                                 // animation is selected (line-timed lyrics only).
                                 val sweepSpec = if (lineSweepEnabled) KaraokeSweepSpec(

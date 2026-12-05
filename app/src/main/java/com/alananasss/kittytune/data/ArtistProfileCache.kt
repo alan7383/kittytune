@@ -153,7 +153,7 @@ object ArtistProfileCache {
             }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to read cached artist profile for $key: ${e.message}")
-            runCatching { File(dir, "${hashKey(key)}.json").delete() }
+            try { File(dir, "${hashKey(key)}.json").delete() } catch (_: Throwable) {}
             null
         }
     }

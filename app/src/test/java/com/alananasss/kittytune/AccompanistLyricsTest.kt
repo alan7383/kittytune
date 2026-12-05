@@ -3,7 +3,10 @@ package com.alananasss.kittytune
 import com.alananasss.kittytune.data.lyrics.GeniusVoices
 import com.alananasss.kittytune.ui.player.lyrics.LyricLine
 import com.alananasss.kittytune.ui.player.lyrics.LyricsUtils
+import com.alananasss.kittytune.ui.player.lyrics.accompanist.isPunctuationOnly
+import com.alananasss.kittytune.ui.player.lyrics.accompanist.shouldUseSimpleAnimation
 import com.alananasss.kittytune.ui.player.lyrics.buildSyncedLyrics
+import com.alananasss.kittytune.ui.player.lyrics.isRtlText
 import com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeAlignment
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
@@ -11,11 +14,31 @@ import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeSyllable
 import com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AccompanistLyricsTest {
+
+    @Test
+    fun karaokeKeepsComplexScriptsTogether() {
+        assertTrue("𠀀、かな".shouldUseSimpleAnimation())
+        assertTrue("コーヒー、か\u3099".shouldUseSimpleAnimation())
+        assertTrue("hello مرحبا".shouldUseSimpleAnimation())
+        assertTrue("नमस्ते".shouldUseSimpleAnimation())
+        assertFalse("hello 日本語".shouldUseSimpleAnimation())
+        assertFalse("… ～".shouldUseSimpleAnimation())
+    }
+
+    @Test
+    fun punctuationAndTextDirectionStayIndependent() {
+        assertTrue("… ～".isPunctuationOnly())
+        assertFalse("".isPunctuationOnly())
+        assertFalse("hello!".isPunctuationOnly())
+        assertTrue(isRtlText("… שלום"))
+        assertFalse(isRtlText("hello שלום"))
+    }
 
     @Test
     fun unmatchedLyricsCannotConfirmASecondVoice() {

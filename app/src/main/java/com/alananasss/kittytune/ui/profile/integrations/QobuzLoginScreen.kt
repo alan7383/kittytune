@@ -321,10 +321,10 @@ fun QobuzLoginScreen(
     DisposableEffect(Unit) {
         onDispose {
             mainHandler.removeCallbacksAndMessages(null)
-            runCatching {
+            try {
                 mainWebView?.stopLoading()
                 mainWebView?.destroy()
-            }
+            } catch (_: Throwable) {}
         }
     }
 

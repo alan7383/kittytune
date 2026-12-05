@@ -315,9 +315,9 @@ class WearableMessageReceiverService : WearableListenerService() {
     }
 
     private fun ensurePlayerInitialized(context: Context) {
-        runCatching {
+        try {
             MusicManager.init(context)
-        }
+        } catch (_: Throwable) {}
     }
 
     private fun isDesktopCurrentlyPlaying(): Boolean =

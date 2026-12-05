@@ -61,7 +61,7 @@ object HeadphoneDetector {
         val manager = audioManager
         val cb = callback
         if (manager != null && cb != null) {
-            runCatching { manager.unregisterAudioDeviceCallback(cb) }
+            try { manager.unregisterAudioDeviceCallback(cb) } catch (_: Throwable) {}
         }
         audioManager = null
         callback = null

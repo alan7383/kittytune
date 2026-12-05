@@ -27,7 +27,14 @@ class AudioFxExportEmulatorTest {
         // Through the shell: the app's own files go with it when the test APK is uninstalled.
         InstrumentationRegistry.getInstrumentation().uiAutomation
             .executeShellCommand("screencap -p /data/local/tmp/$name")
-            .let { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).use { out -> out.readBytes() } }
+            .let {
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(it).use { out ->
+                    val buffer = ByteArray(4096)
+                    while (out.read(buffer) >= 0) {
+                        // Drain stdout so screencap finishes before returning.
+                    }
+                }
+            }
     }
 
     @Test

@@ -286,13 +286,13 @@ fun QobuzSettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = hapticAction(HapticKind.UI) {
-                            runCatching {
+                            try {
                                 val intent = Intent(
                                     Intent.ACTION_VIEW,
                                     Uri.parse("https://www.qobuz.com/fr-fr/user/login")
                                 ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
                                 context.startActivity(intent)
-                            }
+                            } catch (_: Throwable) {}
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
