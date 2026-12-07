@@ -30,6 +30,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
 enum class ProfileTab {
@@ -223,13 +224,31 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
 
     fun loadProfile(userIdStr: String, forceRefresh: Boolean = false) {
         if (!NetworkUtils.isInternetAvailable(getApplication())) {
-            val cached = ArtistProfileCache.get(userIdStr) ?: ArtistProfileCache.getByName(userIdStr)
-            if (cached != null) {
-                applyCachedProfile(cached)
-                isLoading = false
-                return
+            viewModelScope.launch {
+                val cached = readCachedProfile(userIdStr, byName = userIdStr)
+                if (cached != null) {
+                    applyCachedProfile(cached)
+                    isLoading = false
+                } else {
+                    loadProfileFromSource(userIdStr, forceRefresh)
+                }
             }
+            return
         }
+        loadProfileFromSource(userIdStr, forceRefresh)
+    }
+
+    /**
+     * The artist cache reads files and parses JSON, and a lookup by name that misses reads every cached
+     * profile: on the main thread that froze the app for seconds when opening an artist for the first time.
+     */
+    private suspend fun readCachedProfile(vararg keys: String, byName: String? = null): CachedArtistProfile? =
+        withContext(Dispatchers.IO) {
+            keys.firstNotNullOfOrNull { ArtistProfileCache.get(it) }
+                ?: byName?.let { ArtistProfileCache.getByName(it) }
+        }
+
+    private fun loadProfileFromSource(userIdStr: String, forceRefresh: Boolean) {
         if (userIdStr.startsWith("vk:") || userIdStr.startsWith("vk_artist:") || userIdStr.startsWith("vk_user:") || userIdStr.startsWith(
                 "vk_"
             )
@@ -308,16 +327,15 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             .removePrefix("vk:").removePrefix("vk_")
             .trim()
 
-        val cached = ArtistProfileCache.get(target) ?: ArtistProfileCache.getByName(cleanTarget)
-        if (cached != null) {
-            applyCachedProfile(cached)
-            isLoading = false
-            if (!forceRefresh && !NetworkUtils.isInternetAvailable(getApplication())) {
-                return
-            }
-        }
-
         viewModelScope.launch {
+            val cached = readCachedProfile(target, byName = cleanTarget)
+            if (cached != null) {
+                applyCachedProfile(cached)
+                isLoading = false
+                if (!forceRefresh && !NetworkUtils.isInternetAvailable(getApplication())) {
+                    return@launch
+                }
+            }
             isVkProfile = true
             isSpotifyProfile = false
             spotifyArtist = null
@@ -489,16 +507,15 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         if (cleanId.isBlank()) return
         if (spotifyArtist?.id == cleanId && user != null && !forceRefresh) return
 
-        val cached = ArtistProfileCache.get("spotify:$cleanId") ?: ArtistProfileCache.getByName(cleanId)
-        if (cached != null) {
-            applyCachedProfile(cached)
-            isLoading = false
-            if (!forceRefresh && !NetworkUtils.isInternetAvailable(getApplication())) {
-                return
-            }
-        }
-
         viewModelScope.launch {
+            val cached = readCachedProfile("spotify:$cleanId", byName = cleanId)
+            if (cached != null) {
+                applyCachedProfile(cached)
+                isLoading = false
+                if (!forceRefresh && !NetworkUtils.isInternetAvailable(getApplication())) {
+                    return@launch
+                }
+            }
             isSpotifyProfile = true
             isVkProfile = false
             vkPageUrl = null
@@ -550,11 +567,23 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                     user = u.copy(
                         description = artist.biography
                     )
-                    popularTracks.addAll(artist.topTracks.map { it.toTrack() })
-                    val popRels = artist.popularReleases.map { it.toPlaylist() }
-                    val albRels = artist.albums.map { it.toPlaylist() }
-                    val sngRels = artist.singles.map { it.toPlaylist() }
-                    val compRels = artist.compilations.map { it.toPlaylist() }
+                    // Hundreds of conversions, each cleaning artist names: off the main thread.
+                    val converted = withContext(Dispatchers.Default) {
+                        SpotifyArtistPage(
+                            topTracks = artist.topTracks.map { it.toTrack() },
+                            popularReleases = artist.popularReleases.map { it.toPlaylist() },
+                            albums = artist.albums.map { it.toPlaylist() },
+                            singles = artist.singles.map { it.toPlaylist() },
+                            compilations = artist.compilations.map { it.toPlaylist() },
+                            appearsOn = artist.appearsOn.map { it.toPlaylist() },
+                            discoveredOn = artist.discoveredOn.map { it.toPlaylist() },
+                        )
+                    }
+                    popularTracks.addAll(converted.topTracks)
+                    val popRels = converted.popularReleases
+                    val albRels = converted.albums
+                    val sngRels = converted.singles
+                    val compRels = converted.compilations
 
                     albums.addAll(albRels)
                     singles.addAll(sngRels)
@@ -566,8 +595,8 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                         popularReleases.addAll((albRels.take(5) + sngRels.take(5)))
                     }
 
-                    appearsOn.addAll(artist.appearsOn.map { it.toPlaylist() })
-                    discoveredOn.addAll(artist.discoveredOn.map { it.toPlaylist() })
+                    appearsOn.addAll(converted.appearsOn)
+                    discoveredOn.addAll(converted.discoveredOn)
                     similarArtists.addAll(
                         artist.relatedArtists.map { rel ->
                             User(
@@ -631,16 +660,15 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             return
         }
 
-        val cached = ArtistProfileCache.get("sc:$userId") ?: ArtistProfileCache.get(userId.toString())
-        if (cached != null) {
-            applyCachedProfile(cached)
-            isLoading = false
-            if (!forceRefresh && !NetworkUtils.isInternetAvailable(getApplication())) {
-                return
-            }
-        }
-
         viewModelScope.launch {
+            val cached = readCachedProfile("sc:$userId", userId.toString())
+            if (cached != null) {
+                applyCachedProfile(cached)
+                isLoading = false
+                if (!forceRefresh && !NetworkUtils.isInternetAvailable(getApplication())) {
+                    return@launch
+                }
+            }
             isSpotifyProfile = false
             isVkProfile = false
             vkPageUrl = null
@@ -1199,3 +1227,14 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         selectedTab = tab
     }
 }
+
+/** A Spotify artist's lists, converted to the app's models away from the main thread. */
+private class SpotifyArtistPage(
+    val topTracks: List<com.alananasss.kittytune.domain.Track>,
+    val popularReleases: List<com.alananasss.kittytune.domain.Playlist>,
+    val albums: List<com.alananasss.kittytune.domain.Playlist>,
+    val singles: List<com.alananasss.kittytune.domain.Playlist>,
+    val compilations: List<com.alananasss.kittytune.domain.Playlist>,
+    val appearsOn: List<com.alananasss.kittytune.domain.Playlist>,
+    val discoveredOn: List<com.alananasss.kittytune.domain.Playlist>,
+)

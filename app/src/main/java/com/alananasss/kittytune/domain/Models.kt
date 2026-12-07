@@ -763,6 +763,15 @@ private val PRESERVED_ARTIST_NAMES_WITH_COMMA = setOf(
     "kool & the gang"
 )
 
+// Compiled once: this runs for every track shown, often on the main thread, and compiling these 14
+// patterns on each call froze artist pages with hundreds of tracks.
+private val PRESERVED_ARTIST_NAME_REGEXES = PRESERVED_ARTIST_NAMES_WITH_COMMA.map {
+    Regex(Regex.escape(it), RegexOption.IGNORE_CASE)
+}
+private val ARTIST_DELIMITER_REGEX = Regex("""\s*[,;/]\s*""")
+private val ARTIST_COLLAB_REGEX = Regex("""\s+(?:&|\+|x|feat\.?|ft\.?|featuring)\s+""", RegexOption.IGNORE_CASE)
+private val ARTIST_DASH_REGEX = Regex("""\s+[-–—]\s+""")
+
 fun deduplicateArtistString(raw: String): String {
     val trimmed = raw.trim()
     if (trimmed.isBlank()) return ""
@@ -773,8 +782,7 @@ fun deduplicateArtistString(raw: String): String {
 
     var protectedStr = trimmed
     val replacements = mutableListOf<Pair<String, String>>()
-    for (preserved in PRESERVED_ARTIST_NAMES_WITH_COMMA) {
-        val regex = Regex(Regex.escape(preserved), RegexOption.IGNORE_CASE)
+    for (regex in PRESERVED_ARTIST_NAME_REGEXES) {
         val match = regex.find(protectedStr)
         if (match != null) {
             val placeholder = "__PRESERVED_${replacements.size}__"
@@ -783,8 +791,7 @@ fun deduplicateArtistString(raw: String): String {
         }
     }
 
-    val delimiterRegex = Regex("""\s*[,;/]\s*""")
-    val parts = protectedStr.split(delimiterRegex).map { it.trim() }.filter { it.isNotBlank() }
+    val parts = protectedStr.split(ARTIST_DELIMITER_REGEX).map { it.trim() }.filter { it.isNotBlank() }
     if (parts.size > 1) {
         val distinct = parts.distinctBy { it.lowercase() }
         if (distinct.size < parts.size) {
@@ -804,8 +811,7 @@ fun deduplicateArtistString(raw: String): String {
         restoredProtected = restoredProtected.replace(ph, orig)
     }
 
-    val collabRegex = Regex("""\s+(?:&|\+|x|feat\.?|ft\.?|featuring)\s+""", RegexOption.IGNORE_CASE)
-    val collabParts = restoredProtected.split(collabRegex).map { it.trim() }.filter { it.isNotBlank() }
+    val collabParts = restoredProtected.split(ARTIST_COLLAB_REGEX).map { it.trim() }.filter { it.isNotBlank() }
     if (collabParts.size > 1) {
         val distinctCollab = collabParts.distinctBy { it.lowercase() }
         if (distinctCollab.size == 1) {
@@ -813,8 +819,7 @@ fun deduplicateArtistString(raw: String): String {
         }
     }
 
-    val dashRegex = Regex("""\s+[-–—]\s+""")
-    val dashParts = restoredProtected.split(dashRegex).map { it.trim() }.filter { it.isNotBlank() }
+    val dashParts = restoredProtected.split(ARTIST_DASH_REGEX).map { it.trim() }.filter { it.isNotBlank() }
     if (dashParts.size > 1) {
         val distinctDash = dashParts.distinctBy { it.lowercase() }
         if (distinctDash.size == 1) {
