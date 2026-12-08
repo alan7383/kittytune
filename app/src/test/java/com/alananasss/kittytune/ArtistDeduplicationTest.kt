@@ -9,6 +9,7 @@ import com.alananasss.kittytune.domain.TrackPublisherMetadata
 import com.alananasss.kittytune.domain.User
 import com.alananasss.kittytune.domain.deduplicateArtistString
 import com.alananasss.kittytune.domain.formatDeduplicatedArtists
+import com.alananasss.kittytune.domain.splitCreditedArtistNames
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -153,5 +154,29 @@ class ArtistDeduplicationTest {
         assertEquals("Eminem", converted.displayArtist)
         assertEquals("Eminem", converted.user?.username)
         assertEquals(1, converted.artists?.size)
+    }
+
+    @Test
+    fun splitCreditedArtistNames_preservesKnownCommaArtistsAndSingleUploaderUsernames() {
+        assertEquals(
+            listOf("Tyler, The Creator"),
+            splitCreditedArtistNames("Tyler, The Creator"),
+        )
+        assertEquals(
+            listOf("Tyler, The Creator", "Kali Uchis"),
+            splitCreditedArtistNames("Tyler, The Creator, Kali Uchis"),
+        )
+        assertEquals(
+            listOf("Earth, Wind & Fire"),
+            splitCreditedArtistNames("Earth, Wind & Fire"),
+        )
+        assertEquals(
+            listOf("Me, Myself"),
+            splitCreditedArtistNames("Me, Myself", uploaderUsername = "Me, Myself"),
+        )
+        assertEquals(
+            listOf("Drake", "21 Savage"),
+            splitCreditedArtistNames("Drake, 21 Savage, drake", uploaderUsername = "Drake"),
+        )
     }
 }

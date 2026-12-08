@@ -830,6 +830,45 @@ fun deduplicateArtistString(raw: String): String {
     return trimmed
 }
 
+/**
+ * Splits a comma-separated artist credit string into individual artist names while preserving
+ * single artists whose names legitimately contain commas (e.g. "Tyler, The Creator") and
+ * avoiding splitting a single uploader's own username.
+ */
+fun splitCreditedArtistNames(raw: String, uploaderUsername: String? = null): List<String> {
+    val trimmed = raw.trim()
+    if (trimmed.isBlank()) return emptyList()
+    if (PRESERVED_ARTIST_NAMES_WITH_COMMA.contains(trimmed.lowercase())) {
+        return listOf(trimmed)
+    }
+    if (!uploaderUsername.isNullOrBlank() && trimmed.equals(uploaderUsername.trim(), ignoreCase = true)) {
+        return listOf(trimmed)
+    }
+    if (!trimmed.contains(",")) return listOf(trimmed)
+
+    var protectedStr = trimmed
+    val replacements = mutableListOf<Pair<String, String>>()
+    for (regex in PRESERVED_ARTIST_NAME_REGEXES) {
+        val match = regex.find(protectedStr)
+        if (match != null) {
+            val placeholder = "__PRESERVED_${replacements.size}__"
+            replacements.add(placeholder to match.value)
+            protectedStr = protectedStr.replace(regex, placeholder)
+        }
+    }
+
+    return protectedStr.split(",")
+        .map { part ->
+            var restored = part.trim()
+            for ((ph, orig) in replacements) {
+                restored = restored.replace(ph, orig)
+            }
+            restored
+        }
+        .filter { it.isNotBlank() }
+        .distinctBy { it.lowercase() }
+}
+
 fun formatDeduplicatedArtists(
     artists: List<com.alananasss.kittytune.data.spotify.SpotifyArtistRef>?,
     publisherArtist: String?,

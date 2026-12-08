@@ -4330,44 +4330,42 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
         val hasSingleResolvedArtist = explicit.size == 1 && explicit.first().id.isNotBlank()
         if (!hasSingleResolvedArtist) {
-            val display = track.displayArtist.trim()
-            if (display.contains(",")) {
-                val names = display.split(",")
-                    .map { it.trim() }
-                    .filter { it.isNotBlank() }
-                    .distinctBy { it.lowercase() }
-                if (names.size > 1) {
-                    val uploader = track.user
-                    return names.map { name ->
-                        val matchesUploader = uploader != null && (
-                            uploader.username.equals(name, ignoreCase = true) ||
-                                uploader.permalink.equals(name, ignoreCase = true)
+            val uploader = track.user
+            val names = com.alananasss.kittytune.domain.splitCreditedArtistNames(
+                raw = track.displayArtist,
+                uploaderUsername = uploader?.username,
+            )
+            if (names.size > 1) {
+                return names.map { name ->
+                    val matchesUploader = uploader != null && (
+                        uploader.username.equals(name, ignoreCase = true) ||
+                            uploader.permalink.equals(name, ignoreCase = true)
+                        )
+                    val uploaderUrn = uploader?.urn
+                    when {
+                        matchesUploader && !uploaderUrn.isNullOrBlank() &&
+                            (uploaderUrn.startsWith("vk:") ||
+                                uploaderUrn.startsWith("spotify:artist:") ||
+                                uploaderUrn.startsWith("deezer:") ||
+                                uploaderUrn.startsWith("tidal:") ||
+                                uploaderUrn.startsWith("qobuz:")) -> {
+                            SpotifyArtistRef(
+                                id = uploaderUrn,
+                                name = name,
+                                avatarUrl = uploader.avatarUrl,
+                                verified = uploader.verified
                             )
-                        when {
-                            matchesUploader && !uploader!!.urn.isNullOrBlank() &&
-                                (uploader.urn!!.startsWith("vk:") ||
-                                    uploader.urn!!.startsWith("spotify:artist:") ||
-                                    uploader.urn!!.startsWith("deezer:") ||
-                                    uploader.urn!!.startsWith("tidal:") ||
-                                    uploader.urn!!.startsWith("qobuz:")) -> {
-                                SpotifyArtistRef(
-                                    id = uploader.urn!!,
-                                    name = name,
-                                    avatarUrl = uploader.avatarUrl,
-                                    verified = uploader.verified
-                                )
-                            }
-                            matchesUploader && uploader!!.id > 0 &&
-                                (track.source == null || track.source == "soundcloud") -> {
-                                SpotifyArtistRef(
-                                    id = "sc:${uploader.id}",
-                                    name = name,
-                                    avatarUrl = uploader.avatarUrl,
-                                    verified = uploader.verified
-                                )
-                            }
-                            else -> SpotifyArtistRef(id = "", name = name)
                         }
+                        matchesUploader && uploader.id > 0 &&
+                            (track.source == null || track.source == "soundcloud") -> {
+                            SpotifyArtistRef(
+                                id = "sc:${uploader.id}",
+                                name = name,
+                                avatarUrl = uploader.avatarUrl,
+                                verified = uploader.verified
+                            )
+                        }
+                        else -> SpotifyArtistRef(id = "", name = name)
                     }
                 }
             }
@@ -4521,7 +4519,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun navigateToArtist(userId: Long) {
         val currentT = currentTrack
-        if (currentT != null) {
+        val targetsCurrentTrackArtist = currentT != null && (
+            userId == 0L || currentT.user?.id == userId || currentT.user?.numericId == userId
+        )
+        if (targetsCurrentTrackArtist && currentT != null) {
             val navigable = navigableTrackArtists(currentT)
             if (navigable.size > 1) {
                 openSelectArtistDialog(navigable, currentT)
