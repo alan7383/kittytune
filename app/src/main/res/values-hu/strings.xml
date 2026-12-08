@@ -4181,4 +4181,8 @@
         <item quantity="other">Ez a lejátszási lista megtelt: a SoundCloud listánként legfeljebb 500 számot tárol, ezért %1$d szám nem lett hozzáadva.</item>
     </plurals>
     <string name="playlist_sync_failed">Nem sikerült frissíteni a lejátszási listát a SoundCloudon. A módosítás visszavonva, próbáld újra.</string>
+    <string name="pref_lyrics_hide_section_tags">Szakaszjelölések elrejtése</string>
+    <string name="pref_lyrics_hide_section_tags_sub">Az [Intro], [Verse], [Chorus] címkék eltávolítása szinkronizálatlan szövegből</string>
+    <string name="pref_lyrics_one_line_idle_note">Hangjegy ikon szünetekben</string>
+    <string name="pref_lyrics_one_line_idle_note_sub">Hangjegy megjelenítése az egysoros szövegben ének nélküli részeknél</string>
 </resources>

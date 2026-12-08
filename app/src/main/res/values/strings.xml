@@ -4197,4 +4197,8 @@
         <item quantity="other">This playlist is full: SoundCloud keeps 500 tracks per playlist, so %1$d tracks were not added.</item>
     </plurals>
     <string name="playlist_sync_failed">Could not update the playlist on SoundCloud. The change was undone, try again.</string>
+    <string name="pref_lyrics_hide_section_tags">Hide section labels in plain lyrics</string>
+    <string name="pref_lyrics_hide_section_tags_sub">Remove tags like [Intro], [Verse], [Chorus] when lyrics are unsynced</string>
+    <string name="pref_lyrics_one_line_idle_note">Note icon during breaks</string>
+    <string name="pref_lyrics_one_line_idle_note_sub">Show a musical note in one-line lyrics when nothing is sung</string>
 </resources>

@@ -4183,4 +4183,8 @@
         <item quantity="other">Esta playlist está cheia: o SoundCloud guarda até 500 faixas por playlist, então %1$d faixas não foram adicionadas.</item>
     </plurals>
     <string name="playlist_sync_failed">Não foi possível atualizar a playlist no SoundCloud. A alteração foi desfeita, tente novamente.</string>
+    <string name="pref_lyrics_hide_section_tags">Ocultar rótulos de seção</string>
+    <string name="pref_lyrics_hide_section_tags_sub">Remover marcadores como [Intro], [Verso], [Refrão] em letras sem sincronia</string>
+    <string name="pref_lyrics_one_line_idle_note">Ícone de nota nas pausas</string>
+    <string name="pref_lyrics_one_line_idle_note_sub">Mostrar nota musical na linha única quando nada estiver sendo cantado</string>
 </resources>

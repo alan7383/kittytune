@@ -4174,4 +4174,8 @@
         <item quantity="other">Bu çalma listesi dolu: SoundCloud bir çalma listesinde en fazla 500 parça tutar, bu yüzden %1$d parça eklenmedi.</item>
     </plurals>
     <string name="playlist_sync_failed">Çalma listesi SoundCloud\'da güncellenemedi. Değişiklik geri alındı, tekrar deneyin.</string>
+    <string name="pref_lyrics_hide_section_tags">Bölüm etiketlerini gizle</string>
+    <string name="pref_lyrics_hide_section_tags_sub">Senkronize olmayan sözlerden [Intro], [Verse], [Nakarat] etiketlerini kaldır</string>
+    <string name="pref_lyrics_one_line_idle_note">Aralarda nota simgesi</string>
+    <string name="pref_lyrics_one_line_idle_note_sub">Şarkıda söz söylenmeyen anlarda tek satırda nota simgesi göster</string>
 </resources>
