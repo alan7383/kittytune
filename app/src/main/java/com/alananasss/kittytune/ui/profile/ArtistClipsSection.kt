@@ -52,8 +52,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import com.alananasss.kittytune.ui.player.slider.PlayerSlider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -162,8 +162,9 @@ fun HomeClipsShelf(
     playerViewModel: PlayerViewModel,
     clips: List<Clip> = ArtistClips.homeClips.collectAsState().value,
 ) {
+    val orderedClips = remember(clips) { ArtistClips.orderHomeClipsByDate(clips) }
     var watching by remember { mutableStateOf<Clip?>(null) }
-    if (clips.isEmpty()) return
+    if (orderedClips.isEmpty()) return
 
     Column(Modifier.fillMaxWidth()) {
         SectionTitle(title = stringResource(R.string.home_clips_title))
@@ -171,7 +172,7 @@ fun HomeClipsShelf(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            items(clips, key = { it.url }) { clip ->
+            items(orderedClips, key = { it.url }) { clip ->
                 ClipCard(clip, onClick = hapticAction(HapticKind.UI) { watching = clip })
             }
         }
@@ -716,6 +717,9 @@ private fun ClipControls(
 ) {
     val duration = durationMs.coerceAtLeast(1L)
     var draggedPosition by remember { mutableStateOf<Float?>(null) }
+    val context = LocalContext.current
+    val sliderStyle = remember(context) { PlayerPreferences(context).getPlayerSliderStyle() }
+    val isClipPlaying = !isPaused && !hasEnded && !isLoading
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -739,22 +743,24 @@ private fun ClipControls(
         }
         Text(
             text = formatClock(draggedPosition?.let { (it * duration).toLong() } ?: positionMs),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
             color = if (isFullscreen) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Slider(
+        PlayerSlider(
             value = draggedPosition ?: (positionMs.toFloat() / duration).coerceIn(0f, 1f),
             onValueChange = { draggedPosition = it },
             onValueChangeFinished = {
                 draggedPosition?.let { onSeek((it * duration).toLong()) }
                 draggedPosition = null
             },
+            sliderStyle = sliderStyle,
+            isPlaying = isClipPlaying,
             enabled = durationMs > 0,
             modifier = Modifier.weight(1f)
         )
         Text(
             text = formatClock(durationMs),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
             color = if (isFullscreen) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
         )
         IconButton(

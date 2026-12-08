@@ -24,6 +24,7 @@ data class Clip(
     val thumbnailUrl: String?,
     val durationSec: Long,
     val viewCount: Long,
+    val publishedAtMs: Long = 0L,
 )
 
 /**
@@ -69,12 +70,18 @@ object ArtistClips {
         if (artists.isEmpty()) return emptyList()
         val clips = withContext(Dispatchers.IO) {
             coroutineScope { artists.map { async { clipsFor(it).take(HOME_CLIPS_EACH) } }.awaitAll().flatten() }
-        }.distinctBy { it.url }.take(HOME_CLIPS_MAX)
+        }.distinctBy { it.url }
+            .let(::orderHomeClipsByDate)
+            .take(HOME_CLIPS_MAX)
         if (clips.isNotEmpty()) {
             _homeClips.value = clips
         }
         return clips
     }
+
+    /** Newest clip on the left, oldest on the far right; undated entries stay at the end. */
+    internal fun orderHomeClipsByDate(clips: List<Clip>): List<Clip> =
+        clips.sortedWith(compareByDescending<Clip> { it.publishedAtMs })
 
     private val cache = object : LinkedHashMap<String, List<Clip>>(CACHE_SIZE, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Clip>>) = size > CACHE_SIZE
@@ -131,9 +138,40 @@ object ArtistClips {
                 thumbnailUrl = item.thumbnails.maxByOrNull { it.height }?.url,
                 durationSec = item.duration,
                 viewCount = item.viewCount,
+                publishedAtMs = resolvePublishedAtMs(item),
             )
         }
     }
+
+    private fun resolvePublishedAtMs(item: StreamInfoItem): Long {
+        runCatching { item.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli() }.getOrNull()
+            ?.takeIf { it > 0L }
+            ?.let { return it }
+        return parseTextualUploadDateMs(item.textualUploadDate) ?: 0L
+    }
+
+    internal fun parseTextualUploadDateMs(raw: String?, nowMs: Long = System.currentTimeMillis()): Long? {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty()) return null
+        runCatching { return java.time.Instant.parse(text).toEpochMilli() }
+        runCatching { return java.time.OffsetDateTime.parse(text).toInstant().toEpochMilli() }
+        runCatching { return java.time.LocalDate.parse(text).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli() }
+        val match = RELATIVE_AGE.find(text) ?: return null
+        val amount = match.groupValues[1].toLongOrNull() ?: return null
+        val unitMs = when (match.groupValues[2].lowercase()) {
+            "second", "seconds" -> 1_000L
+            "minute", "minutes" -> 60_000L
+            "hour", "hours" -> 3_600_000L
+            "day", "days" -> 86_400_000L
+            "week", "weeks" -> 7 * 86_400_000L
+            "month", "months" -> 30 * 86_400_000L
+            "year", "years" -> 365 * 86_400_000L
+            else -> return null
+        }
+        return (nowMs - amount * unitMs).coerceAtLeast(1L)
+    }
+
+    private val RELATIVE_AGE = Regex("""(\d+)\s+(second|seconds|minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years)\b""", RegexOption.IGNORE_CASE)
 
     internal data class ClipStream(val videoUrl: String, val height: Int, val audioUrl: String? = null)
 

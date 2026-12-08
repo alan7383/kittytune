@@ -84,4 +84,24 @@ class ArtistClipsTest {
             ArtistClips.pickClips(listOf("Rihanna"), found).map { it.title },
         )
     }
+
+    @Test
+    fun `homeClips order puts newest clip on the left and oldest on the right`() {
+        val older = Clip("url-old", "Old Clip", "Artist", null, 200L, 100L, publishedAtMs = 1_000_000L)
+        val mid = Clip("url-mid", "Mid Clip", "Artist", null, 200L, 100L, publishedAtMs = 5_000_000L)
+        val newest = Clip("url-new", "New Clip", "Artist", null, 200L, 100L, publishedAtMs = 9_000_000L)
+        val undated = Clip("url-none", "Undated Clip", "Artist", null, 200L, 100L, publishedAtMs = 0L)
+        val ordered = ArtistClips.orderHomeClipsByDate(listOf(older, undated, mid, newest))
+        assertEquals(listOf(newest, mid, older, undated), ordered)
+    }
+
+    @Test
+    fun `textual upload dates parse relative and ISO timestamps for clip sorting`() {
+        val now = 1_800_000_000_000L
+        val recent = ArtistClips.parseTextualUploadDateMs("2 days ago", now)!!
+        val older = ArtistClips.parseTextualUploadDateMs("3 weeks ago", now)!!
+        val iso = ArtistClips.parseTextualUploadDateMs("2025-11-15", now)!!
+        assert(recent > older)
+        assert(iso > 0L)
+    }
 }
