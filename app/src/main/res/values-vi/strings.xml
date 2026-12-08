@@ -206,19 +206,27 @@
     <string name="lib_local_media_subtitle">Âm thanh trên thiết bị này</string>
     <string name="lib_create_playlist_title">Danh sách phát mới</string>
     <string name="lib_create_playlist_hint">Tên danh sách phát</string>
-    <string name="playlist_num_tracks">%1$d bài hát</string>
+    <plurals name="playlist_num_tracks">
+        <item quantity="other">%1$d bài hát</item>
+    </plurals>
     <string name="playlist_by_user">Bởi %1$s</string>
     <string name="playlist_downloading_progress">Đang tải xuống… %1$d%%</string>
     <string name="add_to_playlist_new">Danh sách phát mới</string>
     <string name="add_to_playlist_title_single">Thêm vào…</string>
-    <string name="add_to_playlist_title_multi">Thêm %1$d bài hát vào…</string>
+    <plurals name="add_to_playlist_title_multi">
+        <item quantity="other">Thêm %1$d bài hát vào…</item>
+    </plurals>
     <string name="select_tracks_title">Chọn bài hát</string>
     <string name="select_all">Chọn tất cả</string>
     <string name="deselect_all">Bỏ chọn tất cả</string>
     <string name="selected_count">Đã chọn %1$d / %2$d</string>
-    <string name="btn_add_selected_tracks">Thêm %1$d bài hát</string>
+    <plurals name="btn_add_selected_tracks">
+        <item quantity="other">Thêm %1$d bài hát</item>
+    </plurals>
     <string name="adding_to_playlist">Đang thêm vào: %1$s</string>
-    <string name="tracks_added_to_playlist_success">Đã thêm %1$d bài hát vào %2$s</string>
+    <plurals name="tracks_added_to_playlist_success">
+        <item quantity="other">Đã thêm %1$d bài hát vào %2$s</item>
+    </plurals>
     <string name="pref_track_removal_title">Cách xóa bài hát</string>
     <string name="pref_track_removal_subtitle">Chọn thao tác để xóa bài hát khỏi danh sách phát</string>
     <string name="menu_track_removal">Xóa bài hát</string>
@@ -948,7 +956,9 @@
     <string name="music_import_likes_title">Nhập các bài hát đã thích</string>
     <string name="music_import_likes_subtitle">%1$d bài hát đã thích sẽ được chuyển đổi</string>
     <string name="music_import_playlists_header">Danh sách phát</string>
-    <string name="music_import_playlist_count">%1$d bài hát</string>
+    <plurals name="music_import_playlist_count">
+        <item quantity="other">%1$d bài hát</item>
+    </plurals>
     <string name="music_import_empty">Không tìm thấy danh sách phát hay bài hát đã thích nào trên nền tảng này.</string>
     <string name="music_import_start">Nhập mục đã chọn</string>
     <string name="music_import_transfer_title">Đang chuyển đổi</string>
@@ -974,7 +984,9 @@
     <string name="portable_import_add_to_likes_desc">Các bài đã khớp cũng sẽ nuôi radio dựa trên lượt thích của bạn.</string>
     <string name="portable_import_select_all">Chọn tất cả</string>
     <string name="portable_import_select_none">Bỏ chọn tất cả</string>
-    <string name="portable_import_start">Nhập %1$d bài</string>
+    <plurals name="portable_import_start">
+        <item quantity="other">Nhập %1$d bài</item>
+    </plurals>
     <string name="portable_import_not_found">Không tìm thấy</string>
     <string name="portable_import_likely">Có thể</string>
     <string name="portable_import_matched">Đã khớp</string>
@@ -2279,7 +2291,9 @@
     <string name="account_section_creator_settings">Cài đặt dành cho nhà sáng tạo</string>
     <string name="account_label_default_license">Giấy phép tải lên mặc định</string>
     <string name="account_label_spotlight_limit">Giới hạn mục nổi bật (Spotlight)</string>
-    <string name="account_label_spotlight_desc">Cho phép tối đa %1$d bài hát nổi bật</string>
+    <plurals name="account_label_spotlight_desc">
+        <item quantity="other">Cho phép tối đa %1$d bài hát nổi bật</item>
+    </plurals>
     <string name="account_label_station">Trạm radio của nghệ sĩ</string>
     <string name="account_license_all_rights">Mọi quyền được bảo lưu</string>
     <string name="account_license_cc">Creative Commons</string>
@@ -2813,7 +2827,9 @@
     <string name="mix_customise">Tùy chỉnh bản phối</string>
     <string name="mix_customise_sub">Xây dựng dựa trên một nghệ sĩ hoặc một thể loại cụ thể.</string>
     <string name="mix_dislike">Tôi không thích bài này</string>
-    <string name="mix_done">%1$d bài hát từ %2$s, đã thêm vào hàng đợi.</string>
+    <plurals name="mix_done">
+        <item quantity="other">%1$d bài hát từ %2$s, đã thêm vào hàng đợi.</item>
+    </plurals>
     <string name="mix_enable">Bật bản phối</string>
     <string name="mix_genre_custom">Phối theo “%1$s”</string>
     <string name="mix_genre_search_hint">Tìm kiếm thể loại, hoặc nhập thẻ bất kỳ</string>
@@ -2824,7 +2840,9 @@
     <string name="mix_resume">Tiếp tục bản phối</string>
     <string name="mix_start">Bắt đầu phối nhạc</string>
     <string name="mix_title">Bản phối của bạn</string>
-    <string name="mix_track_count">%1$d bài hát</string>
+    <plurals name="mix_track_count">
+        <item quantity="other">%1$d bài hát</item>
+    </plurals>
     <string name="mix_trusted_sources_sub">Ưu tiên các nghệ sĩ có nhiều người theo dõi hơn. Tắt tùy chọn này để thoải mái khám phá các bản remix, bootleg và nghệ sĩ độc lập nhỏ.</string>
     <string name="mix_trusted_sources_title">Nguồn đáng tin cậy &amp; nghệ sĩ đã xác minh</string>
     <string name="mix_vibe_artist">Theo phong cách của %1$s</string>
@@ -3021,7 +3039,9 @@
     <string name="sort_all_time">Mọi thờс đại</string>
     <string name="sort_likes">Nhiều lượt thích</string>
     <string name="like_all_prompt_title">Thích các bài này?</string>
-    <string name="like_all_prompt_text">Album này có %1$d bài, trong đó %2$d bài rất ngắn hoặc rất dài: intro, ghi âm, im lặng dài.</string>
+    <plurals name="like_all_prompt_text">
+        <item quantity="other">Album này có %1$d bài, trong đó %2$d bài rất ngắn hoặc rất dài: intro, ghi âm, im lặng dài.</item>
+    </plurals>
     <string name="like_all_prompt_skip_odd">Bỏ qua bài lạ</string>
     <string name="like_all_prompt_all">Thích tất cả</string>
     <string name="night_screen_title">Màn hình đêm</string>
@@ -3200,7 +3220,9 @@
     <string name="together_your_name">Tên của bạn</string>
     <string name="track_sorted_by_followers">Sắp xếp theo người theo dõi</string>
     <string name="vk_import_another">Nhập liên kết khác</string>
-    <string name="vk_import_done">Hoàn tất: %1$d trong số %2$d bài hát đã có trong danh sách phát “%3$s”</string>
+    <plurals name="vk_import_done">
+        <item quantity="other">Hoàn tất: %1$d trong số %2$d bài hát đã có trong danh sách phát “%3$s”</item>
+    </plurals>
     <string name="vk_import_empty">Danh sách phát này trống.</string>
     <string name="vk_import_failed">Không thể kết nối với VK: %1$s</string>
     <string name="vk_import_hint">Liên kết tới danh sách phát VK</string>
@@ -3218,7 +3240,9 @@
     <string name="vk_import_start">Nhập danh sách phát</string>
     <string name="vk_import_sub">Dán liên kết tới danh sách phát hoặc album</string>
     <string name="vk_import_title">Nhập từ VK Music</string>
-    <string name="vk_import_tracks">%1$d bài hát</string>
+    <plurals name="vk_import_tracks">
+        <item quantity="other">%1$d bài hát</item>
+    </plurals>
     <string name="desc_fullscreen">Toàn màn hình</string>
     <string name="connect_cant_find">Không tìm thấy thiết bị?</string>
     <string name="connect_devices_hero">Kết nối với thiết bị</string>
@@ -4149,6 +4173,8 @@
     <string name="sc_telemetry_previews_sub">Báo cáo cả các đoạn ngắn phát trong chế độ trailer.</string>
     <string name="sc_telemetry_wifi_title">Chỉ gửi qua Wi-Fi</string>
     <string name="sc_telemetry_wifi_sub">Báo cáo chờ trên thiết bị cho đến khi bạn dùng Wi-Fi.</string>
-    <string name="playlist_full_tracks_not_added">Danh sách phát này đã đầy: SoundCloud chỉ giữ tối đa 500 bài mỗi danh sách, nên %d bài chưa được thêm.</string>
+    <plurals name="playlist_full_tracks_not_added">
+        <item quantity="other">Danh sách phát này đã đầy: SoundCloud chỉ giữ tối đa 500 bài mỗi danh sách, nên %1$d bài chưa được thêm.</item>
+    </plurals>
     <string name="playlist_sync_failed">Không thể cập nhật danh sách phát trên SoundCloud. Thay đổi đã được hoàn tác, hãy thử lại.</string>
 </resources>

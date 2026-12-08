@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.ui.common.HapticKind
@@ -75,7 +76,7 @@ fun LikeAllPromptHost() {
     AlertDialog(
         onDismissRequest = { LikeAllPrompt.dismiss() },
         title = { Text(stringResource(R.string.like_all_prompt_title)) },
-        text = { Text(stringResource(R.string.like_all_prompt_text, tracks.size, tracks.size - sensible.size)) },
+        text = { Text(pluralStringResource(R.plurals.like_all_prompt_text, tracks.size, tracks.size, tracks.size - sensible.size)) },
         confirmButton = {
             FilledTonalButton(
                 onClick = hapticAction(HapticKind.UI) {

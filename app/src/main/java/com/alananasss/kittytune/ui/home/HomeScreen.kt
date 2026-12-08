@@ -70,6 +70,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -2099,7 +2100,7 @@ fun StationCardLarge(playlist: Playlist, onClick: () -> Unit) {
     val title = com.alananasss.kittytune.utils.SoundCloudLocalizationUtils.localizeSectionTitle(rawTitle, context)
 
     val subtitle = when {
-        isLikedBy -> stringResource(R.string.playlist_num_tracks, playlist.trackCount ?: 0)
+        isLikedBy -> (playlist.trackCount ?: 0).let { pluralStringResource(R.plurals.playlist_num_tracks, it, it) }
         isArtistStation -> stringResource(R.string.home_artist_station_subtitle)
         else -> playlist.user?.username?.let { com.alananasss.kittytune.utils.SoundCloudLocalizationUtils.localizeSectionSubtitle(it, context) } ?: stringResource(R.string.lib_playlists)
     }

@@ -2952,8 +2952,9 @@ fun ChoosePlaylistContent(
     var newName by remember { mutableStateOf("") }
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         Text(
-            if (bulkTracks != null) stringResource(
-                R.string.add_to_playlist_title_multi,
+            if (bulkTracks != null) pluralStringResource(
+                R.plurals.add_to_playlist_title_multi,
+                bulkTracks.size,
                 bulkTracks.size
             ) else stringResource(R.string.add_to_playlist_title_single),
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
@@ -3059,7 +3060,7 @@ fun ChoosePlaylistContent(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            stringResource(R.string.playlist_num_tracks, playlist.trackCount),
+                            pluralStringResource(R.plurals.playlist_num_tracks, playlist.trackCount, playlist.trackCount),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -3321,7 +3322,7 @@ fun TrackSelectionContent(
                                 Icon(Icons.Default.Add, null)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = stringResource(R.string.btn_add_selected_tracks, selectedCount),
+                                    text = pluralStringResource(R.plurals.btn_add_selected_tracks, selectedCount, selectedCount),
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                                 )
                             }
@@ -3611,7 +3612,7 @@ fun TrackSelectionContent(
             Icon(Icons.Default.Add, null)
             Spacer(Modifier.width(8.dp))
             Text(
-                text = stringResource(R.string.btn_add_selected_tracks, selectedCount),
+                text = pluralStringResource(R.plurals.btn_add_selected_tracks, selectedCount, selectedCount),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
             )
         }

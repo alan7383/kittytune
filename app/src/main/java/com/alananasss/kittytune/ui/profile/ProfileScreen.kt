@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -2763,9 +2764,10 @@ fun SquareCard(playlist: Playlist, onClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             fontWeight = FontWeight.SemiBold
         )
+        val trackCount = playlist.trackCount
         val subtitleText = when {
-            playlist.trackCount != null && playlist.trackCount > 0 -> {
-                stringResource(R.string.playlist_num_tracks, playlist.trackCount)
+            trackCount != null && trackCount > 0 -> {
+                pluralStringResource(R.plurals.playlist_num_tracks, trackCount, trackCount)
             }
             !playlist.user?.username.isNullOrBlank() -> {
                 playlist.user?.username.orEmpty()

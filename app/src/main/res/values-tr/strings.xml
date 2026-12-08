@@ -207,19 +207,27 @@
     <string name="lib_local_media_subtitle">Bu cihazdaki ses dosyaları</string>
     <string name="lib_create_playlist_title">Yeni Çalma Listesi</string>
     <string name="lib_create_playlist_hint">Çalma listesi adı</string>
-    <string name="playlist_num_tracks">%1$d parça</string>
+    <plurals name="playlist_num_tracks">
+        <item quantity="other">%1$d parça</item>
+    </plurals>
     <string name="playlist_by_user">%1$s tarafından</string>
     <string name="playlist_downloading_progress">İndiriliyor… %1$d%%</string>
     <string name="add_to_playlist_new">Yeni çalma listesi</string>
     <string name="add_to_playlist_title_single">Şuraya ekle…</string>
-    <string name="add_to_playlist_title_multi">%1$d parçayı şuraya ekle…</string>
+    <plurals name="add_to_playlist_title_multi">
+        <item quantity="other">%1$d parçayı şuraya ekle…</item>
+    </plurals>
     <string name="select_tracks_title">Parçaları seç</string>
     <string name="select_all">Tümünü seç</string>
     <string name="deselect_all">Tüm seçimi kaldır</string>
     <string name="selected_count">%1$d / %2$d seçildi</string>
-    <string name="btn_add_selected_tracks">%1$d parçayı ekle</string>
+    <plurals name="btn_add_selected_tracks">
+        <item quantity="other">%1$d parçayı ekle</item>
+    </plurals>
     <string name="adding_to_playlist">Şuraya ekleniyor: %1$s</string>
-    <string name="tracks_added_to_playlist_success">%1$d parça %2$s listesine eklendi</string>
+    <plurals name="tracks_added_to_playlist_success">
+        <item quantity="other">%1$d parça %2$s listesine eklendi</item>
+    </plurals>
     <string name="pref_track_removal_title">Parça kaldırma yöntemi</string>
     <string name="pref_track_removal_subtitle">Parçaların çalma listelerinden nasıl kaldırılacağını seçin</string>
     <string name="menu_track_removal">Parça kaldırma</string>
@@ -1026,7 +1034,9 @@
     <string name="music_import_likes_title">Beğenilerimi içe aktar</string>
     <string name="music_import_likes_subtitle">%1$d beğenilen şarkı aktarılacak</string>
     <string name="music_import_playlists_header">Çalma listeleri</string>
-    <string name="music_import_playlist_count">%1$d parça</string>
+    <plurals name="music_import_playlist_count">
+        <item quantity="other">%1$d parça</item>
+    </plurals>
     <string name="music_import_empty">Bu platformda çalma listesi veya beğeni bulunamadı.</string>
     <string name="music_import_start">Seçilenleri içe aktar</string>
     <string name="music_import_transfer_title">Aktarım sürüyor</string>
@@ -1052,7 +1062,9 @@
     <string name="portable_import_add_to_likes_desc">Eşleşen parçalar beğenilerine dayalı radyonu da besler.</string>
     <string name="portable_import_select_all">Tümünü seç</string>
     <string name="portable_import_select_none">Hiçbirini seçme</string>
-    <string name="portable_import_start">%1$d parçayı içe aktar</string>
+    <plurals name="portable_import_start">
+        <item quantity="other">%1$d parçayı içe aktar</item>
+    </plurals>
     <string name="portable_import_not_found">Bulunamadı</string>
     <string name="portable_import_likely">Olası</string>
     <string name="portable_import_matched">Eşleşti</string>
@@ -2458,7 +2470,9 @@
     <string name="account_section_creator_settings">İçerik Üretici ve İçerik Ayrıntıları</string>
     <string name="account_label_default_license">Varsayılan Yükleme Lisansı</string>
     <string name="account_label_spotlight_limit">Öne Çıkarma (Spotlight) Sınırı</string>
-    <string name="account_label_spotlight_desc">%1$d öne çıkan parçaya izin verilir</string>
+    <plurals name="account_label_spotlight_desc">
+        <item quantity="other">%1$d öne çıkan parçaya izin verilir</item>
+    </plurals>
     <string name="account_label_station">Sanatçı Radyo İstasyonu</string>
     <string name="account_license_all_rights">Tüm Hakları Saklıdır</string>
     <string name="account_license_cc">Creative Commons</string>
@@ -2919,10 +2933,14 @@
     <string name="mix_nothing_found">Hiçbir şey bulunamadı. Bağlantını kontrol edip tekrar dene.</string>
     <string name="mix_no_seeds">Bu sanatçı SoundCloud\'da bulunamadı. Tam adını girmeyi dene.</string>
     <string name="mix_all_known">Bulunan her şey zaten kitaplığında var. Farklı bir sanatçı veya tür dene.</string>
-    <string name="mix_track_count">%1$d parça</string>
+    <plurals name="mix_track_count">
+        <item quantity="other">%1$d parça</item>
+    </plurals>
     <string name="mix_basis">%1$s temel alınarak</string>
     <string name="mix_basis_more">+%1$d tane daha</string>
-    <string name="mix_done">%2$s kaynağından %1$d parça sırana eklendi.</string>
+    <plurals name="mix_done">
+        <item quantity="other">%2$s kaynağından %1$d parça sırana eklendi.</item>
+    </plurals>
     <string name="mix_customise_sub">Favori sanatçıların ve türlerin etrafında şekillendir.</string>
     <string name="mix_artists_section">Sanatçılar</string>
     <string name="mix_genres_section">Türler ve etiketler</string>
@@ -3213,7 +3231,9 @@
     <string name="sort_all_time">Tüm zamanlar</string>
     <string name="sort_likes">En çok beğenilenler</string>
     <string name="like_all_prompt_title">Bu şarkıları beğendin mi?</string>
-    <string name="like_all_prompt_text">Bu albümde %1$d parça var; %2$d tanesi giriş, ses kaydı veya uzun sessizlikler gibi çok kısa ya da çok uzun parçalar.</string>
+    <plurals name="like_all_prompt_text">
+        <item quantity="other">Bu albümde %1$d parça var; %2$d tanesi giriş, ses kaydı veya uzun sessizlikler gibi çok kısa ya da çok uzun parçalar.</item>
+    </plurals>
     <string name="like_all_prompt_skip_odd">Alışılmadık olanları atla</string>
     <string name="like_all_prompt_all">Hepsini beğen</string>
     <string name="night_screen_title">Gece ekranı</string>
@@ -3243,10 +3263,14 @@
     <string name="vk_import_private">VK bu çalma listesini açamıyor: liste gizli ya da bağlantıda erişim anahtarı yok. VK\'de Paylaş\'a, ardından Bağlantıyı kopyala\'ya dokunup buraya yapıştır.</string>
     <string name="vk_import_empty">Bu çalma listesi boş.</string>
     <string name="vk_import_failed">VK\'ye ulaşılamadı: %1$s</string>
-    <string name="vk_import_tracks">%1$d parça</string>
+    <plurals name="vk_import_tracks">
+        <item quantity="other">%1$d parça</item>
+    </plurals>
     <string name="vk_import_start">Çalma listesini içe aktar</string>
     <string name="vk_import_progress">Parçalar aranıyor: %1$d / %2$d · %3$d bulundu</string>
-    <string name="vk_import_done">Tamamlandı: %1$d / %2$d parça “%3$s” çalma listesine eklendi</string>
+    <plurals name="vk_import_done">
+        <item quantity="other">Tamamlandı: %1$d / %2$d parça “%3$s” çalma listesine eklendi</item>
+    </plurals>
     <string name="vk_import_missing">Bulunamadı (%1$d)</string>
     <string name="vk_import_open">Çalma listesini aç</string>
     <string name="vk_import_another">Başka bir liste aktar</string>
@@ -4146,6 +4170,8 @@
     <string name="sc_telemetry_previews_sub">Fragman modunda çalınan kısa bölümleri de bildirir.</string>
     <string name="sc_telemetry_wifi_title">Yalnızca Wi-Fi ile gönder</string>
     <string name="sc_telemetry_wifi_sub">Raporlar Wi-Fi\'ye bağlanana kadar cihazda bekler.</string>
-    <string name="playlist_full_tracks_not_added">Bu çalma listesi dolu: SoundCloud bir çalma listesinde en fazla 500 parça tutar, bu yüzden %d parça eklenmedi.</string>
+    <plurals name="playlist_full_tracks_not_added">
+        <item quantity="other">Bu çalma listesi dolu: SoundCloud bir çalma listesinde en fazla 500 parça tutar, bu yüzden %1$d parça eklenmedi.</item>
+    </plurals>
     <string name="playlist_sync_failed">Çalma listesi SoundCloud\'da güncellenemedi. Değişiklik geri alındı, tekrar deneyin.</string>
 </resources>

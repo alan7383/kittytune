@@ -291,8 +291,8 @@ fun StartMixingCard(
     val statusText = when (val current = state) {
         is MixState.Empty -> current.message
         is MixState.Done ->
-            if (current.from == null) context.getString(R.string.mix_track_count, current.count)
-            else context.getString(R.string.mix_done, current.count, current.from)
+            if (current.from == null) context.resources.getQuantityString(R.plurals.mix_track_count, current.count, current.count)
+            else context.resources.getQuantityString(R.plurals.mix_done, current.count, current.count, current.from)
         MixState.Building -> context.getString(R.string.mix_building)
         MixState.Idle -> if (isMixActive) {
             if (isMixPlaying) context.getString(R.string.mix_playing) else context.getString(R.string.mix_resume)

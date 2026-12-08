@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -223,10 +224,12 @@ private fun PlaylistSelectionItem(
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
+                val itemCount = playlist.totalItems ?: 0
                 Text(
-                    text = stringResource(
-                        R.string.music_import_playlist_count,
-                        playlist.totalItems ?: 0
+                    text = pluralStringResource(
+                        R.plurals.music_import_playlist_count,
+                        itemCount,
+                        itemCount
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

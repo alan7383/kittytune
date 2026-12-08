@@ -207,19 +207,31 @@
 <string name="lib_local_media_subtitle">Audio on this device</string>
 <string name="lib_create_playlist_title">New Playlist</string>
 <string name="lib_create_playlist_hint">Playlist name</string>
-<string name="playlist_num_tracks">%1$d tracks</string>
+<plurals name="playlist_num_tracks">
+    <item quantity="one">%1$d track</item>
+    <item quantity="other">%1$d tracks</item>
+</plurals>
 <string name="playlist_by_user">By %1$s</string>
 <string name="playlist_downloading_progress">Downloading&#8230; %1$d%%</string>
 <string name="add_to_playlist_new">New playlist</string>
 <string name="add_to_playlist_title_single">Add to&#8230;</string>
-<string name="add_to_playlist_title_multi">Add %1$d tracks to&#8230;</string>
+<plurals name="add_to_playlist_title_multi">
+    <item quantity="one">Add %1$d track to…</item>
+    <item quantity="other">Add %1$d tracks to…</item>
+</plurals>
 <string name="select_tracks_title">Select tracks</string>
 <string name="select_all">Select all</string>
 <string name="deselect_all">Deselect all</string>
 <string name="selected_count">%1$d of %2$d selected</string>
-<string name="btn_add_selected_tracks">Add %1$d tracks</string>
+<plurals name="btn_add_selected_tracks">
+    <item quantity="one">Add %1$d track</item>
+    <item quantity="other">Add %1$d tracks</item>
+</plurals>
 <string name="adding_to_playlist">Adding to: %1$s</string>
-<string name="tracks_added_to_playlist_success">Added %1$d tracks to %2$s</string>
+<plurals name="tracks_added_to_playlist_success">
+    <item quantity="one">Added %1$d track to %2$s</item>
+    <item quantity="other">Added %1$d tracks to %2$s</item>
+</plurals>
 <string name="pref_track_removal_title">Track removal method</string>
 <string name="pref_track_removal_subtitle">Choose how tracks are removed from playlists</string>
 <string name="menu_track_removal">Track removal</string>
@@ -1026,7 +1038,10 @@
 <string name="music_import_likes_title">Import my likes</string>
 <string name="music_import_likes_subtitle">%1$d liked songs will be transferred</string>
 <string name="music_import_playlists_header">Playlists</string>
-<string name="music_import_playlist_count">%1$d tracks</string>
+<plurals name="music_import_playlist_count">
+    <item quantity="one">%1$d track</item>
+    <item quantity="other">%1$d tracks</item>
+</plurals>
 <string name="music_import_empty">No playlists or likes were found on this platform.</string>
 <string name="music_import_start">Import selected</string>
 <string name="music_import_transfer_title">Transfer in progress</string>
@@ -1052,7 +1067,10 @@
 <string name="portable_import_add_to_likes_desc">The matched tracks will also feed your likes-based radio.</string>
 <string name="portable_import_select_all">Select all</string>
 <string name="portable_import_select_none">Select none</string>
-<string name="portable_import_start">Import %1$d tracks</string>
+<plurals name="portable_import_start">
+    <item quantity="one">Import %1$d track</item>
+    <item quantity="other">Import %1$d tracks</item>
+</plurals>
 <string name="portable_import_not_found">Not found</string>
 <string name="portable_import_likely">Likely</string>
 <string name="portable_import_matched">Matched</string>
@@ -2458,7 +2476,10 @@
 <string name="account_section_creator_settings">Creator &amp; Content Details</string>
 <string name="account_label_default_license">Default Upload License</string>
 <string name="account_label_spotlight_limit">Spotlight Feature Limit</string>
-<string name="account_label_spotlight_desc">%1$d featured tracks allowed</string>
+<plurals name="account_label_spotlight_desc">
+    <item quantity="one">%1$d featured track allowed</item>
+    <item quantity="other">%1$d featured tracks allowed</item>
+</plurals>
 <string name="account_label_station">Artist Radio Station</string>
 <string name="account_license_all_rights">All Rights Reserved</string>
 <string name="account_license_cc">Creative Commons</string>
@@ -2928,10 +2949,16 @@
 <string name="mix_nothing_found">Nothing came back. Check your connection and try again.</string>
 <string name="mix_no_seeds">Could not find that artist on SoundCloud. Try the exact name.</string>
 <string name="mix_all_known">Everything found was already in your library. Try a different artist or genre.</string>
-<string name="mix_track_count">%1$d tracks</string>
+<plurals name="mix_track_count">
+    <item quantity="one">%1$d track</item>
+    <item quantity="other">%1$d tracks</item>
+</plurals>
 <string name="mix_basis">Based on %1$s</string>
 <string name="mix_basis_more">+%1$d more</string>
-<string name="mix_done">%1$d tracks from %2$s, in your queue.</string>
+<plurals name="mix_done">
+    <item quantity="one">%1$d track from %2$s, in your queue.</item>
+    <item quantity="other">%1$d tracks from %2$s, in your queue.</item>
+</plurals>
 <string name="mix_customise_sub">Build it around your favourite artists and genres.</string>
 <string name="mix_artists_section">Artists</string>
 <string name="mix_genres_section">Genres &amp; tags</string>
@@ -3299,7 +3326,10 @@
 <string name="sort_all_time">All time</string>
 <string name="sort_likes">Most liked</string>
 <string name="like_all_prompt_title">Like these songs?</string>
-<string name="like_all_prompt_text">This album has %1$d tracks, %2$d of them very short or very long: intros, voice notes, long silences.</string>
+<plurals name="like_all_prompt_text">
+    <item quantity="one">This album has %1$d track, %2$d of them very short or very long: intros, voice notes, long silences.</item>
+    <item quantity="other">This album has %1$d tracks, %2$d of them very short or very long: intros, voice notes, long silences.</item>
+</plurals>
 <string name="like_all_prompt_skip_odd">Skip the odd ones</string>
 <string name="like_all_prompt_all">Like all</string>
 <string name="night_screen_title">Night screen</string>
@@ -3329,10 +3359,16 @@
 <string name="vk_import_private">VK will not open this playlist: it is private, or the link has no access key. In VK, press Share, then Copy link, and paste that here.</string>
 <string name="vk_import_empty">This playlist is empty.</string>
 <string name="vk_import_failed">Could not reach VK: %1$s</string>
-<string name="vk_import_tracks">%1$d tracks</string>
+<plurals name="vk_import_tracks">
+    <item quantity="one">%1$d track</item>
+    <item quantity="other">%1$d tracks</item>
+</plurals>
 <string name="vk_import_start">Import playlist</string>
 <string name="vk_import_progress">Looking up tracks: %1$d of %2$d · %3$d found</string>
-<string name="vk_import_done">Done: %1$d of %2$d tracks are in the playlist “%3$s”</string>
+<plurals name="vk_import_done">
+    <item quantity="one">Done: %1$d of %2$d track is in the playlist “%3$s”</item>
+    <item quantity="other">Done: %1$d of %2$d tracks are in the playlist “%3$s”</item>
+</plurals>
 <string name="vk_import_missing">Not found (%1$d)</string>
 <string name="vk_import_open">Open playlist</string>
 <string name="vk_import_another">Import another</string>
@@ -4156,6 +4192,9 @@
 <string name="sc_telemetry_previews_sub">Also report the short excerpts played in trailer mode.</string>
 <string name="sc_telemetry_wifi_title">Send over Wi-Fi only</string>
 <string name="sc_telemetry_wifi_sub">Reports wait on the device until you are on Wi-Fi.</string>
-    <string name="playlist_full_tracks_not_added">This playlist is full: SoundCloud keeps 500 tracks per playlist, so %d track(s) were not added.</string>
+    <plurals name="playlist_full_tracks_not_added">
+        <item quantity="one">This playlist is full: SoundCloud keeps 500 tracks per playlist, so %1$d track was not added.</item>
+        <item quantity="other">This playlist is full: SoundCloud keeps 500 tracks per playlist, so %1$d tracks were not added.</item>
+    </plurals>
     <string name="playlist_sync_failed">Could not update the playlist on SoundCloud. The change was undone, try again.</string>
 </resources>

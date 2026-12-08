@@ -206,19 +206,39 @@
     <string name="lib_local_media_subtitle">Аудио на этом устройстве</string>
     <string name="lib_create_playlist_title">Новый плейлист</string>
     <string name="lib_create_playlist_hint">Название плейлиста</string>
-    <string name="playlist_num_tracks">%1$d треков</string>
+    <plurals name="playlist_num_tracks">
+        <item quantity="one">%1$d трек</item>
+        <item quantity="few">%1$d трека</item>
+        <item quantity="many">%1$d треков</item>
+        <item quantity="other">%1$d треков</item>
+    </plurals>
     <string name="playlist_by_user">От %1$s</string>
     <string name="playlist_downloading_progress">Загрузка… %1$d%%</string>
     <string name="add_to_playlist_new">Новый плейлист</string>
     <string name="add_to_playlist_title_single">Добавить в…</string>
-    <string name="add_to_playlist_title_multi">Добавить треки %1$d в…</string>
+    <plurals name="add_to_playlist_title_multi">
+        <item quantity="one">Добавить %1$d трек в…</item>
+        <item quantity="few">Добавить %1$d трека в…</item>
+        <item quantity="many">Добавить %1$d треков в…</item>
+        <item quantity="other">Добавить %1$d треков в…</item>
+    </plurals>
     <string name="select_tracks_title">Выбрать треки</string>
     <string name="select_all">Выбрать все</string>
     <string name="deselect_all">Отменить всё</string>
     <string name="selected_count">Выбрано %1$d из  %2$d</string>
-    <string name="btn_add_selected_tracks">Добавить %1$d треков</string>
+    <plurals name="btn_add_selected_tracks">
+        <item quantity="one">Добавить %1$d трек</item>
+        <item quantity="few">Добавить %1$d трека</item>
+        <item quantity="many">Добавить %1$d треков</item>
+        <item quantity="other">Добавить %1$d треков</item>
+    </plurals>
     <string name="adding_to_playlist">Добавить к:%1$s</string>
-    <string name="tracks_added_to_playlist_success">Добавить %1$d треков к %2$s</string>
+    <plurals name="tracks_added_to_playlist_success">
+        <item quantity="one">%1$d трек добавлен в %2$s</item>
+        <item quantity="few">%1$d трека добавлены в %2$s</item>
+        <item quantity="many">%1$d треков добавлено в %2$s</item>
+        <item quantity="other">%1$d треков добавлено в %2$s</item>
+    </plurals>
     <string name="pref_track_removal_title">Способ удаления трека</string>
     <string name="pref_track_removal_subtitle">Выберите способ удаления треков из плейлистов</string>
     <string name="menu_track_removal">Удаление треков</string>
@@ -764,7 +784,12 @@
     <string name="music_import_likes_title">Импорт моих лайков</string>
     <string name="music_import_likes_subtitle">%1$d понравившихся песен будут переданы</string>
     <string name="music_import_playlists_header">Плейлисты</string>
-    <string name="music_import_playlist_count"> треки %1$d </string>
+    <plurals name="music_import_playlist_count">
+        <item quantity="one">%1$d трек</item>
+        <item quantity="few">%1$d трека</item>
+        <item quantity="many">%1$d треков</item>
+        <item quantity="other">%1$d треков</item>
+    </plurals>
     <string name="music_import_empty">Плейлисты или лайки не были найдены на этой платформе.</string>
     <string name="music_import_start">Импортировать выбранные</string>
     <string name="music_import_transfer_title">Выполняется перевод</string>
@@ -790,7 +815,12 @@
     <string name="portable_import_add_to_likes_desc">Сопоставленные треки также пополнят радио на основе ваших лайков.</string>
     <string name="portable_import_select_all">Выбрать все</string>
     <string name="portable_import_select_none">Снять выбор</string>
-    <string name="portable_import_start">Импортировать %1$d треков</string>
+    <plurals name="portable_import_start">
+        <item quantity="one">Импортировать %1$d трек</item>
+        <item quantity="few">Импортировать %1$d трека</item>
+        <item quantity="many">Импортировать %1$d треков</item>
+        <item quantity="other">Импортировать %1$d треков</item>
+    </plurals>
     <string name="portable_import_not_found">Не найдено</string>
     <string name="portable_import_likely">Вероятно</string>
     <string name="portable_import_matched">Сопоставлено</string>
@@ -2175,7 +2205,12 @@
     <string name="account_section_creator_settings">Настройки автора и контента</string>
     <string name="account_label_default_license">Лицензия по умолчанию</string>
     <string name="account_label_spotlight_limit">Лимит треков Spotlight</string>
-    <string name="account_label_spotlight_desc">До %1$d треков в закрепе</string>
+    <plurals name="account_label_spotlight_desc">
+        <item quantity="one">До %1$d трека в закрепе</item>
+        <item quantity="few">До %1$d треков в закрепе</item>
+        <item quantity="many">До %1$d треков в закрепе</item>
+        <item quantity="other">До %1$d треков в закрепе</item>
+    </plurals>
     <string name="account_label_station">Радиостанция артиста</string>
     <string name="account_license_all_rights">Все права защищены</string>
     <string name="account_license_cc">Creative Commons</string>
@@ -2817,10 +2852,20 @@
     <string name="mix_nothing_found">Ничего не вернулось. Проверь соединение и попробуй снова.</string>
     <string name="mix_no_seeds">Не удалось найти этого исполнителя на SoundCloud. Попробуй точное имя.</string>
     <string name="mix_all_known">Всё найденное уже есть в твоей библиотеке. Попробуй другого исполнителя или жанр.</string>
-    <string name="mix_track_count">%1$d треков</string>
+    <plurals name="mix_track_count">
+        <item quantity="one">%1$d трек</item>
+        <item quantity="few">%1$d трека</item>
+        <item quantity="many">%1$d треков</item>
+        <item quantity="other">%1$d треков</item>
+    </plurals>
     <string name="mix_basis">На основе %1$s</string>
     <string name="mix_basis_more">+%1$d ещё</string>
-    <string name="mix_done">%1$d треков на основе %2$s — в очереди.</string>
+    <plurals name="mix_done">
+        <item quantity="one">%1$d трек на основе %2$s — в очереди.</item>
+        <item quantity="few">%1$d трека на основе %2$s — в очереди.</item>
+        <item quantity="many">%1$d треков на основе %2$s — в очереди.</item>
+        <item quantity="other">%1$d треков на основе %2$s — в очереди.</item>
+    </plurals>
     <string name="mix_customise_sub">Собери его вокруг артиста или жанра.</string>
     <string name="mix_genre_search_hint">Найди жанр или введи любой тег</string>
     <string name="mix_genre_custom">Микс «%1$s»</string>
@@ -3027,7 +3072,12 @@
     <string name="sort_all_time">За всё время</string>
     <string name="sort_likes">По лайкам</string>
     <string name="like_all_prompt_title">Лайкнуть эти треки?</string>
-    <string name="like_all_prompt_text">В альбоме %1$d треков, из них %2$d очень короткие или очень длинные: вступления, голосовые, долгая тишина.</string>
+    <plurals name="like_all_prompt_text">
+        <item quantity="one">В альбоме %1$d трек, из них %2$d очень короткие или очень длинные: вступления, голосовые, долгая тишина.</item>
+        <item quantity="few">В альбоме %1$d трека, из них %2$d очень короткие или очень длинные: вступления, голосовые, долгая тишина.</item>
+        <item quantity="many">В альбоме %1$d треков, из них %2$d очень короткие или очень длинные: вступления, голосовые, долгая тишина.</item>
+        <item quantity="other">В альбоме %1$d треков, из них %2$d очень короткие или очень длинные: вступления, голосовые, долгая тишина.</item>
+    </plurals>
     <string name="like_all_prompt_skip_odd">Без странных</string>
     <string name="like_all_prompt_all">Лайкнуть все</string>
     <string name="night_screen_title">Ночной экран</string>
@@ -3248,7 +3298,12 @@
     <string name="together_your_name">Ваше имя</string>
     <string name="track_sorted_by_followers">По количеству подписчиков</string>
     <string name="vk_import_another">Импортировать еще</string>
-    <string name="vk_import_done">Готово: %1$d из %2$d треков добавлены в плейлист «%3$s»</string>
+    <plurals name="vk_import_done">
+        <item quantity="one">Готово: %1$d из %2$d трека в плейлисте «%3$s»</item>
+        <item quantity="few">Готово: %1$d из %2$d треков в плейлисте «%3$s»</item>
+        <item quantity="many">Готово: %1$d из %2$d треков в плейлисте «%3$s»</item>
+        <item quantity="other">Готово: %1$d из %2$d треков в плейлисте «%3$s»</item>
+    </plurals>
     <string name="vk_import_empty">Этот плейлист пуст.</string>
     <string name="vk_import_failed">Не удалось связаться с VK: %1$s</string>
     <string name="vk_import_hint">Ссылка на плейлист VK</string>
@@ -3266,7 +3321,12 @@
     <string name="vk_import_start">Импортировать плейлист</string>
     <string name="vk_import_sub">Вставьте ссылку на плейлист или альбом</string>
     <string name="vk_import_title">Импорт из VK Музыки</string>
-    <string name="vk_import_tracks">%1$d треков</string>
+    <plurals name="vk_import_tracks">
+        <item quantity="one">%1$d трек</item>
+        <item quantity="few">%1$d трека</item>
+        <item quantity="many">%1$d треков</item>
+        <item quantity="other">%1$d треков</item>
+    </plurals>
     <string name="desc_fullscreen">Во весь экран</string>
     <string name="pref_developer_options_title">Для разработчиков</string>
     <string name="pref_developer_options_subtitle">Оверлеи отладки, логи и инструменты диагностики</string>
@@ -4150,6 +4210,11 @@
     <string name="sc_telemetry_previews_sub">Также сообщать о коротких фрагментах в режиме трейлера.</string>
     <string name="sc_telemetry_wifi_title">Отправлять только по Wi-Fi</string>
     <string name="sc_telemetry_wifi_sub">Отчёты ждут на устройстве, пока вы не подключитесь к Wi-Fi.</string>
-    <string name="playlist_full_tracks_not_added">Плейлист заполнен: SoundCloud хранит не более 500 треков в плейлисте, поэтому %d трек(ов) не добавлено.</string>
+    <plurals name="playlist_full_tracks_not_added">
+        <item quantity="one">Плейлист заполнен: SoundCloud хранит не более 500 треков в плейлисте, поэтому %1$d трек не добавлен.</item>
+        <item quantity="few">Плейлист заполнен: SoundCloud хранит не более 500 треков в плейлисте, поэтому %1$d трека не добавлено.</item>
+        <item quantity="many">Плейлист заполнен: SoundCloud хранит не более 500 треков в плейлисте, поэтому %1$d треков не добавлено.</item>
+        <item quantity="other">Плейлист заполнен: SoundCloud хранит не более 500 треков в плейлисте, поэтому %1$d треков не добавлено.</item>
+    </plurals>
     <string name="playlist_sync_failed">Не удалось обновить плейлист в SoundCloud. Изменение отменено, попробуйте ещё раз.</string>
 </resources>

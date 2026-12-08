@@ -38,6 +38,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -923,7 +924,7 @@ private fun CategoryPlaylistGridCard(
             color = MaterialTheme.colorScheme.onSurface
         )
         val author = playlist.user?.username.orEmpty()
-        val countText = stringResource(R.string.playlist_num_tracks, playlist.trackCount ?: 0)
+        val countText = (playlist.trackCount ?: 0).let { pluralStringResource(R.plurals.playlist_num_tracks, it, it) }
         val subtitleText = author.ifBlank { countText }
         if (subtitleText.isNotBlank()) {
             Spacer(Modifier.height(2.dp))
@@ -1310,7 +1311,7 @@ private fun CategoryPlaylistsTabContent(
                 ) {
                     pair.forEach { playlist ->
                         val author = playlist.user?.username.orEmpty()
-                        val countText = stringResource(R.string.playlist_num_tracks, playlist.trackCount ?: 0)
+                        val countText = (playlist.trackCount ?: 0).let { pluralStringResource(R.plurals.playlist_num_tracks, it, it) }
                         val subtitleText = author.ifBlank { countText }
                         Box(modifier = Modifier.weight(1f)) {
                             CategoryGridCard(

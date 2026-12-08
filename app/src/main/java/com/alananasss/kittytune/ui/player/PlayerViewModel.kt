@@ -210,7 +210,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             DownloadManager.playlistEditEvents.collect { event ->
                 _uiEvent.emit(
                     when (event) {
-                        is DownloadManager.PlaylistEditEvent.Full -> getString(R.string.playlist_full_tracks_not_added, event.rejected)
+                        is DownloadManager.PlaylistEditEvent.Full -> getQuantityString(R.plurals.playlist_full_tracks_not_added, event.rejected, event.rejected)
                         is DownloadManager.PlaylistEditEvent.SyncFailed -> getString(R.string.playlist_sync_failed)
                     }
                 )
@@ -1330,6 +1330,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     private fun getString(resId: Int, vararg args: Any): String =
         com.alananasss.kittytune.utils.LocaleUtils.updateBaseContextLocale(getApplication()).getString(resId, *args)
+
+    private fun getQuantityString(resId: Int, quantity: Int, vararg args: Any): String =
+        com.alananasss.kittytune.utils.LocaleUtils.updateBaseContextLocale(getApplication()).resources.getQuantityString(resId, quantity, *args)
 
     private fun parseIdFromMediaId(mediaId: String): Long {
         var cleanId = mediaId.removePrefix("yt_")
@@ -7938,7 +7941,7 @@ query CommentsWithReactions(
             targetPlaylistForBulkAdd = null
             tracksToAddInBulk = null
             val msg = if (!playlistTitle.isNullOrBlank()) {
-                getString(R.string.tracks_added_to_playlist_success, tracks.size, playlistTitle)
+                getQuantityString(R.plurals.tracks_added_to_playlist_success, tracks.size, tracks.size, playlistTitle)
             } else {
                 getString(R.string.success_generic)
             }
@@ -7971,7 +7974,7 @@ query CommentsWithReactions(
                 showAddToPlaylistSheet = false
                 targetPlaylistForBulkAdd = null
                 tracksToAddInBulk = null
-                emitUiEvent(getString(R.string.tracks_added_to_playlist_success, tracks.size, name))
+                emitUiEvent(getQuantityString(R.plurals.tracks_added_to_playlist_success, tracks.size, tracks.size, name))
                 AchievementManager.increment("playlist_creator")
                 AchievementManager.increment("playlist_god")
             }

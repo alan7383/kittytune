@@ -206,19 +206,31 @@
     <string name="lib_local_media_subtitle">Audio auf diesem Gerät</string>
     <string name="lib_create_playlist_title">Neue Wiedergabeliste</string>
     <string name="lib_create_playlist_hint">Wiedergabelisten-Name</string>
-    <string name="playlist_num_tracks">%1$d Titel</string>
+    <plurals name="playlist_num_tracks">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
     <string name="playlist_by_user">Von %1$s</string>
     <string name="playlist_downloading_progress">Herunterladen… %1$d%%</string>
     <string name="add_to_playlist_new">Neue Wiedergabeliste</string>
     <string name="add_to_playlist_title_single">Hinzufügen…</string>
-    <string name="add_to_playlist_title_multi">%1$d Titel hinzufügen… </string>
+    <plurals name="add_to_playlist_title_multi">
+        <item quantity="one">%1$d Titel hinzufügen…</item>
+        <item quantity="other">%1$d Titel hinzufügen…</item>
+    </plurals>
     <string name="select_tracks_title">Titel auswählen</string>
     <string name="select_all">Alles auswählen</string>
     <string name="deselect_all">Alle abwählen</string>
     <string name="selected_count">%1$d von %2$d ausgewählt</string>
-    <string name="btn_add_selected_tracks">%1$d Titel hinzufügen</string>
+    <plurals name="btn_add_selected_tracks">
+        <item quantity="one">%1$d Titel hinzufügen</item>
+        <item quantity="other">%1$d Titel hinzufügen</item>
+    </plurals>
     <string name="adding_to_playlist">Hinzufügen zu: %1$s</string>
-    <string name="tracks_added_to_playlist_success">%1$d Titel zu %2$s hinzugefügt</string>
+    <plurals name="tracks_added_to_playlist_success">
+        <item quantity="one">%1$d Titel zu %2$s hinzugefügt</item>
+        <item quantity="other">%1$d Titel zu %2$s hinzugefügt</item>
+    </plurals>
     <string name="pref_track_removal_title">Titellöschmethode</string>
     <string name="pref_track_removal_subtitle">Wähle, wie Titel von Wiedergabelisten entfernt werden</string>
     <string name="menu_track_removal">Titel entfernen</string>
@@ -962,7 +974,10 @@
     <string name="music_import_likes_title">Meine Likes importieren</string>
     <string name="music_import_likes_subtitle">%1$d gelikte Songs werden übertragen</string>
     <string name="music_import_playlists_header">Playlists</string>
-    <string name="music_import_playlist_count">%1$d Titel</string>
+    <plurals name="music_import_playlist_count">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
     <string name="music_import_empty">Auf dieser Plattform wurden keine Playlists oder Likes gefunden.</string>
     <string name="music_import_start">Auswahl importieren</string>
     <string name="music_import_transfer_title">Übertragung läuft</string>
@@ -988,7 +1003,10 @@
     <string name="portable_import_add_to_likes_desc">Die zugeordneten Titel speisen auch dein Radio aus deinen Likes.</string>
     <string name="portable_import_select_all">Alle auswählen</string>
     <string name="portable_import_select_none">Keine auswählen</string>
-    <string name="portable_import_start">%1$d Titel importieren</string>
+    <plurals name="portable_import_start">
+        <item quantity="one">%1$d Titel importieren</item>
+        <item quantity="other">%1$d Titel importieren</item>
+    </plurals>
     <string name="portable_import_not_found">Nicht gefunden</string>
     <string name="portable_import_likely">Wahrscheinlich</string>
     <string name="portable_import_matched">Zugeordnet</string>
@@ -2293,7 +2311,10 @@
     <string name="account_section_creator_settings">Ersteller &amp; Inhaltsdetails</string>
     <string name="account_label_default_license">Standard-Upload-Lizenz</string>
     <string name="account_label_spotlight_limit">Spotlight-Limit</string>
-    <string name="account_label_spotlight_desc">%1$d hervorgehobene Titel erlaubt</string>
+    <plurals name="account_label_spotlight_desc">
+        <item quantity="one">%1$d hervorgehobener Titel erlaubt</item>
+        <item quantity="other">%1$d hervorgehobene Titel erlaubt</item>
+    </plurals>
     <string name="account_label_station">Künstler-Radiosender</string>
     <string name="account_license_all_rights">Alle Rechte vorbehalten</string>
     <string name="account_license_cc">Creative Commons</string>
@@ -2813,7 +2834,10 @@
     <string name="mix_customise">Mix anpassen</string>
     <string name="mix_customise_sub">Baue ihn um einen Künstler oder ein Genre herum auf.</string>
     <string name="mix_dislike">Gefällt mir nicht</string>
-    <string name="mix_done">%1$d Titel von %2$s in deiner Warteschlange.</string>
+    <plurals name="mix_done">
+        <item quantity="one">%1$d Titel von %2$s in deiner Warteschlange.</item>
+        <item quantity="other">%1$d Titel von %2$s in deiner Warteschlange.</item>
+    </plurals>
     <string name="mix_enable">Mix aktivieren</string>
     <string name="mix_genre_custom">Mix „%1$s“</string>
     <string name="mix_genre_search_hint">Suche nach einem Genre oder gib ein beliebiges Tag ein</string>
@@ -2824,7 +2848,10 @@
     <string name="mix_resume">Mix fortsetzen</string>
     <string name="mix_start">Mix starten</string>
     <string name="mix_title">Dein Mix</string>
-    <string name="mix_track_count">%1$d Titel</string>
+    <plurals name="mix_track_count">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
     <string name="mix_trusted_sources_sub">Bevorzuge Künstler mit mehr Followern. Deaktivieren, um Remixes, Bootlegs und kleinere Creator einzuschließen.</string>
     <string name="mix_trusted_sources_title">Vertrauenswürdige Quellen &amp; verifizierte Künstler</string>
     <string name="mix_vibe_artist">Im Stil von %1$s</string>
@@ -3021,7 +3048,10 @@
     <string name="sort_all_time">Aller Zeiten</string>
     <string name="sort_likes">Meiste Likes</string>
     <string name="like_all_prompt_title">Diese Titel liken?</string>
-    <string name="like_all_prompt_text">Dieses Album hat %1$d Titel, %2$d davon sehr kurz oder sehr lang: Intros, Sprachnotizen, lange Stille.</string>
+    <plurals name="like_all_prompt_text">
+        <item quantity="one">Dieses Album hat %1$d Titel, %2$d davon sehr kurz oder sehr lang: Intros, Sprachnotizen, lange Stille.</item>
+        <item quantity="other">Dieses Album hat %1$d Titel, %2$d davon sehr kurz oder sehr lang: Intros, Sprachnotizen, lange Stille.</item>
+    </plurals>
     <string name="like_all_prompt_skip_odd">Die komischen auslassen</string>
     <string name="like_all_prompt_all">Alle liken</string>
     <string name="night_screen_title">Nachtbildschirm</string>
@@ -3213,7 +3243,10 @@
     <string name="together_your_name">Ihr Name</string>
     <string name="track_sorted_by_followers">Nach Followern sortiert</string>
     <string name="vk_import_another">Weiteren importieren</string>
-    <string name="vk_import_done">Fertig: %1$d von %2$d Titeln sind in der Playlist „%3$s“</string>
+    <plurals name="vk_import_done">
+        <item quantity="one">Fertig: %1$d von %2$d Titel ist in der Playlist „%3$s“</item>
+        <item quantity="other">Fertig: %1$d von %2$d Titeln sind in der Playlist „%3$s“</item>
+    </plurals>
     <string name="vk_import_empty">Diese Playlist ist leer.</string>
     <string name="vk_import_failed">VK konnte nicht erreicht werden: %1$s</string>
     <string name="vk_import_hint">Link zu einer VK-Playlist</string>
@@ -3231,7 +3264,10 @@
     <string name="vk_import_start">Playlist importieren</string>
     <string name="vk_import_sub">Link zu einer Playlist oder einem Album einfügen</string>
     <string name="vk_import_title">Aus VK Musik importieren</string>
-    <string name="vk_import_tracks">%1$d Titel</string>
+    <plurals name="vk_import_tracks">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
     <string name="desc_fullscreen">Vollbild</string>
     <string name="connect_cant_find">Gerät nicht gefunden?</string>
     <string name="connect_devices_hero">Mit einem Gerät verbinden</string>
@@ -4149,6 +4185,9 @@
     <string name="sc_telemetry_previews_sub">Meldet auch die kurzen Ausschnitte im Trailer-Modus.</string>
     <string name="sc_telemetry_wifi_title">Nur über WLAN senden</string>
     <string name="sc_telemetry_wifi_sub">Berichte warten auf dem Gerät, bis du im WLAN bist.</string>
-    <string name="playlist_full_tracks_not_added">Diese Playlist ist voll: SoundCloud speichert höchstens 500 Titel pro Playlist, daher wurden %d Titel nicht hinzugefügt.</string>
+    <plurals name="playlist_full_tracks_not_added">
+        <item quantity="one">Diese Playlist ist voll: SoundCloud speichert höchstens 500 Titel pro Playlist, daher wurde %1$d Titel nicht hinzugefügt.</item>
+        <item quantity="other">Diese Playlist ist voll: SoundCloud speichert höchstens 500 Titel pro Playlist, daher wurden %1$d Titel nicht hinzugefügt.</item>
+    </plurals>
     <string name="playlist_sync_failed">Die Playlist konnte auf SoundCloud nicht aktualisiert werden. Die Änderung wurde rückgängig gemacht, versuche es erneut.</string>
 </resources>

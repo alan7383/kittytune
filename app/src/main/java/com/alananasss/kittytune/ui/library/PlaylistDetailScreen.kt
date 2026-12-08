@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -2265,7 +2266,7 @@ fun PlaylistDetailScreen(
                                             if (count == 0 && playlistSearchQuery.isNotEmpty()) {
                                                 stringResource(R.string.no_tracks_found_filter)
                                             } else {
-                                                val base = stringResource(R.string.new_releases_popular_tracks) + " • " + stringResource(R.string.playlist_num_tracks, count)
+                                                val base = stringResource(R.string.new_releases_popular_tracks) + " • " + pluralStringResource(R.plurals.playlist_num_tracks, count, count)
                                                 if (durationText.isNotEmpty()) "$base • $durationText" else base
                                             }
                                         }
@@ -2284,7 +2285,7 @@ fun PlaylistDetailScreen(
                                             val albumDurationText = if (isAlbum && durationText.isEmpty()) {
                                                 formatPlaylistTotalDuration(context.resources, tracksToDisplay.sumOf { it.durationMs ?: 0L })
                                             } else durationText
-                                            var base = stringResource(R.string.playlist_num_tracks, count)
+                                            var base = pluralStringResource(R.plurals.playlist_num_tracks, count, count)
                                             if (albumDurationText.isNotEmpty()) base = "$base • $albumDurationText"
                                             if (isAlbum) {
                                                 val releaseText = when (remember { prefs.getAlbumReleaseDateDisplay() }) {
@@ -3302,8 +3303,9 @@ fun PlaylistSquareCard(playlist: Playlist, onClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             fontWeight = FontWeight.SemiBold
         )
+        val trackCount = playlist.trackCount
         val subtitle = when {
-            playlist.trackCount != null && playlist.trackCount > 0 -> stringResource(R.string.playlist_num_tracks, playlist.trackCount)
+            trackCount != null && trackCount > 0 -> pluralStringResource(R.plurals.playlist_num_tracks, trackCount, trackCount)
             !playlist.user?.username.isNullOrBlank() -> playlist.user?.username.orEmpty()
             else -> stringResource(R.string.lib_playlists)
         }

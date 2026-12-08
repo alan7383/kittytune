@@ -27,6 +27,7 @@
     import androidx.compose.ui.draw.clip
     import androidx.compose.ui.input.nestedscroll.nestedScroll
     import androidx.compose.ui.layout.ContentScale
+    import androidx.compose.ui.res.pluralStringResource
     import androidx.compose.ui.res.stringResource
     import androidx.compose.ui.text.font.FontWeight
     import androidx.compose.ui.text.style.TextAlign
@@ -342,9 +343,10 @@
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val trackCount = playlist.trackCount
                     val subtitle = when {
                         !playlist.user?.username.isNullOrBlank() -> playlist.user?.username.orEmpty()
-                        playlist.trackCount != null && playlist.trackCount > 0 -> stringResource(R.string.playlist_num_tracks, playlist.trackCount)
+                        trackCount != null && trackCount > 0 -> pluralStringResource(R.plurals.playlist_num_tracks, trackCount, trackCount)
                         else -> stringResource(R.string.lib_playlists)
                     }
                     Text(

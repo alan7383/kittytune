@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -434,8 +435,9 @@ fun PlaylistList(
                         Spacer(Modifier.width(16.dp))
                         Column {
                             Text(playlist.title ?: stringResource(R.string.lib_playlists), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val trackCount = playlist.trackCount ?: 0
                             Text(
-                                stringResource(R.string.playlist_num_tracks, playlist.trackCount ?: 0) + " • " + stringResource(R.string.playlist_by_user, playlist.user?.username ?: "") + if (playlist.likesCount != null && playlist.likesCount > 0) " • ${compactCount(playlist.likesCount.toLong())} likes" else "",
+                                pluralStringResource(R.plurals.playlist_num_tracks, trackCount, trackCount) + " • " + stringResource(R.string.playlist_by_user, playlist.user?.username ?: "") + if (playlist.likesCount != null && playlist.likesCount > 0) " • ${compactCount(playlist.likesCount.toLong())} likes" else "",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,

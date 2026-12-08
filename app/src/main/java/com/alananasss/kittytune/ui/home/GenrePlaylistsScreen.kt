@@ -25,6 +25,7 @@
     import androidx.compose.ui.graphics.Brush
     import androidx.compose.ui.graphics.Color
     import androidx.compose.ui.layout.ContentScale
+    import androidx.compose.ui.res.pluralStringResource
     import androidx.compose.ui.res.stringResource
     import androidx.compose.ui.text.font.FontWeight
     import androidx.compose.ui.text.style.TextOverflow
@@ -220,7 +221,8 @@ import com.alananasss.kittytune.ui.common.hapticClickable
                         )
                     }
 
-                    if (playlist.trackCount != null && playlist.trackCount > 0) {
+                    val trackCount = playlist.trackCount
+                    if (trackCount != null && trackCount > 0) {
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Surface(
@@ -228,7 +230,7 @@ import com.alananasss.kittytune.ui.common.hapticClickable
                             shape = RoundedCornerShape(4.dp)
                         ) {
                             Text(
-                                text = stringResource(R.string.playlist_num_tracks, playlist.trackCount),
+                                text = pluralStringResource(R.plurals.playlist_num_tracks, trackCount, trackCount),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                 color = Color.White,
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
