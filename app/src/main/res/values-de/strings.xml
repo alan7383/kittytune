@@ -162,19 +162,15 @@
     <string name="lib_local_media_subtitle">Audio auf diesem Gerät</string>
     <string name="lib_create_playlist_title">Neue Wiedergabeliste</string>
     <string name="lib_create_playlist_hint">Wiedergabelisten-Name</string>
-    <string name="playlist_num_tracks">%1$d Titel</string>
     <string name="playlist_by_user">Von %1$s</string>
     <string name="playlist_downloading_progress">Herunterladen&#8230; %1$d%%</string>
     <string name="add_to_playlist_new">Neue Wiedergabeliste</string>
     <string name="add_to_playlist_title_single">Hinzufügen&#8230;</string>
-    <string name="add_to_playlist_title_multi">%1$d Titel hinzufügen&#8230; </string>
     <string name="select_tracks_title">Titel auswählen</string>
     <string name="select_all">Alles auswählen</string>
     <string name="deselect_all">Alle abwählen</string>
     <string name="selected_count">%1$d von %2$d ausgewählt</string>
-    <string name="btn_add_selected_tracks">%1$d Titel hinzufügen</string>
     <string name="adding_to_playlist">Hinzufügen zu: %1$s</string>
-    <string name="tracks_added_to_playlist_success">%1$d Titel zu %2$s hinzugefügt</string>
     <string name="pref_track_removal_title">Titellöschmethode</string>
     <string name="pref_track_removal_subtitle">Wähle, wie Titel von Wiedergabelisten entfernt werden</string>
     <string name="menu_track_removal">Titel entfernen</string>
@@ -883,7 +879,6 @@
     <string name="music_import_likes_header">Gelikte Songs</string>
     <string name="music_import_likes_title">Meine Likes importieren</string>
     <string name="music_import_likes_subtitle">%1$d gelikte Songs werden übertragen</string>
-    <string name="music_import_playlist_count">%1$d Titel</string>
     <string name="music_import_empty">Auf dieser Plattform wurden keine Playlists oder Likes gefunden.</string>
     <string name="music_import_start">Auswahl importieren</string>
     <string name="music_import_transfer_title">Übertragung läuft</string>
@@ -908,7 +903,6 @@
     <string name="portable_import_add_to_likes_desc">Die zugeordneten Titel speisen auch dein Radio aus deinen Likes.</string>
     <string name="portable_import_select_all">Alle auswählen</string>
     <string name="portable_import_select_none">Keine auswählen</string>
-    <string name="portable_import_start">%1$d Titel importieren</string>
     <string name="portable_import_not_found">Nicht gefunden</string>
     <string name="portable_import_likely">Wahrscheinlich</string>
     <string name="portable_import_matched">Zugeordnet</string>
@@ -2201,7 +2195,6 @@
     <string name="account_section_creator_settings">Ersteller &amp; Inhaltsdetails</string>
     <string name="account_label_default_license">Standard-Upload-Lizenz</string>
     <string name="account_label_spotlight_limit">Spotlight Feature Limit</string>
-    <string name="account_label_spotlight_desc">%1$d hervorgehobene Titel erlaubt</string>
     <string name="account_label_station">Künstler-Radiosender</string>
     <string name="account_license_all_rights">Alle Rechte vorbehalten</string>
     <string name="account_section_emails">E-Mail-Adressen</string>
@@ -2614,10 +2607,8 @@
     <string name="mix_nothing_found">Keine Ergebnisse. Überprüfe deine Internetverbindung und versuche es erneut.</string>
     <string name="mix_no_seeds">Dieser Künstler konnte auf SoundCloud nicht gefunden werden. Versuche den genauen Namen.</string>
     <string name="mix_all_known">Alles Gefundene befindet sich bereits in deiner Bibliothek. Versuche es mit einem anderen Künstler oder Genre.</string>
-    <string name="mix_track_count">%1$d Titel</string>
     <string name="mix_basis">Basierend auf %1$s</string>
     <string name="mix_basis_more">+%1$d weitere</string>
-    <string name="mix_done">%1$d Titel von %2$s in deiner Warteschlange.</string>
     <string name="mix_customise_sub">Baue ihn um einen Künstler oder ein Genre herum auf.</string>
     <string name="mix_artists_section">Künstler</string>
     <string name="mix_genres_section">Genres und Tags</string>
@@ -2947,7 +2938,6 @@
     <string name="sort_all_time">Aller Zeiten</string>
     <string name="sort_likes">Meiste Likes</string>
     <string name="like_all_prompt_title">Diese Titel liken?</string>
-    <string name="like_all_prompt_text">Dieses Album hat %1$d Titel, %2$d davon sehr kurz oder sehr lang: Intros, Sprachnotizen, lange Stille.</string>
     <string name="like_all_prompt_skip_odd">Die komischen auslassen</string>
     <string name="like_all_prompt_all">Alle liken</string>
     <string name="night_screen_title">Nachtbildschirm</string>
@@ -2976,10 +2966,8 @@
     <string name="vk_import_private">VK kann diese Playlist nicht öffnen: Sie ist privat oder der Link hat keinen Zugriffsschlüssel. In VK auf Teilen tippen, Link kopieren und hier einfügen.</string>
     <string name="vk_import_empty">Diese Playlist ist leer.</string>
     <string name="vk_import_failed">VK konnte nicht erreicht werden: %1$s</string>
-    <string name="vk_import_tracks">%1$d Titel</string>
     <string name="vk_import_start">Playlist importieren</string>
     <string name="vk_import_progress">Titel werden gesucht: %1$d von %2$d · %3$d gefunden</string>
-    <string name="vk_import_done">Fertig: %1$d von %2$d Titeln sind in der Playlist „%3$s“</string>
     <string name="vk_import_missing">Nicht gefunden (%1$d)</string>
     <string name="vk_import_open">Playlist öffnen</string>
     <string name="vk_import_another">Weiteren importieren</string>
