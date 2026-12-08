@@ -198,7 +198,7 @@
     <string name="lib_artists">Artistas</string>
     <string name="lib_albums">Álbuns</string>
     <string name="lib_stations">Estações</string>
-    <string name="lib_liked_tracks">Curtidas</string>
+    <string name="lib_liked_tracks">Faixas curtidas</string>
     <string name="lib_liked_subtitle_local">Local • Neste dispositivo</string>
     <string name="lib_liked_subtitle_syncing">Sincronizando…</string>
     <string name="lib_downloads">Downloads</string>
@@ -1709,7 +1709,7 @@
     <string name="history_source_soundcloud">SoundCloud</string>
     <string name="history_default_playlist_title">Playlist</string>
     <string name="history_source_library">Biblioteca</string>
-    <string name="history_title_likes">Curtidas</string>
+    <string name="history_title_likes">Faixas curtidas</string>
     <string name="history_title_downloads">Downloads</string>
     <string name="search_libraries_hint">Buscar bibliotecas…</string>
     <string name="filter_all">Tudo</string>

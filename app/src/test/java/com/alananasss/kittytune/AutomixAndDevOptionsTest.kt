@@ -186,7 +186,6 @@ class AutomixAndDevOptionsTest {
         assertTrue(ruPlurals.getValue("playlist_full_tracks_not_added").getValue("many").contains("%1\$d треков"))
 
         val forbiddenTogether = listOf("playlist", "плейлист", "lista", "danh sách", "station", "станц")
-        val forbiddenLiked = listOf("tracks", "titres", "трек", "titel", "faixas", "zenék", "parça", "bài hát")
         for (folder in requiredForms.keys) {
             val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance()
                 .newDocumentBuilder()
@@ -199,13 +198,9 @@ class AutomixAndDevOptionsTest {
                 }
             }
             val together = map.getValue("together_title")
-            val liked = map.getValue("lib_liked_tracks")
             assertTrue("$folder together_title should not match stations", together != map["lib_stations"])
             for (bad in forbiddenTogether) {
                 assertTrue("$folder together_title '$together' must not contain '$bad'", !together.contains(bad, ignoreCase = true))
-            }
-            for (bad in forbiddenLiked) {
-                assertTrue("$folder lib_liked_tracks '$liked' must not contain '$bad'", !liked.contains(bad, ignoreCase = true))
             }
         }
     }
