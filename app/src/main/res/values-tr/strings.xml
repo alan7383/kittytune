@@ -4143,4 +4143,19 @@
     <string name="pref_lyrics_hide_section_tags_sub">Senkronize olmayan sözlerden [Intro], [Verse], [Nakarat] etiketlerini kaldır</string>
     <string name="pref_lyrics_one_line_idle_note">Aralarda nota simgesi</string>
     <string name="pref_lyrics_one_line_idle_note_sub">Şarkıda söz söylenmeyen anlarda tek satırda nota simgesi göster</string>
+    <string name="detail_sort_recent">En yeni</string>
+    <string name="detail_sort_popular">Popüler</string>
+    <string name="detail_sort_followers">En çok takipçi</string>
+    <string name="detail_about_track">Parça hakkında</string>
+    <string name="detail_released">Yayın tarihi</string>
+    <string name="detail_uploaded">Yüklenme</string>
+    <string name="detail_label">Plak şirketi</string>
+    <string name="detail_license">Lisans</string>
+    <string name="detail_slow_sort_title">Sıralama hâlâ sürüyor…</string>
+    <string name="detail_slow_sort_playlists_body">SoundCloud çalma listelerini beğenilere göre sıralı döndürmediğinden KittyTune en popülerleri öne çıkarmak için birkaç sayfayı tarıyor (%1$d tarandı).</string>
+    <string name="detail_slow_sort_users_body">SoundCloud profilleri takipçiye göre sıralı döndürmediğinden KittyTune en büyük hesapları öne çıkarmak için birkaç sayfayı tarıyor (%1$d tarandı).</string>
+    <string name="detail_slow_sort_switch_recent">En yeniye geç</string>
+    <string name="btn_playing">Çalınıyor</string>
+    <string name="btn_resume">Devam et</string>
+    <string name="btn_shuffling">Karıştırılıyor</string>
 </resources>
