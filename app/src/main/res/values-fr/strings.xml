@@ -139,7 +139,6 @@
     <string name="lib_sort_manual">Ordre personnalisé</string>
     <string name="lib_reorder_mode">Réorganiser</string>
     <string name="lib_artists">Artistes</string>
-    <string name="lib_liked_tracks">Titres Likés</string>
     <string name="lib_liked_subtitle_local">Local • Sur cet appareil</string>
     <string name="lib_liked_subtitle_syncing">Synchro…</string>
     <string name="lib_downloads">Téléchargements</string>
@@ -1468,7 +1467,6 @@
     <string name="history_type_artist">Artiste</string>
     <string name="history_type_local_playlist">Playlist Locale</string>
     <string name="history_source_library">Bibliothèque</string>
-    <string name="history_title_likes">Titres Likés</string>
     <string name="history_title_downloads">Téléchargements</string>
     <string name="search_libraries_hint">Rechercher des bibliothèques…</string>
     <string name="filter_all">Tout</string>
