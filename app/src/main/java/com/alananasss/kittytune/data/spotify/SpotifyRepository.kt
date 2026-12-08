@@ -209,6 +209,7 @@ object SpotifyRepository {
                 val albums = parseSearchAlbums(searchV2.optJSONObject("albumsV2"))
                 val artists = parseSearchArtists(searchV2.optJSONObject("artists"))
                 val playlists = parseSearchPlaylists(searchV2.optJSONObject("playlists"))
+                val topResultUris = parseSearchTopResultUris(searchV2.optJSONObject("topResultsV2"))
 
                 return@withContext SpotifySearchResults(
                     query = trimmed,
@@ -216,7 +217,8 @@ object SpotifyRepository {
                     albums = albums,
                     artists = artists,
                     playlists = playlists,
-                    totalTracks = tracks.size
+                    totalTracks = tracks.size,
+                    topResultUris = topResultUris,
                 )
             } catch (e: Exception) {
                 Log.e(TAG, "Exception during Spotify search: ${e.message}", e)
@@ -753,6 +755,21 @@ object SpotifyRepository {
             )
         }
         return list
+    }
+
+    private fun parseSearchTopResultUris(node: JSONObject?): List<String> {
+        if (node == null) return emptyList()
+        val items = node.optJSONArray("itemsV2") ?: node.optJSONArray("items") ?: return emptyList()
+        val uris = mutableListOf<String>()
+        for (i in 0 until items.length()) {
+            val entry = items.optJSONObject(i) ?: continue
+            val data = entry.optJSONObject("item")?.optJSONObject("data") ?: entry.optJSONObject("data") ?: continue
+            val uri = data.optString("uri").ifBlank {
+                data.optJSONObject("item")?.optJSONObject("data")?.optString("uri").orEmpty()
+            }
+            if (uri.startsWith("spotify:")) uris.add(uri)
+        }
+        return uris
     }
 
     private fun parseSearchArtists(node: JSONObject?): List<SpotifyArtist> {

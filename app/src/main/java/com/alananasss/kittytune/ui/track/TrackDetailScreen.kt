@@ -1,61 +1,149 @@
 package com.alananasss.kittytune.ui.track
 
-import androidx.compose.animation.*
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.ChatBubble
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Copyright
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.alananasss.kittytune.R
-import com.alananasss.kittytune.ui.common.HapticKind
-import com.alananasss.kittytune.ui.common.hapticAction
-import com.alananasss.kittytune.ui.common.hapticClickable
 import com.alananasss.kittytune.data.DownloadManager
+import com.alananasss.kittytune.data.LikeRepository
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
+import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
+import com.alananasss.kittytune.ui.common.GoPlusBadge
+import com.alananasss.kittytune.ui.common.HapticKind
+import com.alananasss.kittytune.ui.common.hapticAction
+import com.alananasss.kittytune.ui.common.hapticClickable
 import com.alananasss.kittytune.ui.common.viewableCover
 import com.alananasss.kittytune.ui.library.TrackListItem
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.TrackArtistText
 import com.alananasss.kittytune.ui.profile.ArtistAvatar
 import com.alananasss.kittytune.ui.profile.ReleaseDate
+import com.alananasss.kittytune.ui.theme.animatePaletteColor
+import com.alananasss.kittytune.utils.makeTimeString
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+private const val SLOW_SORT_THRESHOLD_MS = 5_000L
+private val TWO_COLUMN_BREAKPOINT = 760.dp
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -67,13 +155,13 @@ fun TrackDetailScreen(
     playerViewModel: PlayerViewModel,
     detailViewModel: TrackDetailViewModel = viewModel()
 ) {
-    val pagerState = rememberPagerState(initialPage = initialTab) { 4 }
+    val pagerState = rememberPagerState(initialPage = initialTab.coerceIn(0, 3)) { 4 }
     val scope = rememberCoroutineScope()
     val tabs = listOf(
         stringResource(R.string.detail_likers),
         stringResource(R.string.detail_reposters),
         stringResource(R.string.detail_in_playlists),
-        stringResource(R.string.detail_related)
+        stringResource(R.string.detail_related),
     )
 
     LaunchedEffect(trackId) {
@@ -85,14 +173,21 @@ fun TrackDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.detail_track_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Text(
+                        stringResource(R.string.detail_track_title),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
                 navigationIcon = {
                     FilledTonalIconButton(
                         onClick = onBackClick,
                         shapes = IconButtonDefaults.shapes(),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.btn_close))
@@ -104,64 +199,185 @@ fun TrackDetailScreen(
         AnimatedContent(
             targetState = detailViewModel.isLoading || track == null,
             transitionSpec = {
-                (fadeIn(tween(300)) + scaleIn(tween(300), initialScale = 0.96f))
-                    .togetherWith(fadeOut(tween(200)))
+                (fadeIn(tween(280)) + scaleIn(tween(280), initialScale = 0.97f))
+                    .togetherWith(fadeOut(tween(180)))
             },
             label = "trackDetailContent",
-            modifier = Modifier.fillMaxSize().padding(innerPadding)
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
         ) { isLoadingState ->
             if (isLoadingState) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     ContainedLoadingIndicator()
                 }
             } else {
-                Column {
-                    TrackDetailHeader(track!!, playerViewModel)
-                    DetailTabs(
-                        selected = pagerState.currentPage,
-                        tabs = listOf(
-                            DetailTab(Icons.Rounded.Favorite, tabs[0], track.likesCount),
-                            DetailTab(Icons.Rounded.Repeat, tabs[1], track.repostsCount),
-                            DetailTab(Icons.AutoMirrored.Rounded.QueueMusic, tabs[2], null),
-                            DetailTab(Icons.Rounded.AutoAwesome, tabs[3], null),
-                        ),
-                        onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
-                    )
+                val safeTrack = track!!
+                val detailTabs = listOf(
+                    DetailTab(Icons.Rounded.Favorite, tabs[0], safeTrack.likesCount),
+                    DetailTab(Icons.Rounded.Repeat, tabs[1], safeTrack.repostsCount),
+                    DetailTab(
+                        Icons.AutoMirrored.Rounded.QueueMusic,
+                        tabs[2],
+                        detailViewModel.inPlaylists.size.takeIf { it > 0 },
+                    ),
+                    DetailTab(Icons.Rounded.AutoAwesome, tabs[3], null),
+                )
+                val selectTab: (Int) -> Unit = { index ->
+                    scope.launch { pagerState.animateScrollToPage(index) }
+                }
 
-                    HorizontalPager(state = pagerState) { page ->
-                        when (page) {
-                            0 -> UserList(
-                                users = detailViewModel.likers,
-                                onNavigate = onNavigate,
-                                onLoadMore = { detailViewModel.loadMoreLikers() },
-                                isLoadingMore = detailViewModel.isLikersLoadingMore,
-                                isSortedByFollowers = detailViewModel.isUsersSortedByFollowers,
-                                onToggleSort = { detailViewModel.toggleUsersSort() },
-                                isSortLoading = detailViewModel.isUsersSortLoading,
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val isTwoColumn = maxWidth >= TWO_COLUMN_BREAKPOINT
+
+                    if (isTwoColumn) {
+                        val leftPaneWidth = if (maxWidth >= 1020.dp) 360.dp else 312.dp
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .width(leftPaneWidth)
+                                    .fillMaxHeight()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(bottom = 180.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                TrackDetailHeroCard(
+                                    track = safeTrack,
+                                    trackAlbum = detailViewModel.trackAlbum,
+                                    playerViewModel = playerViewModel,
+                                    onNavigate = onNavigate,
+                                    onSelectTab = selectTab,
+                                    horizontalPadding = 0.dp,
+                                )
+                                TrackAboutSection(
+                                    track = safeTrack,
+                                    trackAlbum = detailViewModel.trackAlbum,
+                                    onNavigate = onNavigate,
+                                    initialExpanded = true,
+                                    horizontalPadding = 0.dp,
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                            ) {
+                                DetailConnectedTabs(
+                                    selected = pagerState.currentPage,
+                                    tabs = detailTabs,
+                                    onSelect = selectTab,
+                                    horizontalPadding = 0.dp,
+                                )
+                                TrackDetailPager(
+                                    pagerState = pagerState,
+                                    detailViewModel = detailViewModel,
+                                    playerViewModel = playerViewModel,
+                                    onNavigate = onNavigate,
+                                    listHorizontalPadding = 0.dp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    } else {
+                        // ── Phone / Narrow: Collapsing Hero Card + Pinned Tabs on Scroll ──
+                        var headerHeightPx by remember(safeTrack.id) { mutableIntStateOf(0) }
+                        var headerOffsetPx by remember(safeTrack.id) { mutableFloatStateOf(0f) }
+
+                        val nestedScrollConnection = remember {
+                            object : NestedScrollConnection {
+                                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                                    if (available.y < 0f && headerHeightPx > 0) {
+                                        val prev = headerOffsetPx
+                                        val next = (prev + available.y).coerceIn(-headerHeightPx.toFloat(), 0f)
+                                        val consumed = next - prev
+                                        if (consumed != 0f) {
+                                            headerOffsetPx = next
+                                            return Offset(0f, consumed)
+                                        }
+                                    }
+                                    return Offset.Zero
+                                }
+
+                                override fun onPostScroll(
+                                    consumed: Offset,
+                                    available: Offset,
+                                    source: NestedScrollSource,
+                                ): Offset {
+                                    if (available.y > 0f && headerOffsetPx < 0f) {
+                                        val prev = headerOffsetPx
+                                        val next = (prev + available.y).coerceIn(-headerHeightPx.toFloat(), 0f)
+                                        val used = next - prev
+                                        if (used != 0f) {
+                                            headerOffsetPx = next
+                                            return Offset(0f, used)
+                                        }
+                                    }
+                                    return Offset.Zero
+                                }
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .nestedScroll(nestedScrollConnection),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clipToBounds()
+                                    .layout { measurable, constraints ->
+                                        val placeable = measurable.measure(constraints)
+                                        val visibleH = (placeable.height + headerOffsetPx.roundToInt()).coerceAtLeast(0)
+                                        layout(placeable.width, visibleH) {
+                                            placeable.placeRelative(0, headerOffsetPx.roundToInt())
+                                        }
+                                    }
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .onSizeChanged { size ->
+                                            headerHeightPx = size.height
+                                            headerOffsetPx = headerOffsetPx.coerceIn(-size.height.toFloat(), 0f)
+                                        }
+                                ) {
+                                    TrackDetailHeroCard(
+                                        track = safeTrack,
+                                        trackAlbum = detailViewModel.trackAlbum,
+                                        playerViewModel = playerViewModel,
+                                        onNavigate = onNavigate,
+                                        onSelectTab = selectTab,
+                                        horizontalPadding = 16.dp,
+                                    )
+                                    TrackAboutSection(
+                                        track = safeTrack,
+                                        trackAlbum = detailViewModel.trackAlbum,
+                                        onNavigate = onNavigate,
+                                        initialExpanded = false,
+                                        horizontalPadding = 16.dp,
+                                    )
+                                }
+                            }
+
+                            DetailConnectedTabs(
+                                selected = pagerState.currentPage,
+                                tabs = detailTabs,
+                                onSelect = selectTab,
+                                horizontalPadding = 16.dp,
                             )
-                            1 -> UserList(
-                                users = detailViewModel.reposters,
-                                onNavigate = onNavigate,
-                                onLoadMore = { detailViewModel.loadMoreReposters() },
-                                isLoadingMore = detailViewModel.isRepostersLoadingMore,
-                                isSortedByFollowers = detailViewModel.isUsersSortedByFollowers,
-                                onToggleSort = { detailViewModel.toggleUsersSort() },
-                                isSortLoading = detailViewModel.isUsersSortLoading,
-                            )
-                            2 -> PlaylistList(
-                                playlists = detailViewModel.inPlaylists,
-                                onNavigate = onNavigate,
-                                onLoadMore = { detailViewModel.loadMorePlaylists() },
-                                isLoadingMore = detailViewModel.isPlaylistsLoadingMore,
-                                isSortedByLikes = detailViewModel.isPlaylistsSortedByLikes,
-                                onToggleSort = { detailViewModel.toggleSortPlaylists() },
-                                isSortLoading = detailViewModel.isPlaylistsSortLoading,
-                            )
-                            3 -> TrackList(
-                                tracks = detailViewModel.relatedTracks,
+
+                            TrackDetailPager(
+                                pagerState = pagerState,
+                                detailViewModel = detailViewModel,
                                 playerViewModel = playerViewModel,
-                                onLoadMore = { detailViewModel.loadMoreRelated() },
-                                isLoadingMore = detailViewModel.isRelatedLoadingMore
+                                onNavigate = onNavigate,
+                                listHorizontalPadding = 16.dp,
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
@@ -171,76 +387,624 @@ fun TrackDetailScreen(
     }
 }
 
-/** The track as the head of its page: cover, title, artist, and compact stat chips. */
 @Composable
-private fun TrackDetailHeader(track: Track, playerViewModel: PlayerViewModel) {
-    Row(
-        Modifier
+private fun TrackDetailPager(
+    pagerState: PagerState,
+    detailViewModel: TrackDetailViewModel,
+    playerViewModel: PlayerViewModel,
+    onNavigate: (String) -> Unit,
+    listHorizontalPadding: Dp,
+    modifier: Modifier = Modifier,
+) {
+    HorizontalPager(
+        state = pagerState,
+        modifier = modifier,
+    ) { page ->
+        when (page) {
+            0 -> UserList(
+                users = detailViewModel.likers,
+                onNavigate = onNavigate,
+                onLoadMore = { detailViewModel.loadMoreLikers() },
+                isLoadingMore = detailViewModel.isLikersLoadingMore,
+                isSortedByFollowers = detailViewModel.isUsersSortedByFollowers,
+                onToggleSort = { detailViewModel.toggleUsersSort() },
+                onSelectSortByFollowers = { detailViewModel.setUsersSortByFollowers(it) },
+                isSortLoading = detailViewModel.isUsersSortLoading,
+                sortStartedAtMs = detailViewModel.usersSortStartedAtMs,
+                sortScannedCount = detailViewModel.usersSortScannedCount,
+                horizontalPadding = listHorizontalPadding,
+            )
+            1 -> UserList(
+                users = detailViewModel.reposters,
+                onNavigate = onNavigate,
+                onLoadMore = { detailViewModel.loadMoreReposters() },
+                isLoadingMore = detailViewModel.isRepostersLoadingMore,
+                isSortedByFollowers = detailViewModel.isUsersSortedByFollowers,
+                onToggleSort = { detailViewModel.toggleUsersSort() },
+                onSelectSortByFollowers = { detailViewModel.setUsersSortByFollowers(it) },
+                isSortLoading = detailViewModel.isUsersSortLoading,
+                sortStartedAtMs = detailViewModel.usersSortStartedAtMs,
+                sortScannedCount = detailViewModel.usersSortScannedCount,
+                horizontalPadding = listHorizontalPadding,
+            )
+            2 -> PlaylistList(
+                playlists = detailViewModel.inPlaylists,
+                onNavigate = onNavigate,
+                onLoadMore = { detailViewModel.loadMorePlaylists() },
+                isLoadingMore = detailViewModel.isPlaylistsLoadingMore,
+                isSortedByLikes = detailViewModel.isPlaylistsSortedByLikes,
+                onToggleSort = { detailViewModel.toggleSortPlaylists() },
+                onSelectSortByLikes = { detailViewModel.setPlaylistsSortByLikes(it) },
+                isSortLoading = detailViewModel.isPlaylistsSortLoading,
+                sortStartedAtMs = detailViewModel.playlistsSortStartedAtMs,
+                sortScannedCount = detailViewModel.playlistsSortScannedCount,
+                horizontalPadding = listHorizontalPadding,
+            )
+            3 -> TrackList(
+                tracks = detailViewModel.relatedTracks,
+                playerViewModel = playerViewModel,
+                onLoadMore = { detailViewModel.loadMoreRelated() },
+                isLoadingMore = detailViewModel.isRelatedLoadingMore,
+                horizontalPadding = listHorizontalPadding,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@Composable
+private fun TrackDetailHeroCard(
+    track: Track,
+    trackAlbum: Playlist?,
+    playerViewModel: PlayerViewModel,
+    onNavigate: (String) -> Unit,
+    onSelectTab: (Int) -> Unit,
+    horizontalPadding: Dp = 16.dp,
+) {
+    val cs = MaterialTheme.colorScheme
+    val likedTracks by LikeRepository.likedTracks.collectAsState()
+    val isLiked = remember(track.id, likedTracks) { LikeRepository.isTrackLiked(track.id) }
+    val isThisPlaying = playerViewModel.uiCurrentTrack?.id == track.id && playerViewModel.isPlaying
+
+    val releaseDateText = remember(track.id, track.releaseDate, track.createdAt) {
+        ReleaseDate.shortText(track.releaseDate ?: track.createdAt)
+    }
+    val durationText = remember(track.id, track.durationMs, track.fullDuration) {
+        val ms = track.actualDurationMs
+        if (ms > 0L) makeTimeString(ms) else ""
+    }
+    val genre = track.genre?.trim()?.takeIf { it.isNotEmpty() }
+    val albumTitle = trackAlbum?.title?.takeIf { it.isNotBlank() }
+        ?: track.publisherMetadata?.albumTitle?.takeIf { it.isNotBlank() }
+        ?: track.publisherMetadata?.releaseTitle?.takeIf { it.isNotBlank() && !it.equals(track.title, ignoreCase = true) }
+    val albumNavTarget = trackAlbum?.id?.toString()
+        ?: track.publisherMetadata?.albumId?.takeIf { it.isNotBlank() }
+
+    val cardShape = RoundedCornerShape(28.dp)
+    val gradientStart = cs.secondaryContainer
+    val gradientEnd = lerp(cs.secondaryContainer, cs.surfaceContainerHigh, 0.48f)
+    val watermarkShape = MaterialShapes.SoftBurst.toShape()
+
+    Box(
+        modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = horizontalPadding, vertical = 4.dp)
+            .clip(cardShape)
+            .background(Brush.linearGradient(listOf(gradientStart, gradientEnd)))
     ) {
-        AsyncImage(
-            model = track.fullResArtwork,
-            contentDescription = null,
+        Box(
             modifier = Modifier
-                .size(96.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .viewableCover(track.fullResArtwork),
-            contentScale = ContentScale.Crop,
+                .align(Alignment.TopEnd)
+                .offset(x = 40.dp, y = (-36).dp)
+                .size(148.dp)
+                .clip(watermarkShape)
+                .background(cs.onSecondaryContainer.copy(alpha = 0.08f))
         )
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (releaseDateText.isNotEmpty()) {
+                    HeroMetaPill(icon = Icons.Rounded.Event, label = releaseDateText)
+                }
+                if (durationText.isNotEmpty()) {
+                    HeroMetaPill(icon = Icons.Rounded.Schedule, label = durationText)
+                }
+                if (genre != null) {
+                    HeroMetaPill(
+                        icon = Icons.Rounded.MusicNote,
+                        label = genre,
+                        accentIcon = true,
+                        onClick = { onNavigate("tag:$genre") },
+                    )
+                }
+                if (albumTitle != null) {
+                    HeroMetaPill(
+                        icon = Icons.Rounded.Album,
+                        label = albumTitle,
+                        accentIcon = albumNavTarget != null,
+                        onClick = albumNavTarget?.let { dest -> { onNavigate(dest) } },
+                    )
+                }
+                if (track.publisherMetadata?.explicit == true) {
+                    Surface(
+                        shape = CircleShape,
+                        color = cs.surfaceContainerLow,
+                        contentColor = cs.onSurface,
+                    ) {
+                        Text(
+                            text = "E",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                if (track.isGoPlus) {
+                    GoPlusBadge(compact = true)
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                val coverShape = RoundedCornerShape(20.dp)
+                AsyncImage(
+                    model = track.fullResArtwork,
+                    contentDescription = track.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(92.dp)
+                        .clip(coverShape)
+                        .border(2.dp, cs.onSecondaryContainer.copy(alpha = 0.14f), coverShape)
+                        .background(cs.surfaceContainerLow)
+                        .viewableCover(track.fullResArtwork),
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = track.title.orEmpty(),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.35).sp,
+                        ),
+                        color = cs.onSecondaryContainer,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        TrackArtistText(
+                            track = track,
+                            viewModel = playerViewModel,
+                            text = track.displayArtist.ifBlank { track.user?.username.orEmpty() },
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = cs.onSecondaryContainer.copy(alpha = 0.85f),
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (track.user?.verified == true) {
+                            Icon(
+                                Icons.Rounded.Verified,
+                                contentDescription = null,
+                                tint = cs.primary,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = cs.surfaceContainerLow,
+                contentColor = cs.onSurface,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (track.playbackCount > 0) {
+                            TrayStatChip(
+                                icon = Icons.Rounded.PlayArrow,
+                                value = compactCount(track.playbackCount.toLong()),
+                            )
+                        }
+                        if (track.likesCount > 0) {
+                            TrayStatChip(
+                                icon = Icons.Rounded.Favorite,
+                                value = compactCount(track.likesCount.toLong()),
+                                onClick = { onSelectTab(0) },
+                            )
+                        }
+                        if (track.repostsCount > 0) {
+                            TrayStatChip(
+                                icon = Icons.Rounded.Repeat,
+                                value = compactCount(track.repostsCount.toLong()),
+                                onClick = { onSelectTab(1) },
+                            )
+                        }
+                        if (track.commentCount > 0) {
+                            TrayStatChip(
+                                icon = Icons.Rounded.ChatBubble,
+                                value = compactCount(track.commentCount.toLong()),
+                                onClick = { playerViewModel.openComments(track) },
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val likeBg = animatePaletteColor(
+                            selected = isLiked,
+                            selectedColor = cs.primaryContainer,
+                            unselectedColor = cs.surfaceContainerHigh,
+                            label = "heroLikeBg",
+                        )
+                        val likeFg = animatePaletteColor(
+                            selected = isLiked,
+                            selectedColor = cs.onPrimaryContainer,
+                            unselectedColor = cs.onSurfaceVariant,
+                            label = "heroLikeFg",
+                        )
+                        FilledTonalIconButton(
+                            onClick = hapticAction(HapticKind.UI) { playerViewModel.toggleTrackLike(track) },
+                            shapes = IconButtonDefaults.shapes(),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = likeBg,
+                                contentColor = likeFg,
+                            ),
+                            modifier = Modifier.size(38.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                                contentDescription = if (isLiked) stringResource(R.string.action_unlike) else stringResource(R.string.player_like_action),
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+
+                        SplitButtonLayout(
+                            leadingButton = {
+                                SplitButtonDefaults.LeadingButton(
+                                    onClick = hapticAction(HapticKind.UI) {
+                                        if (isThisPlaying) playerViewModel.togglePlayPause()
+                                        else playerViewModel.playPlaylist(listOf(track), 0)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = cs.primary,
+                                        contentColor = cs.onPrimary,
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (isThisPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        text = if (isThisPlaying) stringResource(R.string.btn_pause) else stringResource(R.string.btn_play),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            },
+                            trailingButton = {
+                                SplitButtonDefaults.TrailingButton(
+                                    checked = false,
+                                    onCheckedChange = { playerViewModel.showTrackOptions(track) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = cs.primary,
+                                        contentColor = cs.onPrimary,
+                                    ),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoreHoriz,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroMetaPill(
+    icon: ImageVector,
+    label: String,
+    accentIcon: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = CircleShape,
+        color = cs.surfaceContainerLow.copy(alpha = 0.92f),
+        contentColor = cs.onSurface,
+        modifier = Modifier
+            .clip(CircleShape)
+            .then(if (onClick != null) Modifier.hapticClickable(onClick = onClick) else Modifier),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (accentIcon) cs.primary else cs.onSurfaceVariant,
+                modifier = Modifier.size(13.dp),
+            )
             Text(
-                track.title ?: "",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
+                ),
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun TrayStatChip(
+    icon: ImageVector,
+    value: String,
+    onClick: (() -> Unit)? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = CircleShape,
+        color = cs.surfaceContainerHigh,
+        contentColor = cs.onSurface,
+        modifier = Modifier
+            .clip(CircleShape)
+            .then(if (onClick != null) Modifier.hapticClickable(onClick = onClick) else Modifier),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = cs.primary, modifier = Modifier.size(13.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
+                ),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TrackAboutSection(
+    track: Track,
+    trackAlbum: Playlist?,
+    onNavigate: (String) -> Unit,
+    initialExpanded: Boolean = false,
+    horizontalPadding: Dp = 16.dp,
+) {
+    val tags = remember(track.id, track.tagList) { parseTrackTags(track.tagList) }
+    val description = track.description?.trim()?.takeIf { it.isNotEmpty() }
+    val label = track.labelName?.trim()?.takeIf { it.isNotEmpty() }
+        ?: track.publisherMetadata?.publisher?.trim()?.takeIf { it.isNotEmpty() }
+    val isrc = track.publisherMetadata?.isrc?.trim()?.takeIf { it.isNotEmpty() }
+    val copyright = track.publisherMetadata?.pLine?.trim()?.takeIf { it.isNotEmpty() }
+        ?: track.publisherMetadata?.cLine?.trim()?.takeIf { it.isNotEmpty() }
+    val license = remember(track.id, track.license) { formatTrackLicense(track.license) }
+    val releasedText = remember(track.id, track.releaseDate) { ReleaseDate.shortText(track.releaseDate) }
+    val uploadedText = remember(track.id, track.createdAt) { ReleaseDate.shortText(track.createdAt) }
+    val showSeparateUploadDate = uploadedText.isNotEmpty() && uploadedText != releasedText && releasedText.isNotEmpty()
+
+    val hasExtraInfo = description != null || tags.isNotEmpty() || label != null ||
+        isrc != null || copyright != null || license != null || showSeparateUploadDate
+    if (!hasExtraInfo) return
+
+    var expanded by remember(track.id, initialExpanded) { mutableStateOf(initialExpanded) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+        label = "aboutChevron",
+    )
+
+    val previewHint = remember(tags, label, description, license) {
+        when {
+            tags.isNotEmpty() -> tags.take(3).joinToString(" · ") { "#$it" }
+            label != null -> label
+            description != null -> description.lineSequence().firstOrNull { it.isNotBlank() }?.take(56).orEmpty()
+            license != null -> license
+            else -> ""
+        }
+    }
+
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = cs.surfaceContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding, vertical = 4.dp),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .hapticClickable { expanded = !expanded }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TrackArtistText(
-                    track = track,
-                    viewModel = playerViewModel,
-                    text = track.displayArtist.ifBlank { track.user?.username.orEmpty() },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                Icon(Icons.Rounded.Info, contentDescription = null, tint = cs.primary, modifier = Modifier.size(17.dp))
+                Text(
+                    text = stringResource(R.string.detail_about_track),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface,
                 )
-                if (track.user?.verified == true) {
-                    Spacer(Modifier.width(4.dp))
-                    Icon(Icons.Rounded.Verified, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                if (!expanded && previewHint.isNotEmpty()) {
+                    Text(
+                        text = previewHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
+                Icon(
+                    imageVector = Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    tint = cs.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp).rotate(chevronRotation),
+                )
             }
-            Spacer(Modifier.height(8.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(spring(dampingRatio = 0.8f, stiffness = 420f)) + fadeIn(tween(180)),
+                exit = shrinkVertically(spring(dampingRatio = 0.85f, stiffness = 480f)) + fadeOut(tween(140)),
             ) {
-                val dateText = remember(track.id, track.releaseDate, track.createdAt) {
-                    ReleaseDate.shortText(track.releaseDate ?: track.createdAt)
-                }
-                if (dateText.isNotEmpty()) {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.CalendarToday, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(dateText, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (description != null) {
+                        SelectionContainer {
+                            Text(
+                                text = description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurface.copy(alpha = 0.88f),
+                                maxLines = 10,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
-                }
-                listOf(
-                    Icons.Rounded.PlayArrow to track.playbackCount,
-                    Icons.Rounded.Favorite to track.likesCount,
-                    Icons.Rounded.Repeat to track.repostsCount,
-                    Icons.Rounded.ChatBubble to track.commentCount,
-                ).filter { it.second > 0 }.forEach { (icon, count) ->
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(compactCount(count.toLong()), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+
+                    val releasedLabel = stringResource(R.string.detail_released)
+                    val uploadedLabel = stringResource(R.string.detail_uploaded)
+                    val albumLabel = stringResource(R.string.release_kind_album)
+                    val labelLabel = stringResource(R.string.detail_label)
+                    val licenseLabel = stringResource(R.string.detail_license)
+
+                    val facts = buildList {
+                        if (releasedText.isNotEmpty()) add(Triple(Icons.Rounded.Event, releasedLabel, releasedText))
+                        if (showSeparateUploadDate) add(Triple(Icons.Rounded.Schedule, uploadedLabel, uploadedText))
+                        trackAlbum?.title?.takeIf { it.isNotBlank() }?.let {
+                            add(Triple(Icons.Rounded.Album, albumLabel, it))
+                        }
+                        label?.let { add(Triple(Icons.Rounded.MusicNote, labelLabel, it)) }
+                        license?.let { add(Triple(Icons.Rounded.Copyright, licenseLabel, it)) }
+                        isrc?.let { add(Triple(Icons.Rounded.Tag, "ISRC", it)) }
+                    }
+                    if (facts.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            facts.forEach { (icon, title, value) ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = cs.surfaceContainerLow,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Icon(icon, contentDescription = null, tint = cs.primary, modifier = Modifier.size(13.dp))
+                                        Text(
+                                            text = title,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = cs.onSurfaceVariant,
+                                        )
+                                        Text(
+                                            text = value,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = cs.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (copyright != null) {
+                        Text(
+                            text = copyright,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = cs.onSurfaceVariant,
+                        )
+                    }
+
+                    if (tags.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            tags.take(10).forEach { tag ->
+                                Surface(
+                                    shape = CircleShape,
+                                    color = cs.secondaryContainer.copy(alpha = 0.72f),
+                                    contentColor = cs.onSecondaryContainer,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .hapticClickable { onNavigate("tag:$tag") },
+                                ) {
+                                    Text(
+                                        text = "#$tag",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -249,38 +1013,131 @@ private fun TrackDetailHeader(track: Track, playerViewModel: PlayerViewModel) {
     }
 }
 
-private data class DetailTab(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val count: Int?)
+private data class DetailTab(val icon: ImageVector, val label: String, val count: Int?)
 
 @Composable
-private fun DetailTabs(selected: Int, tabs: List<DetailTab>, onSelect: (Int) -> Unit) {
+private fun DetailConnectedTabs(
+    selected: Int,
+    tabs: List<DetailTab>,
+    onSelect: (Int) -> Unit,
+    horizontalPadding: Dp = 16.dp,
+) {
+    val indices = remember(tabs.size) { List(tabs.size) { it } }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = horizontalPadding, vertical = 4.dp),
     ) {
-        tabs.forEachIndexed { index, tab ->
-            val isSelected = index == selected
-            val container = com.alananasss.kittytune.ui.theme.animatePaletteColor(
-                selected = isSelected,
-                selectedColor = MaterialTheme.colorScheme.secondaryContainer,
-                unselectedColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                label = "detailTab",
-            )
-            Surface(
-                onClick = hapticAction(HapticKind.UI) { onSelect(index) },
-                shape = CircleShape,
-                color = container,
-                contentColor = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-            ) {
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(tab.icon, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(tab.label, style = MaterialTheme.typography.labelLarge, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
+        ExpressiveConnectedButtonGroup(
+            options = indices,
+            selectedOption = selected,
+            onOptionSelected = onSelect,
+            fillMaxWidth = false,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            checkedContainerColor = MaterialTheme.colorScheme.primary,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+            uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            uncheckedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            iconSpacing = 5.dp,
+            iconProvider = { idx ->
+                Icon(tabs[idx].icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            },
+            labelProvider = { idx ->
+                val tab = tabs[idx]
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (idx == selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
                     if (tab.count != null && tab.count > 0) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(compactCount(tab.count.toLong()), style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            text = compactCount(tab.count.toLong()),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SlowSortNoticeCard(
+    visible: Boolean,
+    bodyText: String,
+    horizontalPadding: Dp,
+    onSwitchToRecent: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(spring(dampingRatio = 0.8f, stiffness = 400f)) + fadeIn(tween(220)),
+        exit = shrinkVertically(spring(dampingRatio = 0.85f, stiffness = 460f)) + fadeOut(tween(150)),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = cs.surfaceContainerHigh,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding, vertical = 4.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = cs.secondaryContainer,
+                        contentColor = cs.onSecondaryContainer,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.HourglassTop, contentDescription = null, modifier = Modifier.size(17.dp))
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(R.string.detail_slow_sort_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurface,
+                        )
+                        Text(
+                            text = bodyText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    FilledTonalButton(
+                        onClick = hapticAction(HapticKind.UI, onSwitchToRecent),
+                        shapes = ButtonDefaults.shapes(),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.detail_slow_sort_switch_recent),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
             }
@@ -288,6 +1145,14 @@ private fun DetailTabs(selected: Int, tabs: List<DetailTab>, onSelect: (Int) -> 
     }
 }
 
+private fun groupedCardShape(index: Int, totalCount: Int): RoundedCornerShape = when {
+    totalCount <= 1 -> RoundedCornerShape(22.dp)
+    index == 0 -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+    index == totalCount - 1 -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
+    else -> RoundedCornerShape(6.dp)
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun UserList(
     users: List<User>,
@@ -297,7 +1162,24 @@ fun UserList(
     isSortedByFollowers: Boolean? = null,
     onToggleSort: () -> Unit = {},
     isSortLoading: Boolean = false,
+    onSelectSortByFollowers: ((Boolean) -> Unit)? = null,
+    sortStartedAtMs: Long? = null,
+    sortScannedCount: Int = 0,
+    horizontalPadding: Dp = 16.dp,
 ) {
+    var showSlowNotice by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isSortLoading, sortStartedAtMs) {
+        if (!isSortLoading) {
+            showSlowNotice = false
+            return@LaunchedEffect
+        }
+        val elapsed = sortStartedAtMs?.let { System.currentTimeMillis() - it } ?: 0L
+        val remaining = (SLOW_SORT_THRESHOLD_MS - elapsed).coerceAtLeast(0L)
+        if (remaining > 0L) delay(remaining)
+        showSlowNotice = true
+    }
+
     if (users.isEmpty() && !isLoadingMore && !isSortLoading) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.detail_no_one_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -305,57 +1187,133 @@ fun UserList(
     } else Column(Modifier.fillMaxSize()) {
         if (isSortedByFollowers != null) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = horizontalPadding, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                FilterChip(
-                    selected = isSortedByFollowers,
-                    onClick = onToggleSort,
-                    label = { Text(stringResource(R.string.track_sorted_by_followers)) },
-                    leadingIcon = {
+                ExpressiveConnectedButtonGroup(
+                    options = listOf(true, false),
+                    selectedOption = isSortedByFollowers,
+                    onOptionSelected = { target ->
+                        if (onSelectSortByFollowers != null) onSelectSortByFollowers(target)
+                        else if (target != isSortedByFollowers) onToggleSort()
+                    },
+                    fillMaxWidth = false,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    uncheckedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    iconSpacing = 5.dp,
+                    iconProvider = { byFollowers ->
                         Icon(
-                            if (isSortedByFollowers) Icons.Rounded.Check else Icons.Default.Person,
+                            if (byFollowers) Icons.AutoMirrored.Rounded.TrendingUp else Icons.Rounded.Schedule,
                             contentDescription = null,
-                            modifier = Modifier.size(FilterChipDefaults.IconSize),
+                            modifier = Modifier.size(15.dp),
                         )
                     },
-                    shape = CircleShape,
+                    labelProvider = { byFollowers ->
+                        Text(
+                            text = if (byFollowers) stringResource(R.string.detail_sort_followers) else stringResource(R.string.detail_sort_recent),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    },
                 )
                 if (isSortLoading) {
-                    Spacer(Modifier.width(8.dp))
-                    ContainedLoadingIndicator(modifier = Modifier.size(18.dp))
+                    ContainedLoadingIndicator(modifier = Modifier.size(22.dp))
                 }
             }
+
+            SlowSortNoticeCard(
+                visible = showSlowNotice && isSortLoading && isSortedByFollowers,
+                bodyText = stringResource(R.string.detail_slow_sort_users_body, maxOf(sortScannedCount, users.size)),
+                horizontalPadding = horizontalPadding,
+                onSwitchToRecent = {
+                    if (onSelectSortByFollowers != null) onSelectSortByFollowers(false)
+                    else if (isSortedByFollowers) onToggleSort()
+                },
+            )
         }
-        LazyColumn(contentPadding = PaddingValues(bottom = 180.dp), modifier = Modifier.weight(1f)) {
+
+        LazyColumn(
+            contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, top = 6.dp, bottom = 180.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier.weight(1f),
+        ) {
             itemsIndexed(users, key = { _, user -> user.id }) { index, user ->
                 if (index >= users.size - 5) {
                     LaunchedEffect(users.size, isLoadingMore) { onLoadMore() }
                 }
 
+                val shape = groupedCardShape(index, users.size)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
                         .hapticClickable { onNavigate("profile:${user.numericId}") }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    ArtistAvatar(avatarUrl = user.avatarUrl, modifier = Modifier.size(48.dp).clip(CircleShape))
-                    Spacer(Modifier.width(16.dp))
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(user.username ?: stringResource(R.string.unknown_artist), fontWeight = FontWeight.SemiBold)
+                    if (isSortedByFollowers == true && index < 3) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(24.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "${index + 1}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+                    }
+
+                    ArtistAvatar(avatarUrl = user.avatarUrl, modifier = Modifier.size(46.dp).clip(CircleShape))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = user.username ?: stringResource(R.string.unknown_artist),
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
                             if (user.verified) {
-                                Spacer(Modifier.width(4.dp))
-                                Icon(Icons.Rounded.Verified, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
+                                Icon(
+                                    Icons.Rounded.Verified,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(14.dp),
+                                )
                             }
                         }
                         Text(
                             text = "${compactCount(user.followersCount.toLong())} ${stringResource(R.string.profile_followers)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
                         )
                     }
+
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
             if (isLoadingMore) {
@@ -369,6 +1327,7 @@ fun UserList(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PlaylistList(
     playlists: List<Playlist>,
@@ -378,32 +1337,76 @@ fun PlaylistList(
     isSortedByLikes: Boolean,
     onToggleSort: () -> Unit,
     isSortLoading: Boolean = false,
+    onSelectSortByLikes: ((Boolean) -> Unit)? = null,
+    sortStartedAtMs: Long? = null,
+    sortScannedCount: Int = 0,
+    horizontalPadding: Dp = 16.dp,
 ) {
-    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    var showSlowNotice by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isSortLoading, sortStartedAtMs) {
+        if (!isSortLoading) {
+            showSlowNotice = false
+            return@LaunchedEffect
+        }
+        val elapsed = sortStartedAtMs?.let { System.currentTimeMillis() - it } ?: 0L
+        val remaining = (SLOW_SORT_THRESHOLD_MS - elapsed).coerceAtLeast(0L)
+        if (remaining > 0L) delay(remaining)
+        showSlowNotice = true
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            FilterChip(
-                selected = isSortedByLikes,
-                onClick = onToggleSort,
-                label = { Text(stringResource(R.string.track_sorted_by_popularity)) },
-                leadingIcon = {
+            ExpressiveConnectedButtonGroup(
+                options = listOf(false, true),
+                selectedOption = isSortedByLikes,
+                onOptionSelected = { target ->
+                    if (onSelectSortByLikes != null) onSelectSortByLikes(target)
+                    else if (target != isSortedByLikes) onToggleSort()
+                },
+                fillMaxWidth = false,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                uncheckedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                iconSpacing = 5.dp,
+                iconProvider = { byLikes ->
                     Icon(
-                        if (isSortedByLikes) Icons.Rounded.Check else Icons.Rounded.Favorite,
+                        if (byLikes) Icons.Rounded.LocalFireDepartment else Icons.Rounded.Schedule,
                         contentDescription = null,
-                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                        modifier = Modifier.size(15.dp),
                     )
                 },
-                shape = CircleShape,
-                interactionSource = interactionSource,
+                labelProvider = { byLikes ->
+                    Text(
+                        text = if (byLikes) stringResource(R.string.detail_sort_popular) else stringResource(R.string.detail_sort_recent),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                },
             )
             if (isSortLoading) {
-                Spacer(Modifier.width(8.dp))
-                ContainedLoadingIndicator(modifier = Modifier.size(18.dp))
+                ContainedLoadingIndicator(modifier = Modifier.size(22.dp))
             }
         }
+
+        SlowSortNoticeCard(
+            visible = showSlowNotice && isSortLoading && isSortedByLikes,
+            bodyText = stringResource(R.string.detail_slow_sort_playlists_body, maxOf(sortScannedCount, playlists.size)),
+            horizontalPadding = horizontalPadding,
+            onSwitchToRecent = {
+                if (onSelectSortByLikes != null) onSelectSortByLikes(false)
+                else if (isSortedByLikes) onToggleSort()
+            },
+        )
 
         if (playlists.isEmpty() && !isLoadingMore && !isSortLoading) {
             Box(Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
@@ -411,42 +1414,76 @@ fun PlaylistList(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(bottom = 180.dp),
-                modifier = Modifier.weight(1f)
+                contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, top = 6.dp, bottom = 180.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier.weight(1f),
             ) {
                 itemsIndexed(playlists, key = { _, playlist -> playlist.id }) { index, playlist ->
                     if (index >= playlists.size - 5) {
-                        LaunchedEffect(playlists.size, isLoadingMore) { onLoadMore() }
+                        LaunchedEffect(playlists.size, isLoadingMore, isSortLoading) { onLoadMore() }
                     }
 
+                    val shape = groupedCardShape(index, playlists.size)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(shape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
                             .hapticClickable { onNavigate("${playlist.id}") }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         AsyncImage(
                             model = playlist.fullResArtwork,
                             contentDescription = null,
-                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
-                            contentScale = ContentScale.Crop
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            contentScale = ContentScale.Crop,
                         )
-                        Spacer(Modifier.width(16.dp))
-                        Column {
-                            Text(playlist.title ?: stringResource(R.string.lib_playlists), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = playlist.title ?: stringResource(R.string.lib_playlists),
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             val trackCount = playlist.trackCount ?: 0
                             Text(
-                                pluralStringResource(R.plurals.playlist_num_tracks, trackCount, trackCount) + " • " + stringResource(R.string.playlist_by_user, playlist.user?.username ?: "") + if (playlist.likesCount != null && playlist.likesCount > 0) " • ${compactCount(playlist.likesCount.toLong())} likes" else "",
+                                text = pluralStringResource(R.plurals.playlist_num_tracks, trackCount, trackCount) +
+                                    " · " + stringResource(R.string.playlist_by_user, playlist.user?.username ?: ""),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
                             )
+                        }
+                        val likes = playlist.likesCount ?: 0
+                        if (likes > 0) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(Icons.Rounded.Favorite, contentDescription = null, modifier = Modifier.size(12.dp))
+                                    Text(
+                                        text = compactCount(likes.toLong()),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-                if (isLoadingMore) {
+                if (isLoadingMore || (isSortLoading && playlists.isEmpty())) {
                     item {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                             ContainedLoadingIndicator(modifier = Modifier.size(28.dp))
@@ -458,12 +1495,14 @@ fun PlaylistList(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TrackList(
     tracks: List<Track>,
     playerViewModel: PlayerViewModel,
     onLoadMore: () -> Unit,
-    isLoadingMore: Boolean
+    isLoadingMore: Boolean,
+    horizontalPadding: Dp = 16.dp,
 ) {
     val downloadProgress by DownloadManager.downloadProgress.collectAsState()
     val downloadedIds by DownloadManager.downloadedIds.collectAsState()
@@ -474,9 +1513,40 @@ fun TrackList(
         }
     } else {
         LazyColumn(contentPadding = PaddingValues(bottom = 180.dp)) {
+            item {
+                val leadingShapes = ButtonGroupDefaults.connectedLeadingButtonShapes()
+                val trailingShapes = ButtonGroupDefaults.connectedTrailingButtonShapes()
+                Row(
+                    modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                ) {
+                    Button(
+                        onClick = hapticAction(HapticKind.UI) { playerViewModel.playPlaylist(tracks, 0) },
+                        shapes = ButtonDefaults.shapes(
+                            shape = leadingShapes.shape,
+                            pressedShape = leadingShapes.pressedShape,
+                        ),
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.btn_play), fontWeight = FontWeight.SemiBold)
+                    }
+                    FilledTonalButton(
+                        onClick = hapticAction(HapticKind.UI) { playerViewModel.playPlaylist(tracks.shuffled(), 0) },
+                        shapes = ButtonDefaults.shapes(
+                            shape = trailingShapes.shape,
+                            pressedShape = trailingShapes.pressedShape,
+                        ),
+                    ) {
+                        Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.btn_shuffle), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
             itemsIndexed(tracks) { index, track ->
                 if (index >= tracks.size - 5) {
-                    LaunchedEffect(tracks.size) { onLoadMore() }
+                    LaunchedEffect(tracks.size, isLoadingMore) { onLoadMore() }
                 }
 
                 val progress = downloadProgress[track.id]
@@ -493,7 +1563,7 @@ fun TrackList(
                     isDownloaded = isDownloaded,
                     downloadProgress = progress ?: 0,
                     onClick = hapticAction(HapticKind.UI) { playerViewModel.playPlaylist(tracks, index) },
-                    onOptionClick = hapticAction(HapticKind.UI) { playerViewModel.showTrackOptions(track) }
+                    onOptionClick = hapticAction(HapticKind.UI) { playerViewModel.showTrackOptions(track) },
                 )
             }
             if (isLoadingMore) {
@@ -504,6 +1574,32 @@ fun TrackList(
                 }
             }
         }
+    }
+}
+
+private val QUOTED_TAG_REGEX = Regex("\"([^\"]+)\"|(\\S+)")
+
+internal fun parseTrackTags(tagList: String?): List<String> {
+    if (tagList.isNullOrBlank()) return emptyList()
+    return QUOTED_TAG_REGEX.findAll(tagList)
+        .map { match -> match.groupValues[1].ifEmpty { match.groupValues[2] }.trim() }
+        .filter { it.isNotEmpty() }
+        .distinctBy { it.lowercase() }
+        .toList()
+}
+
+internal fun formatTrackLicense(raw: String?): String? {
+    val clean = raw?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+    return when (clean) {
+        "all-rights-reserved" -> "All rights reserved"
+        "cc-by" -> "CC BY"
+        "cc-by-sa" -> "CC BY-SA"
+        "cc-by-nd" -> "CC BY-ND"
+        "cc-by-nc" -> "CC BY-NC"
+        "cc-by-nc-sa" -> "CC BY-NC-SA"
+        "cc-by-nc-nd" -> "CC BY-NC-ND"
+        "no-rights-reserved" -> "CC0 Public Domain"
+        else -> raw.trim().replace('-', ' ').replaceFirstChar { it.uppercase() }
     }
 }
 

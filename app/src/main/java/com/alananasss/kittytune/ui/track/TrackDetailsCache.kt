@@ -17,6 +17,7 @@ internal object TrackDetailsCache {
 
     class Snapshot(
         val track: Track?,
+        val trackAlbum: Playlist? = null,
         val likers: List<User>,
         val reposters: List<User>,
         val playlists: List<Playlist>,
@@ -25,6 +26,7 @@ internal object TrackDetailsCache {
         val likersNext: String?,
         val repostersNext: String?,
         val playlistsNext: String?,
+        val playlistsPopularNext: String? = null,
         val relatedNext: String?,
         val usersByFollowers: Boolean = true,
         val playlistsByLikes: Boolean = false,

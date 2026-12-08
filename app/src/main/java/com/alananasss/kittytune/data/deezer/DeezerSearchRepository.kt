@@ -319,6 +319,7 @@ object DeezerSearchRepository {
                 avatarUrl = null
             ),
             isAlbum = false,
+            likesCount = optInt("fans", 0),
             permalink = idLong.toString(),
             permalinkUrl = optString("link").ifBlank { "https://www.deezer.com/playlist/$idLong" },
             urn = "deezer:playlist:$idLong"
@@ -337,6 +338,8 @@ object DeezerSearchRepository {
             id = stableId,
             username = name,
             avatarUrl = picture,
+            followersCount = optInt("nb_fan", 0),
+            trackCount = optInt("nb_album", 0),
             permalink = idLong.toString(),
             urn = "deezer:artist:$idLong"
         )

@@ -121,6 +121,12 @@ interface SoundCloudApi {
         @Query("offset") offset: Int? = null
     ): InPlaylistCollection
 
+    @GET("tracks/{trackId}/albums")
+    suspend fun getTrackAlbums(
+        @Path("trackId") trackId: Long,
+        @Query("limit") limit: Int = 10
+    ): InPlaylistCollection
+
     @GET("tracks/{trackId}/related")
     suspend fun getRelatedTracks(
         @Path("trackId") trackId: Long,

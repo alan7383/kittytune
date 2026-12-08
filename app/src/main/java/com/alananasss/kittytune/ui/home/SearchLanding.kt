@@ -592,102 +592,15 @@ fun SearchTopMatchHeroCard(
     isSpotify: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        onClick = onArtistClick,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp)
-        ) {
-            val avatarSize = if (maxWidth >= 460.dp) 112.dp else 88.dp
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    com.alananasss.kittytune.ui.profile.ArtistAvatar(
-                        avatarUrl = user.avatarUrl,
-                        enableViewer = false,
-                        modifier = Modifier
-                            .size(avatarSize)
-                            .clip(CircleShape)
-                    )
-                    Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.search_top_result),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = user.username.orEmpty(),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.3).sp,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        if (user.verified) {
-                            Spacer(Modifier.width(6.dp))
-                            Icon(
-                                Icons.Rounded.Verified,
-                                contentDescription = null,
-                                tint = if (isSpotify) Color(0xFF1DB954) else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                    val followers = user.followersCount
-                    if (followers > 0) {
-                        val followersText = when {
-                            followers >= 1_000_000 -> "${followers / 1_000_000}M ${stringResource(R.string.profile_followers)}"
-                            followers >= 1_000 -> "${followers / 1_000}K ${stringResource(R.string.profile_followers)}"
-                            else -> "$followers ${stringResource(R.string.profile_followers)}"
-                        }
-                        Text(
-                            text = followersText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                if (onPlayClick != null) {
-                    FilledIconButton(
-                        onClick = onPlayClick,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                        modifier = Modifier.size(44.dp),
-                    ) {
-                        Icon(
-                            Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-            }
-            }
-        }
-    }
+    SearchTopResultHeroCard(
+        result = com.alananasss.kittytune.domain.TopResult.Artist(user = user, score = 0.0),
+        onPrimaryClick = onArtistClick,
+        onPlayClick = onPlayClick ?: onArtistClick,
+        onSecondaryAction = onArtistClick,
+        isSpotify = isSpotify,
+        showTopResultBadge = true,
+        modifier = modifier,
+    )
 }
 
 fun searchArtistGridColumns(availableWidth: Dp): Int {

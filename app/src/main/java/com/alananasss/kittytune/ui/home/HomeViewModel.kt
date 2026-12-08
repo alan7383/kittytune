@@ -165,12 +165,14 @@
 
         val searchResultsTracks = mutableStateListOf<Track>()
         val searchResultsArtists = mutableStateListOf<User>()
+        val searchResultsAlbums = mutableStateListOf<Playlist>()
         val searchResultsPlaylists = mutableStateListOf<Playlist>()
         val searchResultsYoutube = mutableStateListOf<Track>()
         val searchResultsSpotify = mutableStateListOf<Track>()
         val searchResultsSpotifyAlbums = mutableStateListOf<com.alananasss.kittytune.data.spotify.SpotifyAlbum>()
         val searchResultsSpotifyPlaylists = mutableStateListOf<com.alananasss.kittytune.data.spotify.SpotifyPlaylist>()
         val searchResultsSpotifyArtists = mutableStateListOf<com.alananasss.kittytune.data.spotify.SpotifyArtist>()
+        val searchResultsSpotifyTopUris = mutableStateListOf<String>()
         val searchResultsVk = mutableStateListOf<Track>()
 
         val searchResultsDeezerTracks = mutableStateListOf<Track>()
@@ -190,6 +192,7 @@
 
         private var tracksNextUrl: String? = null
         private var artistsNextUrl: String? = null
+        private var albumsNextUrl: String? = null
         private var playlistsNextUrl: String? = null
         private var vkSearchFetchedCount = 0
         var isSearchLoadingMore by mutableStateOf(false)
@@ -247,6 +250,10 @@
         fun noteOpenedArtist(user: User) {
             if (playerPrefs.getPauseSearchHistory()) return
             com.alananasss.kittytune.data.search.SearchPicks.record(searchQuery, user.id)
+            com.alananasss.kittytune.data.search.SearchPicks.recordKey(
+                searchQuery,
+                com.alananasss.kittytune.domain.TopResultRanker.pickKeyForArtist(user),
+            )
             noteOpened(
                 com.alananasss.kittytune.data.search.RecentVisits.Visit(
                     kind = com.alananasss.kittytune.data.search.RecentVisits.Kind.ARTIST,
@@ -263,6 +270,12 @@
         }
 
         fun noteOpenedTrack(track: Track) {
+            if (!playerPrefs.getPauseSearchHistory()) {
+                com.alananasss.kittytune.data.search.SearchPicks.recordKey(
+                    searchQuery,
+                    com.alananasss.kittytune.domain.TopResultRanker.pickKeyForTrack(track),
+                )
+            }
             noteOpened(
                 com.alananasss.kittytune.data.search.RecentVisits.Visit(
                     kind = com.alananasss.kittytune.data.search.RecentVisits.Kind.TRACK,
@@ -279,6 +292,12 @@
         }
 
         fun noteOpenedPlaylist(playlist: Playlist, destination: String) {
+            if (!playerPrefs.getPauseSearchHistory()) {
+                com.alananasss.kittytune.data.search.SearchPicks.recordKey(
+                    searchQuery,
+                    com.alananasss.kittytune.domain.TopResultRanker.pickKeyForPlaylist(playlist),
+                )
+            }
             noteOpened(
                 com.alananasss.kittytune.data.search.RecentVisits.Visit(
                     kind = com.alananasss.kittytune.data.search.RecentVisits.Kind.PLAYLIST,
@@ -889,15 +908,15 @@
         }
 
         private fun clearSearchResults() {
-            searchResultsTracks.clear(); searchResultsArtists.clear(); searchResultsPlaylists.clear(); searchResultsYoutube.clear()
-            searchResultsSpotify.clear(); searchResultsSpotifyAlbums.clear(); searchResultsSpotifyPlaylists.clear(); searchResultsSpotifyArtists.clear()
+            searchResultsTracks.clear(); searchResultsArtists.clear(); searchResultsAlbums.clear(); searchResultsPlaylists.clear(); searchResultsYoutube.clear()
+            searchResultsSpotify.clear(); searchResultsSpotifyAlbums.clear(); searchResultsSpotifyPlaylists.clear(); searchResultsSpotifyArtists.clear(); searchResultsSpotifyTopUris.clear()
             searchResultsVk.clear()
             searchResultsDeezerTracks.clear(); searchResultsDeezerAlbums.clear(); searchResultsDeezerPlaylists.clear(); searchResultsDeezerArtists.clear()
             searchResultsTidalTracks.clear(); searchResultsTidalAlbums.clear(); searchResultsTidalPlaylists.clear(); searchResultsTidalArtists.clear()
             searchResultsQobuzTracks.clear(); searchResultsQobuzAlbums.clear(); searchResultsQobuzPlaylists.clear(); searchResultsQobuzArtists.clear()
             verifiedTrackKeys = emptySet()
             trackVerificationStatus = TrackVerification.Status.IDLE
-            tracksNextUrl = null; artistsNextUrl = null; playlistsNextUrl = null
+            tracksNextUrl = null; artistsNextUrl = null; albumsNextUrl = null; playlistsNextUrl = null
             vkSearchFetchedCount = 0
             youtubeContinuation = null
         }
@@ -906,48 +925,55 @@
             isSearchLoading = true; clearSearchResults()
             searchCorrectedQuery = null
             recordSearch(query)
-            val isOffline = !NetworkUtils.isInternetAvailable(getApplication())
-            if (isOffline) {
-                performOfflineSearch(query)
-                if (verifiedOnly && trackSectionVisible()) {
-                    trackVerificationStatus = TrackVerification.Status.UNAVAILABLE
-                }
-                isSearchLoading = false
-                return
-            }
             try {
-                when (activeSearchSource) {
-                    SearchSource.SOUNDCLOUD -> performSoundCloudSearch(query)
-                    SearchSource.YOUTUBE -> performYoutubeSearch(query)
-                    SearchSource.SPOTIFY -> performSpotifySearch(query)
-                    SearchSource.VK -> performVkSearch(query)
-                    SearchSource.DEEZER -> performDeezerSearch(query)
-                    SearchSource.TIDAL -> performTidalSearch(query)
-                    SearchSource.QOBUZ -> performQobuzSearch(query)
+                val isOffline = !NetworkUtils.isInternetAvailable(getApplication())
+                if (isOffline) {
+                    performOfflineSearch(query)
+                    if (verifiedOnly && trackSectionVisible()) {
+                        trackVerificationStatus = TrackVerification.Status.UNAVAILABLE
+                    }
+                    isSearchLoading = false
+                    return
                 }
-                if (searchResultsTracks.isEmpty() && searchResultsArtists.isEmpty() && searchResultsPlaylists.isEmpty()) {
+                try {
+                    when (activeSearchSource) {
+                        SearchSource.SOUNDCLOUD -> performSoundCloudSearch(query)
+                        SearchSource.YOUTUBE -> performYoutubeSearch(query)
+                        SearchSource.SPOTIFY -> performSpotifySearch(query)
+                        SearchSource.VK -> performVkSearch(query)
+                        SearchSource.DEEZER -> performDeezerSearch(query)
+                        SearchSource.TIDAL -> performTidalSearch(query)
+                        SearchSource.QOBUZ -> performQobuzSearch(query)
+                    }
+                    if (searchResultsTracks.isEmpty() && searchResultsArtists.isEmpty() && searchResultsAlbums.isEmpty() && searchResultsPlaylists.isEmpty()) {
+                        performOfflineSearch(query)
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    e.printStackTrace()
                     performOfflineSearch(query)
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                e.printStackTrace()
-                performOfflineSearch(query)
-            }
 
-            try {
-                applyTrackVerification(query)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                e.printStackTrace()
-                if (verifiedOnly && trackSectionVisible()) {
-                    trackVerificationStatus = TrackVerification.Status.UNAVAILABLE
+                // Clear the search loading state as soon as primary results arrive instead of waiting
+                // for slower cross-catalog track verification badges (#83).
+                isSearchLoading = false
+
+                try {
+                    applyTrackVerification(query)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                    if (verifiedOnly && trackSectionVisible()) {
+                        trackVerificationStatus = TrackVerification.Status.UNAVAILABLE
+                    }
                 }
-            }
 
-            isSearchLoading = false
-            warmTopResults(query)
+                warmTopResults(query)
+            } finally {
+                isSearchLoading = false
+            }
         }
 
         private var warmStreamsJob: kotlinx.coroutines.Job? = null
@@ -1123,17 +1149,21 @@
                 }
 
                 val allMatchedPlaylists: List<Playlist> = (downloadedPlaylists + homePlaylists).distinctBy { it.id }
+                val matchedAlbums = allMatchedPlaylists.filter { it.isRealAlbum }
+                val matchedNonAlbumPlaylists = allMatchedPlaylists.filterNot { it.isRealAlbum }
 
                 withContext(Dispatchers.Main) {
                     searchResultsTracks.clear()
                     searchResultsArtists.clear()
+                    searchResultsAlbums.clear()
                     searchResultsPlaylists.clear()
 
                     when (activeFilter) {
                         SearchFilter.ALL -> {
                             searchResultsTracks.addAll(allMatchedTracks)
                             searchResultsArtists.addAll(allMatchedArtists)
-                            searchResultsPlaylists.addAll(allMatchedPlaylists)
+                            searchResultsAlbums.addAll(matchedAlbums)
+                            searchResultsPlaylists.addAll(matchedNonAlbumPlaylists)
                         }
                         SearchFilter.TRACKS -> {
                             searchResultsTracks.addAll(allMatchedTracks)
@@ -1142,7 +1172,8 @@
                             searchResultsArtists.addAll(allMatchedArtists)
                         }
                         SearchFilter.PLAYLISTS -> {
-                            searchResultsPlaylists.addAll(allMatchedPlaylists)
+                            searchResultsAlbums.addAll(matchedAlbums)
+                            searchResultsPlaylists.addAll(matchedNonAlbumPlaylists)
                         }
                     }
                 }
@@ -1263,6 +1294,8 @@
                         searchResultsSpotifyPlaylists.addAll(results.playlists)
                         searchResultsSpotifyArtists.clear()
                         searchResultsSpotifyArtists.addAll(results.artists)
+                        searchResultsSpotifyTopUris.clear()
+                        searchResultsSpotifyTopUris.addAll(results.topResultUris)
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
@@ -1421,8 +1454,8 @@
             }.getOrDefault(emptyList()).map { it.title.orEmpty() to it.displayArtist.ifBlank { it.user?.username.orEmpty() } }
             val repaired = SearchQueryRepair.repairedQuery(query, candidates) ?: return
             if (searchQuery.trim() != query.trim()) return
-            searchResultsTracks.clear(); searchResultsArtists.clear(); searchResultsPlaylists.clear()
-            tracksNextUrl = null; artistsNextUrl = null; playlistsNextUrl = null
+            searchResultsTracks.clear(); searchResultsArtists.clear(); searchResultsAlbums.clear(); searchResultsPlaylists.clear()
+            tracksNextUrl = null; artistsNextUrl = null; albumsNextUrl = null; playlistsNextUrl = null
             searchCorrectedQuery = repaired
             performSoundCloudSearch(repaired, isRetry = true)
         }
@@ -1431,12 +1464,17 @@
             coroutineScope {
                 when (activeFilter) {
                     SearchFilter.ALL -> {
-                        val tracksDef = async { try { api.searchTracks(query, limit = 5) } catch (e: Exception) { null } }
-                        val usersDef = async { try { api.searchUsers(query, limit = 5) } catch (e: Exception) { null } }
-                        val playlistsDef = async { try { api.searchPlaylists(query, limit = 5) } catch (e: Exception) { null } }
+                        val tracksDef = async { try { api.searchTracks(query, limit = 15) } catch (e: Exception) { null } }
+                        val usersDef = async { try { api.searchUsers(query, limit = 10) } catch (e: Exception) { null } }
+                        val albumsDef = async { try { api.searchAlbums(query, limit = 12) } catch (e: Exception) { null } }
+                        val playlistsDef = async { try { api.searchPlaylists(query, limit = 8) } catch (e: Exception) { null } }
 
                         tracksDef.await()?.let { searchResultsTracks.addAll(BlockManager.filterBlocked(it.collection)); tracksNextUrl = it.next_href }
                         usersDef.await()?.let { searchResultsArtists.addAll(it.collection.filter { artist -> artist.id !in BlockManager.blockedArtistIdsFlow.value }); artistsNextUrl = it.next_href }
+                        albumsDef.await()?.let { res ->
+                            searchResultsAlbums.addAll(res.collection.map { if (it.isRealAlbum) it else it.copy(isAlbum = true) })
+                            albumsNextUrl = res.next_href
+                        }
                         playlistsDef.await()?.let { searchResultsPlaylists.addAll(it.collection); playlistsNextUrl = it.next_href }
                     }
                     SearchFilter.TRACKS -> {
@@ -1446,7 +1484,16 @@
                         val response = api.searchUsers(query, limit = 30); searchResultsArtists.addAll(response.collection.filter { artist -> artist.id !in BlockManager.blockedArtistIdsFlow.value }); artistsNextUrl = response.next_href
                     }
                     SearchFilter.PLAYLISTS -> {
-                        val response = api.searchPlaylists(query, limit = 30); searchResultsPlaylists.addAll(response.collection); playlistsNextUrl = response.next_href
+                        val albumsDef = async { try { api.searchAlbums(query, limit = 15) } catch (e: Exception) { null } }
+                        val playlistsDef = async { try { api.searchPlaylists(query, limit = 25) } catch (e: Exception) { null } }
+                        albumsDef.await()?.let { res ->
+                            searchResultsAlbums.addAll(res.collection.map { if (it.isRealAlbum) it else it.copy(isAlbum = true) })
+                            albumsNextUrl = res.next_href
+                        }
+                        playlistsDef.await()?.let { res ->
+                            searchResultsPlaylists.addAll(res.collection)
+                            playlistsNextUrl = res.next_href
+                        }
                     }
                 }
             }
@@ -1522,6 +1569,11 @@
                                 }
                             }
                             SearchFilter.PLAYLISTS -> {
+                                if (albumsNextUrl != null) {
+                                    val response = api.getSearchPlaylistsNextPage(albumsNextUrl!!)
+                                    searchResultsAlbums.addAll(response.collection.map { if (it.isRealAlbum) it else it.copy(isAlbum = true) })
+                                    albumsNextUrl = response.next_href
+                                }
                                 if (playlistsNextUrl != null) {
                                     val response = api.getSearchPlaylistsNextPage(playlistsNextUrl!!); searchResultsPlaylists.addAll(response.collection); playlistsNextUrl = response.next_href
                                 }

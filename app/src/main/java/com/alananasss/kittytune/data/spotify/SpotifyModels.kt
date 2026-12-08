@@ -154,6 +154,7 @@ data class SpotifyAlbum(
             ),
             tracks = tracks.map { it.toTrack() },
             isAlbum = true,
+            setType = releaseType?.lowercase(),
             releaseDate = releaseDate,
             permalink = id,
             permalinkUrl = "https://open.spotify.com/album/$id",
@@ -256,7 +257,8 @@ data class SpotifySearchResults(
     val albums: List<SpotifyAlbum> = emptyList(),
     val artists: List<SpotifyArtist> = emptyList(),
     val playlists: List<SpotifyPlaylist> = emptyList(),
-    val totalTracks: Int = 0
+    val totalTracks: Int = 0,
+    val topResultUris: List<String> = emptyList(),
 )
 
 data class SpotifyChart(

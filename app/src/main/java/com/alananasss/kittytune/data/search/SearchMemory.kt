@@ -149,10 +149,18 @@ object SearchPicks {
 
     @Synchronized
     fun record(query: String, artistId: Long) {
+        if (artistId == 0L) return
+        recordKey(query, artistId.toString())
+    }
+
+    /** Records that the listener picked an entity (artist, track, album or playlist) for [query]. */
+    @Synchronized
+    fun recordKey(query: String, entityKey: String) {
         val key = normalize(query)
-        if (key.isEmpty() || artistId == 0L) return
+        val cleanEntity = entityKey.trim()
+        if (key.isEmpty() || cleanEntity.isEmpty()) return
         val counts = picks.remove(key) ?: mutableMapOf()
-        counts[artistId.toString()] = (counts[artistId.toString()] ?: 0) + 1
+        counts[cleanEntity] = (counts[cleanEntity] ?: 0) + 1
         picks[key] = counts
         while (picks.size > MAX_QUERIES) picks.remove(picks.keys.first())
         getPrefs()?.edit()?.putString(KEY, gson.toJson(picks))?.apply()
@@ -160,7 +168,13 @@ object SearchPicks {
 
     /** How many times [artistId] was picked for [query]. */
     @Synchronized
-    fun timesPicked(query: String, artistId: Long): Int = picks[normalize(query)]?.get(artistId.toString()) ?: 0
+    fun timesPicked(query: String, artistId: Long): Int =
+        timesPickedKey(query, artistId.toString())
+
+    /** How many times [entityKey] was picked for [query]. */
+    @Synchronized
+    fun timesPickedKey(query: String, entityKey: String): Int =
+        picks[normalize(query)]?.get(entityKey.trim()) ?: 0
 
     private fun normalize(query: String) = query.trim().lowercase().replace(Regex("\\s+"), " ")
 
