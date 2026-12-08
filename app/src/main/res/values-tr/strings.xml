@@ -151,7 +151,6 @@
     <string name="lib_artists">Sanatçılar</string>
     <string name="lib_albums">Albümler</string>
     <string name="lib_stations">İstasyonlar</string>
-    <string name="lib_liked_tracks">Beğenilen Parçalar</string>
     <string name="lib_liked_subtitle_local">Yerel • Bu cihazda</string>
     <string name="lib_liked_subtitle_syncing">Eşitleniyor…</string>
     <string name="lib_downloads">İndirilenler</string>
@@ -1551,7 +1550,6 @@
     <string name="history_type_local_playlist">Yerel Çalma Listesi</string>
     <string name="history_default_playlist_title">Çalma Listesi</string>
     <string name="history_source_library">Kitaplık</string>
-    <string name="history_title_likes">Beğenilen Parçalar</string>
     <string name="history_title_downloads">İndirilenler</string>
     <string name="search_libraries_hint">Kitaplıklarda ara…</string>
     <string name="filter_all">Tümü</string>
