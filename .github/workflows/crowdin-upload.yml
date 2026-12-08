@@ -43,6 +43,7 @@ jobs:
         uses: crowdin/github-action@v2
         with:
           config: crowdin.yml
+          crowdin_branch_name: main
           upload_sources: true
           upload_translations: true
           download_translations: false
