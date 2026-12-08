@@ -146,7 +146,6 @@
     <string name="lib_artists">Előadók</string>
     <string name="lib_albums">Albumok</string>
     <string name="lib_stations">Állomások</string>
-    <string name="lib_liked_tracks">Kedvelt zenék</string>
     <string name="lib_liked_subtitle_local">Helyi • Ezen az eszközön</string>
     <string name="lib_liked_subtitle_syncing">Szinkron…</string>
     <string name="lib_downloads">Letöltések</string>
@@ -1534,7 +1533,6 @@
     <string name="history_type_local_playlist">Helyi Playlist</string>
     <string name="history_default_playlist_title">Lejátszási lista</string>
     <string name="history_source_library">Könyvtár</string>
-    <string name="history_title_likes">Kedvelt zenék</string>
     <string name="history_title_downloads">Letöltések</string>
     <string name="search_libraries_hint">Könyvtárak keresése…</string>
     <string name="filter_all">Mind</string>
