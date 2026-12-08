@@ -4225,4 +4225,19 @@
     <string name="pref_lyrics_hide_section_tags_sub">Убирать теги вроде [Интро], [Куплет], [Текст песни] без синхронизации</string>
     <string name="pref_lyrics_one_line_idle_note">Нота в паузах однострочного режима</string>
     <string name="pref_lyrics_one_line_idle_note_sub">Показывать иконку ноты, когда в песне звучит проигрыш или пауза</string>
+    <string name="detail_sort_recent">Недавние</string>
+    <string name="detail_sort_popular">Популярные</string>
+    <string name="detail_sort_followers">Больше подписчиков</string>
+    <string name="detail_about_track">О треке</string>
+    <string name="detail_released">Дата выхода</string>
+    <string name="detail_uploaded">Загружено</string>
+    <string name="detail_label">Лейбл</string>
+    <string name="detail_license">Лицензия</string>
+    <string name="detail_slow_sort_title">Сортировка всё ещё идёт…</string>
+    <string name="detail_slow_sort_playlists_body">SoundCloud не отдаёт плейлисты уже отсортированными по лайкам, поэтому KittyTune сканирует несколько страниц, чтобы поднять самые популярные (%1$d проверено).</string>
+    <string name="detail_slow_sort_users_body">SoundCloud не отдаёт профили уже отсортированными по подписчикам, поэтому KittyTune сканирует несколько страниц, чтобы поднять самые крупные аккаунты (%1$d проверено).</string>
+    <string name="detail_slow_sort_switch_recent">Показать недавние</string>
+    <string name="btn_playing">Играет</string>
+    <string name="btn_resume">Продолжить</string>
+    <string name="btn_shuffling">Вперемешку</string>
 </resources>
