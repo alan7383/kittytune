@@ -31,6 +31,13 @@ internal object ReleaseDate {
         return DateTimeFormatter.ofPattern(pattern, locale).format(date)
     }
 
+    /** Release year string (e.g. "2024"), handling full ISO timestamps as well as bare years like "2024" or "2024-05". */
+    fun year(raw: String?): String? {
+        parse(raw)?.year?.let { return it.toString() }
+        val text = raw?.trim().orEmpty()
+        return Regex("""^(19|20)\d{2}\b""").find(text)?.value
+    }
+
     /** Short month with day and year: "15 сент. 2025", "Sep 15, 2025". */
     internal fun shortFormat(date: LocalDate, locale: Locale = Locale.getDefault()): String {
         val pattern = SHORT_PATTERNS[locale.language] ?: DEFAULT_SHORT_PATTERN

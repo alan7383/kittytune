@@ -269,7 +269,10 @@ fun ProfileScreen(
                                 playerViewModel,
                                 downloadProgress,
                                 profileViewModel.popularTracks,
-                                artistPlaybackContext
+                                artistPlaybackContext,
+                                showRank = true,
+                                showPlays = true,
+                                showDuration = true,
                             )
                         }
                     }
@@ -305,29 +308,33 @@ fun ProfileScreen(
                         }
                     }
 
-                    if (!profileViewModel.isSpotifyProfile) {
-                        if (profileViewModel.isCurrentUser && profileViewModel.allTracks.isNotEmpty()) {
-                            item {
-                                SectionTitle(
-                                    title = stringResource(R.string.profile_latest_tracks),
-                                    showMore = true,
-                                    onMoreClick = {
-                                        val enc = encodeRouteParam(userId)
-                                        onNavigate("profile_section/$enc/tracks")
-                                    })
-                            }
-                            itemsIndexed(profileViewModel.allTracks.take(5)) { index, track ->
-                                ProfileTrackItem(
-                                    track,
-                                    index,
-                                    playerViewModel,
-                                    downloadProgress,
-                                    profileViewModel.allTracks,
-                                    artistPlaybackContext
-                                )
-                            }
+                    if (profileViewModel.allTracks.isNotEmpty()) {
+                        val isArtistView = !profileViewModel.isCurrentUser
+                        item {
+                            SectionTitle(
+                                title = stringResource(if (isArtistView) R.string.profile_tab_tracks else R.string.profile_latest_tracks),
+                                showMore = true,
+                                onMoreClick = {
+                                    val enc = encodeRouteParam(userId)
+                                    onNavigate("profile_section/$enc/tracks")
+                                })
                         }
+                        itemsIndexed(profileViewModel.allTracks.take(if (isArtistView) 8 else 5)) { index, track ->
+                            ProfileTrackItem(
+                                track,
+                                index,
+                                playerViewModel,
+                                downloadProgress,
+                                profileViewModel.allTracks,
+                                artistPlaybackContext,
+                                showRank = true,
+                                showPlays = true,
+                                showDuration = true,
+                            )
+                        }
+                    }
 
+                    if (!profileViewModel.isSpotifyProfile) {
                         if (profileViewModel.albums.isNotEmpty()) {
                             item { SectionTitle(stringResource(R.string.profile_tab_albums)) }
                             item {
@@ -336,7 +343,7 @@ fun ProfileScreen(
                                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
                                     items(profileViewModel.albums) { playlist ->
-                                        SquareCard(playlist) {
+                                        SquareCard(playlist, isAlbumStyle = true) {
                                             onNavigate(
                                                 playlist.id.toString()
                                             )
@@ -545,7 +552,7 @@ fun ProfileScreen(
                                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
                                         items(displayedReleases) { playlist ->
-                                            SquareCard(playlist) {
+                                            SquareCard(playlist, isAlbumStyle = true) {
                                                 val entityId = playlist.permalink ?: ""
                                                 if (entityId.isNotBlank()) {
                                                     onNavigate("spotify_album:$entityId")
@@ -566,7 +573,7 @@ fun ProfileScreen(
                                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
                                     items(profileViewModel.appearsOn) { playlist ->
-                                        SquareCard(playlist) {
+                                        SquareCard(playlist, isAlbumStyle = true) {
                                             val entityId = playlist.permalink ?: ""
                                             if (entityId.isNotBlank()) {
                                                 onNavigate("spotify_album:$entityId")
@@ -2450,7 +2457,17 @@ fun FullListScreen(
                         }
                     }
                     itemsIndexed(ordered) { index, track ->
-                        ProfileTrackItem(track, index, playerViewModel, downloadProgress, ordered, context)
+                        ProfileTrackItem(
+                            track,
+                            index,
+                            playerViewModel,
+                            downloadProgress,
+                            ordered,
+                            context,
+                            showRank = sorts.isNotEmpty(),
+                            showPlays = sorts.isNotEmpty(),
+                            showDuration = sorts.isNotEmpty(),
+                        )
                     }
                 }
             }
@@ -2635,7 +2652,7 @@ fun FullDiscographyScreen(
                 Spacer(Modifier.height(4.dp))
 
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 140.dp),
+                    columns = GridCells.Adaptive(minSize = 160.dp),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -2647,27 +2664,10 @@ fun FullDiscographyScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(orderedReleases) { playlist ->
-                        Column {
-                            SquareCard(playlist) {
-                                val entityId = playlist.permalink ?: ""
-                                if (entityId.isNotBlank()) {
-                                    onNavigate("spotify_album:$entityId")
-                                }
-                            }
-                            // When the record came out, written as a date: the year while it is this year's
-                            // release, "9 September 2025" once it is not (desktop PR #77).
-                            val dateText = remember(playlist.releaseDate, playlist.createdAt) {
-                                ReleaseDate.text(playlist.releaseDate ?: playlist.createdAt)
-                            }
-                            if (dateText.isNotEmpty()) {
-                                Text(
-                                    text = dateText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 4.dp, start = 2.dp)
-                                )
+                        SquareCard(playlist, isAlbumStyle = true) {
+                            val entityId = playlist.permalink ?: ""
+                            if (entityId.isNotBlank()) {
+                                onNavigate("spotify_album:$entityId")
                             }
                         }
                     }
@@ -2684,7 +2684,10 @@ fun ProfileTrackItem(
     playerViewModel: PlayerViewModel,
     downloadProgress: Map<Long, Int>,
     contextList: List<Track>,
-    context: PlaybackContext?
+    context: PlaybackContext?,
+    showRank: Boolean = false,
+    showPlays: Boolean = false,
+    showDuration: Boolean = false,
 ) {
     val currentContext = LocalContext.current
     val progress = downloadProgress[track.id]
@@ -2701,6 +2704,9 @@ fun ProfileTrackItem(
         isDownloaded = isDownloaded,
         downloadProgress = progress ?: 0,
         showVerifiedBadge = false,
+        showRank = showRank,
+        showPlays = showPlays,
+        showDuration = showDuration,
         onClick = hapticAction(HapticKind.UI) {
             playerViewModel.playPlaylist(contextList, startIndex = index, context = context)
         },
@@ -2742,17 +2748,18 @@ fun SectionTitle(title: String, showMore: Boolean = false, onMoreClick: () -> Un
 }
 
 @Composable
-fun SquareCard(playlist: Playlist, onClick: () -> Unit) {
+fun SquareCard(playlist: Playlist, isAlbumStyle: Boolean = false, onClick: () -> Unit) {
+    val cardSize = if (isAlbumStyle) 172.dp else 140.dp
     Column(
         modifier = Modifier
-            .width(140.dp)
+            .width(cardSize)
             .hapticClickable { onClick() }) {
         AsyncImage(
             model = playlist.fullResArtwork,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(140.dp)
+                .size(cardSize)
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
         )
@@ -2764,30 +2771,38 @@ fun SquareCard(playlist: Playlist, onClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             fontWeight = FontWeight.SemiBold
         )
-        val trackCount = playlist.trackCount
-        val subtitleText = when {
-            trackCount != null && trackCount > 0 -> {
-                pluralStringResource(R.plurals.playlist_num_tracks, trackCount, trackCount)
+        val subtitleText = if (isAlbumStyle) {
+            ReleaseDate.year(playlist.releaseDate ?: playlist.createdAt).orEmpty()
+        } else {
+            val typeLabel = if (playlist.isRealAlbum) stringResource(R.string.release_kind_album) else stringResource(R.string.search_kind_playlist)
+            val trackCount = playlist.trackCount
+            val baseText = when {
+                trackCount != null && trackCount > 0 -> {
+                    "$typeLabel • ${pluralStringResource(R.plurals.playlist_num_tracks, trackCount, trackCount)}"
+                }
+                !playlist.user?.username.isNullOrBlank() -> {
+                    "$typeLabel • ${playlist.user?.username.orEmpty()}"
+                }
+                !playlist.releaseDate.isNullOrBlank() -> {
+                    playlist.releaseDate.take(4)
+                }
+                else -> {
+                    typeLabel
+                }
             }
-            !playlist.user?.username.isNullOrBlank() -> {
-                playlist.user?.username.orEmpty()
-            }
-            !playlist.releaseDate.isNullOrBlank() -> {
-                playlist.releaseDate.take(4)
-            }
-            else -> {
-                stringResource(R.string.lib_playlists)
-            }
+            val likesText =
+                if (playlist.likesCount != null && playlist.likesCount > 0) " • ${playlist.likesCount} likes" else ""
+            "$baseText$likesText"
         }
-        val likesText =
-            if (playlist.likesCount != null && playlist.likesCount > 0) " • ${playlist.likesCount} likes" else ""
-        Text(
-            text = "$subtitleText$likesText",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (subtitleText.isNotBlank()) {
+            Text(
+                text = subtitleText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -2971,7 +2986,7 @@ fun UserCommentItem(
                     if (comment.trackTimestamp != null) {
                         Text(
                             text = " • " + com.alananasss.kittytune.utils.makeTimeString(comment.trackTimestamp),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(start = 4.dp)

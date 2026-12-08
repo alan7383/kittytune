@@ -136,6 +136,15 @@ class ArtistReleaseTest {
         assertEquals(LocalDate.of(2025, 9, 2), ordered.last().day)
     }
 
+    @Test
+    fun yearHelperExtractsFourDigitYearsFromIsoTimestampsAndBareStrings() {
+        assertEquals("2024", ReleaseDate.year("2024-05-12T10:00:00Z"))
+        assertEquals("2024", ReleaseDate.year("2024-05"))
+        assertEquals("2024", ReleaseDate.year("2024"))
+        assertNull(ReleaseDate.year(""))
+        assertNull(ReleaseDate.year("soon"))
+    }
+
     private fun song(id: Long, title: String) = Track(
         id = id,
         title = title,

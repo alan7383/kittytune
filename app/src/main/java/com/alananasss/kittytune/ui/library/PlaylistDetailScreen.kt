@@ -3303,11 +3303,12 @@ fun PlaylistSquareCard(playlist: Playlist, onClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             fontWeight = FontWeight.SemiBold
         )
+        val typeLabel = if (playlist.isRealAlbum) stringResource(R.string.release_kind_album) else stringResource(R.string.search_kind_playlist)
         val trackCount = playlist.trackCount
         val subtitle = when {
-            trackCount != null && trackCount > 0 -> pluralStringResource(R.plurals.playlist_num_tracks, trackCount, trackCount)
-            !playlist.user?.username.isNullOrBlank() -> playlist.user?.username.orEmpty()
-            else -> stringResource(R.string.lib_playlists)
+            trackCount != null && trackCount > 0 -> "$typeLabel • ${pluralStringResource(R.plurals.playlist_num_tracks, trackCount, trackCount)}"
+            !playlist.user?.username.isNullOrBlank() -> "$typeLabel • ${playlist.user?.username.orEmpty()}"
+            else -> typeLabel
         }
         Text(
             text = subtitle,
@@ -3650,6 +3651,9 @@ fun TrackListItem(
     showVerifiedBadge: Boolean = true,
     isVerifiedMatch: Boolean = false,
     showLikeIndicator: Boolean = true,
+    showRank: Boolean = false,
+    showPlays: Boolean = false,
+    showDuration: Boolean = false,
     horizontalPadding: Dp = 8.dp,
     /** Drag gesture applied only to the reorder handle. */
     handleModifier: Modifier = Modifier,
@@ -3712,6 +3716,25 @@ fun TrackListItem(
                     .padding(start = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (showRank) {
+                    Box(
+                        modifier = Modifier.width(28.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = "${index + 1}",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
                 Box(contentAlignment = Alignment.Center) {
                     val art = track.thumbnailUrl
                     val imageModel: Any = remember(art) {
@@ -3783,6 +3806,19 @@ fun TrackListItem(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
+                        if (showPlays && track.playbackCount > 0) {
+                            val formattedPlays = remember(track.playbackCount) {
+                                java.text.NumberFormat.getNumberInstance(java.util.Locale.getDefault())
+                                    .format(track.playbackCount)
+                            }
+                            Text(
+                                text = " • $formattedPlays",
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                         if (isVerifiedMatch) {
                             Spacer(Modifier.width(4.dp))
                             Icon(
@@ -3832,6 +3868,15 @@ fun TrackListItem(
                 if (mixBadge != null) {
                     Spacer(Modifier.width(8.dp))
                     MixTrackMetaColumn(badge = mixBadge)
+                } else if (showDuration && track.actualDurationMs > 0L) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = makeTimeString(track.actualDurationMs),
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
             }
             if (handleModifier != Modifier) {
@@ -4018,7 +4063,7 @@ private fun MixTrackMetaColumn(
             badge.durationMs?.takeIf { it > 0 }?.let {
                 Text(
                     text = makeTimeString(it),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )

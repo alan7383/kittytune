@@ -294,11 +294,11 @@ fun ChartTrackRow(
     ) {
         Text(
             text = "$rank",
-            style = if (onPodium) {
+            style = (if (onPodium) {
                 MaterialTheme.typography.titleLarge
             } else {
                 MaterialTheme.typography.titleSmall
-            },
+            }).copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.Bold,
             color = rankColor,
             textAlign = TextAlign.Center,
@@ -364,7 +364,7 @@ fun ChartTrackRow(
                         text = " • ${formatCompactNumber(track.playbackCount.toLong())} ${stringResource(R.string.playback_count_formatted)}",
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

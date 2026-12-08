@@ -969,6 +969,7 @@ fun PixelPlayerScreen(
                         text = makeTimeString(effectivePositionState.value),
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = GoogleSansRounded,
+                            fontFeatureSettings = "tnum",
                             color = subTextColor
                         )
                     )
@@ -977,6 +978,7 @@ fun PixelPlayerScreen(
                         text = if (showRemaining) com.alananasss.kittytune.utils.makeRemainingTimeString(effectivePositionState.value, totalDuration) else makeTimeString(totalDuration),
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = GoogleSansRounded,
+                            fontFeatureSettings = "tnum",
                             color = subTextColor
                         ),
                         modifier = Modifier

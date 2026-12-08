@@ -1403,6 +1403,7 @@ private fun AppleTimestampsRow(
     ) {
         Text(
             text = makeTimeString(currentPos),
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
             color = Color.White.copy(alpha = 0.78f),
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium
@@ -1410,6 +1411,7 @@ private fun AppleTimestampsRow(
         CodecBadge(viewModel = viewModel, textColor = Color.White)
         Text(
             text = makeTimeString(duration),
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
             color = Color.White.copy(alpha = 0.78f),
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium
@@ -2450,6 +2452,7 @@ private fun AppleTabletProgressSection(
         ) {
             Text(
                 text = makeTimeString((activeFraction * totalDuration).toLong()),
+                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
                 color = Color.White.copy(alpha = 0.78f),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
@@ -2458,6 +2461,7 @@ private fun AppleTabletProgressSection(
                 text = "-" + makeTimeString(
                     (totalDuration - (activeFraction * totalDuration).toLong()).coerceAtLeast(0L)
                 ),
+                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
                 color = Color.White.copy(alpha = 0.78f),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium

@@ -1004,7 +1004,7 @@ private fun DiscoverMoreTrackItem(
                     )
                     Text(
                         text = formatPlaybackCount(track.playbackCount),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if ((track.durationMs ?: 0L) > 0) {
@@ -1018,7 +1018,7 @@ private fun DiscoverMoreTrackItem(
                 if ((track.durationMs ?: 0L) > 0) {
                     Text(
                         text = formatTrackDuration(track.durationMs!!),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -1609,7 +1609,7 @@ fun PopularTrackListItem(
                     text = "${track.displayArtist.ifBlank { track.user?.username ?: stringResource(R.string.unknown_artist) }} • ${formatNumber(track.playbackCount)} ${stringResource(R.string.playback_count_formatted)}",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f, fill = false)
                 )

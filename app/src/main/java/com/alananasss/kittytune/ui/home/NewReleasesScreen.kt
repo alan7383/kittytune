@@ -299,7 +299,7 @@
                     text = "${track.displayArtist.ifBlank { track.user?.username ?: stringResource(R.string.unknown_artist) }} • ${formatNumber(track.playbackCount)} ${stringResource(R.string.playback_count_formatted)}",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -343,11 +343,12 @@
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val typeLabel = if (playlist.isRealAlbum) stringResource(R.string.release_kind_album) else stringResource(R.string.search_kind_playlist)
                     val trackCount = playlist.trackCount
                     val subtitle = when {
+                        trackCount != null && trackCount > 0 -> "$typeLabel • ${pluralStringResource(R.plurals.playlist_num_tracks, trackCount, trackCount)}"
                         !playlist.user?.username.isNullOrBlank() -> playlist.user?.username.orEmpty()
-                        trackCount != null && trackCount > 0 -> pluralStringResource(R.plurals.playlist_num_tracks, trackCount, trackCount)
-                        else -> stringResource(R.string.lib_playlists)
+                        else -> typeLabel
                     }
                     Text(
                         text = subtitle,

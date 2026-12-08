@@ -71,6 +71,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -816,12 +817,11 @@ fun LibraryScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val typeLabel = if (playlist.isRealAlbum) stringResource(R.string.release_kind_album) else stringResource(R.string.search_kind_playlist)
+                        val trackCount = playlist.trackCount?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.playlist_num_tracks, it, it) }
+                        val detail = trackCount ?: (playlist.user?.username ?: stringResource(R.string.me_artist))
                         Text(
-                            text = "${stringResource(R.string.lib_playlists)} • ${
-                                playlist.user?.username ?: stringResource(
-                                    R.string.me_artist
-                                )
-                            }",
+                            text = "$typeLabel • $detail",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -3529,10 +3529,21 @@ fun DynamicPlaylistCard(
     val isYoutubeRadioShortcut = playlist.permalinkUrl?.startsWith("yt_radio:") == true
     val isSpotifyRadioShortcut = playlist.permalinkUrl?.startsWith("spotify_radio:") == true
     val isRadioShortcut = isYoutubeRadioShortcut || isSpotifyRadioShortcut
-    val typePrefix = if (isRadioShortcut) stringResource(R.string.radio) else stringResource(R.string.lib_playlists)
+    val typePrefix = when {
+        isRadioShortcut -> stringResource(R.string.radio)
+        playlist.isRealAlbum -> stringResource(R.string.release_kind_album)
+        else -> stringResource(R.string.search_kind_playlist)
+    }
+    val trackCountText = playlist.trackCount?.takeIf { it > 0 }?.let {
+        pluralStringResource(R.plurals.playlist_num_tracks, it, it)
+    }
     val authorText = playlist.user?.username ?: stringResource(R.string.me_artist)
     val radioPlatform = if (isSpotifyRadioShortcut) "Spotify" else "YouTube"
-    val finalSubtitle = if (isRadioShortcut) "$typePrefix • $radioPlatform" else "$typePrefix • $authorText"
+    val finalSubtitle = if (isRadioShortcut) {
+        "$typePrefix • $radioPlatform"
+    } else {
+        "$typePrefix • ${trackCountText ?: authorText}"
+    }
     val showPin = isPinned && !isInsideFolder
 
     // Album release date: real albums carry their date under the author, in the
