@@ -2475,6 +2475,15 @@ fun MainScreen(
             )
         }
 
+        if (playerViewModel.isSearchingLyrics && !playerViewModel.showLyricsSheet) {
+            Box(modifier = Modifier.fillMaxSize().zIndex(15f)) {
+                com.alananasss.kittytune.ui.player.lyrics.SearchLyricsDialog(
+                    viewModel = playerViewModel,
+                    onDismiss = { playerViewModel.isSearchingLyrics = false },
+                )
+            }
+        }
+
         AnimatedVisibility(
             visible = playerViewModel.showEqualizerScreen,
             enter = slideInVertically(

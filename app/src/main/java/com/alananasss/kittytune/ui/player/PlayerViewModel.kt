@@ -782,6 +782,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     val lyricsOffset: Long get() = lyricsSync.offsetAt(uiCurrentPosition)
 
     var oneLineLyricsEnabled by mutableStateOf(playerPrefs.getOneLineLyricsEnabled())
+    var oneLineIdleNote by mutableStateOf(playerPrefs.getOneLineIdleNote())
+    var hidePlainSectionTags by mutableStateOf(playerPrefs.getHidePlainSectionTags())
     var fullPlayerCoverFeather by mutableStateOf(playerPrefs.getFullPlayerCoverFeather())
     var fullPlayerCoverFeatherAmount by mutableFloatStateOf(playerPrefs.getFullPlayerCoverFeatherAmount())
     var fullPlayerCoverScale by mutableFloatStateOf(playerPrefs.getFullPlayerCoverScale())
@@ -2107,9 +2109,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
             if (!isRemotePlayback) {
                 showInlineLyrics = false
-                lyricsLines.clear()
-                MusicManager.currentLyricsFlow.value = emptyList()
-                rawPlainLyrics = null
             }
 
             val expectedTrackId = _queue.getOrNull(currentQueueIndex)?.id
@@ -2656,6 +2655,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         playerPrefs.setOneLineLyricsEnabled(enabled)
     }
 
+    fun updateOneLineIdleNote(enabled: Boolean) {
+        oneLineIdleNote = enabled
+        playerPrefs.setOneLineIdleNote(enabled)
+    }
+
+    fun updateHidePlainSectionTags(enabled: Boolean) {
+        hidePlainSectionTags = enabled
+        playerPrefs.setHidePlainSectionTags(enabled)
+    }
+
     fun updateFullPlayerCoverFeather(enabled: Boolean) {
         fullPlayerCoverFeather = enabled
         playerPrefs.setFullPlayerCoverFeather(enabled)
@@ -2667,8 +2676,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun updateFullPlayerCoverScale(scale: Float) {
-        fullPlayerCoverScale = scale
-        playerPrefs.setFullPlayerCoverScale(scale)
+        val clamped = scale.coerceIn(0.9f, 2.0f)
+        fullPlayerCoverScale = clamped
+        playerPrefs.setFullPlayerCoverScale(clamped)
     }
 
     fun updateFullPlayerBgStyle(style: com.alananasss.kittytune.data.local.FullPlayerBgStyle) {
@@ -3092,15 +3102,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             if (isRemotePlayback && uiDuration > it.actualDurationMs) it.copy(fullDuration = uiDuration) else it
         }
         lyricsJob?.cancel()
-        lyricsLines.clear()
-        MusicManager.currentLyricsFlow.value = emptyList()
         lyricsSync = com.alananasss.kittytune.data.LyricsSync.NONE
         MusicManager.lyricsOffsetMs = 0L
         showLyricsOffsetControls = false
         isLyricsLoading = track != null
         isSearchingLyrics = false
-        rawPlainLyrics = null
-        lyricsSelection = null
         hasManualLyricsSelection = false
         lastFetchedMxmTrackId = null
         if (lyricSearchTrackId != track?.id || track == null) {
@@ -3113,6 +3119,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
 
         if (track == null) {
+            lyricsLines.clear()
+            MusicManager.currentLyricsFlow.value = emptyList()
+            rawPlainLyrics = null
+            lyricsSelection = null
+            lyricsRevision++
             manualSearchQuery = ""
             return
         }
@@ -3151,6 +3162,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 withContext(Dispatchers.Main) { applyLyricsPayload(local) }
                 prefetchQueueLyrics()
                 return@launch
+            }
+
+            withContext(Dispatchers.Main) {
+                if (isActive && track.playbackKey() == uiCurrentTrack?.playbackKey()) {
+                    lyricsLines.clear()
+                    MusicManager.currentLyricsFlow.value = emptyList()
+                    rawPlainLyrics = null
+                    lyricsSelection = null
+                    lyricsRevision++
+                }
             }
 
             val payload = resolveLyrics(track, queries, variant)

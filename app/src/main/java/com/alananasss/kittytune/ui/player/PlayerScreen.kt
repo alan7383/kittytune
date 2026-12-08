@@ -1,6 +1,7 @@
 package com.alananasss.kittytune.ui.player
 
 import androidx.compose.foundation.clickable
+import com.alananasss.kittytune.ui.player.lyrics.lyricsSwitchTransitionSpec
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.rememberAppHaptics
@@ -724,8 +725,13 @@ fun PlainLyricsView(
     showControls: Boolean = true,
     isFullScreen: Boolean = false,
     isSidebar: Boolean = false,
+    plainTextOverride: String? = viewModel.rawPlainLyrics,
 ) {
-    val text = viewModel.rawPlainLyrics ?: stringResource(R.string.lyrics_no_data)
+    val rawText = plainTextOverride
+    val hideSectionTags = viewModel.hidePlainSectionTags
+    val text = remember(rawText, hideSectionTags) {
+        rawText?.let { LyricsUtils.formatPlainLyricsForDisplay(it, hideSectionTags) } ?: ""
+    }.ifEmpty { stringResource(R.string.lyrics_no_data) }
     val clipboardManager = LocalClipboardManager.current
 
     val fontSize = viewModel.fontSizeFor(isFullScreen, isSidebar)
@@ -750,7 +756,7 @@ fun PlainLyricsView(
         else -> 16.dp
     }
 
-    val lines = remember(text) { text.split("\n").map { LyricsUtils.decodeHtmlEntities(it) } }
+    val lines = remember(text) { text.split("\n") }
 
     val fadeBrush = remember {
         Brush.verticalGradient(
@@ -818,19 +824,37 @@ fun InlineLyricsContent(
     isFullScreen: Boolean = false,
     isSidebar: Boolean = false,
 ) {
-    if (viewModel.lyricsLines.isNotEmpty()) {
-        com.alananasss.kittytune.ui.player.lyrics.LyricsEnhancedView(
-            viewModel = viewModel,
-            isFullScreen = isFullScreen,
-            isSidebar = isSidebar,
-        )
-    } else {
-        PlainLyricsView(
-            viewModel = viewModel,
-            showControls = false,
-            isFullScreen = isFullScreen,
-            isSidebar = isSidebar,
-        )
+    val snapshot = com.alananasss.kittytune.ui.player.lyrics.rememberSettledLyricsSnapshot(
+        trackKey = viewModel.uiCurrentTrack?.let { "${it.source}:${it.id}" },
+        lines = viewModel.lyricsLines.toList(),
+        plainText = viewModel.rawPlainLyrics,
+        isLoading = viewModel.isLyricsLoading,
+        revision = viewModel.lyricsRevision,
+    )
+    AnimatedContent(
+        targetState = snapshot,
+        transitionSpec = { lyricsSwitchTransitionSpec() },
+        contentKey = { "${it.trackKey}_${it.hasContent}_${it.isLoading}_${it.revision}" },
+        label = "inlineLyricsSwitch",
+        modifier = Modifier.fillMaxSize(),
+    ) { snap ->
+        if (snap.lines.isNotEmpty()) {
+            com.alananasss.kittytune.ui.player.lyrics.LyricsEnhancedView(
+                viewModel = viewModel,
+                isFullScreen = isFullScreen,
+                isSidebar = isSidebar,
+                linesOverride = snap.lines,
+                trackKeyOverride = snap.trackKey,
+            )
+        } else {
+            PlainLyricsView(
+                viewModel = viewModel,
+                showControls = false,
+                isFullScreen = isFullScreen,
+                isSidebar = isSidebar,
+                plainTextOverride = snap.plainText,
+            )
+        }
     }
 }
 
@@ -3390,7 +3414,7 @@ fun TrackSelectionContent(
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = com.alananasss.kittytune.utils.makeTimeString(trackDuration),
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                     )
                                 }
@@ -3586,7 +3610,7 @@ fun TrackSelectionContent(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = com.alananasss.kittytune.utils.makeTimeString(trackDuration),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
                     }
@@ -4174,14 +4198,14 @@ private fun ClassicPlayerProgress(viewModel: PlayerViewModel, textColor: Color) 
         ) {
             Text(
                 text = makeTimeString(if (isDragging) dragPosition.toLong() else progressState.value.toLong()),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = textColor.copy(alpha = 0.7f)
             )
             val showRemaining by prefs.getShowRemainingTimeFlow().collectAsState(initial = prefs.getShowRemainingTime())
             val curPos = if (isDragging) dragPosition.toLong() else progressState.value.toLong()
             Text(
                 text = if (showRemaining) com.alananasss.kittytune.utils.makeRemainingTimeString(curPos, totalDuration.toLong()) else makeTimeString(totalDuration.toLong()),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = textColor.copy(alpha = 0.7f),
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -4784,7 +4808,8 @@ fun WaveformPlayerProgress(
                         text = "${makeTimeString(badgePositionMs)}  |  $durStr",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum",
                         ),
                         color = Color.White
                     )
@@ -13002,14 +13027,14 @@ fun OldPlayerProgress(viewModel: PlayerViewModel, textColor: Color) {
         ) {
             Text(
                 text = makeTimeString(if (isDragging) dragPosition.toLong() else progressState.value.toLong()),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = textColor.copy(alpha = 0.7f)
             )
             val showRemaining by prefs.getShowRemainingTimeFlow().collectAsState(initial = prefs.getShowRemainingTime())
             val curPos = if (isDragging) dragPosition.toLong() else progressState.value.toLong()
             Text(
                 text = if (showRemaining) com.alananasss.kittytune.utils.makeRemainingTimeString(curPos, totalDuration.toLong()) else makeTimeString(totalDuration.toLong()),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = textColor.copy(alpha = 0.7f),
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -14587,7 +14612,8 @@ fun SoundCloudPlayerView(
                                 style = MaterialTheme.typography.displayMedium.copy(
                                     fontSize = 38.sp,
                                     fontWeight = FontWeight.Normal,
-                                    letterSpacing = (-0.5).sp
+                                    letterSpacing = (-0.5).sp,
+                                    fontFeatureSettings = "tnum",
                                 ),
                                 color = Color.White
                             )
@@ -14605,7 +14631,8 @@ fun SoundCloudPlayerView(
                                 style = MaterialTheme.typography.displayMedium.copy(
                                     fontSize = 38.sp,
                                     fontWeight = FontWeight.Normal,
-                                    letterSpacing = (-0.5).sp
+                                    letterSpacing = (-0.5).sp,
+                                    fontFeatureSettings = "tnum",
                                 ),
                                 color = Color.White,
                                 modifier = Modifier

@@ -1298,7 +1298,10 @@
                             val placementIndex = underCoverIndex + 2
                             val alwaysIndex = underCoverIndex + 3
                             val miniLandscapeIndex = underCoverIndex + (if (lyricsUnderCover) 4 else 1)
-                            val totalVisibleItems = miniLandscapeIndex + 1
+                            val hideSectionTagsIndex = miniLandscapeIndex + 1
+                            val oneLineIndex = hideSectionTagsIndex + 1
+                            val oneLineIdleNoteIndex = oneLineIndex + 1
+                            val totalVisibleItems = if (playerViewModel.oneLineLyricsEnabled) oneLineIdleNoteIndex + 1 else oneLineIndex + 1
 
                             SettingsItem(
                                 shape = getSettingsShape(totalVisibleItems, showButtonIdx),
@@ -1396,6 +1399,42 @@
                                 },
                                 highlightKey = "pref_landscape_mini_lyrics"
                             )
+
+                            SettingsItem(
+                                shape = getSettingsShape(totalVisibleItems, hideSectionTagsIndex),
+                                title = stringResource(R.string.pref_lyrics_hide_section_tags),
+                                subtitle = stringResource(R.string.pref_lyrics_hide_section_tags_sub),
+                                hasSwitch = true,
+                                switchState = playerViewModel.hidePlainSectionTags,
+                                onSwitchChange = { playerViewModel.updateHidePlainSectionTags(it) },
+                                highlightKey = "pref_lyrics_hide_section_tags"
+                            )
+
+                            SettingsItem(
+                                shape = getSettingsShape(totalVisibleItems, oneLineIndex),
+                                title = stringResource(R.string.pref_lyrics_one_line_title),
+                                subtitle = stringResource(R.string.pref_lyrics_one_line_sub),
+                                hasSwitch = true,
+                                switchState = playerViewModel.oneLineLyricsEnabled,
+                                onSwitchChange = { playerViewModel.updateOneLineLyricsEnabled(it) },
+                                highlightKey = "pref_lyrics_one_line"
+                            )
+
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = playerViewModel.oneLineLyricsEnabled,
+                                enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+                                exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()
+                            ) {
+                                SettingsItem(
+                                    shape = getSettingsShape(totalVisibleItems, oneLineIdleNoteIndex),
+                                    title = stringResource(R.string.pref_lyrics_one_line_idle_note),
+                                    subtitle = stringResource(R.string.pref_lyrics_one_line_idle_note_sub),
+                                    hasSwitch = true,
+                                    switchState = playerViewModel.oneLineIdleNote,
+                                    onSwitchChange = { playerViewModel.updateOneLineIdleNote(it) },
+                                    highlightKey = "pref_lyrics_one_line_idle_note"
+                                )
+                            }
                         }
                     }
                 }

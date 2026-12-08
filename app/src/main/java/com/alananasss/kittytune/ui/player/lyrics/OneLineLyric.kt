@@ -48,7 +48,11 @@ import com.alananasss.kittytune.ui.player.PlayerViewModel
 @Composable
 fun FloatingLyricChip(vm: PlayerViewModel, modifier: Modifier = Modifier) {
     val syncedLines = vm.lyricsLines
-    val plainText = vm.rawPlainLyrics.orEmpty()
+    val rawPlain = vm.rawPlainLyrics.orEmpty()
+    val hideSectionTags = vm.hidePlainSectionTags
+    val plainText = remember(rawPlain, hideSectionTags) {
+        LyricsUtils.formatPlainLyricsForDisplay(rawPlain, hideSectionTags)
+    }
     val plainSpeed = vm.effectivePlainAutoScrollSpeed
     val followsPlain = plainText.isNotBlank() && (vm.lyricsMode == LyricsMode.PLAIN || syncedLines.isEmpty())
     val plainLines = remember(plainText, plainSpeed, followsPlain) {
@@ -56,11 +60,27 @@ fun FloatingLyricChip(vm: PlayerViewModel, modifier: Modifier = Modifier) {
     }
     val lines = if (followsPlain) plainLines else syncedLines
     val isTimed = (followsPlain || vm.lyricsMode == LyricsMode.SYNCED) && lines.isNotEmpty() && !vm.isLyricsLoading
+    val canEvaluate = isTimed && vm.oneLineLyricsEnabled && !vm.showLyricsSheet && !vm.showInlineLyrics
+    val positionState = if (canEvaluate) {
+        rememberSmoothPosition({ vm.uiCurrentPosition }, vm.uiIsPlaying, vm.uiPlaybackSpeed)
+    } else {
+        null
+    }
+    val lyricsOffset = if (followsPlain) 0L else vm.lyricsOffset
+    val activeIndex by remember(lines, lyricsOffset, positionState) {
+        derivedStateOf {
+            if (positionState == null) -1
+            else LyricsUtils.activeLineIndex(lines, (positionState.value + lyricsOffset).toLong())
+        }
+    }
+    val active = lines.getOrNull(activeIndex)
+    val showsWords = active != null && !active.isInstrumental && active.text.isNotBlank()
+    val showIdleNote = vm.oneLineIdleNote
     val gapPx = with(androidx.compose.ui.platform.LocalDensity.current) { CHIP_GAP.roundToPx() }
     val maxChipPx = with(androidx.compose.ui.platform.LocalDensity.current) { (MAX_LINE_WIDTH + 40.dp).roundToPx() }
 
     AnimatedVisibility(
-        visible = isTimed && vm.oneLineLyricsEnabled && !vm.showLyricsSheet && !vm.showInlineLyrics,
+        visible = canEvaluate && shouldShowFloatingLyricChipContent(showsWords, showIdleNote),
         enter = fadeIn(tween(220)) + scaleIn(tween(260, easing = FastOutSlowInEasing), initialScale = 0.9f),
         exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + scaleOut(tween(200, easing = FastOutSlowInEasing), targetScale = 0.9f),
         modifier = modifier.layout { measurable, constraints ->
@@ -68,13 +88,6 @@ fun FloatingLyricChip(vm: PlayerViewModel, modifier: Modifier = Modifier) {
             layout(chip.width, 0) { chip.place(0, -chip.height - gapPx) }
         },
     ) {
-        val positionState = rememberSmoothPosition({ vm.uiCurrentPosition }, vm.uiIsPlaying, vm.uiPlaybackSpeed)
-        val lyricsOffset = if (followsPlain) 0L else vm.lyricsOffset
-        val activeIndex by remember(lines, lyricsOffset) {
-            derivedStateOf { LyricsUtils.activeLineIndex(lines, (positionState.value + lyricsOffset).toLong()) }
-        }
-        val active = lines.getOrNull(activeIndex)
-        val showsWords = active != null && !active.isInstrumental && active.text.isNotBlank()
         val scheme = MaterialTheme.colorScheme
 
         Surface(
@@ -107,7 +120,7 @@ fun FloatingLyricChip(vm: PlayerViewModel, modifier: Modifier = Modifier) {
                             tint = scheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp),
                         )
-                    } else {
+                    } else if (positionState != null) {
                         SungLine(vm, line.withEvenWords(lines.getOrNull(index + 1)?.startTime), { positionState.value + lyricsOffset }, isEven = line.words.isEmpty())
                     }
                 }

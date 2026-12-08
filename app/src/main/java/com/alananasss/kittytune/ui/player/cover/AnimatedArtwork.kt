@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Matrix
 import android.view.TextureView
 import android.view.View
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -101,10 +102,10 @@ fun AnimatedArtwork(
             // 1–3% range): empty corners never peek out at the edges at any tilt, and the
             // extra zoom is visually indistinguishable.
             val flatShiftPx = with(density) { 6.dp.toPx() }
-            AsyncImage(
-                model = artworkUrl,
-                contentDescription = contentDescription,
-                contentScale = contentScale,
+            Crossfade(
+                targetState = artworkUrl?.takeIf { it.isNotBlank() },
+                animationSpec = tween(450),
+                label = "flatArtworkCrossfade",
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -122,15 +123,33 @@ fun AnimatedArtwork(
                         scaleX = FLAT_GYRO_COVER_ZOOM / cos(rotY * 0.017453292f)
                         scaleY = FLAT_GYRO_COVER_ZOOM / cos(rotX * 0.017453292f)
                     }
-            )
+            ) { url ->
+                if (url != null) {
+                    AsyncImage(
+                        model = url,
+                        contentDescription = contentDescription,
+                        contentScale = contentScale,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
         } else {
-            // Base static artwork
-            AsyncImage(
-                model = artworkUrl,
-                contentDescription = contentDescription,
-                contentScale = contentScale,
-                modifier = Modifier.fillMaxSize()
-            )
+            // Base static artwork cross-faded cleanly on track changes / automix switches.
+            Crossfade(
+                targetState = artworkUrl?.takeIf { it.isNotBlank() },
+                animationSpec = tween(450),
+                label = "artworkCrossfade",
+                modifier = Modifier.fillMaxSize(),
+            ) { url ->
+                if (url != null) {
+                    AsyncImage(
+                        model = url,
+                        contentDescription = contentDescription,
+                        contentScale = contentScale,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
         }
 
         // Animated cover video overlay

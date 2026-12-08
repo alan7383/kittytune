@@ -507,6 +507,22 @@ private fun ColumnScope.FeaturesTab(
         checked = viewModel.oneLineLyricsEnabled,
         onChange = { viewModel.updateOneLineLyricsEnabled(it) },
     )
+    AnimatedVisibility(viewModel.oneLineLyricsEnabled) {
+        SwitchRow(
+            icon = Icons.Rounded.MusicNote,
+            title = str("pref_lyrics_one_line_idle_note"),
+            subtitle = str("pref_lyrics_one_line_idle_note_sub"),
+            checked = viewModel.oneLineIdleNote,
+            onChange = { viewModel.updateOneLineIdleNote(it) },
+        )
+    }
+    SwitchRow(
+        icon = Icons.Rounded.Tag,
+        title = str("pref_lyrics_hide_section_tags"),
+        subtitle = str("pref_lyrics_hide_section_tags_sub"),
+        checked = viewModel.hidePlainSectionTags,
+        onChange = { viewModel.updateHidePlainSectionTags(it) },
+    )
     SwitchRow(
         icon = Icons.Rounded.RecordVoiceOver,
         title = str("pref_lyrics_backing_title"),

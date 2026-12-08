@@ -576,6 +576,27 @@ object LyricsUtils {
             val singer: LyricSinger = LyricSinger.DEFAULT
         )
 
+        private val PLAIN_SECTION_TAG_LINE = Regex("""^\s*\[[^\]\r\n]{1,80}\]\s*$""")
+        private val PLAIN_REPEAT_MARKER = Regex("""^\[\s*(?:x\s*\d+|\d+\s*x)\s*\]$""", RegexOption.IGNORE_CASE)
+        private val EXCESS_BLANK_LINES = Regex("""\n{3,}""")
+
+        /**
+         * Removes bracketed section headers (e.g. `[Intro]`, `[Куплет]`, `[текст песни]`) from
+         * plain/unsynced lyrics when [hideSectionTags] is enabled, preserving vocal repeat tags like `[x2]`.
+         */
+        fun formatPlainLyricsForDisplay(raw: String, hideSectionTags: Boolean): String {
+            val decoded = decodeHtmlEntities(raw)
+            if (!hideSectionTags || decoded.isBlank()) return decoded.trim('\n')
+            return decoded.lines()
+                .filterNot { line ->
+                    val trimmed = line.trim()
+                    PLAIN_SECTION_TAG_LINE.matches(trimmed) && !PLAIN_REPEAT_MARKER.matches(trimmed)
+                }
+                .joinToString("\n")
+                .replace(EXCESS_BLANK_LINES, "\n\n")
+                .trim('\n')
+        }
+
         fun seekTargetFor(line: LyricLine, lyricsOffsetMs: Long, durationMs: Long): Long? {
             val target = line.startTime - lyricsOffsetMs
             if (durationMs > 0L && target >= durationMs) return null

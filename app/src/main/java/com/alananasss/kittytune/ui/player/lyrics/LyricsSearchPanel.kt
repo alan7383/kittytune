@@ -512,8 +512,12 @@ private fun SearchStatus(viewModel: PlayerViewModel, isThemeBg: Boolean) {
             )
             Spacer(Modifier.width(6.dp))
             if (source != null) {
+                val nowShowingText = formatNowShowingWithSyncMode(
+                    stringResource(R.string.lyrics_search_now_showing, source),
+                    localizedLyricsSyncLabel(viewModel.lyricsLines, viewModel.rawPlainLyrics),
+                )
                 Text(
-                    text = stringResource(R.string.lyrics_search_now_showing, source),
+                    text = nowShowingText,
                     style = MaterialTheme.typography.labelMedium,
                     color = textColor,
                     maxLines = 1,

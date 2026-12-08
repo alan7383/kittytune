@@ -550,6 +550,8 @@ class PlayerPreferences(context: Context) {
         private const val KEY_LYRICS_DUET_BLACKLIST = "lyrics_duet_blacklist"
         private const val KEY_WAVE_MODE = "wave_mode"
         private const val KEY_ONE_LINE_LYRICS = "one_line_lyrics"
+        private const val KEY_ONE_LINE_IDLE_NOTE = "one_line_idle_note_enabled"
+        private const val KEY_HIDE_PLAIN_SECTION_TAGS = "hide_plain_section_tags"
         private const val KEY_FULL_PLAYER_COVER_FEATHER = "full_player_cover_feather"
         private const val KEY_FULL_PLAYER_COVER_FEATHER_AMOUNT = "full_player_cover_feather_amount"
         private const val KEY_FULL_PLAYER_COVER_SCALE = "full_player_cover_scale"
@@ -2048,14 +2050,20 @@ class PlayerPreferences(context: Context) {
     fun getOneLineLyricsEnabled(): Boolean = prefs.getBoolean(KEY_ONE_LINE_LYRICS, false)
     fun setOneLineLyricsEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_ONE_LINE_LYRICS, enabled) }
 
+    fun getOneLineIdleNote(): Boolean = prefs.getBoolean(KEY_ONE_LINE_IDLE_NOTE, true)
+    fun setOneLineIdleNote(enabled: Boolean) = prefs.edit { putBoolean(KEY_ONE_LINE_IDLE_NOTE, enabled) }
+
+    fun getHidePlainSectionTags(): Boolean = prefs.getBoolean(KEY_HIDE_PLAIN_SECTION_TAGS, true)
+    fun setHidePlainSectionTags(enabled: Boolean) = prefs.edit { putBoolean(KEY_HIDE_PLAIN_SECTION_TAGS, enabled) }
+
     fun getFullPlayerCoverFeather(): Boolean = prefs.getBoolean(KEY_FULL_PLAYER_COVER_FEATHER, false)
     fun setFullPlayerCoverFeather(enabled: Boolean) = prefs.edit { putBoolean(KEY_FULL_PLAYER_COVER_FEATHER, enabled) }
 
     fun getFullPlayerCoverFeatherAmount(): Float = getSafeFloat(KEY_FULL_PLAYER_COVER_FEATHER_AMOUNT, 0.6f).coerceIn(0f, 1f)
     fun setFullPlayerCoverFeatherAmount(amount: Float) = prefs.edit { putFloat(KEY_FULL_PLAYER_COVER_FEATHER_AMOUNT, amount.coerceIn(0f, 1f)) }
 
-    fun getFullPlayerCoverScale(): Float = getSafeFloat(KEY_FULL_PLAYER_COVER_SCALE, 1f)
-    fun setFullPlayerCoverScale(scale: Float) = prefs.edit { putFloat(KEY_FULL_PLAYER_COVER_SCALE, scale) }
+    fun getFullPlayerCoverScale(): Float = getSafeFloat(KEY_FULL_PLAYER_COVER_SCALE, 1f).coerceIn(0.9f, 2.0f)
+    fun setFullPlayerCoverScale(scale: Float) = prefs.edit { putFloat(KEY_FULL_PLAYER_COVER_SCALE, scale.coerceIn(0.9f, 2.0f)) }
 
     fun getFullPlayerBgStyle(): FullPlayerBgStyle {
         val name = prefs.getString(KEY_FULL_PLAYER_BG_STYLE, null)

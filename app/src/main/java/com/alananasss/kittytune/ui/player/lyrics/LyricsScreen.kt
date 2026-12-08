@@ -388,24 +388,44 @@ fun LyricsScreen(
                             .fillMaxSize()
                             .padding(innerPadding)
                     ) {
-                        if (viewModel.lyricsLines.isEmpty() && viewModel.rawPlainLyrics.isNullOrBlank()) {
-                            if (viewModel.isLyricsLoading) {
-                                SearchingLyricsState()
-                            } else {
-                                EmptyLyricsState(
-                                    onManualSearch = if (viewModel.hasSelectedResultWithoutLyrics) null
+                        val snapshot = rememberSettledLyricsSnapshot(
+                            trackKey = viewModel.uiCurrentTrack?.let { "${it.source}:${it.id}" },
+                            lines = viewModel.lyricsLines.toList(),
+                            plainText = viewModel.rawPlainLyrics,
+                            isLoading = viewModel.isLyricsLoading,
+                            revision = viewModel.lyricsRevision,
+                        )
+                        AnimatedContent(
+                            targetState = snapshot,
+                            transitionSpec = { lyricsSwitchTransitionSpec() },
+                            contentKey = { "${it.trackKey}_${it.hasContent}_${it.isLoading}_${it.revision}" },
+                            label = "androidLyricsScreenSwitch",
+                            modifier = Modifier.fillMaxSize(),
+                        ) { snap ->
+                            if (snap.lines.isEmpty() && snap.plainText.isNullOrBlank()) {
+                                if (snap.isLoading) {
+                                    SearchingLyricsState()
+                                } else {
+                                    EmptyLyricsState(
+                                        onManualSearch = if (viewModel.hasSelectedResultWithoutLyrics) null
                                         else ({ viewModel.isSearchingLyrics = true }),
-                                )
-                            }
-                        } else {
-                            if (viewModel.lyricsLines.isNotEmpty()) {
+                                    )
+                                }
+                            } else if (snap.lines.isNotEmpty()) {
                                 LyricsEnhancedView(
                                     viewModel = viewModel,
                                     isFullScreen = true,
-                                    textColorOverride = if (isThemeBg) MaterialTheme.colorScheme.onSurface else Color.White
+                                    textColorOverride = if (isThemeBg) MaterialTheme.colorScheme.onSurface else Color.White,
+                                    linesOverride = snap.lines,
+                                    trackKeyOverride = snap.trackKey,
                                 )
                             } else {
-                                PlainLyricsView(viewModel = viewModel, isThemeBg = isThemeBg, isFullScreen = true)
+                                PlainLyricsView(
+                                    viewModel = viewModel,
+                                    isThemeBg = isThemeBg,
+                                    isFullScreen = true,
+                                    plainTextOverride = snap.plainText,
+                                )
                             }
                         }
                     }
@@ -901,8 +921,14 @@ fun PlainLyricsView(
     isThemeBg: Boolean = false,
     isFullScreen: Boolean = false,
     isSidebar: Boolean = false,
+    plainTextOverride: String? = viewModel.rawPlainLyrics,
 ) {
-    val text = viewModel.rawPlainLyrics ?: stringResource(R.string.lyrics_no_data)
+    val rawText = plainTextOverride
+    val hideSectionTags = viewModel.hidePlainSectionTags
+    val text = remember(rawText, hideSectionTags) {
+        rawText?.let { LyricsUtils.formatPlainLyricsForDisplay(it, hideSectionTags) }
+            ?: ""
+    }.ifEmpty { stringResource(R.string.lyrics_no_data) }
     val clipboardManager = LocalClipboardManager.current
 
     val fontSize = viewModel.fontSizeFor(isFullScreen, isSidebar)

@@ -1,6 +1,7 @@
 package com.alananasss.kittytune.ui.player
 
 import com.alananasss.kittytune.ui.common.HapticKind
+import com.alananasss.kittytune.ui.player.lyrics.lyricsSwitchTransitionSpec
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.audio.haptics.performAppHaptic
 import com.alananasss.kittytune.ui.common.hapticClickable
@@ -277,14 +278,86 @@ fun TabletSidePlayerPanel(
                     )
 
                     2 -> {
-                        if (viewModel.lyricsLines.isNotEmpty()) {
-                            LyricsEnhancedView(
-                                viewModel = viewModel,
-                                isSidebar = true,
-                                textColorOverride = MaterialTheme.colorScheme.onSurface,
+                        val source = viewModel.currentLyricsSource?.let {
+                            com.alananasss.kittytune.data.lyrics.providers.PreferredLyricsProvider.fromName(it)?.displayName ?: it
+                        }
+                        val syncLabel = com.alananasss.kittytune.ui.player.lyrics.localizedLyricsSyncLabel(
+                            viewModel.lyricsLines,
+                            viewModel.rawPlainLyrics,
+                        )
+                        val nowShowingText = source?.let {
+                            com.alananasss.kittytune.ui.player.lyrics.formatNowShowingWithSyncMode(
+                                stringResource(R.string.lyrics_search_now_showing, it),
+                                syncLabel,
                             )
-                        } else {
-                            ThemedPlainLyricsView(viewModel = viewModel, isThemeBg = true, isSidebar = true)
+                        } ?: if (viewModel.isLyricsLoading) stringResource(R.string.lyrics_searching) else ""
+                        val snapshot = com.alananasss.kittytune.ui.player.lyrics.rememberSettledLyricsSnapshot(
+                            trackKey = viewModel.uiCurrentTrack?.let { "${it.source}:${it.id}" },
+                            lines = viewModel.lyricsLines.toList(),
+                            plainText = viewModel.rawPlainLyrics,
+                            isLoading = viewModel.isLyricsLoading,
+                            revision = viewModel.lyricsRevision,
+                        )
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = nowShowingText,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(
+                                    onClick = hapticAction(HapticKind.UI) { viewModel.isSearchingLyrics = true },
+                                    shapes = IconButtonDefaults.shapes(),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = stringResource(R.string.lyrics_manual_search),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                IconButton(
+                                    onClick = hapticAction(HapticKind.UI) { viewModel.showLyricsSheet = true },
+                                    shapes = IconButtonDefaults.shapes(),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.OpenInFull,
+                                        contentDescription = stringResource(R.string.desc_fullscreen),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                            AnimatedContent(
+                                targetState = snapshot,
+                                transitionSpec = { lyricsSwitchTransitionSpec() },
+                                contentKey = { "${it.trackKey}_${it.hasContent}_${it.isLoading}_${it.revision}" },
+                                label = "tabletPanelLyricsSwitch",
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                            ) { snap ->
+                                if (snap.lines.isNotEmpty()) {
+                                    LyricsEnhancedView(
+                                        viewModel = viewModel,
+                                        isSidebar = true,
+                                        textColorOverride = MaterialTheme.colorScheme.onSurface,
+                                        linesOverride = snap.lines,
+                                        trackKeyOverride = snap.trackKey,
+                                    )
+                                } else {
+                                    ThemedPlainLyricsView(
+                                        viewModel = viewModel,
+                                        isThemeBg = true,
+                                        isSidebar = true,
+                                        plainTextOverride = snap.plainText,
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -1105,7 +1178,7 @@ private fun TabletQueueList(
                                 trackItem.actualDurationMs.takeIf { it > 0 }?.let { durMs ->
                                     Text(
                                         text = makeTimeString(durMs),
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                         modifier = Modifier.padding(horizontal = 4.dp)
                                     )

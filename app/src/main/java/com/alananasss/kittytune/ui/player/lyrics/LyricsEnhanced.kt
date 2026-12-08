@@ -58,9 +58,11 @@ fun LyricsEnhancedView(
     textColorOverride: Color? = null,
     isFullScreen: Boolean = false,
     isSidebar: Boolean = false,
+    linesOverride: List<LyricLine>? = null,
+    trackKeyOverride: Any? = null,
     onLineClick: ((Long) -> Unit)? = null
 ) {
-    val rawLines = viewModel.lyricsLines
+    val rawLines = linesOverride ?: viewModel.lyricsLines
     val isSynced = rawLines.any { it.endTime > 0 }
     val isWordSyncedFormat = viewModel.wordSyncEnabledFor(isFullScreen, isSidebar) && rawLines.any { it.words.isNotEmpty() }
     val lyricsClick = true
@@ -80,8 +82,9 @@ fun LyricsEnhancedView(
         }
     }
 
-    val lyricsSessionKey = remember(viewModel.uiCurrentTrack?.id, rawLines.size) {
-        "${viewModel.uiCurrentTrack?.id ?: 0L}_${rawLines.size}"
+    val effectiveTrackKey = trackKeyOverride ?: viewModel.uiCurrentTrack?.id
+    val lyricsSessionKey = remember(effectiveTrackKey, rawLines.size) {
+        "${effectiveTrackKey ?: 0L}_${rawLines.size}"
     }
 
     val isDuetEnabled = viewModel.isDuetActiveForTrack(viewModel.uiCurrentTrack, isFullScreen, isSidebar)
