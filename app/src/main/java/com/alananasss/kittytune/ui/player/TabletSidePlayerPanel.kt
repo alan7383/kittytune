@@ -480,27 +480,53 @@ private fun DesktopTrackInfoTabContent(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp)
-    ) {
-        item {
-            AsyncImage(
-                model = track.fullResArtwork,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .shadow(12.dp, RoundedCornerShape(16.dp), spotColor = animatedColor)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .viewableCover(track.fullResArtwork)
-            )
+    val isExternalTrack = track.source in listOf("deezer", "tidal", "qobuz", "youtube", "youtube_music", "spotify", "vk") ||
+        track.user?.urn?.startsWith("deezer:") == true ||
+        track.user?.urn?.startsWith("tidal:") == true ||
+        track.user?.urn?.startsWith("qobuz:") == true
+    val showStatsRow = !isExternalTrack && (track.playbackCount > 0 || track.likesCount > 0 || track.repostsCount > 0)
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isCompactHeight = maxHeight < 680.dp
+        val itemSpacing = if (isCompactHeight) 10.dp else 16.dp
+        val topPadding = if (isCompactHeight) 8.dp else 12.dp
+        val controlsSpacing = if (isCompactHeight) 8.dp else 16.dp
+        val statsVerticalPadding = if (isCompactHeight) 0.dp else 4.dp
+        val belowCoverReserve = if (isCompactHeight) {
+            if (showStatsRow) 288.dp else 246.dp
+        } else {
+            340.dp
         }
+        val maxArtworkSize = minOf(
+            (maxWidth - 32.dp).coerceAtLeast(120.dp),
+            (maxHeight - belowCoverReserve).coerceAtLeast(140.dp)
+        )
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(itemSpacing),
+            contentPadding = PaddingValues(top = topPadding, bottom = 32.dp)
+        ) {
+            item {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AsyncImage(
+                        model = track.fullResArtwork,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(maxArtworkSize)
+                            .shadow(12.dp, RoundedCornerShape(16.dp), spotColor = animatedColor)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .viewableCover(track.fullResArtwork)
+                    )
+                }
+            }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -555,16 +581,12 @@ private fun DesktopTrackInfoTabContent(
             }
         }
 
-        val isExternalTrack = track.source in listOf("deezer", "tidal", "qobuz", "youtube", "youtube_music", "spotify", "vk") ||
-            track.user?.urn?.startsWith("deezer:") == true ||
-            track.user?.urn?.startsWith("tidal:") == true ||
-            track.user?.urn?.startsWith("qobuz:") == true
-        if (!isExternalTrack && (track.playbackCount > 0 || track.likesCount > 0 || track.repostsCount > 0)) {
+        if (showStatsRow) {
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = statsVerticalPadding),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -606,7 +628,7 @@ private fun DesktopTrackInfoTabContent(
         item {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(controlsSpacing)
             ) {
                 PlayerProgress(viewModel, MaterialTheme.colorScheme.onSurface)
 
@@ -916,6 +938,7 @@ private fun DesktopTrackInfoTabContent(
                     }
                 }
             }
+        }
         }
     }
 }
