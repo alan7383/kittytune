@@ -688,7 +688,7 @@ fun HomeScreen(
                                             translationY = (fraction * 20.dp.toPx()) - 20.dp.toPx()
                                         }
                                 ) {
-                                    ContainedLoadingIndicator()
+                                    LoadingIndicator()
                                 }
                             }
                         }
