@@ -155,19 +155,15 @@
     <string name="lib_local_media_subtitle">Audio az eszközön</string>
     <string name="lib_create_playlist_title">Új Playlist</string>
     <string name="lib_create_playlist_hint">Playlist neve</string>
-    <string name="playlist_num_tracks">%1$d szám</string>
     <string name="playlist_by_user">Készítő: %1$s</string>
     <string name="playlist_downloading_progress">Letöltés… %1$d%%</string>
     <string name="add_to_playlist_new">Új playlist</string>
     <string name="add_to_playlist_title_single">Hozzáadás…</string>
-    <string name="add_to_playlist_title_multi">%1$d szám hozzáadása…</string>
     <string name="select_tracks_title">Számok kiválasztása</string>
     <string name="select_all">Mindet kijelöl</string>
     <string name="deselect_all">Kijelölés törlése</string>
     <string name="selected_count">%1$d / %2$d kiválasztva</string>
-    <string name="btn_add_selected_tracks">%1$d szám hozzáadása</string>
     <string name="adding_to_playlist">Hozzáadás ehhez: %1$s</string>
-    <string name="tracks_added_to_playlist_success">%1$d szám hozzáadva ehhez: %2$s</string>
     <string name="pref_track_removal_title">Számok törlésének módja</string>
     <string name="pref_track_removal_subtitle">Válaszd ki, hogyan törlődjenek a számok a lejátszási listákból</string>
     <string name="menu_track_removal">Számok törlése</string>
@@ -912,7 +908,6 @@
     <string name="music_import_likes_title">Kedveléseim importálása</string>
     <string name="music_import_likes_subtitle">%1$d kedvelt szám kerül átvitelre</string>
     <string name="music_import_playlists_header">Lejátszási listák</string>
-    <string name="music_import_playlist_count">%1$d szám</string>
     <string name="music_import_empty">Ezen a platformon nem található lejátszási lista vagy kedvelt szám.</string>
     <string name="music_import_start">Kijelöltek importálása</string>
     <string name="music_import_transfer_title">Átvitel folyamatban</string>
@@ -938,7 +933,6 @@
     <string name="portable_import_add_to_likes_desc">A párosított számok a kedveléseid alapú rádiót is táplálják.</string>
     <string name="portable_import_select_all">Összes kijelölése</string>
     <string name="portable_import_select_none">Kijelölés törlése</string>
-    <string name="portable_import_start">%1$d szám importálása</string>
     <string name="portable_import_not_found">Nem található</string>
     <string name="portable_import_likely">Valószínű</string>
     <string name="portable_import_matched">Párosítva</string>
@@ -2259,7 +2253,6 @@
     <string name="account_section_creator_settings">Alkotói Beállítások</string>
     <string name="account_label_default_license">Alapértelmezett licenc</string>
     <string name="account_label_spotlight_limit">Kiemelési limit (Spotlight)</string>
-    <string name="account_label_spotlight_desc">%1$d kiemelt szám engedélyezett</string>
     <string name="account_label_station">Személyes előadói rádió</string>
     <string name="account_license_all_rights">Minden jog fenntartva</string>
     <string name="account_section_emails">E-mail címek</string>
@@ -2671,10 +2664,8 @@
     <string name="mix_nothing_found">Semmi nem jött vissza. Ellenőrizd a kapcsolatot.</string>
     <string name="mix_no_seeds">Nem található ez az előadó a SoundCloudon. Próbáld a pontos nevet.</string>
     <string name="mix_all_known">Minden találat már a könyvtáradban van. Próbálj másik előadót vagy műfajt.</string>
-    <string name="mix_track_count">%1$d szám</string>
     <string name="mix_basis">%1$s alapján</string>
     <string name="mix_basis_more">+%1$d további</string>
-    <string name="mix_done">%1$d szám %2$s alapján, a sorodban.</string>
     <string name="mix_customise_sub">Építsd egy előadó vagy egy műfaj körül.</string>
     <string name="mix_artists_section">Előadók</string>
     <string name="mix_genres_section">Műfajok és címkék</string>
@@ -3010,7 +3001,6 @@
     <string name="sort_all_time">Mindenkori</string>
     <string name="sort_likes">Legkedveltebb</string>
     <string name="like_all_prompt_title">Kedveled ezeket a számokat?</string>
-    <string name="like_all_prompt_text">Ennek az albumnak %1$d száma van, ebből %2$d nagyon rövid vagy nagyon hosszú: intró, hangjegyzet, hosszú csend.</string>
     <string name="like_all_prompt_skip_odd">A furcsák kihagyása</string>
     <string name="like_all_prompt_all">Mindet kedvelem</string>
     <string name="night_screen_title">Éjszakai képernyő</string>
@@ -3040,10 +3030,8 @@
     <string name="vk_import_private">A VK nem tudja megnyitni: a lista privát, vagy a linkből hiányzik a kulcs. A VK-ban nyomja meg a Megosztást, másolja ki a linket, és illessze be ide.</string>
     <string name="vk_import_empty">Ez a lejátszási lista üres.</string>
     <string name="vk_import_failed">Nem sikerült elérni a VK-t: %1$s</string>
-    <string name="vk_import_tracks">%1$d szám</string>
     <string name="vk_import_start">Lejátszási lista importálása</string>
     <string name="vk_import_progress">Számok keresése: %1$d / %2$d · %3$d találat</string>
-    <string name="vk_import_done">Kész: %1$d / %2$d szám a(z) „%3$s” lejátszási listában van</string>
     <string name="vk_import_missing">Nem található (%1$d)</string>
     <string name="vk_import_open">Lejátszási lista megnyitása</string>
     <string name="vk_import_another">Másik importálása</string>
