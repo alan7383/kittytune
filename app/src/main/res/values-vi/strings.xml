@@ -153,19 +153,15 @@
     <string name="lib_local_media_subtitle">Âm thanh trên thiết bị này</string>
     <string name="lib_create_playlist_title">Danh sách phát mới</string>
     <string name="lib_create_playlist_hint">Tên danh sách phát</string>
-    <string name="playlist_num_tracks">%1$d bài hát</string>
     <string name="playlist_by_user">Bởi %1$s</string>
     <string name="playlist_downloading_progress">Đang tải xuống… %1$d%%</string>
     <string name="add_to_playlist_new">Danh sách phát mới</string>
     <string name="add_to_playlist_title_single">Thêm vào…</string>
-    <string name="add_to_playlist_title_multi">Thêm %1$d bài hát vào…</string>
     <string name="select_tracks_title">Chọn bài hát</string>
     <string name="select_all">Chọn tất cả</string>
     <string name="deselect_all">Bỏ chọn tất cả</string>
     <string name="selected_count">Đã chọn %1$d / %2$d</string>
-    <string name="btn_add_selected_tracks">Thêm %1$d bài hát</string>
     <string name="adding_to_playlist">Đang thêm vào: %1$s</string>
-    <string name="tracks_added_to_playlist_success">Đã thêm %1$d bài hát vào %2$s</string>
     <string name="pref_track_removal_title">Cách xóa bài hát</string>
     <string name="pref_track_removal_subtitle">Chọn thao tác để xóa bài hát khỏi danh sách phát</string>
     <string name="menu_track_removal">Xóa bài hát</string>
@@ -907,7 +903,6 @@
     <string name="music_import_likes_title">Nhập các bài hát đã thích</string>
     <string name="music_import_likes_subtitle">%1$d bài hát đã thích sẽ được chuyển đổi</string>
     <string name="music_import_playlists_header">Danh sách phát</string>
-    <string name="music_import_playlist_count">%1$d bài hát</string>
     <string name="music_import_empty">Không tìm thấy danh sách phát hay bài hát đã thích nào trên nền tảng này.</string>
     <string name="music_import_start">Nhập mục đã chọn</string>
     <string name="music_import_transfer_title">Đang chuyển đổi</string>
@@ -932,7 +927,6 @@
     <string name="portable_import_add_to_likes_desc">Các bài đã khớp cũng sẽ nuôi radio dựa trên lượt thích của bạn.</string>
     <string name="portable_import_select_all">Chọn tất cả</string>
     <string name="portable_import_select_none">Bỏ chọn tất cả</string>
-    <string name="portable_import_start">Nhập %1$d bài</string>
     <string name="portable_import_not_found">Không tìm thấy</string>
     <string name="portable_import_likely">Có thể</string>
     <string name="portable_import_matched">Đã khớp</string>
@@ -2259,7 +2253,6 @@
     <string name="account_section_creator_settings">Cài đặt dành cho nhà sáng tạo</string>
     <string name="account_label_default_license">Giấy phép tải lên mặc định</string>
     <string name="account_label_spotlight_limit">Giới hạn mục nổi bật (Spotlight)</string>
-    <string name="account_label_spotlight_desc">Cho phép tối đa %1$d bài hát nổi bật</string>
     <string name="account_label_station">Trạm radio của nghệ sĩ</string>
     <string name="account_license_all_rights">Mọi quyền được bảo lưu</string>
     <string name="account_section_emails">Địa chỉ Email</string>
@@ -2671,10 +2664,8 @@
     <string name="mix_nothing_found">Không có kết quả trả về. Kiểm tra kết nối mạng và thử lại.</string>
     <string name="mix_no_seeds">Không tìm thấy nghệ sĩ đó trên SoundCloud. Hãy thử nhập tên chính xác.</string>
     <string name="mix_all_known">Mọi bài hát tìm thấy đều đã có trong thư viện của bạn. Hãy thử một nghệ sĩ hoặc thể loại khác.</string>
-    <string name="mix_track_count">%1$d bài hát</string>
     <string name="mix_basis">Dựa trên %1$s</string>
     <string name="mix_basis_more">+%1$d bài nữa</string>
-    <string name="mix_done">%1$d bài hát từ %2$s, đã thêm vào hàng đợi.</string>
     <string name="mix_customise_sub">Xây dựng dựa trên một nghệ sĩ hoặc một thể loại cụ thể.</string>
     <string name="mix_artists_section">Nghệ sĩ</string>
     <string name="mix_genres_section">Thể loại &amp; thẻ</string>
@@ -3013,7 +3004,6 @@
     <string name="sort_all_time">Mọi thờс đại</string>
     <string name="sort_likes">Nhiều lượt thích</string>
     <string name="like_all_prompt_title">Thích các bài này?</string>
-    <string name="like_all_prompt_text">Album này có %1$d bài, trong đó %2$d bài rất ngắn hoặc rất dài: intro, ghi âm, im lặng dài.</string>
     <string name="like_all_prompt_skip_odd">Bỏ qua bài lạ</string>
     <string name="like_all_prompt_all">Thích tất cả</string>
     <string name="night_screen_title">Màn hình đêm</string>
@@ -3042,10 +3032,8 @@
     <string name="vk_import_private">VK không thể mở danh sách phát này: danh sách này là riêng tư hoặc liên kết không có khóa truy cập. Trong VK, nhấn Chia sẻ, sau đó Sao chép liên kết và dán vào đây.</string>
     <string name="vk_import_empty">Danh sách phát này trống.</string>
     <string name="vk_import_failed">Không thể kết nối với VK: %1$s</string>
-    <string name="vk_import_tracks">%1$d bài hát</string>
     <string name="vk_import_start">Nhập danh sách phát</string>
     <string name="vk_import_progress">Đang tìm bài hát: %1$d trong số %2$d · %3$d đã tìm thấy</string>
-    <string name="vk_import_done">Hoàn tất: %1$d trong số %2$d bài hát đã có trong danh sách phát “%3$s”</string>
     <string name="vk_import_missing">Không tìm thấy (%1$d)</string>
     <string name="vk_import_open">Mở danh sách phát</string>
     <string name="vk_import_another">Nhập liên kết khác</string>
