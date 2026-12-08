@@ -4191,4 +4191,19 @@
     <string name="pref_lyrics_hide_section_tags_sub">Retirer les balises comme [Intro], [Couplet], [Refrain] sans synchronisation</string>
     <string name="pref_lyrics_one_line_idle_note">Icône de note pendant les pauses</string>
     <string name="pref_lyrics_one_line_idle_note_sub">Afficher une note musicale dans les paroles sur une ligne quand rien n\'est chanté</string>
+    <string name="detail_sort_recent">Récent</string>
+    <string name="detail_sort_popular">Populaire</string>
+    <string name="detail_sort_followers">Plus d’abonnés</string>
+    <string name="detail_about_track">À propos du titre</string>
+    <string name="detail_released">Sortie</string>
+    <string name="detail_uploaded">Mis en ligne</string>
+    <string name="detail_label">Label</string>
+    <string name="detail_license">Licence</string>
+    <string name="detail_slow_sort_title">Tri toujours en cours…</string>
+    <string name="detail_slow_sort_playlists_body">SoundCloud ne renvoie pas les playlists déjà triées par mentions J’aime : KittyTune analyse plusieurs pages pour faire remonter les plus populaires (%1$d analysées).</string>
+    <string name="detail_slow_sort_users_body">SoundCloud ne renvoie pas les profils déjà triés par abonnés : KittyTune analyse plusieurs pages pour faire remonter les comptes les plus suivis (%1$d analysés).</string>
+    <string name="detail_slow_sort_switch_recent">Passer en récent</string>
+    <string name="btn_playing">En cours</string>
+    <string name="btn_resume">Reprendre</string>
+    <string name="btn_shuffling">Aléatoire</string>
 </resources>

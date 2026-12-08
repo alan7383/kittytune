@@ -4201,4 +4201,19 @@
     <string name="pref_lyrics_hide_section_tags_sub">Remove tags like [Intro], [Verse], [Chorus] when lyrics are unsynced</string>
     <string name="pref_lyrics_one_line_idle_note">Note icon during breaks</string>
     <string name="pref_lyrics_one_line_idle_note_sub">Show a musical note in one-line lyrics when nothing is sung</string>
+    <string name="detail_sort_recent">Recent</string>
+    <string name="detail_sort_popular">Popular</string>
+    <string name="detail_sort_followers">Most followers</string>
+    <string name="detail_about_track">About this track</string>
+    <string name="detail_released">Released</string>
+    <string name="detail_uploaded">Uploaded</string>
+    <string name="detail_label">Label</string>
+    <string name="detail_license">License</string>
+    <string name="detail_slow_sort_title">Still sorting…</string>
+    <string name="detail_slow_sort_playlists_body">SoundCloud doesn’t return playlists pre-sorted by likes, so KittyTune scans several pages to surface the most popular ones (%1$d scanned so far).</string>
+    <string name="detail_slow_sort_users_body">SoundCloud doesn’t return profiles pre-sorted by followers, so KittyTune scans several pages to surface the biggest accounts (%1$d scanned so far).</string>
+    <string name="detail_slow_sort_switch_recent">Switch to recent</string>
+    <string name="btn_playing">Playing</string>
+    <string name="btn_resume">Resume</string>
+    <string name="btn_shuffling">Shuffling</string>
 </resources>

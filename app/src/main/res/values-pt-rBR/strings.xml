@@ -4187,4 +4187,19 @@
     <string name="pref_lyrics_hide_section_tags_sub">Remover marcadores como [Intro], [Verso], [Refrão] em letras sem sincronia</string>
     <string name="pref_lyrics_one_line_idle_note">Ícone de nota nas pausas</string>
     <string name="pref_lyrics_one_line_idle_note_sub">Mostrar nota musical na linha única quando nada estiver sendo cantado</string>
+    <string name="detail_sort_recent">Recentes</string>
+    <string name="detail_sort_popular">Populares</string>
+    <string name="detail_sort_followers">Mais seguidores</string>
+    <string name="detail_about_track">Sobre esta faixa</string>
+    <string name="detail_released">Lançamento</string>
+    <string name="detail_uploaded">Enviado</string>
+    <string name="detail_label">Gravadora</string>
+    <string name="detail_license">Licença</string>
+    <string name="detail_slow_sort_title">Ainda ordenando…</string>
+    <string name="detail_slow_sort_playlists_body">O SoundCloud não retorna playlists já ordenadas por curtidas, então o KittyTune analisa várias páginas para destacar as mais populares (%1$d analisadas).</string>
+    <string name="detail_slow_sort_users_body">O SoundCloud não retorna perfis já ordenados por seguidores, então o KittyTune analisa várias páginas para destacar as maiores contas (%1$d analisados).</string>
+    <string name="detail_slow_sort_switch_recent">Mudar para recentes</string>
+    <string name="btn_playing">Tocando</string>
+    <string name="btn_resume">Retomar</string>
+    <string name="btn_shuffling">Aleatório</string>
 </resources>

@@ -4194,4 +4194,19 @@
     <string name="pref_lyrics_hide_section_tags_sub">Tags wie [Intro], [Verse], [Chorus] in unsynchronisierten Texten entfernen</string>
     <string name="pref_lyrics_one_line_idle_note">Notensymbol in Pausen</string>
     <string name="pref_lyrics_one_line_idle_note_sub">Musiknote in der Einzeilen-Anzeige einblenden, wenn nicht gesungen wird</string>
+    <string name="detail_sort_recent">Neueste</string>
+    <string name="detail_sort_popular">Beliebt</string>
+    <string name="detail_sort_followers">Meiste Follower</string>
+    <string name="detail_about_track">Über diesen Titel</string>
+    <string name="detail_released">Veröffentlicht</string>
+    <string name="detail_uploaded">Hochgeladen</string>
+    <string name="detail_label">Label</string>
+    <string name="detail_license">Lizenz</string>
+    <string name="detail_slow_sort_title">Sortierung läuft noch…</string>
+    <string name="detail_slow_sort_playlists_body">SoundCloud liefert Playlists nicht nach Likes sortiert, daher durchsucht KittyTune mehrere Seiten, um die beliebtesten zuerst anzuzeigen (%1$d geprüft).</string>
+    <string name="detail_slow_sort_users_body">SoundCloud liefert Profile nicht nach Followern sortiert, daher durchsucht KittyTune mehrere Seiten, um die größten Konten zuerst anzuzeigen (%1$d geprüft).</string>
+    <string name="detail_slow_sort_switch_recent">Zu Neueste wechseln</string>
+    <string name="btn_playing">Wird abgespielt</string>
+    <string name="btn_resume">Fortsetzen</string>
+    <string name="btn_shuffling">Zufallswiedergabe</string>
 </resources>
