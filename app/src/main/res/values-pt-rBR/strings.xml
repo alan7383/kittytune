@@ -149,7 +149,6 @@
     <string name="lib_artists">Artistas</string>
     <string name="lib_albums">Álbuns</string>
     <string name="lib_stations">Estações</string>
-    <string name="lib_liked_tracks">Faixas curtidas</string>
     <string name="lib_liked_subtitle_local">Local • Neste dispositivo</string>
     <string name="lib_liked_subtitle_syncing">Sincronizando…</string>
     <string name="lib_downloads_subtitle">Offline • Automático</string>
@@ -1535,7 +1534,6 @@
     <string name="history_type_station">Estação</string>
     <string name="history_type_local_playlist">Playlist local</string>
     <string name="history_source_library">Biblioteca</string>
-    <string name="history_title_likes">Faixas curtidas</string>
     <string name="search_libraries_hint">Buscar bibliotecas…</string>
     <string name="filter_all">Tudo</string>
     <string name="filter_created">Criadas</string>
