@@ -199,7 +199,6 @@
     <string name="lib_artists">Исполнители</string>
     <string name="lib_albums">Альбомы</string>
     <string name="lib_stations">Станции</string>
-    <string name="lib_liked_tracks">Любимые треки</string>
     <string name="lib_liked_subtitle_local">Локальные • На этом устройстве</string>
     <string name="lib_liked_subtitle_syncing">Синхронизация&#8230;</string>
     <string name="lib_downloads">Загрузки</string>
@@ -1650,7 +1649,6 @@
     <string name="history_source_soundcloud">SoundCloud</string>
     <string name="history_default_playlist_title">Плейлист</string>
     <string name="history_source_library">Библиотека</string>
-    <string name="history_title_likes">Лайкнутые треки</string>
     <string name="history_title_downloads">Загрузки</string>
     <string name="search_libraries_hint">Поиск в библиотеках…</string>
     <string name="filter_all">Все</string>
