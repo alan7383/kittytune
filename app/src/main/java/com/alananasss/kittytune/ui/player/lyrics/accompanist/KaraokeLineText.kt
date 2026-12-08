@@ -312,8 +312,9 @@ private fun DrawScope.drawRowText(
                 ((wordAnimInfo.wordDuration - fastCharAnimationThresholdMs * numCharsInWord) / 1000)
             val dip = (0.5 * animationIntensityBase).coerceIn(0.0, 0.5)
             val swellAmount = (0.1 * animationIntensityBase).coerceIn(0.0, 0.1)
+            val displayText = syllableLayout.displayText
 
-            syllableLayout.syllable.content.forEachIndexed { charIndex, _ ->
+            displayText.forEachIndexed { charIndex, _ ->
                 val singleCharLayoutResult =
                     charLayouts.getOrNull(charIndex) ?: return@forEachIndexed
                 val charBox = charBounds.getOrNull(charIndex) ?: return@forEachIndexed
@@ -362,7 +363,7 @@ private fun DrawScope.drawRowText(
             if (showPhonetic) {
                 syllableLayout.phoneticLayoutResult?.let { phoneticLayout ->
                     val syllableMidIndex =
-                        syllableLayout.charOffsetInWord + (syllableLayout.syllable.content.length - 1) / 2f
+                        syllableLayout.charOffsetInWord + (displayText.length - 1) / 2f
                     val syllableRatio =
                         if (numCharsInWord > 1) syllableMidIndex / (numCharsInWord - 1) else 0.5f
                     val awesomeStartTime =
@@ -527,9 +528,10 @@ internal fun KaraokeLineText(
             val scaleFactor = activeScale.coerceAtLeast(1.0f)
             val effectiveWrapWidth = availableWidthPx / scaleFactor
 
-            val textStyle = remember(normalLineTextStyle, accompanimentLineTextStyle, line is KaraokeLine.AccompanimentKaraokeLine) {
+            val isAccompanimentLine = line is KaraokeLine.AccompanimentKaraokeLine
+            val textStyle = remember(normalLineTextStyle, accompanimentLineTextStyle, isAccompanimentLine) {
                 val baseStyle =
-                    if (line is KaraokeLine.AccompanimentKaraokeLine) accompanimentLineTextStyle
+                    if (isAccompanimentLine) accompanimentLineTextStyle
                     else normalLineTextStyle
                 baseStyle.copy(textDirection = TextDirection.Content)
             }
@@ -546,14 +548,17 @@ internal fun KaraokeLineText(
                 }
             }
 
-            val initialLayouts by remember(precalculatedLayouts, textStyle, phoneticTextStyle, spaceWidth) {
+            val initialLayouts by remember(
+                precalculatedLayouts, processedSyllables, textMeasurer, textStyle, phoneticTextStyle,
+                isAccompanimentLine, spaceWidth,
+            ) {
                 derivedStateOf {
                     precalculatedLayouts ?: measureSyllablesAndDetermineAnimation(
                         syllables = processedSyllables,
                         textMeasurer = textMeasurer,
                         style = textStyle,
                         phoneticStyle = phoneticTextStyle,
-                        isAccompanimentLine = line is KaraokeLine.AccompanimentKaraokeLine,
+                        isAccompanimentLine = isAccompanimentLine,
                         spaceWidth = spaceWidth
                     )
                 }

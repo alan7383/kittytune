@@ -69,7 +69,13 @@ internal class BackingVocalRun(
     fun opacityAt(time: Int): Float = 1f - progressSince(time, holdUntil, FADE_OUT_MS)
 
     fun syllableOpacityAt(syllable: KaraokeSyllable, time: Int): Float {
-        val preview = previewTimes.getValue(syllable)
+        val preview = previewTimes[syllable]
+            ?: previewTimes.entries.firstOrNull { (key, _) ->
+                key.start == syllable.start &&
+                    key.end == syllable.end &&
+                    key.content.trimEnd() == syllable.content.trimEnd()
+            }?.value
+            ?: (syllable.start - PREVIEW_MS)
         val fadeIn = progressSince(time, preview, FADE_IN_MS)
         val lightUp = progressSince(time, syllable.start, (syllable.end - syllable.start).coerceIn(1, FADE_IN_MS))
         return fadeIn * (UNSUNG_OPACITY + (1f - UNSUNG_OPACITY) * lightUp)

@@ -1,6 +1,8 @@
 package com.alananasss.kittytune.ui.player.lyrics
 
+import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeAlignment
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
+import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeSyllable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -67,5 +69,41 @@ class BackingVocalTimelineTest {
         assertEquals(0.5f, run.opacityAt(main.end + 120), 0.001f)
         assertFalse(run.isVisibleAt(main.end + 240))
         assertFalse(run.isVisibleAt(600))
+    }
+
+    @Test
+    fun trimmedSyllableLookupMatchesOriginalPhraseTimingWithoutCrashing() {
+        val phrases = timedBackingVocalLines(
+            listOf(
+                listOf(
+                    LyricWord("I ", 116_000, 116_300),
+                    LyricWord("have", 116_784, 117_301),
+                ),
+                listOf(
+                    LyricWord("good ", 117_400, 117_700),
+                    LyricWord("ones", 117_700, 118_100),
+                ),
+            ),
+            KaraokeAlignment.Start,
+        )
+        val run = backingVocalRuns(phrases, mainEnd = 119_000).single()
+        val haveWithSpace = run.line.syllables[1]
+        assertEquals("have ", haveWithSpace.content)
+
+        val trimmedHave = haveWithSpace.copy(content = "have")
+        assertEquals(
+            run.syllableOpacityAt(haveWithSpace, 116_050),
+            run.syllableOpacityAt(trimmedHave, 116_050),
+            0.001f,
+        )
+        assertEquals(
+            run.syllableOpacityAt(haveWithSpace, 117_100),
+            run.syllableOpacityAt(trimmedHave, 117_100),
+            0.001f,
+        )
+
+        // Unknown syllable still falls back cleanly instead of throwing NoSuchElementException.
+        val unknown = KaraokeSyllable(content = "extra", start = 118_500, end = 118_900, phonetic = null)
+        assertEquals(0.4f, run.syllableOpacityAt(unknown, 118_400), 0.001f)
     }
 }
