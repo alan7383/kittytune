@@ -197,7 +197,7 @@
     <string name="lib_artists">Künstler</string>
     <string name="lib_albums">Alben</string>
     <string name="lib_stations">Sender</string>
-    <string name="lib_liked_tracks">Gelikte Titel</string>
+    <string name="lib_liked_tracks">Favoriten</string>
     <string name="lib_liked_subtitle_local">Lokal • Auf diesem Gerät</string>
     <string name="lib_liked_subtitle_syncing">Synchronisieren…</string>
     <string name="lib_downloads">Downloads</string>
@@ -1544,7 +1544,7 @@
     <string name="history_source_soundcloud">SoundCloud</string>
     <string name="history_default_playlist_title">Playlist</string>
     <string name="history_source_library">Bibliothek</string>
-    <string name="history_title_likes">Gelikte Titel</string>
+    <string name="history_title_likes">Favoriten</string>
     <string name="history_title_downloads">Downloads</string>
     <string name="search_libraries_hint">Bibliotheken durchsuchen…</string>
     <string name="filter_all">Alle</string>
@@ -3237,7 +3237,7 @@
     <string name="together_suggest">Vorschlagen</string>
     <string name="together_suggested_by">Vorgeschlagen von %s</string>
     <string name="together_suggestions">Vorschläge</string>
-    <string name="together_title">Gemeinsam hören</string>
+    <string name="together_title">Zusammen</string>
     <string name="together_tracks">Titel</string>
     <string name="together_up_next">Als Nächstes</string>
     <string name="together_your_name">Ihr Name</string>

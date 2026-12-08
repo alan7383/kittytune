@@ -198,7 +198,7 @@
     <string name="lib_artists">Sanatçılar</string>
     <string name="lib_albums">Albümler</string>
     <string name="lib_stations">İstasyonlar</string>
-    <string name="lib_liked_tracks">Beğenilen Parçalar</string>
+    <string name="lib_liked_tracks">Beğenilenler</string>
     <string name="lib_liked_subtitle_local">Yerel • Bu cihazda</string>
     <string name="lib_liked_subtitle_syncing">Eşitleniyor…</string>
     <string name="lib_downloads">İndirilenler</string>
@@ -1703,7 +1703,7 @@
     <string name="history_source_soundcloud">SoundCloud</string>
     <string name="history_default_playlist_title">Çalma Listesi</string>
     <string name="history_source_library">Kitaplık</string>
-    <string name="history_title_likes">Beğenilen Parçalar</string>
+    <string name="history_title_likes">Beğenilenler</string>
     <string name="history_title_downloads">İndirilenler</string>
     <string name="search_libraries_hint">Kitaplıklarda ara…</string>
     <string name="filter_all">Tümü</string>
@@ -3101,7 +3101,7 @@
     <string name="zapret_copied">Alan adı listesi kopyalandı. Bilgisayarda Zapret\'in list-general-user.txt dosyasına yapıştır</string>
     <string name="keywords_zapret">zapret, dpi, bypass, engeli aş, desync, sni, sansür, engel, rusya, youtube, discord</string>
     <string name="misc_general_sub">Dil, başlangıç ekranı ve güncellemeler</string>
-    <string name="together_title">Birlikte Dinle</string>
+    <string name="together_title">Birlikte</string>
     <string name="together_create">Ortak çalma listesi oluştur</string>
     <string name="together_join">Katıl</string>
     <string name="together_name_hint">Çalma listesi adı</string>

@@ -184,5 +184,29 @@ class AutomixAndDevOptionsTest {
         assertTrue(ruPlurals.getValue("playlist_full_tracks_not_added").getValue("one").contains("%1\$d трек не добавлен"))
         assertTrue(ruPlurals.getValue("playlist_full_tracks_not_added").getValue("few").contains("%1\$d трека"))
         assertTrue(ruPlurals.getValue("playlist_full_tracks_not_added").getValue("many").contains("%1\$d треков"))
+
+        val forbiddenTogether = listOf("playlist", "плейлист", "lista", "danh sách", "station", "станц")
+        val forbiddenLiked = listOf("tracks", "titres", "трек", "titel", "faixas", "zenék", "parça", "bài hát")
+        for (folder in requiredForms.keys) {
+            val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+                .newDocumentBuilder()
+                .parse(java.io.File(resDir, "$folder/strings.xml"))
+            val nodes = doc.getElementsByTagName("string")
+            val map = buildMap {
+                for (i in 0 until nodes.length) {
+                    val elem = nodes.item(i) as org.w3c.dom.Element
+                    put(elem.getAttribute("name"), elem.textContent)
+                }
+            }
+            val together = map.getValue("together_title")
+            val liked = map.getValue("lib_liked_tracks")
+            assertTrue("$folder together_title should not match stations", together != map["lib_stations"])
+            for (bad in forbiddenTogether) {
+                assertTrue("$folder together_title '$together' must not contain '$bad'", !together.contains(bad, ignoreCase = true))
+            }
+            for (bad in forbiddenLiked) {
+                assertTrue("$folder lib_liked_tracks '$liked' must not contain '$bad'", !liked.contains(bad, ignoreCase = true))
+            }
+        }
     }
 }
