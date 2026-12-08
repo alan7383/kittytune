@@ -1948,6 +1948,7 @@ fun PlayerHeader(
 
 data class DockOptionItem(val icon: ImageVector, val text: String, val id: String = "", val onClick: () -> Unit)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SelectArtistDialog(viewModel: PlayerViewModel) {
     val track = viewModel.selectedArtistDialogTrack
@@ -1965,28 +1966,55 @@ fun SelectArtistDialog(viewModel: PlayerViewModel) {
         )
     if (artistsList.isEmpty()) return
 
-    AlertDialog(
+    com.alananasss.kittytune.ui.common.KittyModalBottomSheet(
         onDismissRequest = { viewModel.dismissSelectArtistDialog() },
-        title = { Text(stringResource(R.string.select_artist_title)) },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-            ) {
-                artistsList.forEach { artist ->
-                    ArtistPickerRow(artist = artist, viewModel = viewModel)
-                }
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 8.dp)
+        ) {
+            if (track != null) {
+                AsyncImage(
+                    model = track.fullResArtwork,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(Modifier.width(14.dp))
             }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = { viewModel.dismissSelectArtistDialog() }, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.btn_cancel))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = track?.title?.takeIf { it.isNotBlank() }
+                        ?: stringResource(R.string.select_artist_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
-    )
+        Spacer(Modifier.height(8.dp))
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+        ) {
+            artistsList.forEach { artist ->
+                ArtistPickerRow(artist = artist, viewModel = viewModel)
+            }
+        }
+        Spacer(Modifier.height(32.dp))
+    }
 }
 
 @Composable
@@ -1994,11 +2022,24 @@ private fun ArtistPickerRow(
     artist: com.alananasss.kittytune.data.spotify.SpotifyArtistRef,
     viewModel: PlayerViewModel
 ) {
-    val avatar by produceState(artist.avatarUrl, artist.id) {
-        if (value.isNullOrBlank() && artist.id.isNotBlank()) {
-            value = runCatching {
-                com.alananasss.kittytune.data.spotify.SpotifyRepository.getArtistAvatar(artist.id)
-            }.getOrNull()
+    val avatar by produceState(artist.avatarUrl, artist.id, artist.name) {
+        if (value.isNullOrBlank()) {
+            val isNonSpotifyId = artist.id.startsWith("sc:") ||
+                artist.id.startsWith("vk:") ||
+                artist.id.startsWith("deezer:") ||
+                artist.id.startsWith("tidal:") ||
+                artist.id.startsWith("qobuz:")
+            value = if (artist.id.isNotBlank() && !isNonSpotifyId) {
+                runCatching {
+                    com.alananasss.kittytune.data.spotify.SpotifyRepository.getArtistAvatar(artist.id)
+                }.getOrNull()
+            } else if (artist.name.isNotBlank()) {
+                runCatching {
+                    viewModel.resolveArtistAvatar(artist.name)
+                }.getOrNull()
+            } else {
+                null
+            }
         }
     }
 
@@ -2006,27 +2047,33 @@ private fun ArtistPickerRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(14.dp))
             .hapticClickable {
                 viewModel.onArtistSelected(artist)
             }
-            .padding(8.dp)
+            .padding(horizontal = 8.dp, vertical = 10.dp)
     ) {
         AsyncImage(
             model = avatar ?: R.drawable.ic_default_user_artwork_placeholder_round,
             contentDescription = null,
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentScale = ContentScale.Crop
         )
-        Spacer(Modifier.width(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.width(14.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f)
+        ) {
             Text(
                 text = artist.name,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
             if (artist.verified) {
                 Spacer(Modifier.width(4.dp))
@@ -2038,6 +2085,13 @@ private fun ArtistPickerRow(
                 )
             }
         }
+        Spacer(Modifier.width(8.dp))
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 

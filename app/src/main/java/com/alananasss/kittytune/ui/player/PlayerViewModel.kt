@@ -4190,26 +4190,87 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         if (cleanName.isBlank()) return
 
         viewModelScope.launch {
-            try {
-                val resolvedObject = api.resolveUrl("https://soundcloud.com/$cleanName")
-                val user = gson.fromJson(resolvedObject, User::class.java)
-                if (user.id > 0) {
-                    navigateToPlaylistId = "profile:${user.id}"
-                    return@launch
-                }
-            } catch (_: Exception) {
+            if (!cleanName.contains(Regex("\\s"))) {
                 try {
-                    val search = com.alananasss.kittytune.data.spotify.SpotifyRepository.search(cleanName)
-                    val match = search.artists.firstOrNull { it.name.equals(cleanName, ignoreCase = true) }
-                        ?: search.artists.firstOrNull()
-                    if (match != null && match.id.isNotBlank()) {
-                        navigateToSpotifyArtist(match.id)
+                    val resolvedObject = api.resolveUrl("https://soundcloud.com/$cleanName")
+                    val user = gson.fromJson(resolvedObject, User::class.java)
+                    if (user.id > 0) {
+                        navigateToPlaylistId = "profile:${user.id}"
                         return@launch
                     }
                 } catch (_: Exception) {}
-                emitUiEvent(getString(R.string.error_generic))
+            }
+
+            var fallbackScUser: User? = null
+            try {
+                val users = api.searchUsers(cleanName, limit = 5).collection
+                val exactMatch = users.firstOrNull {
+                    it.id > 0 && (
+                        it.username.equals(cleanName, ignoreCase = true) ||
+                            it.permalink.equals(cleanName, ignoreCase = true)
+                        )
+                }
+                if (exactMatch != null) {
+                    navigateToPlaylistId = "profile:${exactMatch.id}"
+                    return@launch
+                }
+                fallbackScUser = users.firstOrNull { it.id > 0 }
+            } catch (_: Exception) {}
+
+            try {
+                val search = com.alananasss.kittytune.data.spotify.SpotifyRepository.search(cleanName)
+                val match = search.artists.firstOrNull { it.name.equals(cleanName, ignoreCase = true) }
+                    ?: search.artists.firstOrNull()
+                if (match != null && match.id.isNotBlank()) {
+                    navigateToSpotifyArtist(match.id)
+                    return@launch
+                }
+            } catch (_: Exception) {}
+
+            if (fallbackScUser != null) {
+                navigateToPlaylistId = "profile:${fallbackScUser.id}"
+                return@launch
+            }
+
+            emitUiEvent(getString(R.string.error_generic))
+        }
+    }
+
+    suspend fun resolveArtistAvatar(artistName: String): String? {
+        val cleanName = artistName.replace("@", "")
+            .replace(Regex("[\\p{C}\\p{Zl}\\p{Zp}]"), "")
+            .trim()
+        if (cleanName.isBlank()) return null
+
+        if (!cleanName.contains(Regex("\\s"))) {
+            runCatching {
+                val resolvedObject = api.resolveUrl("https://soundcloud.com/$cleanName")
+                val user = gson.fromJson(resolvedObject, User::class.java)
+                if (user.id > 0 && !user.avatarUrl.isNullOrBlank()) {
+                    return user.avatarUrl
+                }
             }
         }
+
+        runCatching {
+            val users = api.searchUsers(cleanName, limit = 5).collection
+            val match = users.firstOrNull {
+                it.id > 0 && (
+                    it.username.equals(cleanName, ignoreCase = true) ||
+                        it.permalink.equals(cleanName, ignoreCase = true)
+                    )
+            } ?: users.firstOrNull { it.id > 0 }
+            if (!match?.avatarUrl.isNullOrBlank()) {
+                return match?.avatarUrl
+            }
+        }
+
+        return runCatching {
+            val search = com.alananasss.kittytune.data.spotify.SpotifyRepository.search(cleanName)
+            val match = search.artists.firstOrNull { it.name.equals(cleanName, ignoreCase = true) }
+                ?: search.artists.firstOrNull()
+            match?.avatarUrl?.takeIf { it.isNotBlank() }
+        }.getOrNull()
     }
 
     fun navigateToTag(tagName: String) {
@@ -4239,6 +4300,57 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     ): List<SpotifyArtistRef> =
         artists.orEmpty().filter { it.id.isNotBlank() || it.name.isNotBlank() }.distinctBy { it.id.ifBlank { it.name } }
 
+    private fun navigableTrackArtists(track: Track): List<SpotifyArtistRef> {
+        val explicit = navigableArtists(track.artists)
+        if (explicit.size > 1) return explicit
+
+        val hasSingleResolvedArtist = explicit.size == 1 && explicit.first().id.isNotBlank()
+        if (!hasSingleResolvedArtist) {
+            val display = track.displayArtist.trim()
+            if (display.contains(",")) {
+                val names = display.split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+                    .distinctBy { it.lowercase() }
+                if (names.size > 1) {
+                    val uploader = track.user
+                    return names.map { name ->
+                        val matchesUploader = uploader != null && (
+                            uploader.username.equals(name, ignoreCase = true) ||
+                                uploader.permalink.equals(name, ignoreCase = true)
+                            )
+                        when {
+                            matchesUploader && !uploader!!.urn.isNullOrBlank() &&
+                                (uploader.urn!!.startsWith("vk:") ||
+                                    uploader.urn!!.startsWith("spotify:artist:") ||
+                                    uploader.urn!!.startsWith("deezer:") ||
+                                    uploader.urn!!.startsWith("tidal:") ||
+                                    uploader.urn!!.startsWith("qobuz:")) -> {
+                                SpotifyArtistRef(
+                                    id = uploader.urn!!,
+                                    name = name,
+                                    avatarUrl = uploader.avatarUrl,
+                                    verified = uploader.verified
+                                )
+                            }
+                            matchesUploader && uploader!!.id > 0 &&
+                                (track.source == null || track.source == "soundcloud") -> {
+                                SpotifyArtistRef(
+                                    id = "sc:${uploader.id}",
+                                    name = name,
+                                    avatarUrl = uploader.avatarUrl,
+                                    verified = uploader.verified
+                                )
+                            }
+                            else -> SpotifyArtistRef(id = "", name = name)
+                        }
+                    }
+                }
+            }
+        }
+        return explicit
+    }
+
     fun navigateToArtistChoice(
         artists: List<SpotifyArtistRef>?,
         fallbackUserId: Long? = null
@@ -4262,6 +4374,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         showMenuSheet = false
         showCommentsSheet = false
         isPlayerExpanded = false
+
+        if (artist.id.startsWith("sc:")) {
+            val scId = artist.id.removePrefix("sc:").toLongOrNull()
+            if (scId != null && scId > 0) {
+                navigateToPlaylistId = "profile:$scId"
+                return
+            }
+        }
+
+        if (artist.id.startsWith("deezer:") || artist.id.startsWith("tidal:") || artist.id.startsWith("qobuz:")) {
+            navigateToPlaylistId = artist.id
+            return
+        }
 
         val isVk = track?.source == "vk"
             || track?.user?.urn?.startsWith("vk:") == true
@@ -4293,7 +4418,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             navigateToCreditedArtist(artist, track)
             return
         }
-        val navigable = navigableArtists(track.artists)
+        val navigable = navigableTrackArtists(track)
         if (navigable.size > 1) {
             openSelectArtistDialog(navigable, track)
             return
@@ -4373,7 +4498,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun navigateToArtist(userId: Long) {
         val currentT = currentTrack
         if (currentT != null) {
-            val navigable = navigableArtists(currentT.artists)
+            val navigable = navigableTrackArtists(currentT)
             if (navigable.size > 1) {
                 openSelectArtistDialog(navigable, currentT)
                 return
