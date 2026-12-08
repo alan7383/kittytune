@@ -246,7 +246,7 @@ fun PlaylistDetailsSheet(
 
                         val totalDurationMs = initialDurationMs?.takeIf { it > 0L }
                             ?: playlist.durationMs?.takeIf { it > 0L }
-                            ?: playlist.tracks.orEmpty().sumOf { it.durationMs ?: 0L }
+                            ?: playlist.tracks.orEmpty().sumOf { it.actualDurationMs }
                         val durationText = if (totalDurationMs > 0L) formatPlaylistTotalDuration(context.resources, totalDurationMs) else ""
                         if (durationText.isNotEmpty()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {

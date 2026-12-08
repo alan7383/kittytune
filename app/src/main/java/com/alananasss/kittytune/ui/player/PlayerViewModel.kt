@@ -622,6 +622,59 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var showEqualizerScreen by mutableStateOf(false)
     var isSleepScreenOpen by mutableStateOf(false)
     var lyricsLines = mutableStateListOf<LyricLine>()
+    private val rawLyricsLines = mutableListOf<LyricLine>()
+
+    private fun setAndFilterLyricsLines(lines: List<LyricLine>) {
+        rawLyricsLines.clear()
+        rawLyricsLines.addAll(lines)
+        applyTrimToLyricsLines()
+    }
+
+    private fun clearLyricsLinesAll() {
+        rawLyricsLines.clear()
+        lyricsLines.clear()
+        MusicManager.currentLyricsFlow.value = emptyList()
+    }
+
+    private fun applyTrimToLyricsLines() {
+        val dur = uiDuration.takeIf { it > 0L }
+            ?: uiCurrentTrack?.actualDurationMs
+            ?: 0L
+        val filtered = LyricsUtils.filterLyricsForTrim(rawLyricsLines, currentTrim, dur)
+        lyricsLines.clear()
+        lyricsLines.addAll(filtered)
+        MusicManager.currentLyricsFlow.value = filtered
+    }
+
+    private fun reapplyTrimToLyricsLines(trackId: Long?) {
+        if (trackId != null && uiCurrentTrack?.id == trackId && rawLyricsLines.isNotEmpty()) {
+            applyTrimToLyricsLines()
+            lyricsRevision++
+        }
+    }
+
+    private fun healSnippetDurationIfNeeded(realDurationMs: Long) {
+        if (realDurationMs <= 45_000L) return
+        val track = currentTrack ?: return
+        if (track.actualDurationMs > 45_000L) return
+        val healed = track.copy(fullDuration = realDurationMs, durationMs = realDurationMs)
+        currentTrack = healed
+        MusicManager.currentTrack = healed
+        val idx = currentQueueIndex
+        if (idx in _queue.indices && _queue[idx].id == healed.id) {
+            _queue[idx] = healed
+        }
+        LikeRepository.healSnippetDuration(healed.id, realDurationMs)
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val dao = AppDatabase.getDatabase(getApplication()).downloadDao()
+                val existing = dao.getTrack(healed.id)
+                if (existing != null && existing.duration <= 45_000L) {
+                    dao.updateTrack(existing.copy(duration = realDurationMs))
+                }
+            } catch (_: Exception) {}
+        }
+    }
     var lyricsRevision by mutableIntStateOf(0)
     var isLyricsLoading by mutableStateOf(false)
     var isSearchingLyrics by mutableStateOf(false)
@@ -1164,10 +1217,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         trimJob?.cancel()
         if (trackId == null) {
             currentTrim = com.alananasss.kittytune.audio.TrackTrim.none()
+            reapplyTrimToLyricsLines(null)
             return
         }
         trimJob = viewModelScope.launch {
             currentTrim = com.alananasss.kittytune.data.TrackTrimRepository.get(trackId)
+            reapplyTrimToLyricsLines(trackId)
         }
     }
 
@@ -1175,6 +1230,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun saveCurrentTrim(trim: com.alananasss.kittytune.audio.TrackTrim) {
         val trackId = currentTrack?.id ?: return
         currentTrim = trim
+        reapplyTrimToLyricsLines(trackId)
         viewModelScope.launch {
             com.alananasss.kittytune.data.TrackTrimRepository.put(trackId, trim)
             // Applied at once rather than at the next track: editing a trim while listening to the part you
@@ -1186,6 +1242,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun clearCurrentTrim() {
         val trackId = currentTrack?.id ?: return
         currentTrim = com.alananasss.kittytune.audio.TrackTrim.none()
+        reapplyTrimToLyricsLines(trackId)
         viewModelScope.launch { com.alananasss.kittytune.data.TrackTrimRepository.remove(trackId) }
     }
 
@@ -1407,6 +1464,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     val exoDuration = MusicManager.player.duration
                     val trackDuration = currentTrack?.actualDurationMs ?: 0L
                     duration = exoDuration
+                    if (exoDuration > 45_000L && trackDuration <= 45_000L) {
+                        healSnippetDurationIfNeeded(exoDuration)
+                    }
 
                     // Detect preview / wrong-stream situations: if ExoPlayer reports a duration
                     // that dramatically differs from the track's expected duration, it is very
@@ -3119,8 +3179,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
 
         if (track == null) {
-            lyricsLines.clear()
-            MusicManager.currentLyricsFlow.value = emptyList()
+            clearLyricsLinesAll()
             rawPlainLyrics = null
             lyricsSelection = null
             lyricsRevision++
@@ -3166,8 +3225,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
             withContext(Dispatchers.Main) {
                 if (isActive && track.playbackKey() == uiCurrentTrack?.playbackKey()) {
-                    lyricsLines.clear()
-                    MusicManager.currentLyricsFlow.value = emptyList()
+                    clearLyricsLinesAll()
                     rawPlainLyrics = null
                     lyricsSelection = null
                     lyricsRevision++
@@ -3248,9 +3306,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     /** Publishes a resolved lookup to the screen. Main thread only. */
     private fun applyLyricsPayload(payload: LyricsPayload, preloadOptions: Boolean = true) {
-        lyricsLines.clear()
-        lyricsLines.addAll(payload.lines)
-        MusicManager.currentLyricsFlow.value = payload.lines
+        setAndFilterLyricsLines(payload.lines)
         // Last line of defence: never publish an unparsed XML document as plain lyrics.
         rawPlainLyrics = payload.plain?.takeUnless { LyricsUtils.looksLikeTtml(it) }
         lyricsMode = if (payload.lines.isNotEmpty()) LyricsMode.SYNCED else LyricsMode.PLAIN
@@ -3288,19 +3344,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      */
     private fun refineLyricVoices(track: Track) {
         lyricVoicesJob?.cancel()
-        if (lyricsLines.isEmpty() || isTrackDuetBlacklisted(track.id)) return
+        if (rawLyricsLines.isEmpty() || isTrackDuetBlacklisted(track.id)) return
         if (!isDuetViewEnabled && !lyricsFullScreenDuetViewEnabled && !lyricsSidebarDuetViewEnabled) return
-        val lines = lyricsLines.toList()
+        val lines = rawLyricsLines.toList()
         val trackKey = track.playbackKey()
         lyricVoicesJob = viewModelScope.launch(Dispatchers.IO) {
             val key = trackKey to lines.map { line -> line.text.takeIf { line.isLeadVocal() } }
             val voices = lyricVoicesCache[key] ?: findLyricVoices(track, lines).also { lyricVoicesCache[key] = it }
             if (voices.size != lines.size) return@launch
             withContext(Dispatchers.Main) {
-                if (uiCurrentTrack?.playbackKey() != track.playbackKey() || lyricsLines.toList() != lines) return@withContext
+                if (uiCurrentTrack?.playbackKey() != track.playbackKey() || rawLyricsLines.toList() != lines) return@withContext
                 val voiced = lines.mapIndexed { i, line -> line.copy(singer = voices[i], agent = null) }
-                lyricsLines.clear()
-                lyricsLines.addAll(voiced)
+                setAndFilterLyricsLines(voiced)
                 lyricsRevision++
             }
         }
@@ -3769,11 +3824,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             hasManualLyricsSelection = true
             val resultLines = LyricsUtils.parseLyricsContent(content, trackDuration)
             withContext(Dispatchers.Main) {
-                lyricsLines.clear()
-                lyricsLines.addAll(resultLines)
+                setAndFilterLyricsLines(resultLines)
                 lyricsSelection = null
                 lastFetchedMxmTrackId = null
-                MusicManager.currentLyricsFlow.value = resultLines
                 lyricsRevision++
                 rawPlainLyrics = when {
                     resultLines.isNotEmpty() -> resultLines.joinToString("\n") { it.text }
@@ -3831,8 +3884,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val resultLines = parsed?.lines.orEmpty()
 
         withContext(Dispatchers.Main) {
-            lyricsLines.clear()
-            lyricsLines.addAll(resultLines)
+            setAndFilterLyricsLines(resultLines)
 
             rawPlainLyrics = parsed?.plain
 
@@ -8448,6 +8500,9 @@ query CommentsWithReactions(
                         val crossfadeMs = crossfadeMsCached
                         val exoDur = if (MusicManager.player.duration > 0) MusicManager.player.duration else 0L
                         val trackDur = currentTrack?.actualDurationMs ?: 0L
+                        if (exoDur > 45_000L && trackDur <= 45_000L) {
+                            healSnippetDurationIfNeeded(exoDur)
+                        }
                         // Prefer ExoPlayer's reported duration when available; it is the ground
                         // truth for the stream that is actually playing. Fall back to the Track's
                         // duration only when ExoPlayer hasn't determined one yet. This prevents

@@ -147,6 +147,45 @@ class TrackTrim private constructor(
         }
     }
 
+    /** Returns merged, non-overlapping [startMs, endMs) intervals that actually play. */
+    fun keptIntervals(maxEndMs: Long = Long.MAX_VALUE / 4): List<Pair<Long, Long>> {
+        if (maxEndMs <= 0L) return emptyList()
+        if (segments.isEmpty()) {
+            return when (mode) {
+                TrimMode.CUT -> listOf(0L to maxEndMs)
+                TrimMode.KEEP -> emptyList()
+            }
+        }
+        val merged = mutableListOf<Pair<Long, Long>>()
+        for (seg in segments.sortedBy { it.startMs }) {
+            val s = seg.startMs.coerceIn(0L, maxEndMs)
+            val e = seg.endMs.coerceIn(0L, maxEndMs)
+            if (e <= s) continue
+            val last = merged.lastOrNull()
+            if (last != null && s <= last.second) {
+                merged[merged.lastIndex] = last.first to maxOf(last.second, e)
+            } else {
+                merged += s to e
+            }
+        }
+        if (mode == TrimMode.KEEP) return merged
+        if (merged.isEmpty()) return listOf(0L to maxEndMs)
+        val kept = mutableListOf<Pair<Long, Long>>()
+        var cursor = 0L
+        for ((s, e) in merged) {
+            if (s > cursor) kept += cursor to s
+            cursor = maxOf(cursor, e)
+        }
+        if (cursor < maxEndMs) kept += cursor to maxEndMs
+        return kept
+    }
+
+    /** Returns true if [timeMs] falls inside a kept (non-trimmed) playback region. */
+    fun isTimeKept(timeMs: Long, maxEndMs: Long = Long.MAX_VALUE / 4): Boolean {
+        if (timeMs < 0L) return false
+        return keptIntervals(maxEndMs).any { (s, e) -> timeMs in s until e }
+    }
+
     override fun equals(other: Any?): Boolean =
         other is TrackTrim && other.mode == mode && other.segments == segments
 

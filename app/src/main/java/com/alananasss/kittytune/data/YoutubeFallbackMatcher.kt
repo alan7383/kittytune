@@ -132,7 +132,13 @@ object YoutubeFallbackMatcher {
             val recall = matchingWords / wantedWords.size
             val precision = matchingWords / titleWords.size
             val exactTitle = identityTitle.replace(" ", "") == wanted.key.replace(" ", "")
-            if (!exactTitle && (recall < 0.85 || precision < 0.70)) return@mapNotNull null
+            val wantedList = wanted.key.split(' ').filter { it.isNotBlank() }
+            val titleList = identityTitle.split(' ').filter { it.isNotBlank() }
+            val leadingSubtitleExtension = !exactTitle &&
+                wantedList.isNotEmpty() &&
+                titleList.size in (wantedList.size + 1)..(wantedList.size + 2) &&
+                titleList.take(wantedList.size) == wantedList
+            if (!exactTitle && !leadingSubtitleExtension && (recall < 0.85 || precision < 0.70)) return@mapNotNull null
 
             val delta = abs(candidate.durationSec - recording.durationSec)
             if (durationKnown && candidate.durationSec > 0 && delta > if (recording.restricted) 60 else 25) return@mapNotNull null

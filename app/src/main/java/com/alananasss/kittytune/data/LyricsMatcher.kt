@@ -122,12 +122,91 @@ object LyricsMatcher {
         return best
     }
 
+    private enum class ScriptKind { LATIN, CYRILLIC, CJK, OTHER }
+
+    private fun wordScript(token: String): ScriptKind? {
+        var latin = 0
+        var cyrillic = 0
+        var cjk = 0
+        for (ch in token) {
+            when {
+                ch in '\u0400'..'\u04FF' || ch in '\u0500'..'\u052F' -> cyrillic++
+                ch in '\u3040'..'\u30FF' || ch in '\u4E00'..'\u9FFF' || ch in '\uAC00'..'\uD7AF' -> cjk++
+                (ch in 'A'..'Z') || (ch in 'a'..'z') || (ch in '\u00C0'..'\u024F') -> latin++
+            }
+        }
+        return when {
+            cyrillic > 0 && cyrillic >= latin && cyrillic >= cjk -> ScriptKind.CYRILLIC
+            cjk > 0 && cjk >= latin -> ScriptKind.CJK
+            latin > 0 -> ScriptKind.LATIN
+            else -> null
+        }
+    }
+
+    fun artistSegments(rawArtist: String): List<String> {
+        val trimmed = rawArtist.trim()
+        if (trimmed.isBlank()) return emptyList()
+        val delimited = trimmed
+            .split(Regex("""(?i)\s*(?:&|\band\b|\bwith\b|\bfeat(?:uring)?\.?|\bft\.?|\bx\b|,|/|;|\+|×|•|·)\s*"""))
+            .map { it.trim() }
+            .filter { it.length > 1 }
+        val results = linkedSetOf<String>()
+        if (delimited.size > 1) results.addAll(delimited)
+
+        val sources = if (delimited.isNotEmpty()) delimited else listOf(trimmed)
+        for (part in sources) {
+            val tokens = part.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
+            if (tokens.size < 2) continue
+            val chunks = mutableListOf<MutableList<String>>()
+            var currentScript: ScriptKind? = null
+            for (token in tokens) {
+                val script = wordScript(token)
+                val splitHere = chunks.isNotEmpty() && script != null && currentScript != null && script != currentScript
+                if (splitHere) {
+                    chunks.add(mutableListOf(token))
+                } else {
+                    if (chunks.isEmpty()) chunks.add(mutableListOf(token)) else chunks.last().add(token)
+                }
+                if (script != null) currentScript = script
+            }
+            if (chunks.size > 1) {
+                chunks.map { it.joinToString(" ").trim() }
+                    .filter { it.length > 1 }
+                    .forEach { results.add(it) }
+            }
+        }
+        return results.toList()
+    }
+
+    private fun artistQueryFallbacks(rawArtist: String): List<String> {
+        val out = linkedSetOf<String>()
+        out.addAll(artistSegments(rawArtist))
+        val tokens = rawArtist.trim().split(WHITESPACE_REGEX).filter { it.isNotBlank() }
+        if (tokens.size >= 3) {
+            out += tokens.first()
+            out += tokens.take(2).joinToString(" ")
+        }
+        return out.filter { it.length > 1 }
+    }
+
     fun artistSimilarity(candidateArtist: String?, target: Target): Float {
         val cand = candidateArtist ?: return 0f
         var best = similarity(cand, target.artist)
         for (alt in target.alternativeArtists) {
             val s = similarity(cand, alt)
             if (s > best) best = s
+        }
+        val candParts = artistSegments(cand)
+        val targetParts = (listOf(target.artist) + target.alternativeArtists)
+            .flatMap { listOf(it) + artistSegments(it) }
+            .distinct()
+        for (t in targetParts) {
+            val s = similarity(cand, t)
+            if (s > best) best = s
+            for (c in candParts) {
+                val ps = similarity(c, t)
+                if (ps > best) best = ps
+            }
         }
         return best
     }
@@ -449,14 +528,10 @@ object LyricsMatcher {
             pairs.add(cleanT to rawA)
         }
 
-        // 6. Multi-artist split for featured or collaborative artists (e.g. "A & B")
-        val multiArtists = cleanA.split(Regex("""(?i)\s*(?:&|and|feat\.?|ft\.?|x|,)\s*"""))
-            .map { it.trim() }
-            .filter { it.length > 1 }
-        if (multiArtists.size > 1) {
-            val primaryArtist = multiArtists.first()
-            if (cleanT.isNotBlank()) {
-                pairs.add(cleanT to primaryArtist)
+        // 6. Multi-artist split for collaborative credits (delimiters, script switches, or long lists)
+        if (cleanT.isNotBlank()) {
+            for (altArtist in artistQueryFallbacks(cleanA)) {
+                pairs.add(cleanT to altArtist)
             }
         }
 
@@ -504,7 +579,60 @@ object LyricsMatcher {
             }
             if (spelledOut.isNotEmpty()) variants += spelledOut
         }
-        return variants.toList()
+
+        val strippedTitle = if (trackTitle.contains(" - ")) {
+            trackTitle.substringAfter(" - ").trim().ifBlank { trackTitle }
+        } else {
+            trackTitle
+        }
+        val cleanTitle = cleanNoiseAndBrackets(strippedTitle).ifBlank { cleanNoiseAndBrackets(trackTitle) }
+        val cleanTitleWords = normalize(cleanTitle).split(' ').filter { it.isNotBlank() }
+        val rawTokens = query.trim().split(WHITESPACE_REGEX).filter { it.isNotBlank() }
+        val spacedTokens = spaced.split(' ').filter { it.isNotBlank() }
+        val titleWordCount = when {
+            cleanTitleWords.isNotEmpty() &&
+                spacedTokens.size > cleanTitleWords.size &&
+                spacedTokens.take(cleanTitleWords.size).map { normalize(it) } == cleanTitleWords -> cleanTitleWords.size
+            titleWords.isNotEmpty() &&
+                spacedTokens.size > titleWords.size &&
+                spacedTokens.take(titleWords.size).map { normalize(it) } == titleWords -> titleWords.size
+            else -> 0
+        }
+
+        if (titleWordCount > 0 && spacedTokens.size > titleWordCount + 1) {
+            val titlePrefix = spacedTokens.take(titleWordCount).joinToString(" ")
+            val restQuery = rawTokens.drop(titleWordCount).joinToString(" ")
+            val firstSegment = artistSegments(restQuery).firstOrNull()
+            if (!firstSegment.isNullOrBlank()) {
+                variants += "$titlePrefix $firstSegment"
+            }
+            val restSpaced = spacedTokens.drop(titleWordCount)
+            if (restSpaced.size >= 3) {
+                variants += "$titlePrefix ${restSpaced.first()}"
+                variants += "$titlePrefix ${restSpaced.take(2).joinToString(" ")}"
+            }
+        } else if (rawTokens.size >= 4) {
+            var lastScript: ScriptKind? = null
+            for (i in rawTokens.indices) {
+                val tok = rawTokens[i]
+                if (i >= 2 && tok in setOf("&", ",", "/", "+", "×", "•", "·")) {
+                    variants += rawTokens.take(i).joinToString(" ")
+                    break
+                }
+                val s = wordScript(tok)
+                if (i >= 2 && s != null && lastScript != null && s != lastScript) {
+                    variants += rawTokens.take(i).joinToString(" ")
+                    break
+                }
+                if (s != null) lastScript = s
+            }
+            if (spacedTokens.size >= 4) {
+                variants += spacedTokens.take(2).joinToString(" ")
+                variants += spacedTokens.take(3).joinToString(" ")
+            }
+        }
+
+        return variants.filter { it.isNotBlank() }.toList()
     }
 
     /**

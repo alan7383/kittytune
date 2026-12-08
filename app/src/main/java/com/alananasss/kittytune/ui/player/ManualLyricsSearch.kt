@@ -198,13 +198,16 @@ object ManualLyricsSearch {
         durationMs: Long,
         target: LyricsMatcher.Target? = null,
     ): List<UnifiedLyricResult> = coroutineScope {
-        val recordings = SimpMusicClient.search(query)
-            .mapNotNull { hit -> hit.videoId?.takeIf(String::isNotBlank)?.let { it to hit } }
-            .filter { (_, hit) -> target == null || (
-                LyricsMatcher.isAcceptable(hit.title, hit.artist, target) &&
-                    LyricsMatcher.durationMatches((hit.duration ?: 0).toDouble(), durationMs)
-                ) }
-            .distinctBy { (videoId, _) -> videoId }
+        val recordings = LyricsMatcher.queryVariants(query, target?.title.orEmpty()).firstNotNullOfOrNull { q ->
+            SimpMusicClient.search(q)
+                .mapNotNull { hit -> hit.videoId?.takeIf(String::isNotBlank)?.let { it to hit } }
+                .filter { (_, hit) -> target == null || (
+                    LyricsMatcher.isAcceptable(hit.title, hit.artist, target) &&
+                        LyricsMatcher.durationMatches((hit.duration ?: 0).toDouble(), durationMs)
+                    ) }
+                .distinctBy { (videoId, _) -> videoId }
+                .takeIf { it.isNotEmpty() }
+        } ?: emptyList()
         recordings.take(10).map { (videoId, hit) ->
             async {
                 val raw = SimpMusicClient.lyricsText(hit)

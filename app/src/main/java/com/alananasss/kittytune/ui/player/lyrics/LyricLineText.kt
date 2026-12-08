@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -353,11 +354,29 @@ internal fun rememberSmoothPosition(
 ): State<Float> {
     val initial = positionMs()
     val smooth = remember { mutableFloatStateOf(initial.toFloat()) }
+    var hasBeenPlaying by remember { mutableStateOf(false) }
     LaunchedEffect(isPlaying, speed) {
         if (!isPlaying) {
-            smooth.floatValue = positionMs().toFloat()
+            if (!hasBeenPlaying) {
+                smooth.floatValue = positionMs().toFloat()
+            }
+            val pausedAtWallMs = System.currentTimeMillis()
+            var isFirstEmission = true
+            snapshotFlow { positionMs() }.collect { reported ->
+                if (isFirstEmission) {
+                    isFirstEmission = false
+                    return@collect
+                }
+                val reportedF = reported.toFloat()
+                val delta = kotlin.math.abs(reportedF - smooth.floatValue)
+                val settledAfterPause = (System.currentTimeMillis() - pausedAtWallMs) >= PAUSE_SETTLE_WINDOW_MS
+                if (!hasBeenPlaying || reported == 0L || delta > PAUSE_SETTLE_TOLERANCE_MS || settledAfterPause) {
+                    smooth.floatValue = reportedF
+                }
+            }
             return@LaunchedEffect
         }
+        hasBeenPlaying = true
         var startedAtMs = System.currentTimeMillis()
         var startedAt = positionMs().toFloat()
         var lastReported = startedAt
@@ -392,6 +411,8 @@ internal fun rememberSmoothPosition(
 }
 
 private const val MAX_EXTRAPOLATION_MS = 400L
+private const val PAUSE_SETTLE_TOLERANCE_MS = 700f
+private const val PAUSE_SETTLE_WINDOW_MS = 500L
 
 /**
  * This line with its words timed evenly across it, when it has none of its own timings.

@@ -583,6 +583,24 @@ object LikeRepository {
         _isSyncing.value = isSync
     }
 
+    /**
+     * Replaces a temporary ~30s Go+ snippet duration on a liked track once ExoPlayer
+     * resolves the real full duration (> 45s) so it never stays stuck at 0:30 (#85).
+     */
+    fun healSnippetDuration(trackId: Long, realDurationMs: Long) {
+        if (realDurationMs <= 45_000L || !isReady) return
+        val existing = _likedTracks.value.firstOrNull { it.id == trackId } ?: return
+        if (existing.actualDurationMs > 45_000L) return
+        val healed = existing.copy(
+            fullDuration = realDurationMs,
+            durationMs = realDurationMs,
+        )
+        updateLikedTracks { list ->
+            list.map { if (it.id == trackId) healed else it }
+        }
+        saveLikedTracks()
+    }
+
     private fun saveLikedTracks() {
         val tracks = _likedTracks.value
         scope.launch(Dispatchers.IO) {

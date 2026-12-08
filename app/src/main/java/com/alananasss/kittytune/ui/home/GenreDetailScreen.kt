@@ -1007,7 +1007,7 @@ private fun DiscoverMoreTrackItem(
                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if ((track.durationMs ?: 0L) > 0) {
+                    if (track.actualDurationMs > 0) {
                         Text(
                             text = "·",
                             style = MaterialTheme.typography.labelSmall,
@@ -1015,9 +1015,9 @@ private fun DiscoverMoreTrackItem(
                         )
                     }
                 }
-                if ((track.durationMs ?: 0L) > 0) {
+                if (track.actualDurationMs > 0) {
                     Text(
-                        text = formatTrackDuration(track.durationMs!!),
+                        text = formatTrackDuration(track.actualDurationMs),
                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
