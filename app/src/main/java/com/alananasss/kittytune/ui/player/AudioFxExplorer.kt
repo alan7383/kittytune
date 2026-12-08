@@ -226,27 +226,11 @@ internal fun AudioFxExplorer(
         )
         Spacer(Modifier.height(14.dp))
 
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
+        com.alananasss.kittytune.ui.common.AppSearchField(
+            query = query,
+            onQueryChange = { query = it },
+            placeholder = stringResource(R.string.fx_search_hint),
             modifier = Modifier.fillMaxWidth().testTag("audio-fx-search"),
-            placeholder = { Text(stringResource(R.string.fx_search_hint)) },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            trailingIcon = {
-                AnimatedVisibility(query.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
-                    IconButton(onClick = { query = "" }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.btn_clear))
-                    }
-                }
-            },
-            singleLine = true,
-            shape = CircleShape,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedBorderColor = Color.Transparent,
-            ),
         )
         Spacer(Modifier.height(12.dp))
 

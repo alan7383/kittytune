@@ -244,50 +244,13 @@ fun HistoryScreen(
                 .padding(top = innerPadding.calculateTopPadding())
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            KittyOutlinedTextField(
-                value = historyViewModel.searchQuery,
-                onValueChange = { historyViewModel.searchQuery = it },
-                placeholder = {
-                    Text(
-                        stringResource(R.string.history_search_hint),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        Icons.Rounded.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                },
-                trailingIcon = {
-                    if (historyViewModel.searchQuery.isNotEmpty()) {
-                        IconButton(
-                            onClick = {
-                                HapticUtil.performLightHaptic(context)
-                                historyViewModel.searchQuery = ""
-                            },
-                            shapes = IconButtonDefaults.shapes()
-                        ) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                },
+            com.alananasss.kittytune.ui.common.AppSearchField(
+                query = historyViewModel.searchQuery,
+                onQueryChange = { historyViewModel.searchQuery = it },
+                placeholder = stringResource(R.string.history_search_hint),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(24.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                ),
-                singleLine = true
             )
 
             com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup(

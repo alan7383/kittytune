@@ -414,7 +414,7 @@ fun MainScreen(
                     }
                 }
                 destinationId.startsWith("profile/") -> navController.navigate(destinationId)
-                destinationId.startsWith("tag:") -> navController.navigate("tag/${destinationId.removePrefix("tag:")}")
+                destinationId.startsWith("tag:") -> navController.navigate("tag/${android.net.Uri.encode(destinationId.removePrefix("tag:"))}")
                 destinationId.startsWith("track_detail:") -> navController.navigate("track_detail/${destinationId.removePrefix("track_detail:")}")
                 destinationId.startsWith("edit_track:") -> navController.navigate(Screen.Upload.route)
                 destinationId.startsWith("playlist_detail/") -> navController.navigate(destinationId)
@@ -1443,8 +1443,11 @@ fun MainScreen(
                                 it.arguments?.getInt("tabIndex") ?: 0,
                                 { navController.popBackStack() },
                                 onNavigate = { id ->
-                                    if (id.startsWith("profile:")) navController.navigate("profile/${id.removePrefix("profile:")}")
-                                    else navController.navigate("playlist_detail/$id")
+                                    when {
+                                        id.startsWith("profile:") -> navController.navigate("profile/${id.removePrefix("profile:")}")
+                                        id.startsWith("tag:") -> navController.navigate("tag/${android.net.Uri.encode(id.removePrefix("tag:"))}")
+                                        else -> navController.navigate("playlist_detail/$id")
+                                    }
                                 },
                                 playerViewModel
                             )
@@ -2475,7 +2478,7 @@ fun MainScreen(
             )
         }
 
-        if (playerViewModel.isSearchingLyrics && !playerViewModel.showLyricsSheet) {
+        if (playerViewModel.isSearchingLyrics) {
             Box(modifier = Modifier.fillMaxSize().zIndex(15f)) {
                 com.alananasss.kittytune.ui.player.lyrics.SearchLyricsDialog(
                     viewModel = playerViewModel,

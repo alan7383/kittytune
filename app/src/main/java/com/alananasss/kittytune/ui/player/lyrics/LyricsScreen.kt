@@ -239,7 +239,7 @@ fun LyricsScreen(
         val topDimColor = Color.White.copy(alpha = 0.7f)
 
         AnimatedContent(
-            targetState = isSearching,
+            targetState = false,
             transitionSpec = {
                 (fadeIn(animationSpec = tween(280)) + slideInVertically(animationSpec = tween(280)) { it / 25 })
                     .togetherWith(fadeOut(animationSpec = tween(200)) + slideOutVertically(animationSpec = tween(200)) { -it / 25 })
