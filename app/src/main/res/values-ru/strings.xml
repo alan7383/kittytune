@@ -208,19 +208,15 @@
     <string name="lib_local_media_subtitle">Аудио на этом устройстве</string>
     <string name="lib_create_playlist_title">Новый плейлист</string>
     <string name="lib_create_playlist_hint">Название плейлиста</string>
-    <string name="playlist_num_tracks">Russian</string>
     <string name="playlist_by_user">От %1$s</string>
     <string name="playlist_downloading_progress">Загрузка&#8230; %1$d%%</string>
     <string name="add_to_playlist_new">Новый плейлист</string>
     <string name="add_to_playlist_title_single">Добавить в&#8230;</string>
-    <string name="add_to_playlist_title_multi">Добавить треки %1$d в&#8230;</string>
     <string name="select_tracks_title">Выбрать треки</string>
     <string name="select_all">Выбрать все</string>
     <string name="deselect_all">Отменить всё</string>
     <string name="selected_count">Выбрано %1$d из  %2$d</string>
-    <string name="btn_add_selected_tracks">Добавить %1$d треков</string>
     <string name="adding_to_playlist">Добавить к:%1$s</string>
-    <string name="tracks_added_to_playlist_success">Добавить %1$d треков к %2$s</string>
     <string name="pref_track_removal_title">Способ удаления трека</string>
     <string name="pref_track_removal_subtitle">Выберите способ удаления треков из плейлистов</string>
     <string name="menu_track_removal">Удаление треков</string>
@@ -999,7 +995,6 @@
     <string name="music_import_likes_title">Импорт моих лайков</string>
     <string name="music_import_likes_subtitle">%1$d понравившихся песен будут переданы</string>
     <string name="music_import_playlists_header">Плейлисты</string>
-    <string name="music_import_playlist_count"> треки %1$d </string>
     <string name="music_import_empty">Плейлисты или лайки не были найдены на этой платформе.</string>
     <string name="music_import_start">Импортировать выбранные</string>
     <string name="music_import_transfer_title">Выполняется перевод</string>
@@ -1025,7 +1020,6 @@
     <string name="portable_import_add_to_likes_desc">Сопоставленные треки также пополнят радио на основе ваших лайков.</string>
     <string name="portable_import_select_all">Выбрать все</string>
     <string name="portable_import_select_none">Снять выбор</string>
-    <string name="portable_import_start">Импортировать %1$d треков</string>
     <string name="portable_import_not_found">Не найдено</string>
     <string name="portable_import_likely">Вероятно</string>
     <string name="portable_import_matched">Сопоставлено</string>
@@ -2406,7 +2400,6 @@
     <string name="account_section_creator_settings">Настройки автора и контента</string>
     <string name="account_label_default_license">Лицензия по умолчанию</string>
     <string name="account_label_spotlight_limit">Лимит треков Spotlight</string>
-    <string name="account_label_spotlight_desc">До %1$d треков в закрепе</string>
     <string name="account_label_station">Радиостанция артиста</string>
     <string name="account_license_all_rights">Все права защищены</string>
     <string name="account_section_emails">Адреса электронной почты</string>
@@ -2824,10 +2817,8 @@
     <string name="mix_nothing_found">Ничего не вернулось. Проверь соединение и попробуй снова.</string>
     <string name="mix_no_seeds">Не удалось найти этого исполнителя на SoundCloud. Попробуй точное имя.</string>
     <string name="mix_all_known">Всё найденное уже есть в твоей библиотеке. Попробуй другого исполнителя или жанр.</string>
-    <string name="mix_track_count">%1$d треков</string>
     <string name="mix_basis">На основе %1$s</string>
     <string name="mix_basis_more">+%1$d ещё</string>
-    <string name="mix_done">%1$d треков на основе %2$s — в очереди.</string>
     <string name="mix_customise_sub">Собери его вокруг артиста или жанра.</string>
     <string name="mix_artists_section">Исполнители</string>
     <string name="mix_genres_section">Жанры и теги</string>
@@ -3178,7 +3169,6 @@
     <string name="sort_all_time">За всё время</string>
     <string name="sort_likes">По лайкам</string>
     <string name="like_all_prompt_title">Лайкнуть эти треки?</string>
-    <string name="like_all_prompt_text">В альбоме %1$d треков, из них %2$d очень короткие или очень длинные: вступления, голосовые, долгая тишина.</string>
     <string name="like_all_prompt_skip_odd">Без странных</string>
     <string name="like_all_prompt_all">Лайкнуть все</string>
     <string name="night_screen_title">Ночной экран</string>
@@ -3208,10 +3198,8 @@
     <string name="vk_import_private">VK не может открыть этот плейлист: он приватный или в ссылке нет ключа доступа. В VK нажмите «Поделиться», скопируйте ссылку и вставьте сюда.</string>
     <string name="vk_import_empty">Этот плейлист пуст.</string>
     <string name="vk_import_failed">Не удалось связаться с VK: %1$s</string>
-    <string name="vk_import_tracks">%1$d треков</string>
     <string name="vk_import_start">Импортировать плейлист</string>
     <string name="vk_import_progress">Поиск треков: %1$d из %2$d · %3$d найдено</string>
-    <string name="vk_import_done">Готово: %1$d из %2$d треков добавлены в плейлист «%3$s»</string>
     <string name="vk_import_missing">Не найдено (%1$d)</string>
     <string name="vk_import_open">Открыть плейлист</string>
     <string name="vk_import_another">Импортировать еще</string>
