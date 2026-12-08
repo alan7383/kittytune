@@ -4150,4 +4150,19 @@
     <string name="pref_lyrics_hide_section_tags_sub">Az [Intro], [Verse], [Chorus] címkék eltávolítása szinkronizálatlan szövegből</string>
     <string name="pref_lyrics_one_line_idle_note">Hangjegy ikon szünetekben</string>
     <string name="pref_lyrics_one_line_idle_note_sub">Hangjegy megjelenítése az egysoros szövegben ének nélküli részeknél</string>
+    <string name="detail_sort_recent">Legutóbbi</string>
+    <string name="detail_sort_popular">Népszerű</string>
+    <string name="detail_sort_followers">Legtöbb követő</string>
+    <string name="detail_about_track">A számról</string>
+    <string name="detail_released">Megjelenés</string>
+    <string name="detail_uploaded">Feltöltve</string>
+    <string name="detail_label">Kiadó</string>
+    <string name="detail_license">Licenc</string>
+    <string name="detail_slow_sort_title">Rendezés folyamatban…</string>
+    <string name="detail_slow_sort_playlists_body">A SoundCloud nem küldi kedvelések szerint rendezve a lejátszási listákat, ezért a KittyTune több oldalt vizsgál át a legnépszerűbbek megtalálásához (%1$d feldolgozva).</string>
+    <string name="detail_slow_sort_users_body">A SoundCloud nem küldi követők szerint rendezve a profilokat, ezért a KittyTune több oldalt vizsgál át a legnagyobb fiókok kiemeléséhez (%1$d feldolgozva).</string>
+    <string name="detail_slow_sort_switch_recent">Váltás legutóbbira</string>
+    <string name="btn_playing">Lejátszás</string>
+    <string name="btn_resume">Folytatás</string>
+    <string name="btn_shuffling">Keverve</string>
 </resources>
