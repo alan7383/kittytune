@@ -4185,4 +4185,19 @@
     <string name="pref_lyrics_hide_section_tags_sub">Xóa các thẻ như [Intro], [Verse], [Chorus] khi lời không đồng bộ</string>
     <string name="pref_lyrics_one_line_idle_note">Biểu tượng nốt nhạc khi nghỉ</string>
     <string name="pref_lyrics_one_line_idle_note_sub">Hiện nốt nhạc ở chế độ một dòng khi không có lời hát</string>
+    <string name="detail_sort_recent">Gần đây</string>
+    <string name="detail_sort_popular">Phổ biến</string>
+    <string name="detail_sort_followers">Nhiều người theo dõi</string>
+    <string name="detail_about_track">Về bài hát này</string>
+    <string name="detail_released">Phát hành</string>
+    <string name="detail_uploaded">Đã tải lên</string>
+    <string name="detail_label">Hãng đĩa</string>
+    <string name="detail_license">Giấy phép</string>
+    <string name="detail_slow_sort_title">Vẫn đang sắp xếp…</string>
+    <string name="detail_slow_sort_playlists_body">SoundCloud không trả về danh sách phát được sắp xếp sẵn theo lượt thích nên KittyTune đang quét nhiều trang để đưa các danh sách phổ biến lên đầu (đã quét %1$d).</string>
+    <string name="detail_slow_sort_users_body">SoundCloud không trả về hồ sơ được sắp xếp sẵn theo người theo dõi nên KittyTune đang quét nhiều trang để đưa các tài khoản lớn lên đầu (đã quét %1$d).</string>
+    <string name="detail_slow_sort_switch_recent">Chuyển sang gần đây</string>
+    <string name="btn_playing">Đang phát</string>
+    <string name="btn_resume">Tiếp tục</string>
+    <string name="btn_shuffling">Đang xáo trộn</string>
 </resources>
