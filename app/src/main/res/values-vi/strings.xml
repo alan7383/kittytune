@@ -144,7 +144,6 @@
     <string name="lib_artists">Nghệ sĩ</string>
     <string name="lib_albums">Album</string>
     <string name="lib_stations">Trạm phát</string>
-    <string name="lib_liked_tracks">Bài hát đã thích</string>
     <string name="lib_liked_subtitle_local">Cục bộ • Trên thiết bị này</string>
     <string name="lib_liked_subtitle_syncing">Đang đồng bộ…</string>
     <string name="lib_downloads">Đã tải xuống</string>
@@ -1532,7 +1531,6 @@
     <string name="history_type_local_playlist">Danh sách phát cục bộ</string>
     <string name="history_default_playlist_title">Danh sách phát</string>
     <string name="history_source_library">Thư viện</string>
-    <string name="history_title_likes">Bài hát đã thích</string>
     <string name="history_title_downloads">Đã tải xuống</string>
     <string name="search_libraries_hint">Tìm kiếm thư viện…</string>
     <string name="filter_all">Tất cả</string>
