@@ -1,11 +1,9 @@
 # Crowdin Configuration File
 # For more info: https://support.crowdin.com/configuration-file/
 
-# Your Crowdin Project ID (find it in Project Settings -> General)
-# project_id: 'YOUR_PROJECT_ID'
-
-# API Token environment variable (set this in GitHub Secrets if using CLI/Actions)
-# api_token_env: CROWDIN_PERSONAL_TOKEN
+# Project ID and API Token are provided via GitHub Actions secrets / environment variables.
+project_id_env: CROWDIN_PROJECT_ID
+api_token_env: CROWDIN_PERSONAL_TOKEN
 
 base_path: "."
 preserve_hierarchy: true
