@@ -2787,6 +2787,8 @@ fun SearchResultsList(
                     Text(stringResource(R.string.no_results), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val availableWidth = maxWidth
                 LazyColumn(
                     state = listState,
                     contentPadding = PaddingValues(bottom = 180.dp),
@@ -2848,55 +2850,13 @@ fun SearchResultsList(
                                 }
                             }
                         } else if (activeFilter == SearchFilter.ARTISTS) {
-                            items(homeViewModel.searchResultsSpotifyArtists) { artist ->
-                                val idx = globalIndex++
-                                val u = artist.toUser()
-                                StaggeredItem(idx, key = homeViewModel.searchQuery, isScrolling = isScrolling) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .hapticClickable {
-                                                homeViewModel.noteOpenedArtist(u)
-                                                onNavigate("spotify_artist:${artist.id}")
-                                            }
-                                            .padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        ArtistAvatar(
-                                            avatarUrl = artist.avatarUrl,
-                                            enableViewer = false,
-                                            modifier = Modifier
-                                                .size(56.dp)
-                                                .clip(CircleShape)
-                                        )
-                                        Spacer(Modifier.width(16.dp))
-                                        Column {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(
-                                                    artist.name,
-                                                    style = MaterialTheme.typography.bodyLarge,
-                                                    fontWeight = FontWeight.SemiBold
-                                                )
-                                                if (artist.verified) {
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Icon(
-                                                        Icons.Rounded.Verified,
-                                                        contentDescription = null,
-                                                        tint = Color(0xFF1DB954),
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                }
-                                            }
-                                            if (artist.monthlyListeners != null && artist.monthlyListeners > 0) {
-                                                Text(
-                                                    text = "${artist.monthlyListeners} ${stringResource(R.string.profile_followers)}",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
+                            searchArtistsGridSection(
+                                artists = homeViewModel.searchResultsSpotifyArtists.map { it.toUser() },
+                                availableWidth = availableWidth,
+                                keyPrefix = "sp-artist",
+                            ) { u ->
+                                homeViewModel.noteOpenedArtist(u)
+                                onNavigate("spotify_artist:${u.permalink ?: u.id}")
                             }
                         }
                     }
@@ -2990,6 +2950,7 @@ fun SearchResultsList(
                         }
                     }
                 }
+                }
             }
         }
 
@@ -3057,6 +3018,8 @@ fun SearchResultsList(
                 ) { com.alananasss.kittytune.data.search.SearchPicks.timesPicked(homeViewModel.searchQuery, it.id) }
             }
 
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val availableWidth = maxWidth
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(bottom = 180.dp),
@@ -3115,65 +3078,16 @@ fun SearchResultsList(
                         )
                     }
                     }
-                    if (activeFilter == SearchFilter.ARTISTS) items(homeViewModel.searchResultsArtists) { artist ->
-                        val idx = globalIndex++; StaggeredItem(
-                        idx,
-                        key = homeViewModel.searchQuery,
-                        isScrolling = isScrolling
-                    ) {
-                        Row(
-                            modifier = Modifier
-                            .fillMaxWidth()
-                            .hapticClickable {
-                                homeViewModel.noteOpenedArtist(artist)
-                                onNavigate(artist.profileNavId)
-                            }
-                            .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ArtistAvatar(
-                                avatarUrl = artist.avatarUrl, enableViewer = false, modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(CircleShape)
-                            )
-                            val profile = com.alananasss.kittytune.ui.common.rememberArtistProfile(artist.username)
-                            Spacer(Modifier.width(16.dp))
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        artist.username ?: stringResource(R.string.unknown_artist),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    if (artist.verified || profile?.isVerified == true) {
-                                        Spacer(Modifier.width(4.dp))
-                                        Icon(
-                                            Icons.Rounded.Verified,
-                                            contentDescription = null,
-                                            tint = if (artist.urn?.startsWith("spotify") == true) Color(0xFF1DB954) else MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                                val followersCount = artist.followersCount
-                                val followersText = listOfNotNull(
-                                    profile?.monthlyListeners?.let { stringResource(R.string.artist_monthly_listeners, it) },
-                                    followersCount.takeIf { it > 0 }?.let {
-                                        "${java.text.NumberFormat.getNumberInstance(java.util.Locale.getDefault()).format(it)} ${stringResource(R.string.profile_followers)}"
-                                    },
-                                    artist.trackCount.takeIf { it > 0 }?.let {
-                                        "$it ${stringResource(R.string.profile_tracks).lowercase()}"
-                                    }
-                                ).joinToString(" · ").ifBlank { stringResource(R.string.lib_artists) }
-                                Text(
-                                    text = followersText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                    if (activeFilter == SearchFilter.ARTISTS) {
+                        searchArtistsGridSection(
+                            artists = homeViewModel.searchResultsArtists,
+                            availableWidth = availableWidth,
+                            keyPrefix = "sc-artist",
+                        ) { artist ->
+                            homeViewModel.noteOpenedArtist(artist)
+                            onNavigate(artist.profileNavId)
                         }
                     }
-                }
                 else item {
                         val idx = globalIndex++; StaggeredItem(
                         idx,
@@ -3297,6 +3211,7 @@ fun SearchResultsList(
                     ) { ContainedLoadingIndicator() }
                 }
             }
+            }
         }
     }
 
@@ -3348,12 +3263,11 @@ fun SearchResultsList(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val typeLabel = if (playlist.isRealAlbum) stringResource(R.string.release_kind_album) else stringResource(R.string.search_kind_playlist)
+                        val trackCount = playlist.trackCount?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.playlist_num_tracks, it, it) }
+                        val detail = trackCount ?: (playlist.user?.username ?: stringResource(R.string.me_artist))
                         Text(
-                            text = "${stringResource(R.string.lib_playlists)} • ${
-                                playlist.user?.username ?: stringResource(
-                                    R.string.me_artist
-                                )
-                            }",
+                            text = "$typeLabel • $detail",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -3540,6 +3454,8 @@ fun ProviderSearchResults(
             Text(stringResource(R.string.no_results), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     } else {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val availableWidth = maxWidth
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(bottom = 180.dp),
@@ -3575,36 +3491,13 @@ fun ProviderSearchResults(
                         }
                     }
                 } else if (activeFilter == SearchFilter.ARTISTS) {
-                    items(artists) { artist ->
-                        val idx = globalIndex++
-                        StaggeredItem(idx, key = homeViewModel.searchQuery, isScrolling = isScrolling) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .hapticClickable {
-                                        homeViewModel.noteOpenedArtist(artist)
-                                        onNavigate(artist.urn ?: artist.id.toString())
-                                    }
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                ArtistAvatar(
-                                    avatarUrl = artist.avatarUrl,
-                                    enableViewer = false,
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .clip(CircleShape)
-                                )
-                                Spacer(Modifier.width(16.dp))
-                                Column {
-                                    Text(
-                                        artist.username ?: "",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-                        }
+                    searchArtistsGridSection(
+                        artists = artists,
+                        availableWidth = availableWidth,
+                        keyPrefix = "prov-artist",
+                    ) { artist ->
+                        homeViewModel.noteOpenedArtist(artist)
+                        onNavigate(artist.urn ?: artist.id.toString())
                     }
                 }
             }
@@ -3694,6 +3587,7 @@ fun ProviderSearchResults(
                     }
                 }
             }
+        }
         }
     }
 }
