@@ -291,6 +291,7 @@ fun LyricsEnhancedView(
                         showTranslation = showTranslations,
                         showPhonetic = showPhonetics,
                         offset = lyricsViewportOffset,
+                        startsAtTop = isSidebar,
                         keepAliveZone = if (isCompact) 36.dp else 72.dp,
                         isScrubbing = viewModel.isScrubbing,
                         lrcBounceEnabled = lrcBounceEnabled,

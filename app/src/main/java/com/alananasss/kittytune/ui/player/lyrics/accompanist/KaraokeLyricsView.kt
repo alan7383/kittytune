@@ -406,15 +406,31 @@ fun KaraokeLyricsView(
                     .drawWithCache {
                         onDrawWithContent {
                             drawContent()
-                            val topFade = 20.dp.toPx() / size.height
-                            val bottomFade = 100.dp.toPx() / size.height
-                            drawRect(
-                                brush = Brush.verticalGradient(
+                            val height = size.height.coerceAtLeast(1f)
+                            val maxTopFadePx = 20.dp.toPx()
+                            val topFadePx = if (startsAtTop && listState.firstVisibleItemIndex == 0) {
+                                listState.firstVisibleItemScrollOffset.toFloat().coerceIn(0f, maxTopFadePx)
+                            } else {
+                                maxTopFadePx
+                            }
+                            val topFade = (topFadePx / height).coerceIn(0f, 0.49f)
+                            val bottomFade = (100.dp.toPx() / height).coerceIn(0f, 0.49f)
+                            val brush = if (topFade > 0.001f) {
+                                Brush.verticalGradient(
                                     0f to Color.Transparent,
                                     topFade to Color.Black,
                                     1f - bottomFade to Color.Black,
                                     1f to Color.Transparent
-                                ),
+                                )
+                            } else {
+                                Brush.verticalGradient(
+                                    0f to Color.Black,
+                                    1f - bottomFade to Color.Black,
+                                    1f to Color.Transparent
+                                )
+                            }
+                            drawRect(
+                                brush = brush,
                                 blendMode = BlendMode.DstIn
                             )
                         }

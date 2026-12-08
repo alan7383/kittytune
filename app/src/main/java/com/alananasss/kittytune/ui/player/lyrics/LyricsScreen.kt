@@ -945,8 +945,13 @@ fun PlainLyricsView(
                 .fillMaxSize()
                 .revealWhenPlaced(listState, activeIndex = -1, contentKey = lines)
                 .fadingEdge(fadeBrush),
-            contentPadding = PaddingValues(top = 70.dp, bottom = 180.dp, start = 24.dp, end = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+            contentPadding = PaddingValues(
+                top = if (isSidebar) 12.dp else 70.dp,
+                bottom = if (isSidebar) 72.dp else 180.dp,
+                start = if (isSidebar) 16.dp else 24.dp,
+                end = if (isSidebar) 16.dp else 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(if (isSidebar) 12.dp else 24.dp)
         ) {
             items(lines) { line ->
                 Text(
