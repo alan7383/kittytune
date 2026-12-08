@@ -544,7 +544,7 @@ private fun DesktopTrackInfoTabContent(
                         modifier = Modifier
                             .weight(1f, fill = false)
                             .hapticClickable {
-                                track.user?.id?.let { if (it > 0) onNavigateToArtist(it) }
+                                viewModel.navigateToTrackArtist(track)
                             }
                     ) {
                         Text(
@@ -1176,7 +1176,7 @@ private fun TabletQueueList(
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.hapticClickable {
-                                            trackItem.user?.id?.let { if (it > 0) onNavigateToArtist(it) }
+                                            viewModel.navigateToTrackArtist(trackItem)
                                         }
                                     ) {
                                         Text(
