@@ -157,19 +157,15 @@
     <string name="lib_local_media_subtitle">Áudio neste dispositivo</string>
     <string name="lib_create_playlist_title">Nova playlist</string>
     <string name="lib_create_playlist_hint">Nome da playlist</string>
-    <string name="playlist_num_tracks">%1$d faixas</string>
     <string name="playlist_by_user">Por %1$s</string>
     <string name="playlist_downloading_progress">Baixando… %1$d%%</string>
     <string name="add_to_playlist_new">Nova playlist</string>
     <string name="add_to_playlist_title_single">Adicionar a…</string>
-    <string name="add_to_playlist_title_multi">Adicionar %1$d faixas a…</string>
     <string name="select_tracks_title">Selecionar faixas</string>
     <string name="select_all">Selecionar tudo</string>
     <string name="deselect_all">Desmarcar tudo</string>
     <string name="selected_count">%1$d de %2$d selecionadas</string>
-    <string name="btn_add_selected_tracks">Adicionar %1$d faixas</string>
     <string name="adding_to_playlist">Adicionando a: %1$s</string>
-    <string name="tracks_added_to_playlist_success">%1$d faixas adicionadas a %2$s</string>
     <string name="pref_track_removal_title">Remoção de faixas</string>
     <string name="pref_track_removal_subtitle">Escolha como remover faixas das playlists</string>
     <string name="menu_track_removal">Remoção de faixas</string>
@@ -914,7 +910,6 @@
     <string name="music_import_likes_header">Músicas curtidas</string>
     <string name="music_import_likes_title">Importar minhas curtidas</string>
     <string name="music_import_likes_subtitle">%1$d músicas curtidas serão transferidas</string>
-    <string name="music_import_playlist_count">%1$d faixas</string>
     <string name="music_import_empty">Nenhuma playlist ou curtida encontrada neste serviço.</string>
     <string name="music_import_start">Importar seleção</string>
     <string name="music_import_transfer_title">Transferência em andamento</string>
@@ -940,7 +935,6 @@
     <string name="portable_import_add_to_likes_desc">As faixas identificadas também serão usadas na sua rádio de curtidas.</string>
     <string name="portable_import_select_all">Selecionar tudo</string>
     <string name="portable_import_select_none">Desmarcar tudo</string>
-    <string name="portable_import_start">Importar %1$d faixas</string>
     <string name="portable_import_not_found">Não encontrada</string>
     <string name="portable_import_likely">Correspondência provável</string>
     <string name="portable_import_matched">Identificada</string>
@@ -2259,7 +2253,6 @@
     <string name="account_section_creator_settings">Dados do criador e do conteúdo</string>
     <string name="account_label_default_license">Licença padrão de envio</string>
     <string name="account_label_spotlight_limit">Limite de faixas em destaque</string>
-    <string name="account_label_spotlight_desc">Até %1$d faixas em destaque</string>
     <string name="account_label_station">Estação de rádio do artista</string>
     <string name="account_license_all_rights">Todos os direitos reservados</string>
     <string name="account_section_emails">Endereços de e-mail</string>
@@ -2668,10 +2661,8 @@
     <string name="mix_nothing_found">Nenhum resultado. Confira sua conexão e tente novamente.</string>
     <string name="mix_no_seeds">Não foi possível encontrar esse artista no SoundCloud. Tente o nome exato.</string>
     <string name="mix_all_known">Tudo o que encontramos já estava na sua biblioteca. Tente outro artista ou gênero.</string>
-    <string name="mix_track_count">%1$d faixas</string>
     <string name="mix_basis">Com base em %1$s</string>
     <string name="mix_basis_more">Mais %1$d</string>
-    <string name="mix_done">%1$d faixas de %2$s na sua fila.</string>
     <string name="mix_customise_sub">Monte o mix com seus artistas e gêneros favoritos.</string>
     <string name="mix_artists_section">Artistas</string>
     <string name="mix_genres_section">Gêneros e marcadores</string>
@@ -3012,7 +3003,6 @@
     <string name="sort_all_time">Desde sempre</string>
     <string name="sort_likes">Mais curtidas</string>
     <string name="like_all_prompt_title">Curtir estas músicas?</string>
-    <string name="like_all_prompt_text">Este álbum tem %1$d faixas. %2$d são muito curtas ou longas, como introduções, áudios falados ou pausas longas.</string>
     <string name="like_all_prompt_skip_odd">Pular as faixas fora do padrão</string>
     <string name="like_all_prompt_all">Curtir todas</string>
     <string name="night_screen_title">Tela noturna</string>
@@ -3040,10 +3030,8 @@
     <string name="vk_import_private">O VK não disponibilizou a playlist. Ela é privada ou o link não tem chave de acesso. No VK, toque em Compartilhar, depois em Copiar link, e cole aqui.</string>
     <string name="vk_import_empty">Esta playlist está vazia.</string>
     <string name="vk_import_failed">Não foi possível acessar o VK: %1$s</string>
-    <string name="vk_import_tracks">%1$d faixas</string>
     <string name="vk_import_start">Importar playlist</string>
     <string name="vk_import_progress">Buscando faixas: %1$d de %2$d · %3$d encontradas</string>
-    <string name="vk_import_done">Concluído: %1$d de %2$d faixas estão na playlist «%3$s»</string>
     <string name="vk_import_missing">Não encontradas (%1$d)</string>
     <string name="vk_import_open">Abrir playlist</string>
     <string name="vk_import_another">Importar outra</string>
