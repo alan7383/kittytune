@@ -1262,7 +1262,9 @@ data class Transcoding(
     val snipped: Boolean = false,
     val duration: Long? = null,
     /** "sq" or "hq", as the official app reports it in its audio events. */
-    val quality: String? = null
+    val quality: String? = null,
+    /** "stream" for the track itself; "snip-preview" and "story-preview" are excerpts. */
+    val type: String? = null
 )
 data class Format(val protocol: String?, @SerializedName("mime_type") val mimeType: String?)
 data class StreamUrlResponse(

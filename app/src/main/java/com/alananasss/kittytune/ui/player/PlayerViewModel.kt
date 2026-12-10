@@ -1559,17 +1559,31 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val playerTrackId = player.currentMediaItem?.mediaId?.let(::parseIdFromMediaId)
             if (playerTrackId != null && playerTrackId != track.id) return
             val retryable = isAuthError || isNetworkError || isSourceError || isDecodeOrDrmError
+            // 6000..6999 is Media3's range for DRM errors.
+            val isDrmError = error.errorCode in 6000..6999 ||
+                cause is androidx.media3.exoplayer.drm.DrmSession.DrmSessionException
+            // Remembered even without a retry, or the next press on play would reopen the same download
+            // with the same dead license.
+            suspend fun noteDownloadFailure() {
+                if (isAuthError || isDrmError) {
+                    com.alananasss.kittytune.data.OfflineDrmLicenses.onPlaybackError(context, track.id, isDrmError)
+                }
+            }
             if (retryable && MusicManager.playWhenReadyRequested &&
                 _queue.getOrNull(retryIndex)?.playbackKey() == selectedKey &&
                 playbackRecoveryBudget.tryRecover(track.id)
             ) {
                 if (isAuthError || isDecodeOrDrmError) MusicManager.clearDrmToken(track.id)
                 val retryPosition = player.currentPosition.coerceAtLeast(0L)
+                // The track restored at launch is prepared without playing: recovering it must not start it.
+                val wasMeantToPlay = player.playWhenReady
                 viewModelScope.launch {
+                    noteDownloadFailure()
                     if (currentQueueIndex != retryIndex || currentTrack?.playbackKey() != selectedKey) return@launch
-                    playRobustly(retryIndex, startPosition = retryPosition)
+                    playRobustly(retryIndex, autoPlay = wasMeantToPlay, startPosition = retryPosition)
                 }
             } else {
+                viewModelScope.launch { noteDownloadFailure() }
                 reportPlaybackFailure(track)
             }
         }
@@ -9106,13 +9120,9 @@ query CommentsWithReactions(
                     } catch (_: Exception) {}
                     if (localTrack.localAudioPath.isNotEmpty()) {
                         if (localTrack.localAudioPath.startsWith("exo_cache://")) {
-                            val parts = localTrack.localAudioPath.removePrefix("exo_cache://").split("::", limit = 3)
-                            resolvedUrl = parts.getOrNull(1)
-                            val tokenStr = parts.getOrNull(2)
-                            if (!tokenStr.isNullOrEmpty()) {
-                                offlineKeySetId = android.util.Base64.decode(tokenStr, android.util.Base64.NO_WRAP)
-                                MusicManager.putDrmToken(hydratedNext.id, tokenStr)
-                            }
+                            val download = com.alananasss.kittytune.data.OfflineDrmLicenses.resolve(context, localTrack.localAudioPath)
+                            resolvedUrl = download?.url
+                            offlineKeySetId = download?.license?.let { android.util.Base64.decode(it, android.util.Base64.NO_WRAP) }
                         } else {
                             val fileExists = if (localTrack.localAudioPath.startsWith("content://")) true else File(localTrack.localAudioPath).exists()
                             if (fileExists) resolvedUrl = localTrack.localAudioPath
@@ -9130,7 +9140,7 @@ query CommentsWithReactions(
                     soundCloudPreset = resolved?.soundCloudPreset
                     if (resolved?.isDrmProtected == true && resolved.licenseAuthToken != null) {
                         isDrmStream = true
-                        MusicManager.putDrmToken(hydratedNext.id, resolved.licenseAuthToken)
+                        MusicManager.putDrmToken(hydratedNext.id, resolved.licenseAuthToken, resolved.transcodingUrl)
                     } else {
                         MusicManager.clearDrmToken(hydratedNext.id)
                     }
@@ -9260,16 +9270,9 @@ query CommentsWithReactions(
                 val localTrack = db.getTrack(trackToPlay.id)?.takeIf { it.matchesPlayback(trackToPlay) }
                 if (localTrack != null && localTrack.localAudioPath.isNotEmpty()) {
                     if (localTrack.localAudioPath.startsWith("exo_cache://")) {
-                        val parts = localTrack.localAudioPath.removePrefix("exo_cache://").split("::", limit = 3)
-                        val cachedStreamUrl = parts.getOrNull(1)
-                        val tokenStr = parts.getOrNull(2)
-
-                        if (!cachedStreamUrl.isNullOrEmpty()) {
-                            resolvedUrl = cachedStreamUrl
-                            if (!tokenStr.isNullOrEmpty()) {
-                                offlineKeySetId = android.util.Base64.decode(tokenStr, android.util.Base64.NO_WRAP)
-                            }
-                        }
+                        val download = com.alananasss.kittytune.data.OfflineDrmLicenses.resolve(context, localTrack.localAudioPath)
+                        offlineKeySetId = download?.license?.let { android.util.Base64.decode(it, android.util.Base64.NO_WRAP) }
+                        resolvedUrl = download?.url
                     } else {
                         val isContentUri = localTrack.localAudioPath.startsWith("content://")
                         val fileExists = if (isContentUri) true else File(localTrack.localAudioPath).exists()
@@ -9303,7 +9306,7 @@ query CommentsWithReactions(
                 resolvedMimeType = resolvedStream?.mimeType
                 val token = resolvedStream?.licenseAuthToken
                 if (resolvedStream?.isDrmProtected == true && token != null) {
-                    MusicManager.putDrmToken(trackToPlay.id, token)
+                    MusicManager.putDrmToken(trackToPlay.id, token, resolvedStream.transcodingUrl)
                 } else {
                     MusicManager.clearDrmToken(trackToPlay.id)
                 }
@@ -9557,11 +9560,9 @@ query CommentsWithReactions(
                 val localTrack = db.getTrack(nextTrack.id)?.takeIf { it.matchesPlayback(nextTrack) }
                 if (localTrack != null && localTrack.localAudioPath.isNotEmpty()) {
                     if (localTrack.localAudioPath.startsWith("exo_cache://")) {
-                        val parts = localTrack.localAudioPath.removePrefix("exo_cache://").split("::", limit = 3)
-                        resolvedUrl = parts.getOrNull(1)
-                        val tokenStr = parts.getOrNull(2)
-                        if (!tokenStr.isNullOrEmpty()) offlineKeySetId =
-                            android.util.Base64.decode(tokenStr, android.util.Base64.NO_WRAP)
+                        val download = com.alananasss.kittytune.data.OfflineDrmLicenses.resolve(context, localTrack.localAudioPath)
+                        resolvedUrl = download?.url
+                        offlineKeySetId = download?.license?.let { android.util.Base64.decode(it, android.util.Base64.NO_WRAP) }
                     } else {
                         resolvedUrl = localTrack.localAudioPath
                     }
@@ -9577,7 +9578,7 @@ query CommentsWithReactions(
                     soundCloudPreset = resolved?.soundCloudPreset
                     if (resolved?.isDrmProtected == true && resolved.licenseAuthToken != null) {
                         isDrmStream = true
-                        MusicManager.putDrmToken(nextTrack.id, resolved.licenseAuthToken)
+                        MusicManager.putDrmToken(nextTrack.id, resolved.licenseAuthToken, resolved.transcodingUrl)
                     } else {
                         MusicManager.clearDrmToken(nextTrack.id)
                     }

@@ -11,6 +11,8 @@
         val mimeType: String? = null,
         val source: String? = null,
         val soundCloudPreset: String? = null,
+        /** SoundCloud endpoint that hands out a new license token for this very stream. */
+        val transcodingUrl: String? = null,
     ) {
         /** true when the stream requires Widevine DRM decryption */
         val isDrmProtected: Boolean get() = !licenseAuthToken.isNullOrEmpty()

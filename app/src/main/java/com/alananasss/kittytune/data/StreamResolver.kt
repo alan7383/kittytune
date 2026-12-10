@@ -296,13 +296,10 @@
                     try {
                         val localTrack = DownloadManager.getLocalTrack(track.id)?.takeIf { it.matchesPlayback(track) }
                         if (localTrack != null && localTrack.localAudioPath.isNotEmpty()) {
-                            if (localTrack.localAudioPath.startsWith("exo_cache://")) {
-                                val parts = localTrack.localAudioPath.removePrefix("exo_cache://").split("::", limit = 3)
-                                val cachedStreamUrl = parts.getOrNull(1)
-                                val token = parts.getOrNull(2)
-                                if (!cachedStreamUrl.isNullOrEmpty()) {
-                                    Log.d(TAG, "Offline mode: Playing from ExoCache -> $cachedStreamUrl")
-                                    return@run ResolvedStream(cachedStreamUrl, licenseAuthToken = token, source = "local")
+                            if (localTrack.localAudioPath.startsWith(HlsDownload.SCHEME)) {
+                                OfflineDrmLicenses.resolve(context, localTrack.localAudioPath)?.let { download ->
+                                    Log.d(TAG, "Offline mode: Playing from ExoCache -> ${download.url}")
+                                    return@run ResolvedStream(download.url, licenseAuthToken = download.license, source = "local")
                                 }
                             } else {
                                 val isContentUri = localTrack.localAudioPath.startsWith("content://")
@@ -888,7 +885,8 @@
 
             // Ad-supported tracks also use Widevine. Subscription state is not DRM
             // capability: the API policy and license server enforce account entitlement.
-            val allowDrm = !forceHighQualityNonDrm && (!forDownload || prefs.getDownloadDrmStreamsEnabled())
+            val allowDrm = !forceHighQualityNonDrm && isWidevineSupported &&
+                (!forDownload || prefs.getDownloadDrmStreamsEnabled())
             val candidates = buildTranscodingCandidates(transcodings, qualityPref, forDownload, allowDrm)
 
             if (candidates.isEmpty()) {
@@ -1018,7 +1016,10 @@
                     if (isHlsLike) {
                         Log.d(TAG, "Track ${track.id} — HLS resolved: $streamInfoUrl (drm=${!licenseAuthToken.isNullOrEmpty()}, protocol=$protocol)")
                         com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.onStreamResolved(track.id, candidate.preset, protocol, candidate.quality)
-                        return ResolvedStream(streamInfoUrl, licenseAuthToken, source = "soundcloud", soundCloudPreset = candidate.preset)
+                        return ResolvedStream(
+                            streamInfoUrl, licenseAuthToken, source = "soundcloud",
+                            soundCloudPreset = candidate.preset, transcodingUrl = apiUrl,
+                        )
                     }
 
                     // Progressive stream: if already a CDN media URL, return directly without extra network request
@@ -1061,6 +1062,91 @@
             }
             return null
         }
+
+        private val isWidevineSupported: Boolean by lazy {
+            runCatching { android.media.MediaDrm.isCryptoSchemeSupported(androidx.media3.common.C.WIDEVINE_UUID) }
+                .getOrDefault(true)
+        }
+
+        /** An authorization for [token] able to ask [transcodingUrl] for the next ones. */
+        internal fun drmAuthorization(context: Context, token: String, transcodingUrl: String?): DrmAuthorization {
+            val app = context.applicationContext
+            return DrmAuthorization(
+                initialToken = token,
+                oauthToken = { TokenManager(app).getAccessToken() },
+                refresh = transcodingUrl?.let { url -> { fetchLicenseToken(app, url) } },
+            )
+        }
+
+        /**
+         * A new license token for the stream behind [transcodingUrl], or null when SoundCloud gives none.
+         * Blocking: called from MediaDrm's request thread.
+         */
+        internal fun fetchLicenseToken(context: Context, transcodingUrl: String): String? {
+            val clientId = if (transcodingUrl.contains("api-mobile.soundcloud.com") || TokenManager(context).hasAccessToken()) {
+                Config.OFFICIAL_CLIENT_ID
+            } else {
+                Config.CLIENT_ID
+            }
+            val url = transcodingUrl + (if (transcodingUrl.contains("?")) "&" else "?") + "client_id=$clientId"
+            val streamClient = client.newBuilder().followRedirects(false).build()
+
+            fun request(oauthToken: String?): Pair<Int, String?> =
+                streamClient.newCall(buildStreamInfoRequest(url, oauthToken)).execute().use { response ->
+                    val fromHeader = response.header("x-sc-license-auth-token")
+                        ?: response.priorResponse?.header("x-sc-license-auth-token")
+                    response.code to (fromHeader ?: licenseTokenIn(if (response.isSuccessful) response.body.string() else null))
+                }
+
+            val oauthToken = kotlinx.coroutines.runBlocking { SessionManager.awaitFreshAccessToken(context) }
+            var (code, token) = request(oauthToken)
+            if (token == null && isAuthFailure(code)) {
+                val refreshed = kotlinx.coroutines.runBlocking {
+                    SessionManager.awaitFreshAccessToken(context, staleToken = oauthToken, force = true)
+                }
+                if (refreshed != null && refreshed != oauthToken) {
+                    val retried = request(refreshed)
+                    code = retried.first
+                    token = retried.second
+                }
+            }
+            if (token == null) Log.w(TAG, "No license token from the transcoding endpoint (code=$code)")
+            return token
+        }
+
+        private fun licenseTokenIn(body: String?): String? = try {
+            body?.takeIf { it.trimStart().startsWith("{") }
+                ?.let { JSONObject(it).optString("licenseAuthToken") }
+                ?.takeIf { it.isNotBlank() && it != "null" }
+        } catch (_: org.json.JSONException) {
+            null
+        }
+
+        /**
+         * What can renew the license of a download of [trackId] stored from [manifestUrl], best match
+         * first. Each rendition has its own keys, and the manifest address names the one downloaded.
+         * Empty when SoundCloud no longer lets this account play the track.
+         */
+        internal suspend fun offlineLicenseAuthorizations(
+            context: Context,
+            trackId: Long,
+            manifestUrl: String,
+        ): Sequence<DrmAuthorization> {
+            val track = RetrofitClient.create(context).getTracksByIds(trackId.toString()).firstOrNull { it.id == trackId }
+            if (track == null || isBlockedForAccount(track)) return emptySequence()
+            return renewalCandidates(track.media?.transcodings.orEmpty(), manifestUrl).asSequence().mapNotNull { transcoding ->
+                fetchLicenseToken(context, transcoding.url)?.let { drmAuthorization(context, it, transcoding.url) }
+            }
+        }
+
+        internal fun renewalCandidates(
+            transcodings: List<com.alananasss.kittytune.domain.Transcoding>,
+            manifestUrl: String,
+        ): List<com.alananasss.kittytune.domain.Transcoding> =
+            buildTranscodingCandidates(transcodings, "HIGH", forDownload = true, allowDrm = true)
+                .filter { it.format?.protocol == "ctr-encrypted-hls" }
+                .sortedByDescending { manifestUrl.contains(it.preset) }
+
         internal fun buildTranscodingCandidates(
             transcodings: List<com.alananasss.kittytune.domain.Transcoding>,
             qualityPref: String,
@@ -1069,7 +1155,7 @@
         ): List<com.alananasss.kittytune.domain.Transcoding> {
             val candidates = mutableListOf<com.alananasss.kittytune.domain.Transcoding>()
             // Exclude snipped transcodings so preview teasers (~30s) are never played as full tracks
-            val playableTranscodings = transcodings.filter { !it.snipped }
+            val playableTranscodings = transcodings.filter { !it.snipped && (it.type == null || it.type == "stream") }
 
             if (qualityPref == "LOW") {
                 // Real eco: the smallest transcoding wins, not just "anything but progressive".
@@ -1094,7 +1180,7 @@
                 playableTranscodings.filter { it.format?.protocol == "progressive" }.forEach {
                     if (it !in candidates) candidates.add(it)
                 }
-                for (preset in listOf("aac_160k", "aac_96k", "opus_64k", "abr_sq")) {
+                for (preset in listOf("aac_256k", "aac_160k", "aac_96k", "opus_64k", "abr_sq")) {
                     playableTranscodings.filter { it.preset == preset && it.format?.protocol == "hls" }.forEach {
                         if (it !in candidates) candidates.add(it)
                     }
@@ -1108,7 +1194,7 @@
                 // For Android Widevine DRM, ctr-encrypted-hls MUST come first because
                 // SoundCloud only includes Widevine PSSH in ctr-encrypted-hls manifests
                 // (cbc-encrypted-hls is FairPlay for Apple).
-                val cencPresets = if (qualityPref == "LOW") listOf("aac_96k", "aac_160k", "abr_sq") else listOf("aac_160k", "aac_96k", "abr_sq")
+                val cencPresets = if (qualityPref == "LOW") listOf("aac_96k", "aac_160k", "abr_sq") else listOf("aac_256k", "aac_160k", "aac_96k", "abr_sq")
                 for (preset in cencPresets) {
                     playableTranscodings.filter { it.preset == preset && it.format?.protocol == "ctr-encrypted-hls" }.forEach {
                         if (it !in candidates) candidates.add(it)

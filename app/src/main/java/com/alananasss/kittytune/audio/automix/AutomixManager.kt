@@ -245,14 +245,9 @@ object AutomixManager {
         val trackDurationMs = track.actualDurationMs
         if (localPath != null) {
             if (localPath.startsWith("exo_cache://")) {
-                val parts = localPath.removePrefix("exo_cache://").split("::", limit = 3)
-                val cachedStreamUrl = parts.getOrNull(1)
-                val token = parts.getOrNull(2)
-                if (!token.isNullOrEmpty()) {
-                    try {
-                        com.alananasss.kittytune.data.MusicManager.putDrmToken(track.id, token)
-                    } catch (_: Exception) {}
-                }
+                val download = com.alananasss.kittytune.data.OfflineDrmLicenses.resolve(context, localPath)
+                val cachedStreamUrl = download?.url
+                val token = download?.license
                 if (!cachedStreamUrl.isNullOrEmpty()) {
                     Log.d(TAG, "Analyzing downloaded ExoCache stream for $songId (hasToken=${!token.isNullOrEmpty()})")
                     val fetched = BeatAnalyzer.analyzeDrmStream(
@@ -289,11 +284,6 @@ object AutomixManager {
             }
 
             if (stream != null) {
-                if (stream.isDrmProtected && !stream.licenseAuthToken.isNullOrEmpty()) {
-                    try {
-                        com.alananasss.kittytune.data.MusicManager.putDrmToken(track.id, stream.licenseAuthToken)
-                    } catch (_: Exception) {}
-                }
                 Log.d(TAG, "Analyzing stream for $songId: ${stream.url} (drm=${stream.isDrmProtected})")
                 val fetched = if (stream.isDrmProtected || stream.url.contains(".m3u8") || stream.url.contains("cenc")) {
                     BeatAnalyzer.analyzeDrmStream(

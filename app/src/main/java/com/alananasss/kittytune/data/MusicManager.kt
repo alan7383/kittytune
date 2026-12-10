@@ -284,13 +284,15 @@ object MusicManager {
         }
     var pendingSeekPositionMs: Long? = null
 
-    private val drmTokenCache = ConcurrentHashMap<Long, String>()
+    private val drmTokenCache = ConcurrentHashMap<Long, DrmAuthorization>()
 
-    fun putDrmToken(trackId: Long, token: String) {
-        drmTokenCache[trackId] = token
+    /** [transcodingUrl] lets the player obtain a new license token whenever it needs another key. */
+    fun putDrmToken(trackId: Long, token: String, transcodingUrl: String? = null) {
+        drmTokenCache[trackId] = appContext?.let { StreamResolver.drmAuthorization(it, token, transcodingUrl) }
+            ?: DrmAuthorization(token)
     }
 
-    fun getDrmToken(trackId: Long): String? = drmTokenCache[trackId]
+    fun getDrmToken(trackId: Long): String? = drmTokenCache[trackId]?.token
 
     fun clearDrmToken(trackId: Long) {
         drmTokenCache.remove(trackId)
@@ -746,13 +748,7 @@ object MusicManager {
                                     }
                                     if (localTrack != null && localTrack.localAudioPath.isNotEmpty()) {
                                         if (localTrack.localAudioPath.startsWith("exo_cache://")) {
-                                            val parts = localTrack.localAudioPath.removePrefix("exo_cache://").split("::", limit = 3)
-                                            val parsedTrackId = parts[0].toLongOrNull()
-                                            val cachedStreamUrl = parts.getOrNull(1)
-
-                                            if (parsedTrackId != null && !cachedStreamUrl.isNullOrEmpty()) {
-                                                streamUrl = cachedStreamUrl
-                                            }
+                                            streamUrl = OfflineDrmLicenses.resolve(context, localTrack.localAudioPath)?.url
                                         } else {
                                             val isContentUri = localTrack.localAudioPath.startsWith("content://")
                                             val fileExists = if (isContentUri) true else java.io.File(localTrack.localAudioPath).exists()
@@ -800,7 +796,7 @@ object MusicManager {
                                             streamUrl = resolved?.url
 
                                             if (resolved?.isDrmProtected == true && resolved.licenseAuthToken != null) {
-                                                putDrmToken(trackId, resolved.licenseAuthToken)
+                                                putDrmToken(trackId, resolved.licenseAuthToken, resolved.transcodingUrl)
                                                 Log.d("MusicManager", "DRM token cached for track $trackId")
                                             } else {
                                                 clearDrmToken(trackId)
@@ -843,10 +839,7 @@ object MusicManager {
                         // Unresolved media-session items still need the legacy offline lookup.
                         runBlocking(Dispatchers.IO) {
                             val localTrack = AppDatabase.getDatabase(context).downloadDao().getTrack(trackId)
-                            val path = localTrack?.localAudioPath
-                            val token = path?.takeIf { it.startsWith("exo_cache://") }
-                                ?.removePrefix("exo_cache://")?.split("::", limit = 3)?.getOrNull(2)
-                            token?.takeIf { it.isNotEmpty() }?.let {
+                            OfflineDrmLicenses.resolve(context, localTrack?.localAudioPath, waitForRenewal = false)?.license?.let {
                                 android.util.Base64.decode(it, android.util.Base64.NO_WRAP)
                             }
                         }
@@ -868,9 +861,9 @@ object MusicManager {
                 } else if (finalToken != null ||
                     (mediaItem.localConfiguration?.uri?.scheme == "soundtune" &&
                         mediaItem.localConfiguration?.uri?.host == "track")) {
+                    val prepared = trackId?.let { drmTokenCache[it] }
                     val callback = SoundCloudDrmCallback(
-                        finalToken.orEmpty(),
-                        licenseAuthTokenProvider = { trackId?.let { getDrmToken(it) } }
+                        authorization = { trackId?.let { drmTokenCache[it] } ?: prepared }
                     )
                     return DefaultDrmSessionManager.Builder()
                         .setUuidAndExoMediaDrmProvider(

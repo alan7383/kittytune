@@ -262,6 +262,7 @@ object DownloadManager {
                 .stateIn(scope = scope, started = SharingStarted.Eagerly, initialValue = emptySet())
         }
         refreshStoredLibrary()
+        OfflineDrmLicenses.scheduleSweep(context)
     }
 
     private fun refreshStoredLibrary() {
@@ -1587,6 +1588,21 @@ object DownloadManager {
                         .setUpstreamDataSourceFactory(upstreamFactory)
                         .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_BLOCK_ON_CACHE)
 
+                    // The license comes first: without it the audio could be stored but never opened, and
+                    // the track would be listed as downloaded while refusing to play.
+                    val storedLicense = when {
+                        licenseAuthToken.isNullOrEmpty() -> null
+                        resolvedStream.source == "local" -> licenseAuthToken
+                        else -> OfflineDrmLicenses.acquire(
+                            context = context,
+                            manifestUrl = streamUrl,
+                            dataSource = upstreamFactory,
+                            authorization = StreamResolver.drmAuthorization(
+                                context, licenseAuthToken, resolvedStream.transcodingUrl
+                            ),
+                        )
+                    }
+
                     val downloader = androidx.media3.exoplayer.hls.offline.HlsDownloader(
                         androidx.media3.common.MediaItem.fromUri(streamUrl),
                         cacheDataSourceFactory,
@@ -1607,78 +1623,7 @@ object DownloadManager {
                     val existingTrack = database.downloadDao().getTrack(track.id)
                     val creationTimestamp = existingTrack?.downloadedAt ?: System.currentTimeMillis()
 
-                    var persistableToken = licenseAuthToken
-
-                    if (!licenseAuthToken.isNullOrEmpty()) {
-                        try {
-                            val callback = SoundCloudDrmCallback(licenseAuthToken, isOffline = true)
-                            val drmSessionManagerProvider =
-                                androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider()
-                            drmSessionManagerProvider.setDrmHttpDataSourceFactory(androidx.media3.datasource.DefaultHttpDataSource.Factory())
-
-                            val formatBuilder = androidx.media3.common.Format.Builder()
-
-                            val dataSource = upstreamFactory.createDataSource()
-                            val dataSpec = androidx.media3.datasource.DataSpec(android.net.Uri.parse(streamUrl))
-                            val parser = androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser()
-                            val playlist = androidx.media3.datasource.DataSourceInputStream(dataSource, dataSpec)
-                                .use { inputStream ->
-                                    parser.parse(dataSpec.uri, inputStream)
-                                }
-
-                            val mediaPlaylist = if (playlist is androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist) {
-                                val primaryMediaUri = playlist.variants.firstOrNull()?.url
-                                if (primaryMediaUri != null) {
-                                    val mediaDataSpec = androidx.media3.datasource.DataSpec(primaryMediaUri)
-                                    androidx.media3.datasource.DataSourceInputStream(dataSource, mediaDataSpec).use { s ->
-                                        parser.parse(primaryMediaUri, s) as? androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
-                                    }
-                                } else null
-                            } else {
-                                playlist as? androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
-                            }
-
-                            val firstSegment = mediaPlaylist?.segments?.firstOrNull()
-                            if (firstSegment != null && firstSegment.drmInitData != null) {
-                                formatBuilder.setDrmInitData(firstSegment.drmInitData)
-                            }
-
-                            val format = formatBuilder.build()
-
-                            if (format.drmInitData != null) {
-                                val drmSessionManager = androidx.media3.exoplayer.drm.DefaultDrmSessionManager.Builder()
-                                    .setUuidAndExoMediaDrmProvider(
-                                        androidx.media3.common.C.WIDEVINE_UUID,
-                                        androidx.media3.exoplayer.drm.FrameworkMediaDrm.DEFAULT_PROVIDER
-                                    )
-                                    .build(callback)
-
-                                val offlineLicenseHelper = androidx.media3.exoplayer.drm.OfflineLicenseHelper(
-                                    drmSessionManager,
-                                    androidx.media3.exoplayer.drm.DrmSessionEventListener.EventDispatcher()
-                                )
-                                val keySetId = offlineLicenseHelper.downloadLicense(format)
-                                if (keySetId != null) {
-                                    persistableToken =
-                                        android.util.Base64.encodeToString(keySetId, android.util.Base64.NO_WRAP)
-                                    Log.d(
-                                        "DownloadManager",
-                                        "Offline Widevine License downloaded and stored successfully! keySetId=$persistableToken"
-                                    )
-                                }
-                                offlineLicenseHelper.release()
-                            } else {
-                                Log.w(
-                                    "DownloadManager",
-                                    "Could not extract DRM format from manifest for offline license"
-                                )
-                            }
-                        } catch (e: Exception) {
-                            Log.e("DownloadManager", "Failed to download offline DRM license: ${e.message}")
-                        }
-                    }
-
-                    val exoPath = "exo_cache://${track.id}::${streamUrl}::${persistableToken ?: ""}"
+                    val exoPath = HlsDownload(track.id, streamUrl, storedLicense).toPath()
                     val finalLocalArtworkPath = if (internalArtFile.exists() && internalArtFile.length() > 0) internalArtFile.absolutePath else ""
                     val finalArtworkUrl = if (resolvedArtUrl.startsWith("http")) resolvedArtUrl else (existingTrack?.artworkUrl?.takeIf { it.startsWith("http") } ?: track.artworkUrl ?: "")
 
@@ -1703,6 +1648,8 @@ object DownloadManager {
                     } else {
                         dao.updateTrack(localTrack)
                     }
+
+                    OfflineDrmLicenses.onDownloaded(track.id)
 
                     _storageTrigger.update { it + 1 }
                     AudioScannerManager.scanDownloadedTracks(context)
