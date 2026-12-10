@@ -592,6 +592,7 @@ fun MainScreen(
 
         val glassSettings = com.alananasss.kittytune.ui.glass.LocalGlassSettings.current
         val glassChrome = glassSettings.enabled
+        val miuixNavigation = com.alananasss.kittytune.ui.design.miuixEnabled(com.alananasss.kittytune.ui.design.MiuixComponent.NAVIGATION)
         val glassBackground = MaterialTheme.colorScheme.background
         // The page content, recorded for the floating chrome (bars, dock, mini player, snackbar)
         // to refract. Only chrome outside the NavHost samples it: content cannot sample itself,
@@ -890,7 +891,7 @@ fun MainScreen(
                                     }
                                 )
                                 .then(
-                                    if (actualBottomMenuBlurEnabled && !glassSettings.isOn(com.alananasss.kittytune.ui.glass.GlassComponent.NAVIGATION) && !isFullScreenRoute && (windowSizeInfo.showPhoneBottomBar || windowSizeInfo.showTabletDock)) {
+                                    if (actualBottomMenuBlurEnabled && !glassSettings.isOn(com.alananasss.kittytune.ui.glass.GlassComponent.NAVIGATION) && !miuixNavigation && !isFullScreenRoute && (windowSizeInfo.showPhoneBottomBar || windowSizeInfo.showTabletDock)) {
                                         Modifier.progressiveBlur(
                                             blurRadius = 40f,
                                             height = bottomBarHeightPx,
@@ -2435,6 +2436,8 @@ fun MainScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                // A floating card has to clear the gesture bar.
+                                .then(if (glassChrome || miuixNavigation) Modifier.navigationBarsPadding() else Modifier)
                                 .padding(horizontal = 24.dp, vertical = 12.dp)
                         ) {
                             if (miniPlayerStyle == com.alananasss.kittytune.data.local.MiniPlayerStyle.MODERN) {
@@ -2449,7 +2452,9 @@ fun MainScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .then(
-                                            if (glassSettings.isOn(com.alananasss.kittytune.ui.glass.GlassComponent.MINI_PLAYER)) Modifier
+                                            if (glassSettings.isOn(com.alananasss.kittytune.ui.glass.GlassComponent.MINI_PLAYER) ||
+                                                com.alananasss.kittytune.ui.design.miuixEnabled(com.alananasss.kittytune.ui.design.MiuixComponent.MINI_PLAYER)
+                                            ) Modifier
                                             else Modifier.shadow(6.dp, RoundedCornerShape(16.dp))
                                         )
                                         .graphicsLayer {

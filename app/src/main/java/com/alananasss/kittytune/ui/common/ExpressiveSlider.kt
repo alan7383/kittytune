@@ -71,6 +71,12 @@ fun Slider(
         )
         return
     }
+    if (com.alananasss.kittytune.ui.design.miuixEnabled(com.alananasss.kittytune.ui.design.MiuixComponent.SLIDERS)) {
+        com.alananasss.kittytune.ui.design.MiuixMaterialSlider(
+            value, onValueChange, modifier, enabled, valueRange, steps, onValueChangeFinished, colors.activeTrackColor, colors.inactiveTrackColor
+        )
+        return
+    }
     val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
     state.value = value
 

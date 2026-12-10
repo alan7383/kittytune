@@ -56,6 +56,7 @@ enum class MiuixComponent(
     BUTTONS("buttons", R.string.miuix_component_buttons, R.string.miuix_component_buttons_desc, MiuixComponentGroup.CONTROLS),
     ICON_BUTTONS("icon_buttons", R.string.miuix_component_icon_buttons, R.string.miuix_component_icon_buttons_desc, MiuixComponentGroup.CONTROLS),
     FLOATING_BUTTONS("floating_buttons", R.string.miuix_component_fabs, R.string.miuix_component_fabs_desc, MiuixComponentGroup.CONTROLS),
+    TABS("tabs", R.string.miuix_component_tabs, R.string.miuix_component_tabs_desc, MiuixComponentGroup.CONTROLS),
     SWITCHES("switches", R.string.miuix_component_switches, R.string.miuix_component_switches_desc, MiuixComponentGroup.CONTROLS),
     SLIDERS("sliders", R.string.miuix_component_sliders, R.string.miuix_component_sliders_desc, MiuixComponentGroup.CONTROLS),
     CHECKBOXES("checkboxes", R.string.miuix_component_checkboxes, R.string.miuix_component_checkboxes_desc, MiuixComponentGroup.CONTROLS),
@@ -124,6 +125,7 @@ object MiuixPreferences {
     private const val PREFS = "miuix_design"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_COMPONENTS = "components"
+    private const val KEY_KNOWN = "known_components"
     private const val KEY_COLORS = "color_source"
     private const val KEY_TYPOGRAPHY = "hyperos_typography"
     private const val KEY_BOUNCE = "bounce_overscroll"
@@ -158,10 +160,7 @@ object MiuixPreferences {
     fun reset(context: Context) = update(context) { MiuixSettings(enabled = it.enabled) }
 
     private fun read(prefs: SharedPreferences): MiuixSettings {
-        val components = prefs.getStringSet(KEY_COMPONENTS, null)
-            ?.mapNotNull { key -> MiuixComponent.entries.firstOrNull { it.key == key } }
-            ?.toSet()
-            ?: MiuixComponent.defaults
+        val components = storedComponents(prefs.getStringSet(KEY_COMPONENTS, null), prefs.getStringSet(KEY_KNOWN, null))
         return MiuixSettings(
             enabled = prefs.getBoolean(KEY_ENABLED, false),
             components = components,
@@ -176,9 +175,17 @@ object MiuixPreferences {
         )
     }
 
+    /** The saved selection, plus the default state of components added since it was saved. */
+    internal fun storedComponents(stored: Set<String>?, known: Set<String>?): Set<MiuixComponent> {
+        if (stored == null) return MiuixComponent.defaults
+        val seen = known ?: (MiuixComponent.entries.map { it.key }.toSet() - MiuixComponent.TABS.key)
+        return MiuixComponent.entries.filter { if (it.key in seen) it.key in stored else it.defaultEnabled }.toSet()
+    }
+
     private fun write(prefs: SharedPreferences, s: MiuixSettings) = prefs.edit {
         putBoolean(KEY_ENABLED, s.enabled)
         putStringSet(KEY_COMPONENTS, s.components.map { it.key }.toSet())
+        putStringSet(KEY_KNOWN, MiuixComponent.entries.map { it.key }.toSet())
         putString(KEY_COLORS, s.colorSource.name)
         putBoolean(KEY_TYPOGRAPHY, s.hyperOsTypography)
         putBoolean(KEY_BOUNCE, s.bounceOverscroll)

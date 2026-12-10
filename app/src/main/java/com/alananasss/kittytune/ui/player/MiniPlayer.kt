@@ -54,6 +54,9 @@ import com.alananasss.kittytune.R
 import com.alananasss.kittytune.ui.glass.GlassComponent
 import com.alananasss.kittytune.ui.glass.components.MiniPlayerSurface
 import com.alananasss.kittytune.ui.glass.glassEnabled
+import com.alananasss.kittytune.ui.design.DOCK_CORNER
+import com.alananasss.kittytune.ui.design.MiuixComponent
+import com.alananasss.kittytune.ui.design.miuixEnabled
 import com.kyant.shapes.RoundedRectangle
 import com.alananasss.kittytune.ui.theme.ArtworkPalette
 import kotlinx.coroutines.CancellationException
@@ -85,6 +88,8 @@ fun ClassicMiniPlayerContent(
     modifier: Modifier = Modifier,
     showSkip: Boolean = true,
     shape: Shape = RoundedCornerShape(16.dp),
+    /** False when it sits on a bar below it: it then keeps [shape] instead of becoming a free card. */
+    floating: Boolean = true,
 ) {
     val track = viewModel.uiCurrentTrack ?: return
     val context = LocalContext.current
@@ -122,9 +127,14 @@ fun ClassicMiniPlayerContent(
     val artistColor = if (overArtwork) Color.White.copy(alpha = 0.78f) else onBgVariant
 
     val glass = glassEnabled(GlassComponent.MINI_PLAYER)
+    val miuix = miuixEnabled(MiuixComponent.MINI_PLAYER)
     MiniPlayerSurface(
         glass = glass,
-        shape = if (glass) RoundedRectangle(24.dp) else shape,
+        shape = when {
+            glass -> RoundedRectangle(24.dp)
+            miuix && floating -> RoundedCornerShape(64.dp * DOCK_CORNER)
+            else -> shape
+        },
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
@@ -278,11 +288,13 @@ fun ClassicMiniPlayerContent(
                 progress = { progress.value.coerceIn(0f, 1f) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = if (glass) 20.dp else 0.dp)
+                    .padding(horizontal = if (glass || miuix) 22.dp else 0.dp)
                     .height(2.dp)
                     .align(Alignment.BottomCenter),
                 color = if (overArtwork) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.primary,
-                trackColor = if (overArtwork) Color.White.copy(alpha = 0.22f) else Color.Transparent
+                trackColor = if (overArtwork) Color.White.copy(alpha = 0.22f) else Color.Transparent,
+                // Material marks the end of the track with a dot; without a visible track it floats alone.
+                drawStopIndicator = {}
             )
         }
     }

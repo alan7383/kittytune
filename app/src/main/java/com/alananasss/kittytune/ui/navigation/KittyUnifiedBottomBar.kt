@@ -1,6 +1,9 @@
 package com.alananasss.kittytune.ui.navigation
 
 import top.yukonga.miuix.kmp.basic.NavigationBarItem as MxNavigationBarItem
+import com.alananasss.kittytune.ui.design.MiuixDock
+import com.alananasss.kittytune.ui.design.MiuixDockButton
+import com.alananasss.kittytune.ui.design.MiuixNavItem
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -172,7 +175,8 @@ fun KittyUnifiedBottomBar(
                         onClick = onPlayerClick,
                         progress = rememberDockProgress(playerViewModel),
                         showSkip = showSkipInMiniPlayer,
-                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                        floating = false
                     )
                 }
                     } // else: classic mini player strip
@@ -181,7 +185,9 @@ fun KittyUnifiedBottomBar(
         if (miuixNavigation) {
             top.yukonga.miuix.kmp.basic.NavigationBar(
                 modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.background,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                mode = if (showLabels) top.yukonga.miuix.kmp.basic.NavigationBarDisplayMode.IconAndText
+                else top.yukonga.miuix.kmp.basic.NavigationBarDisplayMode.IconOnly,
             ) {
                 tabs.filter { it.visible }.forEach { tab ->
                     MxNavigationBarItem(
@@ -190,8 +196,11 @@ fun KittyUnifiedBottomBar(
                             com.alananasss.kittytune.audio.haptics.HapticUtil.performUIHaptic(context)
                             onTabSelected(tab)
                         },
-                        icon = com.alananasss.kittytune.ui.design.miuixIconOrSelf(tab.icon),
+                        icon = tab.icon,
                         label = tab.title,
+                        colors = top.yukonga.miuix.kmp.basic.NavigationBarDefaults.navigationBarItemColors(
+                            selectedContentColor = MaterialTheme.colorScheme.primary
+                        ),
                     )
                 }
             }
@@ -253,7 +262,7 @@ fun KittyUnifiedBottomBar(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(64.dp)
-                            .then(if (glassMiniPlayer) Modifier else Modifier.clipToBounds())
+                            .then(if (glassMiniPlayer || miuixMiniPlayer) Modifier else Modifier.clipToBounds())
                         .systemGestureExclusion()
                         .graphicsLayer {
                             translationX = offsetAnimatable.value
@@ -299,6 +308,7 @@ fun KittyUnifiedBottomBar(
                         com.alananasss.kittytune.audio.haptics.HapticUtil.performUIHaptic(context)
                         visibleTabs.firstOrNull { it.route == item.key }?.let(onTabSelected)
                     },
+                    showLabels = showLabels,
                     modifier = Modifier.weight(1f)
                 )
                 GlassChromeButton(
@@ -312,38 +322,30 @@ fun KittyUnifiedBottomBar(
             }
         } else if (miuixNavigation) {
             val visibleTabs = tabs.filter { it.visible }
+            val items = remember(visibleTabs) { visibleTabs.map { MiuixNavItem(it.route, it.title, it.icon) } }
             Row(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                top.yukonga.miuix.kmp.basic.FloatingNavigationBar(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    horizontalOutSidePadding = 0.dp,
-                    defaultWindowInsetsPadding = false,
-                ) {
-                    visibleTabs.forEach { tab ->
-                        top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem(
-                            selected = selectedRoute == tab.route,
-                            onClick = {
-                                com.alananasss.kittytune.audio.haptics.HapticUtil.performUIHaptic(context)
-                                onTabSelected(tab)
-                            },
-                            icon = com.alananasss.kittytune.ui.design.miuixIconOrSelf(tab.icon),
-                            label = tab.title,
-                        )
+                MiuixDock(
+                    items = items,
+                    selectedKey = selectedRoute,
+                    onSelect = { item ->
+                        com.alananasss.kittytune.audio.haptics.HapticUtil.performUIHaptic(context)
+                        visibleTabs.firstOrNull { it.route == item.key }?.let(onTabSelected)
+                    },
+                    showLabels = showLabels,
+                    modifier = Modifier.weight(1f)
+                )
+                MiuixDockButton(
+                    icon = fabIcon,
+                    contentDescription = null,
+                    onClick = {
+                        com.alananasss.kittytune.audio.haptics.HapticUtil.performMediumHaptic(context)
+                        onFabClick()
                     }
-                    top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem(
-                        selected = false,
-                        onClick = {
-                            com.alananasss.kittytune.audio.haptics.HapticUtil.performMediumHaptic(context)
-                            onFabClick()
-                        },
-                        icon = com.alananasss.kittytune.ui.design.miuixIconOrSelf(fabIcon),
-                        label = "",
-                    )
-                }
-
+                )
             }
         } else
         BoxWithConstraints(

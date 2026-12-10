@@ -66,4 +66,6 @@
     <string name="miuix_component_sheets_desc">HyperOS bottom sheets</string>
     <string name="miuix_component_menus">Menus</string>
     <string name="miuix_component_menus_desc">Rounded dropdown menus</string>
+    <string name="miuix_component_tabs">Tabs and segmented controls</string>
+    <string name="miuix_component_tabs_desc">Filters, sections and the player panel tabs</string>
 </resources>

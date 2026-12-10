@@ -34,6 +34,8 @@ import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import com.alananasss.kittytune.ui.design.Icon
+import com.alananasss.kittytune.ui.design.MiuixComponent
+import com.alananasss.kittytune.ui.design.miuixEnabled
 import com.alananasss.kittytune.ui.glass.GlassComponent
 import com.alananasss.kittytune.ui.glass.components.MiniPlayerSurface
 import com.alananasss.kittytune.ui.glass.glassEnabled
@@ -181,10 +183,11 @@ fun KittyModernMiniPlayer(
     val closeThresholdPx = with(density) { 96.dp.toPx() }
 
     val glass = glassEnabled(GlassComponent.MINI_PLAYER)
+    val miuix = miuixEnabled(MiuixComponent.MINI_PLAYER)
     val pill: @Composable (Modifier) -> Unit = { pillModifier ->
         MiniPlayerSurface(
             glass = glass,
-            shape = Capsule(),
+            shape = if (miuix) RoundedCornerShape(percent = 50) else Capsule(),
             onClick = onPlayerClick,
             modifier = pillModifier
                 .graphicsLayer {
@@ -194,7 +197,7 @@ fun KittyModernMiniPlayer(
                     val verticalFade = (1f - (offsetYAnimatable.value / closeThresholdPx) * 0.6f).coerceIn(0.4f, 1f)
                     alpha = dismissFade * verticalFade
                 }
-                .then(if (glass) Modifier else Modifier.clip(RoundedCornerShape(percent = 50)))
+                .then(if (glass || miuix) Modifier else Modifier.clip(RoundedCornerShape(percent = 50)))
                 .miniPlayerDismissHorizontalGesture(enabled = swipeTrackEnabled, handler = miniDismissGestureHandler)
                 .then(
                     if (verticalGesture == MiniPlayerVerticalGesture.CLOSE) {

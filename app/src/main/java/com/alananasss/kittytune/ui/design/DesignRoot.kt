@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
@@ -27,6 +28,7 @@ import com.alananasss.kittytune.ui.glass.LiquidGlassRoot
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.TextStyles
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.utils.MiuixIndication
 import top.yukonga.miuix.kmp.utils.MiuixOverscrollFactory
@@ -72,7 +74,12 @@ private fun MiuixThemeBridge(settings: MiuixSettings, content: @Composable () ->
         }
     }
 
-    MiuixTheme(controller = controller) {
+    // MIUIX writes its own text (settings rows, large titles, buttons): in the app's font, not Roboto.
+    val appFont = appTypography.bodyLarge.fontFamily
+    val baseStyles = MiuixTheme.textStyles
+    val textStylesInAppFont = remember(appFont) { baseStyles.withFont(appFont) }
+
+    MiuixTheme(controller = controller, textStyles = textStylesInAppFont) {
         val miuixColors = MiuixTheme.colorScheme
         val textStyles = MiuixTheme.textStyles
         val scheme = remember(miuixColors.primary, miuixColors.surface, miuixColors.surfaceContainer, isDark, settings.trueBlack) {
@@ -146,6 +153,23 @@ private fun Colors.toMaterial(base: ColorScheme, isDark: Boolean, trueBlack: Boo
         surfaceContainerHighest = secondaryContainer,
     )
 }
+
+private fun TextStyles.withFont(font: FontFamily?): TextStyles = copy(
+    main = main.copy(fontFamily = font),
+    paragraph = paragraph.copy(fontFamily = font),
+    body1 = body1.copy(fontFamily = font),
+    body2 = body2.copy(fontFamily = font),
+    button = button.copy(fontFamily = font),
+    footnote1 = footnote1.copy(fontFamily = font),
+    footnote2 = footnote2.copy(fontFamily = font),
+    headline1 = headline1.copy(fontFamily = font),
+    headline2 = headline2.copy(fontFamily = font),
+    subtitle = subtitle.copy(fontFamily = font),
+    title1 = title1.copy(fontFamily = font),
+    title2 = title2.copy(fontFamily = font),
+    title3 = title3.copy(fontFamily = font),
+    title4 = title4.copy(fontFamily = font),
+)
 
 /** The HyperOS type scale (17 sp body, bold titles) laid over the Material roles. */
 private fun hyperOsTypography(base: Typography, main: TextUnit): Typography {

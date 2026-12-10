@@ -77,8 +77,11 @@ internal fun MiuixSettingsScaffold(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
+            Box(Modifier.fillMaxWidth().background(page), contentAlignment = Alignment.TopCenter) {
             MxTopAppBar(
                 title = title,
+                // Over the same column as the cards, so the large title starts where they do.
+                modifier = if (windowSizeInfo.isTablet) Modifier.widthIn(max = 760.dp) else Modifier,
                 subtitle = subtitle ?: "",
                 color = page,
                 navigationIcon = {
@@ -99,6 +102,7 @@ internal fun MiuixSettingsScaffold(
                 actions = actions,
                 scrollBehavior = scrollBehavior,
             )
+            }
         },
         containerColor = page,
     ) { padding ->

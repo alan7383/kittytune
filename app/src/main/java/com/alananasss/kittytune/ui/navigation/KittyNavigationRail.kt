@@ -35,7 +35,9 @@ import com.alananasss.kittytune.ui.common.WindowWidthSizeClass
 import com.alananasss.kittytune.ui.common.WindowHeightSizeClass
 import com.alananasss.kittytune.ui.common.rememberAppHaptics
 import com.alananasss.kittytune.ui.common.HapticKind
-import com.alananasss.kittytune.ui.design.Icon
+import com.alananasss.kittytune.ui.design.MiuixComponent
+import com.alananasss.kittytune.ui.design.miuixEnabled
+import com.alananasss.kittytune.ui.design.miuixFloatingSurface
 
 @Composable
 fun KittyNavigationRail(
@@ -68,7 +70,8 @@ fun KittyNavigationRail(
     }
 
     val glassRail = glassEnabled(GlassComponent.NAVIGATION)
-    val railShape = com.kyant.shapes.RoundedRectangle(28.dp)
+    val miuixRail = miuixEnabled(MiuixComponent.NAVIGATION)
+    val railShape: androidx.compose.ui.graphics.Shape = if (miuixRail) RoundedCornerShape(26.dp) else com.kyant.shapes.RoundedRectangle(28.dp)
     val itemShape = if (glassRail) com.kyant.shapes.Capsule() else RoundedCornerShape(8.dp)
 
     // TABLET: MODERN MODE. Liquid Glass is always a floating capsule, so it uses this layout for both styles.
@@ -83,15 +86,18 @@ fun KittyNavigationRail(
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                shape = if (glassRail) railShape else RoundedCornerShape(28.dp),
-                color = if (glassRail) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = if (glassRail) 0.dp else 2.dp,
-                shadowElevation = if (glassRail) 0.dp else 3.dp,
+                shape = if (glassRail || miuixRail) railShape else RoundedCornerShape(28.dp),
+                color = if (glassRail || miuixRail) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = if (glassRail || miuixRail) 0.dp else 2.dp,
+                shadowElevation = if (glassRail || miuixRail) 0.dp else 3.dp,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .then(
-                        if (glassRail) Modifier.glass(shape = railShape, level = GlassLevel.Chrome, shadow = GlassShadow.Floating)
-                        else Modifier
+                        when {
+                            glassRail -> Modifier.glass(shape = railShape, level = GlassLevel.Chrome, shadow = GlassShadow.Floating)
+                            miuixRail -> Modifier.miuixFloatingSurface(railShape)
+                            else -> Modifier
+                        }
                     )
             ) {
                 Column(
@@ -143,7 +149,10 @@ fun KittyNavigationRail(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.tertiaryContainer)
+                            .background(
+                                // The action is not a tab: in the selection's own colour it would pass for a second one.
+                                if (miuixRail || glassRail) Color.Transparent else MaterialTheme.colorScheme.tertiaryContainer
+                            )
                             .clickable {
                                 haptics.perform(HapticKind.MEDIUM)
                                 onFabClick()
@@ -153,7 +162,8 @@ fun KittyNavigationRail(
                         Icon(
                             imageVector = fabIcon,
                             contentDescription = fabLabel,
-                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                            tint = if (miuixRail || glassRail) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.onTertiaryContainer,
                             modifier = Modifier.size(22.dp)
                         )
                     }

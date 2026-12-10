@@ -66,4 +66,6 @@
     <string name="miuix_component_sheets_desc">Panneaux du bas HyperOS</string>
     <string name="miuix_component_menus">Menus</string>
     <string name="miuix_component_menus_desc">Menus déroulants arrondis</string>
+    <string name="miuix_component_tabs">Onglets et sélecteurs</string>
+    <string name="miuix_component_tabs_desc">Filtres, sections et onglets du panneau lecteur</string>
 </resources>

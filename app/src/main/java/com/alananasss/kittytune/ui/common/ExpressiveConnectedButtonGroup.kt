@@ -23,9 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.alananasss.kittytune.ui.glass.GlassComponent
-import com.alananasss.kittytune.ui.glass.components.GlassSegmentedControl
-import com.alananasss.kittytune.ui.glass.glassEnabled
+import com.alananasss.kittytune.ui.design.DesignSegmentedControl
+import com.alananasss.kittytune.ui.design.designSegmentedEnabled
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -48,9 +47,9 @@ fun <T> ExpressiveConnectedButtonGroup(
     iconProvider: (@Composable (T) -> Unit)? = null
 ) {
     val haptics = rememberAppHaptics()
-    // Only where the width is known: the glass control divides it evenly between its segments.
-    if (fillMaxWidth && options.size in 2..5 && glassEnabled(GlassComponent.TABS)) {
-        GlassSegmentedControl(
+    // Only where the width is known: the control divides it evenly between its segments.
+    if (fillMaxWidth && options.size in 2..5 && designSegmentedEnabled()) {
+        DesignSegmentedControl(
             count = options.size,
             selectedIndex = if (selectedOption == null) -1 else options.indexOf(selectedOption),
             onSelect = { index ->

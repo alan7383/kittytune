@@ -176,10 +176,10 @@ fun GenreDetailScreen(
 
                 // Tab Row: "Tout", "En tendance", "Playlists", "Albums" (for genres) or "Tout", "Playlists" (for moods)
                 if (viewModel.tabs.isNotEmpty()) {
-                    if (com.alananasss.kittytune.ui.glass.glassEnabled(com.alananasss.kittytune.ui.glass.GlassComponent.TABS)) {
+                    if (com.alananasss.kittytune.ui.design.designSegmentedEnabled()) {
                         val tabs = viewModel.tabs
                         val haptics = com.alananasss.kittytune.ui.common.rememberAppHaptics()
-                        com.alananasss.kittytune.ui.glass.components.GlassSegmentedControl(
+                        com.alananasss.kittytune.ui.design.DesignSegmentedControl(
                             count = tabs.size,
                             selectedIndex = tabs.indexOf(viewModel.selectedTab),
                             onSelect = { index ->

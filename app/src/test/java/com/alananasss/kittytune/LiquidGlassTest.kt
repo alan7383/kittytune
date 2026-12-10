@@ -1,6 +1,8 @@
 package com.alananasss.kittytune
 
 import androidx.compose.ui.geometry.Offset
+import com.alananasss.kittytune.ui.design.MiuixComponent
+import com.alananasss.kittytune.ui.design.MiuixPreferences
 import com.alananasss.kittytune.ui.glass.GlassComponent
 import com.alananasss.kittytune.ui.glass.GlassPreferences
 import com.alananasss.kittytune.ui.glass.motion.MAX_PRESS_SCALE
@@ -56,5 +58,15 @@ class LiquidGlassTest {
         assertFalse(GlassComponent.SLIDERS in migrated)
         val all = GlassComponent.entries.map { it.key }.toSet()
         assertEquals(setOf(GlassComponent.BUTTONS), GlassPreferences.storedComponents(saved, all))
+    }
+
+    @Test
+    fun `MIUIX keeps saved choices and turns on what an update adds`() {
+        val saved = setOf(MiuixComponent.NAVIGATION.key)
+        val migrated = MiuixPreferences.storedComponents(saved, known = null)
+        assertTrue(MiuixComponent.TABS in migrated)
+        assertFalse(MiuixComponent.SWITCHES in migrated)
+        val all = MiuixComponent.entries.map { it.key }.toSet()
+        assertEquals(setOf(MiuixComponent.NAVIGATION), MiuixPreferences.storedComponents(saved, all))
     }
 }

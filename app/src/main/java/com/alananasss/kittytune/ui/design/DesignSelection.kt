@@ -95,7 +95,7 @@ fun Slider(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     if (miuixEnabled(MiuixComponent.SLIDERS)) {
-        MiuixMaterialSlider(value, onValueChange, modifier, enabled, valueRange, steps, onValueChangeFinished)
+        MiuixMaterialSlider(value, onValueChange, modifier, enabled, valueRange, steps, onValueChangeFinished, colors.activeTrackColor, colors.inactiveTrackColor)
         return
     }
     if (!glassEnabled(GlassComponent.SLIDERS)) {
@@ -382,4 +382,26 @@ fun SuggestionChip(
         role = Role.Button,
         interactionSource = interactionSource,
     )
+}
+
+// --- Tabs ------------------------------------------------------------------------------------
+
+/** Whether tab rows and connected buttons are drawn by [DesignSegmentedControl] in this style. */
+@Composable
+fun designSegmentedEnabled(): Boolean = glassEnabled(GlassComponent.TABS) || miuixEnabled(MiuixComponent.TABS)
+
+/** A segmented control in the active design language. Only call it when [designSegmentedEnabled]. */
+@Composable
+fun DesignSegmentedControl(
+    count: Int,
+    selectedIndex: Int,
+    onSelect: (index: Int) -> Unit,
+    modifier: Modifier = Modifier,
+    segment: @Composable (index: Int) -> Unit,
+) {
+    if (miuixEnabled(MiuixComponent.TABS)) {
+        MiuixSegmentedControl(count, selectedIndex, onSelect, modifier, segment = segment)
+    } else {
+        com.alananasss.kittytune.ui.glass.components.GlassSegmentedControl(count, selectedIndex, onSelect, modifier, segment = segment)
+    }
 }

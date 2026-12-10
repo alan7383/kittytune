@@ -50,6 +50,10 @@ import top.yukonga.miuix.kmp.basic.FloatingActionButton as MxFloatingActionButto
 import top.yukonga.miuix.kmp.basic.IconButton as MxIconButton
 import top.yukonga.miuix.kmp.basic.RadioButton as MxRadioButton
 import top.yukonga.miuix.kmp.basic.Slider as MxSlider
+import top.yukonga.miuix.kmp.basic.SliderDefaults as MxSliderDefaults
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.luminance
 import top.yukonga.miuix.kmp.basic.Switch as MxSwitch
 import top.yukonga.miuix.kmp.window.WindowBottomSheet as MxWindowBottomSheet
 import top.yukonga.miuix.kmp.window.WindowDialog as MxWindowDialog
@@ -118,7 +122,7 @@ internal fun MiuixMaterialButton(
     ) {
         CompositionLocalProvider(
             LocalContentColor provides textColor,
-            LocalTextStyle provides MiuixButtonText,
+            LocalTextStyle provides MiuixButtonText.copy(fontFamily = MiuixTheme.textStyles.button.fontFamily),
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -173,7 +177,13 @@ internal fun MiuixMaterialSlider(
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int,
     onValueChangeFinished: (() -> Unit)?,
+    activeColor: Color = MiuixTheme.colorScheme.primary,
+    inactiveColor: Color = Color.Unspecified,
 ) {
+    // Screens that say nothing get the HyperOS grey; the player picks its own, to show over artwork.
+    val customTrack = inactiveColor.isSpecified && inactiveColor != MaterialTheme.colorScheme.secondaryContainer
+    // The accent may come from an artwork: the track follows it, and the thumb has to show on it.
+    val lightAccent = activeColor.compositeOver(Color.White).luminance() > 0.8f
     MxSlider(
         value = value,
         onValueChange = onValueChange,
@@ -182,6 +192,12 @@ internal fun MiuixMaterialSlider(
         valueRange = valueRange,
         steps = steps,
         onValueChangeFinished = onValueChangeFinished,
+        height = 22.dp,
+        colors = MxSliderDefaults.sliderColors(
+            foregroundColor = activeColor,
+            backgroundColor = if (customTrack) inactiveColor else MiuixTheme.colorScheme.sliderBackground,
+            thumbColor = if (lightAccent) Color(0xFF1C1C1E) else Color.White,
+        ),
     )
 }
 
@@ -357,7 +373,7 @@ internal fun MiuixMaterialChip(
     ) {
         CompositionLocalProvider(
             LocalContentColor provides textColor,
-            LocalTextStyle provides TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+            LocalTextStyle provides MiuixTheme.textStyles.button.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (leadingIcon != null) Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) { leadingIcon() }

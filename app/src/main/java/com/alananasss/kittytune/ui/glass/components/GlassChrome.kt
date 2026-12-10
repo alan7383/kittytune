@@ -26,6 +26,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.alananasss.kittytune.ui.design.MiuixComponent
+import com.alananasss.kittytune.ui.design.miuixEnabled
+import com.alananasss.kittytune.ui.design.miuixFloatingSurface
 import com.alananasss.kittytune.ui.glass.GlassLevel
 import com.alananasss.kittytune.ui.glass.GlassShadow
 import com.alananasss.kittytune.ui.glass.LocalGlassBackdrop
@@ -164,8 +167,8 @@ fun GlassChromePanel(
 }
 
 /**
- * [GlassChromePanel] for a mini player: tapping it opens the player. Draws [content] untouched, in a
- * plain box with [materialModifier], when [glass] is off.
+ * The surface of a mini player: tapping it opens the player. Glass, a floating HyperOS card, or
+ * [content] untouched in a plain box with [materialModifier].
  */
 @Composable
 fun MiniPlayerSurface(
@@ -187,6 +190,8 @@ fun MiniPlayerSurface(
             ),
             content = content
         )
+    } else if (miuixEnabled(MiuixComponent.MINI_PLAYER)) {
+        Box(modifier.miuixFloatingSurface(shape).clickable(onClick = onClick), content = content)
     } else {
         Box(modifier.then(materialModifier), content = content)
     }

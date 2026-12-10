@@ -76,7 +76,8 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.text.NumberFormat
 import java.util.Locale
 import com.alananasss.kittytune.ui.glass.GlassComponent
-import com.alananasss.kittytune.ui.glass.components.GlassSegmentedControl
+import com.alananasss.kittytune.ui.design.DesignSegmentedControl
+import com.alananasss.kittytune.ui.design.designSegmentedEnabled
 import com.alananasss.kittytune.ui.glass.glassEnabled
 import com.alananasss.kittytune.ui.design.OutlinedButton
 import com.alananasss.kittytune.ui.design.TextButton
@@ -253,9 +254,9 @@ fun TabletSidePlayerPanel(
                 Triple(3, stringResource(R.string.player_effects), Icons.Rounded.Tune)
             )
 
-            if (glassEnabled(GlassComponent.TABS)) {
+            if (designSegmentedEnabled()) {
                 val haptics = com.alananasss.kittytune.ui.common.rememberAppHaptics()
-                GlassSegmentedControl(
+                DesignSegmentedControl(
                     count = tabs.size,
                     selectedIndex = selectedTab,
                     onSelect = { index ->

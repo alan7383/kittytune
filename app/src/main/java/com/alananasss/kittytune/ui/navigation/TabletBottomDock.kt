@@ -32,6 +32,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.alananasss.kittytune.ui.design.DOCK_CORNER
+import com.alananasss.kittytune.ui.design.MiuixComponent
+import com.alananasss.kittytune.ui.design.MiuixDock
+import com.alananasss.kittytune.ui.design.MiuixDockButton
+import com.alananasss.kittytune.ui.design.MiuixNavItem
+import com.alananasss.kittytune.ui.design.miuixEnabled
+import com.alananasss.kittytune.ui.glass.components.MiniPlayerSurface
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.rememberAppHaptics
@@ -66,7 +73,7 @@ fun TabletBottomDock(
     val showMiniPlayer = track != null && !playerViewModel.isSidePlayerOpen
     val glassNavigation = glassEnabled(GlassComponent.NAVIGATION)
     val glassMiniPlayer = glassEnabled(GlassComponent.MINI_PLAYER)
-    val miuixNavigation = com.alananasss.kittytune.ui.design.miuixEnabled(com.alananasss.kittytune.ui.design.MiuixComponent.NAVIGATION)
+    val miuixNavigation = miuixEnabled(MiuixComponent.NAVIGATION)
 
     Row(
         modifier = modifier
@@ -103,6 +110,7 @@ fun TabletBottomDock(
                         visibleTabs.firstOrNull { it.route == item.key }?.let(onTabSelected)
                     },
                     height = 68.dp,
+                    showLabels = showLabels,
                     modifier = Modifier.weight(1f)
                 )
                 GlassChromeButton(
@@ -117,38 +125,38 @@ fun TabletBottomDock(
             }
         } else if (miuixNavigation) {
             val visibleTabs = tabs.filter { it.visible }
+            val items = remember(visibleTabs) { visibleTabs.map { MiuixNavItem(it.route, it.title, it.icon) } }
             Row(
-                modifier = if (showMiniPlayer) Modifier.weight(1.25f) else Modifier.widthIn(min = 480.dp, max = 640.dp),
+                modifier = if (showMiniPlayer) {
+                    Modifier.weight(1.25f)
+                } else {
+                    Modifier
+                        .widthIn(min = 480.dp, max = 640.dp)
+                        .fillMaxWidth()
+                },
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                top.yukonga.miuix.kmp.basic.FloatingNavigationBar(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    horizontalOutSidePadding = 0.dp,
-                    defaultWindowInsetsPadding = false,
-                ) {
-                    visibleTabs.forEach { tab ->
-                        top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem(
-                            selected = selectedRoute == tab.route,
-                            onClick = {
-                                haptics.perform(HapticKind.UI)
-                                onTabSelected(tab)
-                            },
-                            icon = com.alananasss.kittytune.ui.design.miuixIconOrSelf(tab.icon),
-                            label = tab.title,
-                        )
+                MiuixDock(
+                    items = items,
+                    selectedKey = selectedRoute,
+                    onSelect = { item ->
+                        haptics.perform(HapticKind.UI)
+                        visibleTabs.firstOrNull { it.route == item.key }?.let(onTabSelected)
+                    },
+                    height = 72.dp,
+                    showLabels = showLabels,
+                    modifier = Modifier.weight(1f)
+                )
+                MiuixDockButton(
+                    icon = fabIcon,
+                    contentDescription = fabLabel,
+                    size = 72.dp,
+                    onClick = {
+                        haptics.perform(HapticKind.MEDIUM)
+                        onFabClick()
                     }
-                    top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem(
-                        selected = false,
-                        onClick = {
-                            haptics.perform(HapticKind.MEDIUM)
-                            onFabClick()
-                        },
-                        icon = com.alananasss.kittytune.ui.design.miuixIconOrSelf(fabIcon),
-                        label = fabLabel,
-                    )
-                }
-
+                )
             }
         } else {
         Surface(
@@ -409,7 +417,8 @@ fun TabletBottomDock(
                                 .align(Alignment.BottomCenter)
                                 .padding(horizontal = 24.dp),
                             color = MaterialTheme.colorScheme.primary,
-                            trackColor = Color.Transparent
+                            trackColor = Color.Transparent,
+                            drawStopIndicator = {}
                         )
                     }
                 }
@@ -424,6 +433,18 @@ fun TabletBottomDock(
                             haptics.perform(HapticKind.LIGHT)
                             onPlayerClick()
                         }
+                    ) {
+                        dockPlayerContent()
+                    }
+                } else if (miuixEnabled(MiuixComponent.MINI_PLAYER)) {
+                    MiniPlayerSurface(
+                        glass = false,
+                        shape = RoundedCornerShape(72.dp * DOCK_CORNER),
+                        onClick = {
+                            haptics.perform(HapticKind.LIGHT)
+                            onPlayerClick()
+                        },
+                        modifier = Modifier.fillMaxSize()
                     ) {
                         dockPlayerContent()
                     }
