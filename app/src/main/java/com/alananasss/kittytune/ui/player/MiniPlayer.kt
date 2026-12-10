@@ -20,8 +20,8 @@ import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.alananasss.kittytune.ui.design.Icon
+import com.alananasss.kittytune.ui.design.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,6 +51,10 @@ import coil.Coil
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.alananasss.kittytune.R
+import com.alananasss.kittytune.ui.glass.GlassComponent
+import com.alananasss.kittytune.ui.glass.components.MiniPlayerSurface
+import com.alananasss.kittytune.ui.glass.glassEnabled
+import com.kyant.shapes.RoundedRectangle
 import com.alananasss.kittytune.ui.theme.ArtworkPalette
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -111,15 +115,21 @@ fun ClassicMiniPlayerContent(
     val bg = scheme.surfaceContainer
     val fillTint = if (overArtwork) Color.White.copy(alpha = 0.20f)
         else lerp(bg, artworkColor ?: scheme.primary, 0.32f)
+    val glassFill = (artworkColor ?: scheme.primary).copy(alpha = 0.22f)
     val onBg = MaterialTheme.colorScheme.onSurface
     val onBgVariant = MaterialTheme.colorScheme.onSurfaceVariant
     val titleColor = if (overArtwork) Color.White else onBg
     val artistColor = if (overArtwork) Color.White.copy(alpha = 0.78f) else onBgVariant
 
-    Box(
+    val glass = glassEnabled(GlassComponent.MINI_PLAYER)
+    MiniPlayerSurface(
+        glass = glass,
+        shape = if (glass) RoundedRectangle(24.dp) else shape,
+        onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .height(64.dp),
+        materialModifier = Modifier
             .clipToBounds()
             .clip(shape)
             .clickable(onClick = onClick)
@@ -145,14 +155,14 @@ fun ClassicMiniPlayerContent(
                         )
                     )
             )
-        } else {
+        } else if (!glass) {
             Box(modifier = Modifier.fillMaxSize().background(bg))
         }
 
         if (progressFill) {
             Box(
                 Modifier.matchParentSize().drawBehind {
-                    drawRect(fillTint, size = Size(size.width * progress.value.coerceIn(0f, 1f), size.height))
+                    drawRect(if (glass && !overArtwork) glassFill else fillTint, size = Size(size.width * progress.value.coerceIn(0f, 1f), size.height))
                 }
             )
         }
@@ -268,6 +278,7 @@ fun ClassicMiniPlayerContent(
                 progress = { progress.value.coerceIn(0f, 1f) },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = if (glass) 20.dp else 0.dp)
                     .height(2.dp)
                     .align(Alignment.BottomCenter),
                 color = if (overArtwork) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.primary,

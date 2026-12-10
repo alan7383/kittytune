@@ -1,6 +1,11 @@
 package com.alananasss.kittytune.ui.navigation
 
-import androidx.compose.animation.animateColorAsState
+import com.alananasss.kittytune.ui.glass.GlassComponent
+import com.alananasss.kittytune.ui.glass.GlassLevel
+import com.alananasss.kittytune.ui.glass.GlassShadow
+import com.alananasss.kittytune.ui.glass.glass
+import com.alananasss.kittytune.ui.glass.glassEnabled
+import com.alananasss.kittytune.ui.design.IconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -30,6 +35,7 @@ import com.alananasss.kittytune.ui.common.WindowWidthSizeClass
 import com.alananasss.kittytune.ui.common.WindowHeightSizeClass
 import com.alananasss.kittytune.ui.common.rememberAppHaptics
 import com.alananasss.kittytune.ui.common.HapticKind
+import com.alananasss.kittytune.ui.design.Icon
 
 @Composable
 fun KittyNavigationRail(
@@ -61,8 +67,12 @@ fun KittyNavigationRail(
         else if (info.widthSizeClass == WindowWidthSizeClass.EXPANDED) 260.dp else 220.dp
     }
 
-    // TABLET: MODERN MODE
-    if (isTablet && style == "modern") {
+    val glassRail = glassEnabled(GlassComponent.NAVIGATION)
+    val railShape = com.kyant.shapes.RoundedRectangle(28.dp)
+    val itemShape = if (glassRail) com.kyant.shapes.Capsule() else RoundedCornerShape(8.dp)
+
+    // TABLET: MODERN MODE. Liquid Glass is always a floating capsule, so it uses this layout for both styles.
+    if (isTablet && (style == "modern" || glassRail)) {
         Box(
             modifier = modifier
                 .fillMaxHeight()
@@ -73,11 +83,16 @@ fun KittyNavigationRail(
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = 2.dp,
-                shadowElevation = 3.dp,
-                modifier = Modifier.align(Alignment.Center)
+                shape = if (glassRail) railShape else RoundedCornerShape(28.dp),
+                color = if (glassRail) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = if (glassRail) 0.dp else 2.dp,
+                shadowElevation = if (glassRail) 0.dp else 3.dp,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .then(
+                        if (glassRail) Modifier.glass(shape = railShape, level = GlassLevel.Chrome, shadow = GlassShadow.Floating)
+                        else Modifier
+                    )
             ) {
                 Column(
                     modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
@@ -88,13 +103,15 @@ fun KittyNavigationRail(
                         val isSelected = selectedRoute == tab.route
                         val containerColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
                             selected = isSelected,
-                            selectedColor = MaterialTheme.colorScheme.secondaryContainer,
+                            selectedColor = if (glassRail) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                            else MaterialTheme.colorScheme.secondaryContainer,
                             unselectedColor = Color.Transparent,
                             label = "modernTabBg"
                         )
                         val contentColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
                             selected = isSelected,
-                            selectedColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            selectedColor = if (glassRail) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSecondaryContainer,
                             unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             label = "modernTabContent"
                         )
@@ -281,9 +298,20 @@ fun KittyNavigationRail(
         modifier = modifier
             .fillMaxHeight()
             .width(railWidth)
-            .background(MaterialTheme.colorScheme.surface)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Bottom))
-            .padding(start = 4.dp)
+            .then(
+                if (glassRail) {
+                    Modifier
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Top + WindowInsetsSides.Bottom))
+                        .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)
+                        .glass(shape = railShape, level = GlassLevel.Chrome, shadow = GlassShadow.Floating)
+                        .clip(railShape)
+                } else {
+                    Modifier
+                        .background(MaterialTheme.colorScheme.surface)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Bottom))
+                        .padding(start = 4.dp)
+                }
+            )
     ) {
         Spacer(Modifier.height(16.dp))
 
@@ -298,21 +326,22 @@ fun KittyNavigationRail(
                 val selected = selectedRoute == tab.route
                 val bgColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
                     selected = selected,
-                    selectedColor = MaterialTheme.colorScheme.secondaryContainer,
+                    selectedColor = if (glassRail) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                    else MaterialTheme.colorScheme.secondaryContainer,
                     unselectedColor = Color.Transparent,
                     label = "phoneTabBg"
                 )
-                val contentColor = if (selected) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                val contentColor = when {
+                    selected && glassRail -> MaterialTheme.colorScheme.primary
+                    selected -> MaterialTheme.colorScheme.onSecondaryContainer
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = if (isPhoneLandscape) 2.dp else 4.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(itemShape)
                         .background(bgColor)
                         .clickable {
                             haptics.perform(HapticKind.UI)
@@ -349,7 +378,7 @@ fun KittyNavigationRail(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(itemShape)
                     .clickable {
                         haptics.perform(HapticKind.MEDIUM)
                         onFabClick()
@@ -380,8 +409,11 @@ fun KittyNavigationRail(
                 modifier = Modifier
                     .padding(12.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clip(if (glassRail) com.kyant.shapes.RoundedRectangle(20.dp) else RoundedCornerShape(12.dp))
+                    .background(
+                        if (glassRail) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                    )
                     .clickable {
                         haptics.perform(HapticKind.LIGHT)
                         onPlayerClick()

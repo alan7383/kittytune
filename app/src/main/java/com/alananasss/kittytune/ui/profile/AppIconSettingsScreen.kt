@@ -46,6 +46,9 @@ import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import com.alananasss.kittytune.ui.common.SettingsScaffold
 import com.alananasss.kittytune.ui.widget.pet.PetConfig
 import com.alananasss.kittytune.ui.widget.pet.PetLauncherIcon
+import com.alananasss.kittytune.ui.design.Button
+import com.alananasss.kittytune.ui.design.FilledTonalButton
+import com.alananasss.kittytune.ui.design.Icon
 
 enum class AppIconCategory {
     OFFICIAL,

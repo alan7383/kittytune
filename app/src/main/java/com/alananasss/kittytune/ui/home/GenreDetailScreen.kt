@@ -62,6 +62,13 @@ import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.profile.SectionTitle
 import com.alananasss.kittytune.ui.profile.SquareCard
 import java.util.Locale
+import com.alananasss.kittytune.ui.design.Button
+import com.alananasss.kittytune.ui.design.FilledTonalButton
+import com.alananasss.kittytune.ui.design.IconButton
+import com.alananasss.kittytune.ui.design.FilledIconButton
+import com.alananasss.kittytune.ui.design.FilledTonalIconButton
+import com.alananasss.kittytune.ui.design.TopAppBar
+import com.alananasss.kittytune.ui.design.Icon
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -169,23 +176,43 @@ fun GenreDetailScreen(
 
                 // Tab Row: "Tout", "En tendance", "Playlists", "Albums" (for genres) or "Tout", "Playlists" (for moods)
                 if (viewModel.tabs.isNotEmpty()) {
-                    PrimaryTabRow(
-                        selectedTabIndex = viewModel.tabs.indexOf(viewModel.selectedTab).coerceAtLeast(0),
-                        containerColor = MaterialTheme.colorScheme.background,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                        divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)) }
-                    ) {
-                        viewModel.tabs.forEach { tab ->
-                            Tab(
-                                selected = viewModel.selectedTab == tab,
-                                onClick = hapticAction(HapticKind.UI) { viewModel.selectTab(tab) },
-                                text = {
-                                    Text(
-                                        text = stringResource(tab.titleRes),
-                                        fontWeight = if (viewModel.selectedTab == tab) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                }
+                    if (com.alananasss.kittytune.ui.glass.glassEnabled(com.alananasss.kittytune.ui.glass.GlassComponent.TABS)) {
+                        val tabs = viewModel.tabs
+                        val haptics = com.alananasss.kittytune.ui.common.rememberAppHaptics()
+                        com.alananasss.kittytune.ui.glass.components.GlassSegmentedControl(
+                            count = tabs.size,
+                            selectedIndex = tabs.indexOf(viewModel.selectedTab),
+                            onSelect = { index ->
+                                haptics.perform(HapticKind.UI)
+                                tabs.getOrNull(index)?.let(viewModel::selectTab)
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) { index ->
+                            Text(
+                                text = tabs.getOrNull(index)?.let { stringResource(it.titleRes) }.orEmpty(),
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
                             )
+                        }
+                    } else {
+                        PrimaryTabRow(
+                            selectedTabIndex = viewModel.tabs.indexOf(viewModel.selectedTab).coerceAtLeast(0),
+                            containerColor = MaterialTheme.colorScheme.background,
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)) }
+                        ) {
+                            viewModel.tabs.forEach { tab ->
+                                Tab(
+                                    selected = viewModel.selectedTab == tab,
+                                    onClick = hapticAction(HapticKind.UI) { viewModel.selectTab(tab) },
+                                    text = {
+                                        Text(
+                                            text = stringResource(tab.titleRes),
+                                            fontWeight = if (viewModel.selectedTab == tab) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    }
+                                )
+                            }
                         }
                     }
                 }

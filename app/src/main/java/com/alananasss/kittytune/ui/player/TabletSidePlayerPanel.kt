@@ -75,6 +75,17 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.text.NumberFormat
 import java.util.Locale
+import com.alananasss.kittytune.ui.glass.GlassComponent
+import com.alananasss.kittytune.ui.glass.components.GlassSegmentedControl
+import com.alananasss.kittytune.ui.glass.glassEnabled
+import com.alananasss.kittytune.ui.design.OutlinedButton
+import com.alananasss.kittytune.ui.design.TextButton
+import com.alananasss.kittytune.ui.design.IconButton
+import com.alananasss.kittytune.ui.design.SuggestionChip
+import com.alananasss.kittytune.ui.design.AlertDialog
+import com.alananasss.kittytune.ui.design.DropdownMenu
+import com.alananasss.kittytune.ui.design.OutlinedTextField
+import com.alananasss.kittytune.ui.design.Icon
 
 
 /**
@@ -159,6 +170,9 @@ fun TabletSidePlayerPanel(
     val track = viewModel.uiCurrentTrack ?: return
     var selectedTab by remember { mutableIntStateOf(0) }
 
+    // The full screen player draws this one itself; here nobody did, so the menu entry did nothing.
+    SleepTimerDialog(viewModel)
+
     Surface(
         modifier = modifier.fillMaxHeight(),
         shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
@@ -180,7 +194,7 @@ fun TabletSidePlayerPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                PanelToolbarGroup {
                     IconButton(
                         onClick = onExpandFullScreen,
                         modifier = Modifier.size(36.dp)
@@ -217,16 +231,18 @@ fun TabletSidePlayerPanel(
                         .hapticClickable { viewModel.navigateToContext() }
                 )
 
-                IconButton(
-                    onClick = hapticAction(HapticKind.UI) { viewModel.showTrackOptions(track, fromPlayer = true) },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.MoreVert,
-                        contentDescription = stringResource(R.string.btn_options),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp)
-                    )
+                PanelToolbarGroup {
+                    IconButton(
+                        onClick = hapticAction(HapticKind.UI) { viewModel.showTrackOptions(track, fromPlayer = true) },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.MoreVert,
+                            contentDescription = stringResource(R.string.btn_options),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
@@ -237,25 +253,45 @@ fun TabletSidePlayerPanel(
                 Triple(3, stringResource(R.string.player_effects), Icons.Rounded.Tune)
             )
 
-            SecondaryTabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                tabs.forEach { (index, title, _) ->
-                    Tab(
-                        selected = selectedTab == index,
-                        onClick = hapticAction(HapticKind.UI) { selectedTab = index },
-                        text = {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+            if (glassEnabled(GlassComponent.TABS)) {
+                val haptics = com.alananasss.kittytune.ui.common.rememberAppHaptics()
+                GlassSegmentedControl(
+                    count = tabs.size,
+                    selectedIndex = selectedTab,
+                    onSelect = { index ->
+                        haptics.perform(HapticKind.UI)
+                        selectedTab = index
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+                ) { index ->
+                    Text(
+                        text = tabs[index].second,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
+            } else {
+                SecondaryTabRow(
+                    selectedTabIndex = selectedTab,
+                    containerColor = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    tabs.forEach { (index, title, _) ->
+                        Tab(
+                            selected = selectedTab == index,
+                            onClick = hapticAction(HapticKind.UI) { selectedTab = index },
+                            text = {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        )
+                    }
                 }
             }
 
@@ -373,6 +409,16 @@ fun TabletSidePlayerPanel(
                 }
             }
         }
+    }
+}
+
+/** The panel's header buttons: one glass capsule per side when icon buttons are glass. */
+@Composable
+private fun PanelToolbarGroup(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    if (glassEnabled(GlassComponent.TOP_BARS)) {
+        com.alananasss.kittytune.ui.design.GlassToolbarGroup(content = content)
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, content = content)
     }
 }
 

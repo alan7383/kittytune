@@ -58,10 +58,10 @@ import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.ViewModule
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Pets
-import androidx.compose.material3.Button
+import com.alananasss.kittytune.ui.design.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
+import com.alananasss.kittytune.ui.design.FilledTonalIconButton
+import com.alananasss.kittytune.ui.design.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme

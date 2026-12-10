@@ -33,8 +33,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.alananasss.kittytune.ui.design.Icon
+import com.alananasss.kittytune.ui.glass.GlassComponent
+import com.alananasss.kittytune.ui.glass.components.MiniPlayerSurface
+import com.alananasss.kittytune.ui.glass.glassEnabled
+import com.kyant.shapes.Capsule
+import com.alananasss.kittytune.ui.design.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -176,8 +180,12 @@ fun KittyModernMiniPlayer(
     // Vertical swipe -> close.
     val closeThresholdPx = with(density) { 96.dp.toPx() }
 
+    val glass = glassEnabled(GlassComponent.MINI_PLAYER)
     val pill: @Composable (Modifier) -> Unit = { pillModifier ->
-        Box(
+        MiniPlayerSurface(
+            glass = glass,
+            shape = Capsule(),
+            onClick = onPlayerClick,
             modifier = pillModifier
                 .graphicsLayer {
                     translationX = offsetAnimatable.value
@@ -186,7 +194,7 @@ fun KittyModernMiniPlayer(
                     val verticalFade = (1f - (offsetYAnimatable.value / closeThresholdPx) * 0.6f).coerceIn(0.4f, 1f)
                     alpha = dismissFade * verticalFade
                 }
-                .clip(RoundedCornerShape(percent = 50))
+                .then(if (glass) Modifier else Modifier.clip(RoundedCornerShape(percent = 50)))
                 .miniPlayerDismissHorizontalGesture(enabled = swipeTrackEnabled, handler = miniDismissGestureHandler)
                 .then(
                     if (verticalGesture == MiniPlayerVerticalGesture.CLOSE) {
@@ -227,7 +235,8 @@ fun KittyModernMiniPlayer(
                     } else {
                         Modifier
                     }
-                )
+                ),
+            materialModifier = Modifier
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .clickable { onPlayerClick() }
         ) {

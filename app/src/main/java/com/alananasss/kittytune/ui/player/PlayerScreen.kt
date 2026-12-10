@@ -1,5 +1,7 @@
 package com.alananasss.kittytune.ui.player
 
+import com.alananasss.kittytune.ui.glass.glass
+import com.alananasss.kittytune.ui.glass.glassButtonSurface
 import androidx.compose.foundation.clickable
 import com.alananasss.kittytune.ui.player.lyrics.lyricsSwitchTransitionSpec
 import com.alananasss.kittytune.ui.common.HapticKind
@@ -132,34 +134,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.alananasss.kittytune.ui.design.AlertDialog
+import com.alananasss.kittytune.ui.design.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.alananasss.kittytune.ui.design.TextButton
+import com.alananasss.kittytune.ui.design.Icon
+import com.alananasss.kittytune.ui.design.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import com.alananasss.kittytune.ui.common.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Card
+import com.alananasss.kittytune.ui.design.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
+import com.alananasss.kittytune.ui.design.CenterAlignedTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.DropdownMenu
+import com.alananasss.kittytune.ui.design.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.AssistChip
+import com.alananasss.kittytune.ui.design.OutlinedButton
+import com.alananasss.kittytune.ui.design.OutlinedTextField
+import com.alananasss.kittytune.ui.design.FilledTonalButton
+import com.alananasss.kittytune.ui.design.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -182,6 +184,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.font.FontWeight
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import com.alananasss.kittytune.ui.design.FilterChip
+import com.alananasss.kittytune.ui.design.FloatingActionButton
 
 @Composable
 fun PremiumMarqueeText(
@@ -1129,6 +1133,9 @@ fun NewPlayerScreen(
             }
             .background(if (isBlurMode) Color.Black else MaterialTheme.colorScheme.background)
     ) {
+        com.alananasss.kittytune.ui.glass.GlassBackdropScope(
+            component = com.alananasss.kittytune.ui.glass.GlassComponent.PLAYER,
+            background = {
         when (backgroundStyle) {
             FullPlayerBgStyle.BLUR -> {
                 Crossfade(
@@ -1249,7 +1256,8 @@ fun NewPlayerScreen(
                 )
             }
         }
-
+            }
+        ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val windowSizeInfo = rememberWindowSizeInfo(maxWidth, maxHeight)
             // SoundCloud design must survive on tablets too: previously the tablet branch
@@ -1846,6 +1854,7 @@ fun NewPlayerScreen(
                 }
             }
                 } // Mini-style lyrics in portrait (Modern): closes the else above
+        }
         }
         }
 
@@ -5037,11 +5046,12 @@ fun PlayerControls(
                 modifier = Modifier
                     .height(transportHeight)
                     .weight(backButtonWeight)
-                    .clip(RoundedCornerShape(50))
-                    .background(sideButtonContainerColor)
-                    .clickable(
+                    .glassButtonSurface(
+                        component = com.alananasss.kittytune.ui.glass.GlassComponent.PLAYER,
+                        shape = RoundedCornerShape(50),
+                        color = sideButtonContainerColor,
                         interactionSource = backInteractionSource,
-                        indication = ripple()
+                        prominent = false
                     ) { viewModel.smartPrevious() },
                 contentAlignment = Alignment.Center
             ) {
@@ -5056,11 +5066,12 @@ fun PlayerControls(
                 modifier = Modifier
                     .height(transportHeight)
                     .weight(playPauseWeight)
-                    .clip(RoundedCornerShape(50))
-                    .background(animatedMainColor)
-                    .clickable(
+                    .glassButtonSurface(
+                        component = com.alananasss.kittytune.ui.glass.GlassComponent.PLAYER,
+                        shape = RoundedCornerShape(50),
+                        color = animatedMainColor,
                         interactionSource = playPauseInteractionSource,
-                        indication = ripple()
+                        prominent = true
                     ) { viewModel.togglePlayPause() },
                 contentAlignment = Alignment.Center
             ) {
@@ -5126,11 +5137,12 @@ fun PlayerControls(
                 modifier = Modifier
                     .height(transportHeight)
                     .weight(nextButtonWeight)
-                    .clip(RoundedCornerShape(50))
-                    .background(sideButtonContainerColor)
-                    .clickable(
+                    .glassButtonSurface(
+                        component = com.alananasss.kittytune.ui.glass.GlassComponent.PLAYER,
+                        shape = RoundedCornerShape(50),
+                        color = sideButtonContainerColor,
                         interactionSource = nextInteractionSource,
-                        indication = ripple()
+                        prominent = false
                     ) { viewModel.requestSkipNext() },
                 contentAlignment = Alignment.Center
             ) {
@@ -5353,12 +5365,29 @@ private fun PlayerSlotButton(
             }
         }
 
+        val glassSlot = com.alananasss.kittytune.ui.glass.glassEnabled(com.alananasss.kittytune.ui.glass.GlassComponent.PLAYER)
+        val slotHighlight = com.alananasss.kittytune.ui.glass.rememberGlassHighlight(glassSlot)
         Box(
             modifier = modifier
                 .size(if (plainIcon) 48.dp else 42.dp)
-                .clip(shape)
-                .background(containerColor)
-                .then(clickModifier),
+                .then(
+                    if (glassSlot && !plainIcon) {
+                        Modifier
+                            .glass(
+                                shape = shape,
+                                surfaceColor = containerColor,
+                                highlight = slotHighlight,
+                                shadow = com.alananasss.kittytune.ui.glass.GlassShadow.Soft
+                            )
+                            .clip(shape)
+                    } else {
+                        Modifier
+                            .clip(shape)
+                            .background(containerColor)
+                    }
+                )
+                .then(clickModifier)
+                .then(if (glassSlot && !plainIcon) slotHighlight?.gestureModifier ?: Modifier else Modifier),
             contentAlignment = Alignment.Center
         ) {
             Icon(
