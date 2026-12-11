@@ -1,5 +1,9 @@
 package com.alananasss.kittytune.ui.player.lyrics
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
@@ -11,6 +15,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -37,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.withFrameMillis
 import com.alananasss.kittytune.data.local.LyricsDisplayStyle
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /**
  * How one line of lyrics looks, in one place.
@@ -157,6 +163,15 @@ internal fun LyricLineText(
     val words = if (wordSync && isActive) line.words else emptyList()
     val fullWidth = if (fillWidth) Modifier.fillMaxWidth() else Modifier
 
+    // A line changing state fades into it instead of switching colour on the spot: lit to dim as it is left behind,
+    // dim to waiting as it becomes the one sung. Both used to snap, on the frame the song reached the next line.
+    val litColor by animateColorAsState(
+        if (isActive) activeColor else inactiveColor, tween(LINE_STATE_MS, easing = FastOutSlowInEasing), label = "lit",
+    )
+    val waitingColor by animateColorAsState(
+        if (isActive) unsungColor else inactiveColor, tween(LINE_STATE_MS, easing = FastOutSlowInEasing), label = "waiting",
+    )
+
     if (words.isEmpty()) {
         if (sweep != null && isActive) {
             // Mini-style sweep: the gradient band's position is derived from playback inside a
@@ -198,7 +213,7 @@ internal fun LyricLineText(
         Text(
             text = line.text,
             style = if (isActive) activeStyle else inactiveStyle,
-            color = if (isActive) activeColor else inactiveColor,
+            color = litColor,
             textAlign = textAlign,
             modifier = modifier.then(fullWidth).then(textModifier),
             onTextLayout = onTextLayout,
@@ -233,6 +248,23 @@ internal fun LyricLineText(
 
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val layerPaint = remember { Paint() }
+
+    // Sent back within the line (clicking the line being sung starts it again), the fill used to empty in one frame.
+    // It runs back instead: [rewind] is how far behind the playhead the drawing still is, easing to nothing.
+    val rewind = remember { Animatable(0f) }
+    val currentPosition by rememberUpdatedState(positionMs)
+    LaunchedEffect(Unit) {
+        val scope = this
+        var last = currentPosition()
+        snapshotFlow { currentPosition() }.collect { now ->
+            val back = last - now
+            last = now
+            if (back > REWIND_MIN_MS) scope.launch {
+                rewind.snapTo(rewind.value + back)
+                rewind.animateTo(0f, tween(REWIND_MS, easing = FastOutSlowInEasing))
+            }
+        }
+    }
     val keepPath = remember { Path() }
     val ranges = remember(words) {
         var start = 0
@@ -247,7 +279,7 @@ internal fun LyricLineText(
         Text(
             text = text,
             style = activeStyle,
-            color = unsungColor,
+            color = waitingColor,
             textAlign = textAlign,
             modifier = fullWidth.then(textModifier),
             onTextLayout = {
@@ -262,7 +294,7 @@ internal fun LyricLineText(
             textAlign = textAlign,
             modifier = fullWidth.drawWithContent {
                 val result = layout ?: return@drawWithContent
-                val rawPosition = positionMs()
+                val rawPosition = positionMs() + rewind.value
                 val position =
                     if (line.endTime > line.startTime) rawPosition.coerceAtMost(line.endTime.toFloat())
                     else rawPosition
@@ -339,6 +371,15 @@ private fun sungRegion(
     }
     return SungRegion(path, band)
 }
+
+/** How long a line takes to fade from one state to the other as the song moves on. */
+private const val LINE_STATE_MS = 420
+
+/** A jump back smaller than this is the position settling, not a seek, and is followed as it is. */
+private const val REWIND_MIN_MS = 150f
+
+/** How long the fill takes to run back after a jump back within the line. */
+private const val REWIND_MS = 380
 
 /** The widest the fill's soft edge gets, as a multiple of the line's height. */
 private const val SOFT_EDGE_EMS = 1.6f

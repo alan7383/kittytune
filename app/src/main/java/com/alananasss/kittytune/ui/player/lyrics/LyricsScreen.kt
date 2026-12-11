@@ -673,7 +673,8 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
                         wordSync = viewModel.isWordSyncEnabled,
                         fillEffect = viewModel.isAppleMusicEffectEnabled,
                         activeStyle = lineFont.copy(fontWeight = FontWeight.ExtraBold),
-                        inactiveStyle = lineFont.copy(fontWeight = FontWeight.Bold),
+                        // One weight for every line: switching it as a line lit shifted the words, and could re-wrap them.
+                        inactiveStyle = lineFont.copy(fontWeight = FontWeight.ExtraBold),
                         activeColor = activeColor,
                         inactiveColor = inactiveColor,
                         unsungColor = unsungColor,
