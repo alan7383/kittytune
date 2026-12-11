@@ -7095,15 +7095,10 @@ query CommentsWithReactions(
         waveJob = viewModelScope.launch {
             isWaveLoading = true
             try {
-                if (isMyWaveActive) {
-                    // Changing the mode mid-wave: replace what has not played yet, keep the song playing.
-                    val played = _queue.take(currentQueueIndex + 1).map { it.id }.toSet()
-                    val batch = com.alananasss.kittytune.data.wave.MyWave.nextBatch(mode, played)
-                    if (batch.isNotEmpty()) {
-                        clearUpcoming()
-                        appendToQueue(batch)
-                    }
-                } else {
+                // A change of mode starts like the first press: a quick handful played at once, the song playing
+                // included, and the full batch after it. It used to wait for a full batch and replace only what came
+                // after the current song, so the new mode was not heard until that song ended.
+                run {
                     val played = _queue.take(currentQueueIndex + 1).map { it.id }.toSet()
                     var batch = com.alananasss.kittytune.data.wave.MyWave.quickBatch(mode, played)
                     if (batch.isEmpty()) batch = com.alananasss.kittytune.data.wave.MyWave.nextBatch(mode, played)
