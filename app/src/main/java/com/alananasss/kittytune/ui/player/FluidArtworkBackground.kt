@@ -331,19 +331,26 @@ fun FluidArtworkBackground(
     // their behavior. When a call site passes the playback state, the shader loop stops
     // ticking while paused or when motion is suppressed: the AGSL render + full-screen blur
     // behind it used to keep the GPU busy at 30fps on a screen where nothing else moves.
-    val shouldAnimate = (animate ?: true) && !motionSuppressed && current != null
-    LaunchedEffect(shouldAnimate) {
-        if (!shouldAnimate) return@LaunchedEffect
+    //
+    // Pausing glides it to a halt in about a second, and play brings it back up the same way, rather than
+    // freezing it on the spot (see PlaybackMotion). The night screen still freezes it outright: nobody sees it.
+    val playing = animate ?: true
+    val canAnimate = !motionSuppressed && current != null
+    val motion = remember { PlaybackMotion(playing) }
+    LaunchedEffect(canAnimate, playing) {
+        if (!canAnimate) return@LaunchedEffect
+        if (!playing && motion.stopped) return@LaunchedEffect
         var last = System.nanoTime()
         var pending = 0f
-        while (true) {
+        while (playing || !motion.stopped) {
             // Paced by `delay` rather than by awaiting the next frame: awaiting a frame is itself a
             // request for one, so the loop used to keep the display refreshing at full rate for the
             // whole time this background was on screen. `delay` wakes on a timer and asks for
             // nothing, and the published value is throttled to FRAME_SECONDS either way.
             delay(FRAME_TICK_MS)
             val now = System.nanoTime()
-            pending += ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
+            val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
+            pending += dt * motion.step(dt, playing)
             last = now
             if (pending >= FRAME_SECONDS) {
                 seconds += pending
@@ -426,4 +433,32 @@ fun FluidArtworkBackground(
             )
         }
     }
+}
+
+/**
+ * How fast a playback-bound background runs, from 0 (still) to 1 (full speed), easing towards whether the music
+ * plays: about a second to settle on pause, the same to get going again, never a jump.
+ */
+internal class PlaybackMotion(playing: Boolean) {
+    var rate: Float = if (playing) 1f else 0f
+        private set
+
+    /** True once the rate has come to rest at zero: the caller can stop ticking until play resumes. */
+    val stopped: Boolean get() = rate == 0f
+
+    /** Advances the rate by [dtSeconds] towards [playing] and returns it. */
+    fun step(dtSeconds: Float, playing: Boolean): Float {
+        rate = playbackMotionRate(rate, dtSeconds, playing)
+        return rate
+    }
+}
+
+/** Time constant of [PlaybackMotion]: three of these (about a second) bring the rate within 5% of its target. */
+internal const val PLAYBACK_MOTION_TAU_S = 0.35f
+
+/** Pure step of [PlaybackMotion]. Snaps to the target once within 0.1%. */
+internal fun playbackMotionRate(rate: Float, dtSeconds: Float, playing: Boolean): Float {
+    val target = if (playing) 1f else 0f
+    val next = rate + (target - rate) * (1f - kotlin.math.exp(-dtSeconds.coerceAtLeast(0f) / PLAYBACK_MOTION_TAU_S))
+    return if (kotlin.math.abs(next - target) < 0.001f) target else next
 }
