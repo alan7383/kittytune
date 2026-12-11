@@ -480,8 +480,10 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
         )
     }
 
+    // From the smooth position, like the fill: off the raw one, which only moves on the player's reports, a line
+    // lit up late and its first short words appeared fully white at once.
     val activeIndex by remember(lyrics) {
-        derivedStateOf { LyricsUtils.activeLineIndex(lyrics, viewModel.uiCurrentPosition + viewModel.lyricsOffset) }
+        derivedStateOf { LyricsUtils.activeLineIndex(lyrics, (smoothDrawPosition.value + viewModel.lyricsOffset).toLong()) }
     }
 
     val readingByHand = FollowActiveLine(listState, activeIndex, centred = true, contentKey = lyrics.size to lyrics.firstOrNull()?.startTime)
