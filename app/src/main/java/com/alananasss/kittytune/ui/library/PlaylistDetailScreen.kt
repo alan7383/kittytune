@@ -3525,6 +3525,12 @@ fun PlaylistOptionsSheet(
                 ) { playerViewModel.playPlaylistShuffled(tracks); onDismiss() }
             ).apply {
                 if (!isYoutubeRadio) {
+                    // My Wave from this record or playlist: songs related to it first, then the usual wave.
+                    if (tracks.isNotEmpty()) add(
+                        DockOptionItem(
+                            Icons.Rounded.Waves,
+                            context.getString(R.string.wave_title)
+                        ) { playerViewModel.startWaveFrom(tracks, playlistTitle); onDismiss() })
                     add(
                         DockOptionItem(
                             Icons.AutoMirrored.Rounded.PlaylistPlay,
@@ -3549,7 +3555,8 @@ fun PlaylistOptionsSheet(
                             onDismiss()
                         })
                     }
-                    add(
+                    // The snake game is not offered on an album.
+                    if (!isAlbum) add(
                         DockOptionItem(
                             Icons.Rounded.SportsEsports,
                             context.getString(R.string.game_eat_playlist)

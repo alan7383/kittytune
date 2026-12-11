@@ -55,6 +55,34 @@ object MyWave {
         interleave(welcome, emptyList(), 0f).take(size)
     }.getOrDefault(emptyList())
 
+    /**
+     * A wave started from given songs (an album's, a playlist's): songs related to a few of them, taken in turn so no
+     * one seed fills it, with the listener's dislikes and silenced artists left out as in any wave. Empty when none of
+     * the seeds can be asked about (their related songs come from SoundCloud).
+     */
+    suspend fun seededBatch(seeds: List<Track>, exclude: Set<Long>, size: Int = BATCH_SIZE): List<Track> {
+        val picks = seeds.filter { it.id > 0 }.shuffled().take(SEEDS_ASKED)
+        if (picks.isEmpty()) return emptyList()
+        val api = RetrofitClient.create(KittyTuneApp.instance)
+        // try/catch rather than runCatching: a suspend call cannot sit inside runCatching's lambda.
+        val related = picks.map { seed ->
+            try { api.getRelatedTracks(seed.id, limit = 30).collection.shuffled() } catch (e: Exception) { emptyList() }
+        }
+        val taken = LinkedHashMap<Long, Track>()
+        var round = 0
+        while (taken.size < size && related.any { it.size > round }) {
+            for (list in related) {
+                val track = list.getOrNull(round) ?: continue
+                if (track.id !in exclude && track.id !in taken && WaveFeedback.isWelcome(track)) taken[track.id] = track
+            }
+            round++
+        }
+        return taken.values.take(size)
+    }
+
+    /** How many of the seeds a seeded wave asks for related songs. */
+    private const val SEEDS_ASKED = 4
+
     private suspend fun freshSongs(mode: WaveMode, exclude: Set<Long>, size: Int): List<Track> {
         val mixed = MixEngine.mix(MixEngine.Recipe.MyTaste, size = size * 3)
         val candidates = when (mixed) {

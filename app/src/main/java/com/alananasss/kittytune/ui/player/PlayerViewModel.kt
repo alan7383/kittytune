@@ -7083,6 +7083,37 @@ query CommentsWithReactions(
     private var waveJob: Job? = null
 
     /** Starts the wave, or switches its mode; the current song, if any, keeps playing through it. */
+    /**
+     * My Wave started from [seeds] (an album, a playlist) and labelled with [label]: songs related to them first, then
+     * the wave goes on as usual.
+     */
+    fun startWaveFrom(seeds: List<com.alananasss.kittytune.domain.Track>, label: String) {
+        if (seeds.isEmpty()) return
+        waveJob?.cancel()
+        waveJob = viewModelScope.launch {
+            isWaveLoading = true
+            try {
+                val played = _queue.take(currentQueueIndex + 1).map { it.id }.toSet() + seeds.map { it.id }
+                var batch = com.alananasss.kittytune.data.wave.MyWave.seededBatch(seeds, played)
+                if (batch.isEmpty()) batch = com.alananasss.kittytune.data.wave.MyWave.quickBatch(playerPrefs.getWaveMode(), played)
+                if (batch.isEmpty()) {
+                    emitUiEvent(getString(R.string.wave_nothing_yet))
+                    return@launch
+                }
+                playPlaylist(
+                    tracks = batch,
+                    startIndex = 0,
+                    context = PlaybackContext(displayText = getString(R.string.wave_title) + " · " + label, navigationId = MY_WAVE_NAV_ID),
+                    maintainPlayerState = isPlaying,
+                    autoPlay = true,
+                    respectShuffle = false,
+                )
+            } finally {
+                isWaveLoading = false
+            }
+        }
+    }
+
     fun startMyWave(mode: com.alananasss.kittytune.data.wave.MyWave.WaveMode = waveMode) {
         com.alananasss.kittytune.audio.haptics.HapticUtil.performUIHaptic(context)
         val previousMode = playerPrefs.getWaveMode()
