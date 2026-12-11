@@ -372,6 +372,35 @@ private fun sungRegion(
     return SungRegion(path, band)
 }
 
+/**
+ * Where a line sits across its row: [bias] from -1 (start) to 1 (end), and the margins that push a duet line to its
+ * singer's side. Animated, so a song whose voices arrive after its lyrics are shown moves its lines apart instead of
+ * throwing them to either side in one frame.
+ */
+internal class LinePlacement(val bias: Float, val start: Dp, val end: Dp) {
+    val alignment: androidx.compose.ui.Alignment.Horizontal get() = androidx.compose.ui.BiasAlignment.Horizontal(bias)
+
+    /** The horizontal pivot to scale the line about: the edge it is aligned to. */
+    val pivotX: Float get() = (bias + 1f) / 2f
+}
+
+@Composable
+internal fun animateLinePlacement(textAlign: TextAlign, start: Dp, end: Dp): LinePlacement {
+    val target = when (textAlign) {
+        TextAlign.Center, TextAlign.Justify -> 0f
+        TextAlign.End, TextAlign.Right -> 1f
+        else -> -1f
+    }
+    val spec = tween<Float>(LINE_PLACEMENT_MS, easing = FastOutSlowInEasing)
+    val dpSpec = tween<Dp>(LINE_PLACEMENT_MS, easing = FastOutSlowInEasing)
+    val bias by androidx.compose.animation.core.animateFloatAsState(target, spec, label = "lineBias")
+    val startPad by androidx.compose.animation.core.animateDpAsState(start, dpSpec, label = "lineStart")
+    val endPad by androidx.compose.animation.core.animateDpAsState(end, dpSpec, label = "lineEnd")
+    return LinePlacement(bias, startPad, endPad)
+}
+
+private const val LINE_PLACEMENT_MS = 550
+
 /** How long a line takes to fade from one state to the other as the song moves on. */
 private const val LINE_STATE_MS = 420
 

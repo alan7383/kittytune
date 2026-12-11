@@ -581,12 +581,6 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
                     treatment.blur, tween(400), label = "blur"
                 )
 
-                val hzAlignment = when(alignment) {
-                    TextAlign.Left -> Alignment.Start
-                    TextAlign.Center -> Alignment.CenterHorizontally
-                    TextAlign.Right -> Alignment.End
-                    else -> Alignment.CenterHorizontally
-                }
 
                 val effectiveSinger = line.effectiveDuetSinger(hasDuetLayout)
 
@@ -596,12 +590,13 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
                     LyricSinger.BOTH -> TextAlign.Center
                     else -> alignment
                 }
-                val lineHzAlignment = when (effectiveSinger) {
-                    LyricSinger.SINGER_1 -> Alignment.Start
-                    LyricSinger.SINGER_2 -> Alignment.End
-                    LyricSinger.BOTH -> Alignment.CenterHorizontally
-                    else -> hzAlignment
-                }
+                // Duet lines are pushed to their singer's side; the move glides when the voices arrive after the
+                // words are already up.
+                val placement = animateLinePlacement(
+                    textAlign = lineTextAlign,
+                    start = if (effectiveSinger == LyricSinger.SINGER_2) 36.dp else 24.dp,
+                    end = if (effectiveSinger == LyricSinger.SINGER_1) 36.dp else 24.dp,
+                )
 
                 val splitBacking = viewModel.isSplitBackingVocalsEnabled
                 val (mainLine, backingLine) = remember(line, splitBacking) {
@@ -624,22 +619,15 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
                 }
 
                 Column(
-                    horizontalAlignment = lineHzAlignment,
+                    horizontalAlignment = placement.alignment,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(
-                            start = if (effectiveSinger == LyricSinger.SINGER_2) 36.dp else 24.dp,
-                            end = if (effectiveSinger == LyricSinger.SINGER_1) 36.dp else 24.dp
-                        )
+                        .padding(start = placement.start, end = placement.end)
                         .graphicsLayer {
                             scaleX = scale
                             scaleY = scale
                             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(
-                                pivotFractionX = when (lineHzAlignment) {
-                                    Alignment.Start -> 0f
-                                    Alignment.End -> 1f
-                                    else -> 0.5f
-                                },
+                                pivotFractionX = placement.pivotX,
                                 pivotFractionY = 0.5f,
                             )
                         }
@@ -679,6 +667,8 @@ fun SyncedLyricsView(viewModel: PlayerViewModel, isThemeBg: Boolean = false) {
                         inactiveColor = inactiveColor,
                         unsungColor = unsungColor,
                         textAlign = lineTextAlign,
+                        // As wide as its words, so the column can slide it to a singer's side.
+                        fillWidth = false,
                         sweep = if (sweepEnabled) LyricSweepSpec(
                             brightColor = activeColor,
                             dimColor = activeColor.copy(alpha = activeColor.alpha * 0.45f),

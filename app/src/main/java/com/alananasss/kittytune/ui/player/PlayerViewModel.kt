@@ -3356,14 +3356,28 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * See [com.alananasss.kittytune.data.lyrics.GeniusVoices] — the desktop app's version of the same
      * idea, kept in step: a song is a duet on the phone exactly when it is one on the desktop.
      */
+    private fun lyricVoicesKey(trackKey: PlaybackTrackKey, lines: List<LyricLine>) =
+        trackKey to lines.map { line -> line.text.takeIf { line.isLeadVocal() } }
+
+    /** Whether any lyrics view would show [track] as a duet, so working out its voices is worth a Genius lookup. */
+    private fun wantsLyricVoices(track: Track): Boolean =
+        !isTrackDuetBlacklisted(track.id) && (isDuetViewEnabled || lyricsFullScreenDuetViewEnabled || lyricsSidebarDuetViewEnabled)
+
     private fun refineLyricVoices(track: Track) {
         lyricVoicesJob?.cancel()
         if (rawLyricsLines.isEmpty() || isTrackDuetBlacklisted(track.id)) return
         if (!isDuetViewEnabled && !lyricsFullScreenDuetViewEnabled && !lyricsSidebarDuetViewEnabled) return
         val lines = rawLyricsLines.toList()
         val trackKey = track.playbackKey()
+        val key = lyricVoicesKey(trackKey, lines)
+        // Already known, usually because the track was looked up while the one before it played (see
+        // prefetchQueueLyrics): the lines take their sides before they are first shown, instead of appearing in one
+        // column and moving apart a second later.
+        lyricVoicesCache[key]?.let { voices ->
+            if (voices.size == lines.size) setAndFilterLyricsLines(lines.mapIndexed { i, line -> line.copy(singer = voices[i], agent = null) })
+            return
+        }
         lyricVoicesJob = viewModelScope.launch(Dispatchers.IO) {
-            val key = trackKey to lines.map { line -> line.text.takeIf { line.isLeadVocal() } }
             val voices = lyricVoicesCache[key] ?: findLyricVoices(track, lines).also { lyricVoicesCache[key] = it }
             if (voices.size != lines.size) return@launch
             withContext(Dispatchers.Main) {
@@ -3435,30 +3449,43 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val next = _queue.getOrNull(currentQueueIndex + 1) ?: return
         if (next.id == currentTrack?.id) return
         val variant = currentLyricsVariant()
-        if (LyricsCache.get(next.id, variant.providerPreference, variant.translationLang, variant.romanized) != null) {
+        val cached = LyricsCache.get(next.id, variant.providerPreference, variant.translationLang, variant.romanized)
+        val wantsVoices = wantsLyricVoices(next)
+        if (cached != null && (!wantsVoices || cached.lines.isEmpty() || lyricVoicesCache[lyricVoicesKey(next.playbackKey(), cached.lines)] != null)) {
             return
         }
 
         lyricsPrefetchJob?.cancel()
         lyricsPrefetchJob = viewModelScope.launch(Dispatchers.IO) {
-            val effectiveArtist = next.displayArtist.ifBlank { next.user?.username.orEmpty() }
-            val queries = generateSearchQueries(next.title ?: "", effectiveArtist, next.user?.username)
-            val payload = runCatching { resolveLyrics(next, queries, variant) }.getOrNull()
-            if (!isActive) return@launch
-            LyricsCache.put(
-                next.id,
-                LyricsCache.Entry(
-                    found = payload != null && (!payload.isEmpty || payload.noLyrics),
-                    lines = payload?.lines.orEmpty(),
-                    plain = payload?.plain,
-                    provider = payload?.provider,
-                    resultId = payload?.resultId,
-                    noLyrics = payload?.noLyrics == true,
-                    providerPreference = variant.providerPreference,
-                    translationLang = variant.translationLang,
-                    romanized = variant.romanized,
-                ),
-            )
+            val lines = if (cached != null) cached.lines else {
+                val effectiveArtist = next.displayArtist.ifBlank { next.user?.username.orEmpty() }
+                val queries = generateSearchQueries(next.title ?: "", effectiveArtist, next.user?.username)
+                val payload = runCatching { resolveLyrics(next, queries, variant) }.getOrNull()
+                if (!isActive) return@launch
+                LyricsCache.put(
+                    next.id,
+                    LyricsCache.Entry(
+                        found = payload != null && (!payload.isEmpty || payload.noLyrics),
+                        lines = payload?.lines.orEmpty(),
+                        plain = payload?.plain,
+                        provider = payload?.provider,
+                        resultId = payload?.resultId,
+                        noLyrics = payload?.noLyrics == true,
+                        providerPreference = variant.providerPreference,
+                        translationLang = variant.translationLang,
+                        romanized = variant.romanized,
+                    ),
+                )
+                payload?.lines.orEmpty()
+            }
+            // The duet sides too, so the next song opens already split between its singers.
+            if (wantsVoices && lines.isNotEmpty()) {
+                val key = lyricVoicesKey(next.playbackKey(), lines)
+                if (lyricVoicesCache[key] == null) {
+                    val voices = runCatching { findLyricVoices(next, lines) }.getOrNull() ?: return@launch
+                    if (isActive) lyricVoicesCache[key] = voices
+                }
+            }
         }
     }
 
