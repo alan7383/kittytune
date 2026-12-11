@@ -290,16 +290,19 @@ fun TabletBottomDock(
                             }
 
                             if (playerViewModel.isYourMixActive) {
+                                // Fills before the wave moves on, then the next track starts empty again.
+                                val dislike = com.alananasss.kittytune.ui.common.rememberDislikeFill(playerViewModel.uiCurrentTrack?.id)
                                 IconButton(
-                                    onClick = { playerViewModel.dislikeCurrentTrackInMix() },
+                                    onClick = { dislike.press { playerViewModel.dislikeCurrentTrackInMix() } },
                                     shapes = IconButtonDefaults.shapes(),
                                     modifier = Modifier.size(36.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ThumbDown,
+                                    com.alananasss.kittytune.ui.common.DislikeFillIcon(
+                                        fill = dislike,
                                         contentDescription = stringResource(R.string.mix_dislike),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
+                                        fillTint = MaterialTheme.colorScheme.primary,
+                                        size = 20.dp,
                                     )
                                 }
                             }

@@ -1772,18 +1772,21 @@ fun NewPlayerScreen(
 
                                 if (viewModel.isYourMixActive) {
                                     Spacer(Modifier.width(4.dp))
+                                    // Fills before the wave moves on, then the next track starts empty again.
+                                    val dislike = com.alananasss.kittytune.ui.common.rememberDislikeFill(viewModel.uiCurrentTrack?.id)
                                     IconButton(
                                         onClick = {
                                             view.performAppHaptic(HapticFeedbackConstants.CLOCK_TICK)
-                                            viewModel.dislikeCurrentTrackInMix()
+                                            dislike.press { viewModel.dislikeCurrentTrackInMix() }
                                         },
                                         modifier = Modifier.size(44.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.ThumbDown,
+                                        com.alananasss.kittytune.ui.common.DislikeFillIcon(
+                                            fill = dislike,
                                             contentDescription = stringResource(R.string.mix_dislike),
                                             tint = iconTint.copy(alpha = 0.8f),
-                                            modifier = Modifier.size(26.dp)
+                                            fillTint = (iconTint.copy(alpha = 0.8f)).copy(alpha = 1f),
+                                            size = 26.dp,
                                         )
                                     }
                                 }
@@ -12125,18 +12128,21 @@ fun OldPlayerScreen(
 
                                 if (viewModel.isYourMixActive) {
                                     Spacer(Modifier.width(4.dp))
+                                    // Fills before the wave moves on, then the next track starts empty again.
+                                    val dislike = com.alananasss.kittytune.ui.common.rememberDislikeFill(viewModel.uiCurrentTrack?.id)
                                     IconButton(
                                         onClick = {
                                             view.performAppHaptic(HapticFeedbackConstants.CLOCK_TICK)
-                                            viewModel.dislikeCurrentTrackInMix()
+                                            dislike.press { viewModel.dislikeCurrentTrackInMix() }
                                         },
                                         modifier = Modifier.size(44.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.ThumbDown,
+                                        com.alananasss.kittytune.ui.common.DislikeFillIcon(
+                                            fill = dislike,
                                             contentDescription = stringResource(R.string.mix_dislike),
                                             tint = iconTint,
-                                            modifier = Modifier.size(28.dp)
+                                            fillTint = (iconTint).copy(alpha = 1f),
+                                            size = 28.dp,
                                         )
                                     }
                                 }
@@ -12730,18 +12736,21 @@ fun OldPlayerScreen(
 
                             if (viewModel.isYourMixActive) {
                                 Spacer(Modifier.width(4.dp))
+                                // Fills before the wave moves on, then the next track starts empty again.
+                                val dislike = com.alananasss.kittytune.ui.common.rememberDislikeFill(viewModel.uiCurrentTrack?.id)
                                 IconButton(
                                     onClick = {
                                         view.performAppHaptic(HapticFeedbackConstants.CLOCK_TICK)
-                                        viewModel.dislikeCurrentTrackInMix()
+                                        dislike.press { viewModel.dislikeCurrentTrackInMix() }
                                     },
                                     modifier = Modifier.size(44.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.ThumbDown,
+                                    com.alananasss.kittytune.ui.common.DislikeFillIcon(
+                                        fill = dislike,
                                         contentDescription = stringResource(R.string.mix_dislike),
                                         tint = iconTint,
-                                        modifier = Modifier.size(28.dp)
+                                        fillTint = (iconTint).copy(alpha = 1f),
+                                        size = 28.dp,
                                     )
                                 }
                             }
