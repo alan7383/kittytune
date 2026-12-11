@@ -1,0 +1,74 @@
+name: Effects control and equalizer responsiveness
+
+on:
+  push:
+    branches: [fix/effects-ui-stalls]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  targeted:
+    name: DSP sample parity and focused control benchmarks
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          git fetch --depth=1 origin 24d585e5278d403576e34abd58aa1c1a52e0f85c
+          python experiments/effects-control/run.py --output verification/effects-control
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: effects-control-results
+          path: |
+            verification/effects-control/*.log
+            verification/effects-control/*.json
+            verification/effects-control/*.csv
+          retention-days: 7
+  android:
+    name: Android app compilation and focused DSP tests
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android toolchain
+        shell: bash
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKMANAGER" --licenses <<< "$(printf 'y\n%.0s' {1..100})"
+          "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+      - name: Compile application and run module regressions
+        shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug :app:testDebugUnitTest \
+            --tests 'com.alananasss.kittytune.ui.player.audio.PlayerEffectsAudioProcessorTest' \
+            --tests 'com.alananasss.kittytune.ui.player.audio.FxAudioProcessorFormatTest' \
+            --stacktrace --console=plain --no-daemon --max-workers=2 \
+            '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' \
+            -Pkotlin.compiler.execution.strategy=in-process 2>&1 | tee effects-control-android.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: effects-control-android-results
+          path: |
+            effects-control-android.log
+            app/build/test-results/testDebugUnitTest/*.xml
+          retention-days: 7

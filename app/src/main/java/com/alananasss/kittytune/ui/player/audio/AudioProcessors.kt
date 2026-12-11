@@ -198,7 +198,8 @@ class FxAudioProcessor : BypassableAudioProcessor() {
 
     override fun onConfigureEffect(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         resetStates()
-        calculateCoefficients()
+        // Media3 publishes the inputAudioFormat field at flush, after this callback.
+        calculateCoefficients(inputAudioFormat.sampleRate)
         return inputAudioFormat
     }
 
@@ -211,8 +212,8 @@ class FxAudioProcessor : BypassableAudioProcessor() {
         x1_b = 0f; x2_b = 0f; y1_b = 0f; y2_b = 0f
     }
 
-    private fun calculateCoefficients() {
-        val fs = inputAudioFormat.sampleRate.toFloat().coerceAtLeast(44100f)
+    private fun calculateCoefficients(sampleRate: Int = inputAudioFormat.sampleRate) {
+        val fs = sampleRate.toFloat().coerceAtLeast(44100f)
 
         if (isMuffled) {
             val f0 = muffledCutoff
