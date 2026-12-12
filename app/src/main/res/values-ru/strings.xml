@@ -4236,4 +4236,11 @@
     <string name="btn_playing">Играет</string>
     <string name="btn_resume">Продолжить</string>
     <string name="btn_shuffling">Вперемешку</string>
+    <string name="lib_hide">Скрыть из библиотеки</string>
+    <string name="lib_hidden_title">Скрытые элементы</string>
+    <string name="lib_hidden_desc">То, что вы скрыли из библиотеки. Всё остаётся в лайках, в папках и в загрузках; верните что угодно отсюда.</string>
+    <string name="lib_hidden_empty">Ничего не скрыто</string>
+    <string name="lib_hidden_show">Показать</string>
+    <string name="lib_hidden_show_all">Показать всё</string>
+    <string name="lib_hidden_toast">Скрыто из библиотеки</string>
 </resources>

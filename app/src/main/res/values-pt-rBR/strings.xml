@@ -4202,4 +4202,11 @@
     <string name="btn_playing">Tocando</string>
     <string name="btn_resume">Retomar</string>
     <string name="btn_shuffling">Aleatório</string>
+    <string name="lib_hide">Ocultar da biblioteca</string>
+    <string name="lib_hidden_title">Itens ocultos</string>
+    <string name="lib_hidden_desc">O que você ocultou da sua biblioteca. Tudo continua curtido, nas pastas e baixado; traga de volta por aqui.</string>
+    <string name="lib_hidden_empty">Nada está oculto</string>
+    <string name="lib_hidden_show">Mostrar</string>
+    <string name="lib_hidden_show_all">Mostrar tudo</string>
+    <string name="lib_hidden_toast">Ocultado da sua biblioteca</string>
 </resources>

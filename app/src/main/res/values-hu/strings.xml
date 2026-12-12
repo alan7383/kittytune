@@ -4200,4 +4200,11 @@
     <string name="btn_playing">Lejátszás</string>
     <string name="btn_resume">Folytatás</string>
     <string name="btn_shuffling">Keverve</string>
+    <string name="lib_hide">Elrejtés a könyvtárból</string>
+    <string name="lib_hidden_title">Elrejtett elemek</string>
+    <string name="lib_hidden_desc">Amit elrejtettél a könyvtáradból. Minden kedvelt, a mappájában és letöltve marad; innen bármit visszahozhatsz.</string>
+    <string name="lib_hidden_empty">Nincs semmi elrejtve</string>
+    <string name="lib_hidden_show">Megjelenítés</string>
+    <string name="lib_hidden_show_all">Összes megjelenítése</string>
+    <string name="lib_hidden_toast">Elrejtve a könyvtáradból</string>
 </resources>

@@ -4193,4 +4193,11 @@
     <string name="btn_playing">Çalınıyor</string>
     <string name="btn_resume">Devam et</string>
     <string name="btn_shuffling">Karıştırılıyor</string>
+    <string name="lib_hide">Kitaplıktan gizle</string>
+    <string name="lib_hidden_title">Gizli öğeler</string>
+    <string name="lib_hidden_desc">Kitaplığından gizlediklerin. Hepsi beğenilmiş, klasörlerinde ve indirilmiş olarak kalır; buradan geri getirebilirsin.</string>
+    <string name="lib_hidden_empty">Gizli bir şey yok</string>
+    <string name="lib_hidden_show">Göster</string>
+    <string name="lib_hidden_show_all">Tümünü göster</string>
+    <string name="lib_hidden_toast">Kitaplığından gizlendi</string>
 </resources>

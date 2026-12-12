@@ -4206,4 +4206,11 @@
     <string name="btn_playing">En cours</string>
     <string name="btn_resume">Reprendre</string>
     <string name="btn_shuffling">Aléatoire</string>
+    <string name="lib_hide">Masquer de la bibliothèque</string>
+    <string name="lib_hidden_title">Éléments masqués</string>
+    <string name="lib_hidden_desc">Ce que tu as masqué de ta bibliothèque. Tout reste liké, dans ses dossiers et téléchargé ; tu peux tout réafficher d\'ici.</string>
+    <string name="lib_hidden_empty">Rien n\'est masqué</string>
+    <string name="lib_hidden_show">Afficher</string>
+    <string name="lib_hidden_show_all">Tout afficher</string>
+    <string name="lib_hidden_toast">Masqué de ta bibliothèque</string>
 </resources>

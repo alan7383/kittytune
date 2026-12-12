@@ -697,6 +697,20 @@ fun LibraryScreen(
                             }
                         }
                     )
+                    // Out of the library without deleting or unliking it; HiddenItemsSheet brings it back.
+                    add(PlaylistActionItem(Icons.Rounded.VisibilityOff, context.getString(R.string.lib_hide)) {
+                        hideFromLibrary(
+                            context,
+                            com.alananasss.kittytune.data.LibraryHidden.Entry(
+                                key = canonicalKey,
+                                title = playlist.title ?: "",
+                                subtitle = playlist.user?.username,
+                                artworkUrl = playlist.fullResArtwork,
+                                kind = if (playlist.isRealAlbum) com.alananasss.kittytune.data.LibraryHidden.Kind.ALBUM else com.alananasss.kittytune.data.LibraryHidden.Kind.PLAYLIST,
+                            ),
+                        )
+                        selectedPlaylistForMenu = null
+                    })
                     add(PlaylistActionItem(Icons.Rounded.Info, context.getString(R.string.menu_playlist_details)) {
                         val targetPlaylist = playlist
                         selectedPlaylistForMenu = null
@@ -1326,6 +1340,27 @@ fun LibraryScreen(
                         },
                         modifier = Modifier.hapticClickable {
                             libraryViewModel.togglePinFolder(folder.id)
+                            selectedFolderForMenu = null
+                        }
+                    )
+                }
+
+                if (!isInsideFolder) {
+                    val folderContext = LocalContext.current
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.lib_hide)) },
+                        leadingContent = { Icon(Icons.Rounded.VisibilityOff, contentDescription = null) },
+                        modifier = Modifier.hapticClickable {
+                            hideFromLibrary(
+                                folderContext,
+                                com.alananasss.kittytune.data.LibraryHidden.Entry(
+                                    key = "folder_${folder.id}",
+                                    title = folder.name,
+                                    subtitle = subtitle,
+                                    artworkUrl = null,
+                                    kind = com.alananasss.kittytune.data.LibraryHidden.Kind.FOLDER,
+                                ),
+                            )
                             selectedFolderForMenu = null
                         }
                     )
@@ -2212,6 +2247,8 @@ fun LibraryContentGrid(
         }
     )
 
+    // What the listener hid from the library (HiddenItemsSheet brings it back).
+    val hiddenKeys = rememberHiddenLibraryKeys()
     LazyVerticalGrid(
         state = listState,
         columns = columns,
@@ -2231,7 +2268,7 @@ fun LibraryContentGrid(
         }
 
         if (viewModel.selectedFilter == LibraryFilter.UPLOADS) {
-            val sortedTracks = viewModel.displayedUploads
+            val sortedTracks = viewModel.displayedUploads.filter { "upload_track_${it.id}" !in hiddenKeys }
 
             if (sortedTracks.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "empty_uploads") {
@@ -2351,7 +2388,8 @@ fun LibraryContentGrid(
         }
 
         items(
-            items = viewModel.displayedItems,
+            // What the listener hid stays out of the library; HiddenItemsSheet brings it back.
+            items = viewModel.displayedItems.filter { it.key !in hiddenKeys },
             key = { item -> item.key }
         ) { item ->
             ReorderableItem(state = reorderState, key = item.key) { isDragging ->
@@ -2620,6 +2658,8 @@ fun SearchBarHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(end = 6.dp)
             ) {
+                // There only while something is hidden; opens the list of what is.
+                HiddenItemsButton()
                 LibrarySourceSelector(
                     selectedSource = activeSource,
                     onSelect = onSourceSelect

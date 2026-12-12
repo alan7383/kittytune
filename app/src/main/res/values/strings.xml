@@ -4216,4 +4216,11 @@
     <string name="btn_playing">Playing</string>
     <string name="btn_resume">Resume</string>
     <string name="btn_shuffling">Shuffling</string>
+    <string name="lib_hide">Hide from library</string>
+    <string name="lib_hidden_title">Hidden items</string>
+    <string name="lib_hidden_desc">Things you hid from your library. They stay liked, in their folders and downloaded; bring any of them back here.</string>
+    <string name="lib_hidden_empty">Nothing is hidden</string>
+    <string name="lib_hidden_show">Show</string>
+    <string name="lib_hidden_show_all">Show all</string>
+    <string name="lib_hidden_toast">Hidden from your library</string>
 </resources>

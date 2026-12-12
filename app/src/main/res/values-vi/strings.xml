@@ -4196,4 +4196,11 @@
     <string name="btn_playing">Đang phát</string>
     <string name="btn_resume">Tiếp tục</string>
     <string name="btn_shuffling">Đang xáo trộn</string>
+    <string name="lib_hide">Ẩn khỏi thư viện</string>
+    <string name="lib_hidden_title">Mục đã ẩn</string>
+    <string name="lib_hidden_desc">Những gì bạn đã ẩn khỏi thư viện. Mọi thứ vẫn được thích, nằm trong thư mục và đã tải; đưa lại bất cứ thứ gì từ đây.</string>
+    <string name="lib_hidden_empty">Không có gì bị ẩn</string>
+    <string name="lib_hidden_show">Hiện</string>
+    <string name="lib_hidden_show_all">Hiện tất cả</string>
+    <string name="lib_hidden_toast">Đã ẩn khỏi thư viện</string>
 </resources>

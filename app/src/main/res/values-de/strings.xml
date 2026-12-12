@@ -4209,4 +4209,11 @@
     <string name="btn_playing">Wird abgespielt</string>
     <string name="btn_resume">Fortsetzen</string>
     <string name="btn_shuffling">Zufallswiedergabe</string>
+    <string name="lib_hide">Aus der Bibliothek ausblenden</string>
+    <string name="lib_hidden_title">Ausgeblendete Elemente</string>
+    <string name="lib_hidden_desc">Was du aus deiner Bibliothek ausgeblendet hast. Alles bleibt geliked, in seinen Ordnern und heruntergeladen; hol es hier zurück.</string>
+    <string name="lib_hidden_empty">Nichts ist ausgeblendet</string>
+    <string name="lib_hidden_show">Anzeigen</string>
+    <string name="lib_hidden_show_all">Alle anzeigen</string>
+    <string name="lib_hidden_toast">Aus deiner Bibliothek ausgeblendet</string>
 </resources>
