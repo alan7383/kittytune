@@ -1795,23 +1795,10 @@ fun NewPlayerScreen(
                     }
                     Spacer(modifier = Modifier.height(detailsToProgressGap))
 
-                    // Memoised + observed: a synchronous SharedPreferences read on every
-                    // recomposition of this scope is pure overhead for a debug toggle.
-                    var automixDebugOverlayEnabled by remember { mutableStateOf(prefs.getAutomixDebugOverlayEnabled()) }
-                    DisposableEffect(Unit) {
-                        val sp = context.getSharedPreferences("player_state", Context.MODE_PRIVATE)
-                        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                            if (key == PlayerPreferences.KEY_AUTOMIX_DEBUG_OVERLAY || key == PlayerPreferences.KEY_AUTOMIX_ENABLED) {
-                                automixDebugOverlayEnabled = prefs.getAutomixDebugOverlayEnabled()
-                            }
-                        }
-                        sp.registerOnSharedPreferenceChangeListener(listener)
-                        onDispose { sp.unregisterOnSharedPreferenceChangeListener(listener) }
-                    }
-                    if (automixDebugOverlayEnabled) {
-                        com.alananasss.kittytune.ui.player.automix.AutomixDebugOverlay(
-                            currentPosition = { viewModel.uiCurrentPosition }
-                        )
+                    // Automix: a pill while it is on, opening its sheet; it replaces the developer HUD that sat over the
+                    // player (desktop tester's list, 75).
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        com.alananasss.kittytune.ui.player.automix.AutomixChip(viewModel, contentColor = mainContentColor, modifier = Modifier.padding(bottom = 6.dp))
                     }
 
                     // The "show codec on player" chip: what is actually playing, live
@@ -12759,23 +12746,10 @@ fun OldPlayerScreen(
                 }
                 Spacer(modifier = Modifier.weight(1f))
 
-                // Memoised + observed: a synchronous SharedPreferences read on every
-                // recomposition of this scope is pure overhead for a debug toggle.
-                var automixDebugOverlayEnabled by remember { mutableStateOf(prefs.getAutomixDebugOverlayEnabled()) }
-                DisposableEffect(Unit) {
-                    val sp = context.getSharedPreferences("player_state", Context.MODE_PRIVATE)
-                    val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                        if (key == PlayerPreferences.KEY_AUTOMIX_DEBUG_OVERLAY || key == PlayerPreferences.KEY_AUTOMIX_ENABLED) {
-                            automixDebugOverlayEnabled = prefs.getAutomixDebugOverlayEnabled()
-                        }
-                    }
-                    sp.registerOnSharedPreferenceChangeListener(listener)
-                    onDispose { sp.unregisterOnSharedPreferenceChangeListener(listener) }
-                }
-                if (automixDebugOverlayEnabled) {
-                    com.alananasss.kittytune.ui.player.automix.AutomixDebugOverlay(
-                        currentPosition = { viewModel.uiCurrentPosition }
-                    )
+                // Automix: a pill while it is on, opening its sheet; it replaces the developer HUD that sat over the
+                // player (desktop tester's list, 75).
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    com.alananasss.kittytune.ui.player.automix.AutomixChip(viewModel, contentColor = mainContentColor, modifier = Modifier.padding(bottom = 6.dp))
                 }
 
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {

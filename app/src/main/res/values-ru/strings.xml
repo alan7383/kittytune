@@ -4243,4 +4243,14 @@
     <string name="lib_hidden_show">Показать</string>
     <string name="lib_hidden_show_all">Показать всё</string>
     <string name="lib_hidden_toast">Скрыто из библиотеки</string>
+    <string name="automix_state_off">Выключено</string>
+    <string name="automix_state_analyzing">Анализ трека…</string>
+    <string name="automix_state_ready">Переход через %1$d с</string>
+    <string name="automix_state_mixing">Идёт переход</string>
+    <string name="automix_state_waiting">Ожидание следующего трека</string>
+    <string name="automix_deck_now">Сейчас</string>
+    <string name="automix_deck_next">Далее</string>
+    <string name="automix_style">Стиль перехода</string>
+    <string name="mix_mode_setting">Режим микса в ваших плейлистах</string>
+    <string name="mix_mode_setting_desc">Показывает темп и тональность каждого трека в ваших плейлистах, переходы между ними и гармоническую сортировку</string>
 </resources>

@@ -4203,4 +4203,14 @@
     <string name="lib_hidden_show">Hiện</string>
     <string name="lib_hidden_show_all">Hiện tất cả</string>
     <string name="lib_hidden_toast">Đã ẩn khỏi thư viện</string>
+    <string name="automix_state_off">Tắt</string>
+    <string name="automix_state_analyzing">Đang phân tích bài…</string>
+    <string name="automix_state_ready">Chuyển bài sau %1$d giây</string>
+    <string name="automix_state_mixing">Đang chuyển bài</string>
+    <string name="automix_state_waiting">Đang chờ bài tiếp theo</string>
+    <string name="automix_deck_now">Đang phát</string>
+    <string name="automix_deck_next">Tiếp theo</string>
+    <string name="automix_style">Kiểu chuyển bài</string>
+    <string name="mix_mode_setting">Chế độ Mix trong playlist của bạn</string>
+    <string name="mix_mode_setting_desc">Hiển thị tempo và tông của từng bài trong playlist của bạn, cùng các đoạn chuyển và sắp xếp hài hòa</string>
 </resources>

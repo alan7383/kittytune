@@ -4207,4 +4207,14 @@
     <string name="lib_hidden_show">Megjelenítés</string>
     <string name="lib_hidden_show_all">Összes megjelenítése</string>
     <string name="lib_hidden_toast">Elrejtve a könyvtáradból</string>
+    <string name="automix_state_off">Kikapcsolva</string>
+    <string name="automix_state_analyzing">Szám elemzése…</string>
+    <string name="automix_state_ready">Átmenet %1$d mp múlva</string>
+    <string name="automix_state_mixing">Átmenet folyamatban</string>
+    <string name="automix_state_waiting">Várakozás a következő számra</string>
+    <string name="automix_deck_now">Most</string>
+    <string name="automix_deck_next">Következő</string>
+    <string name="automix_style">Átmenet stílusa</string>
+    <string name="mix_mode_setting">Mix mód a lejátszási listáidon</string>
+    <string name="mix_mode_setting_desc">Megmutatja minden szám tempóját és hangnemét a saját listáidban, az átmenetekkel és harmonikus rendezéssel</string>
 </resources>

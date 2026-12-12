@@ -4216,4 +4216,14 @@
     <string name="lib_hidden_show">Anzeigen</string>
     <string name="lib_hidden_show_all">Alle anzeigen</string>
     <string name="lib_hidden_toast">Aus deiner Bibliothek ausgeblendet</string>
+    <string name="automix_state_off">Aus</string>
+    <string name="automix_state_analyzing">Titel wird analysiert…</string>
+    <string name="automix_state_ready">Übergang in %1$d s</string>
+    <string name="automix_state_mixing">Übergang läuft</string>
+    <string name="automix_state_waiting">Warte auf den nächsten Titel</string>
+    <string name="automix_deck_now">Jetzt</string>
+    <string name="automix_deck_next">Als Nächstes</string>
+    <string name="automix_style">Übergangsstil</string>
+    <string name="mix_mode_setting">Mix-Modus in deinen Playlists</string>
+    <string name="mix_mode_setting_desc">Zeigt Tempo und Tonart jedes Titels in deinen eigenen Playlists, mit den Übergängen dazwischen und einer harmonischen Sortierung</string>
 </resources>

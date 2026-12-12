@@ -4200,4 +4200,14 @@
     <string name="lib_hidden_show">Göster</string>
     <string name="lib_hidden_show_all">Tümünü göster</string>
     <string name="lib_hidden_toast">Kitaplığından gizlendi</string>
+    <string name="automix_state_off">Kapalı</string>
+    <string name="automix_state_analyzing">Parça analiz ediliyor…</string>
+    <string name="automix_state_ready">%1$d sn sonra geçiş</string>
+    <string name="automix_state_mixing">Geçiş yapılıyor</string>
+    <string name="automix_state_waiting">Sonraki parça bekleniyor</string>
+    <string name="automix_deck_now">Şimdi</string>
+    <string name="automix_deck_next">Sıradaki</string>
+    <string name="automix_style">Geçiş stili</string>
+    <string name="mix_mode_setting">Çalma listelerinde Mix modu</string>
+    <string name="mix_mode_setting_desc">Kendi çalma listelerinde her parçanın temposunu ve tonunu, aralarındaki geçişleri ve armonik sıralamayı gösterir</string>
 </resources>

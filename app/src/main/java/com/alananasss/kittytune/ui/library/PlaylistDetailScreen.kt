@@ -689,18 +689,18 @@ fun PlaylistDetailScreen(
     // Mix Mode turns every row into an analyzed DJ card (tempo + Camelot badge + duration),
     // renders a transition connector between every pair of rows, and exposes the smart-sort
     // action. Tapping a connector opens the full-screen transition editor.
-    var isMixMode by rememberSaveable { mutableStateOf(false) }
-    // The mixer belongs to the user's own created playlists only: likes, stations,
-    // radios, charts and other foreign lists never carry a mix — so the moment the
-    // list resolves as not-ours, the mode (and its overlays) drops back off.
-    LaunchedEffect(isUserCreated) {
-        if (!isUserCreated) isMixMode = false
-    }
+    // One setting shared with the Automix sheet, instead of a state that reset on every visit (desktop tester's
+    // list, 70). The mixer belongs to the user's own created playlists only: likes, stations, radios, charts and
+    // other foreign lists never carry a mix.
+    val mixModeSetting by com.alananasss.kittytune.data.mix.MixModePref.enabled.collectAsState()
+    val isMixMode = isUserCreated && mixModeSetting
     // The pair being edited; non-null renders the full-screen EditTransitionScreen on top.
     var transitionEditor by remember { mutableStateOf<Pair<Track, Track>?>(null) }
+    LaunchedEffect(isMixMode) { if (!isMixMode) transitionEditor = null }
     // The smart sort's order, as track ids. Kept separate from `tracks` so it survives
     // re-fetches and composes with the existing search/sort pipeline instead of fighting it.
     var mixOrderedIds by remember { mutableStateOf<List<Long>?>(null) }
+    LaunchedEffect(isMixMode) { if (!isMixMode) mixOrderedIds = null }
 
     val currentPlayingTrack = playerViewModel.uiCurrentTrack
     // The reference the badges are coloured against: the key of the track playing right now.
@@ -3152,11 +3152,7 @@ fun PlaylistDetailScreen(
                                 if (isUserCreated) {
                                     IconButton(
                                         onClick = hapticAction(HapticKind.MEDIUM) {
-                                            isMixMode = !isMixMode
-                                            if (!isMixMode) {
-                                                transitionEditor = null
-                                                mixOrderedIds = null
-                                            }
+                                            com.alananasss.kittytune.data.mix.MixModePref.set(!isMixMode)
                                         },
                                         shapes = IconButtonDefaults.shapes(),
                                         colors = IconButtonDefaults.iconButtonColors(

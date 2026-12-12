@@ -4223,4 +4223,14 @@
     <string name="lib_hidden_show">Show</string>
     <string name="lib_hidden_show_all">Show all</string>
     <string name="lib_hidden_toast">Hidden from your library</string>
+    <string name="automix_state_off">Off</string>
+    <string name="automix_state_analyzing">Analysing the track…</string>
+    <string name="automix_state_ready">Transition in %1$d s</string>
+    <string name="automix_state_mixing">Mixing</string>
+    <string name="automix_state_waiting">Waiting for the next track</string>
+    <string name="automix_deck_now">Now</string>
+    <string name="automix_deck_next">Next</string>
+    <string name="automix_style">Transition style</string>
+    <string name="mix_mode_setting">Mix mode on your playlists</string>
+    <string name="mix_mode_setting_desc">Shows each track\'s tempo and key in your own playlists, with the transitions between them and a harmonic sort</string>
 </resources>

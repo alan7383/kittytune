@@ -4213,4 +4213,14 @@
     <string name="lib_hidden_show">Afficher</string>
     <string name="lib_hidden_show_all">Tout afficher</string>
     <string name="lib_hidden_toast">Masqué de ta bibliothèque</string>
+    <string name="automix_state_off">Désactivé</string>
+    <string name="automix_state_analyzing">Analyse du morceau…</string>
+    <string name="automix_state_ready">Transition dans %1$d s</string>
+    <string name="automix_state_mixing">Transition en cours</string>
+    <string name="automix_state_waiting">En attente du prochain morceau</string>
+    <string name="automix_deck_now">En cours</string>
+    <string name="automix_deck_next">Ensuite</string>
+    <string name="automix_style">Style de transition</string>
+    <string name="mix_mode_setting">Mode Mix sur tes playlists</string>
+    <string name="mix_mode_setting_desc">Affiche le tempo et la tonalité de chaque morceau dans tes propres playlists, avec les transitions entre eux et un tri harmonique</string>
 </resources>

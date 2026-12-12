@@ -4209,4 +4209,14 @@
     <string name="lib_hidden_show">Mostrar</string>
     <string name="lib_hidden_show_all">Mostrar tudo</string>
     <string name="lib_hidden_toast">Ocultado da sua biblioteca</string>
+    <string name="automix_state_off">Desativado</string>
+    <string name="automix_state_analyzing">Analisando a faixa…</string>
+    <string name="automix_state_ready">Transição em %1$d s</string>
+    <string name="automix_state_mixing">Mixando</string>
+    <string name="automix_state_waiting">Aguardando a próxima faixa</string>
+    <string name="automix_deck_now">Agora</string>
+    <string name="automix_deck_next">A seguir</string>
+    <string name="automix_style">Estilo de transição</string>
+    <string name="mix_mode_setting">Modo Mix nas suas playlists</string>
+    <string name="mix_mode_setting_desc">Mostra o andamento e o tom de cada faixa nas suas playlists, com as transições entre elas e uma ordenação harmônica</string>
 </resources>
