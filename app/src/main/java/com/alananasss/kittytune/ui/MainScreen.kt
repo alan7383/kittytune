@@ -2478,6 +2478,11 @@ fun MainScreen(
             )
         }
 
+        // The lyrics editor, over everything while it is open (desktop tester's list, 28, 29 and 87).
+        Box(modifier = Modifier.fillMaxSize().zIndex(16f)) {
+            com.alananasss.kittytune.ui.player.lyrics.editor.LyricsEditorHost(playerViewModel)
+        }
+
         if (playerViewModel.isSearchingLyrics) {
             Box(modifier = Modifier.fillMaxSize().zIndex(15f)) {
                 com.alananasss.kittytune.ui.player.lyrics.SearchLyricsDialog(

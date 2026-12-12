@@ -3227,6 +3227,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 MusicManager.lyricsOffsetMs = savedSync.offsetAt(uiCurrentPosition)
             }
 
+            // Lyrics the listener made or imported for this track win over everything (desktop tester's list, 28, 29).
+            val custom = com.alananasss.kittytune.data.lyrics.CustomLyricsStore.get(track.id)
+            if (custom != null) {
+                withContext(Dispatchers.Main) { loadCustomLyrics(custom, persist = false) }
+                return@launch
+            }
+
             val variant = currentLyricsVariant()
 
             // Cache first: a hit puts the lyrics up in this frame instead of after a dozen HTTP round trips,
@@ -3873,12 +3880,102 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         uiCurrentTrack?.let { loadLyrics(it) }
     }
 
-    fun loadCustomLyrics(content: String) {
+    // ─── Lyrics editor ─────────────────────────────────────────────────────────────────────────────
+    // See [com.alananasss.kittytune.ui.player.lyrics.editor.LyricsEditorState]. Kept here so the preview can leave the editor and come back to it.
+
+    var lyricsEditor by mutableStateOf<com.alananasss.kittytune.ui.player.lyrics.editor.LyricsEditorState?>(null)
+        private set
+
+    /** The editor is hidden while its lyrics play in the real views. */
+    var lyricsEditorPreview by mutableStateOf(false)
+        private set
+
+    /** While the editor is open, the song plays alone: no automix, no crossfade, no next song at its end. */
+    val lyricsEditorHold: Boolean get() = lyricsEditor != null
+
+    /** Opens the editor on the playing track: on its synced lyrics if it has some (to fix them or their duet). */
+    fun openLyricsEditor() {
+        val track = currentTrack ?: return
+        val synced = lyricsLines.filter { !it.isInstrumental }
+        lyricsEditor = if (lyricsMode == LyricsMode.SYNCED && synced.isNotEmpty()) {
+            val lines = com.alananasss.kittytune.ui.player.lyrics.editor.LyricsEditorText.fromLyrics(synced)
+            com.alananasss.kittytune.ui.player.lyrics.editor.LyricsEditorState(track.id, lines.joinToString("\n") { if (it.isBackground) "(${it.text})" else it.text }, lines)
+        } else {
+            com.alananasss.kittytune.ui.player.lyrics.editor.LyricsEditorState(track.id, com.alananasss.kittytune.ui.player.lyrics.editor.LyricsEditorText.clean(rawPlainLyrics.orEmpty()))
+        }
+        lyricsEditorPreview = false
+        isSearchingLyrics = false
+        refreshPreloadedNext()
+    }
+
+    fun closeLyricsEditor(keepPreview: Boolean = false) {
+        val wasPreviewing = lyricsEditorPreview
+        lyricsEditor = null
+        lyricsEditorPreview = false
+        refreshPreloadedNext()
+        if (wasPreviewing && !keepPreview) uiCurrentTrack?.let { loadLyrics(it) }
+    }
+
+    /** Plays the lyrics being made in the app's own lyrics views, to check them. */
+    fun previewLyricsEditor() {
+        val editor = lyricsEditor ?: return
+        val lines = editor.build(duration)
+        if (lines.isEmpty()) return
+        setAndFilterLyricsLines(lines)
+        rawPlainLyrics = lines.joinToString("\n") { it.text }
+        lyricsMode = LyricsMode.SYNCED
+        lyricsRevision++
+        lyricsEditorPreview = true
+        showLyricsSheet = true
+    }
+
+    fun endLyricsPreview() {
+        lyricsEditorPreview = false
+    }
+
+    /** Keeps the lyrics for the track and shows them; they win over every provider from now on. */
+    fun saveLyricsEditor() {
+        val editor = lyricsEditor ?: return
+        val lines = editor.build(duration)
+        if (lines.isEmpty()) return
+        val yaml = com.alananasss.kittytune.ui.player.lyrics.editor.LyricsEditorExport.toYaml(lines)
+        val trackId = editor.trackId
+        viewModelScope.launch {
+            com.alananasss.kittytune.data.lyrics.CustomLyricsStore.put(trackId, yaml)
+            if (uiCurrentTrack?.id == trackId) {
+                setAndFilterLyricsLines(lines)
+                rawPlainLyrics = lines.joinToString("\n") { it.text }
+                lyricsMode = LyricsMode.SYNCED
+                lyricsRevision++
+            }
+            closeLyricsEditor(keepPreview = true)
+            emitUiEvent(getString(R.string.lyrics_editor_saved))
+        }
+    }
+
+    /** Removes the listener's own lyrics for the playing track; the providers' come back. */
+    fun deleteCustomLyrics() {
+        val track = uiCurrentTrack ?: return
+        viewModelScope.launch {
+            com.alananasss.kittytune.data.lyrics.CustomLyricsStore.remove(track.id)
+            loadLyrics(track)
+        }
+    }
+
+    fun loadCustomLyrics(content: String, persist: Boolean = true) {
+        val forTrack = uiCurrentTrack
         viewModelScope.launch {
             val trackDuration = uiCurrentTrack?.actualDurationMs ?: 0L
             lyricsJob?.cancel()
             hasManualLyricsSelection = true
-            val resultLines = LyricsUtils.parseLyricsContent(content, trackDuration)
+            // SRT is read through LRC; the other formats as they are.
+            val readable = if (Regex("""^\s*\d+\s*\n\s*\d{1,2}:\d{2}:\d{2}[,.]\d+\s*-->""").containsMatchIn(content.replace("\r\n", "\n")))
+                com.alananasss.kittytune.ui.player.lyrics.editor.LyricsEditorExport.srtToLrc(content) ?: content else content
+            val resultLines = LyricsUtils.parseLyricsContent(readable, trackDuration)
+            // Kept for the track: imported or made here, they come back the next time it plays.
+            if (persist && forTrack != null && resultLines.isNotEmpty()) {
+                com.alananasss.kittytune.data.lyrics.CustomLyricsStore.put(forTrack.id, readable)
+            }
             withContext(Dispatchers.Main) {
                 setAndFilterLyricsLines(resultLines)
                 lyricsSelection = null
@@ -6020,6 +6117,11 @@ query CommentsWithReactions(
         isCrossfade: Boolean = playerPrefs.getCrossfadeEnabled(),
         ignoreRepeatOne: Boolean = false
     ) {
+        // While lyrics are being timed the song stops at its end instead of handing over (desktop tester's list, 29).
+        if (!manual && lyricsEditorHold) {
+            MusicManager.player.pause()
+            return
+        }
         if (manual && routeRemote("next")) return
         if (isAutoplayRadioLoading) return
         SoundCloudTelemetryTracker.setNextTrigger(manual)
@@ -8637,8 +8739,9 @@ query CommentsWithReactions(
                             crossfadeMsCached = playerPrefs.getCrossfadeDuration() * 1000L
                             gaplessCached = playerPrefs.getCrossfadeGapless()
                         }
-                        val crossfadeEnabled = crossfadeEnabledCached
-                        val automixEnabled = automixEnabledCached
+                        // No automix and no crossfade while lyrics are being timed.
+                        val crossfadeEnabled = crossfadeEnabledCached && !lyricsEditorHold
+                        val automixEnabled = automixEnabledCached && !lyricsEditorHold
                         val crossfadeMs = crossfadeMsCached
                         val exoDur = if (MusicManager.player.duration > 0) MusicManager.player.duration else 0L
                         val trackDur = currentTrack?.actualDurationMs ?: 0L
@@ -9624,6 +9727,8 @@ query CommentsWithReactions(
      * (issue #72). Only the latest preload may finish now, and only if its track is still the one due next.
      */
     private fun preloadNextTrack() {
+        // Nothing waits behind the song while its lyrics are being timed: it must stop at its end.
+        if (lyricsEditorHold) return
         preloadJob?.cancel()
         preloadJob = null
         // Measure loudness ahead: the track playing first, if it was never met (a drop later in it is

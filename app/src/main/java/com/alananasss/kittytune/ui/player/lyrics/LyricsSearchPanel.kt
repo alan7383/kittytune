@@ -618,7 +618,7 @@ private fun SearchResults(
 
             Spacer(Modifier.height(24.dp))
 
-            UploadOwnLyricsButton(onClick = onUpload, isThemeBg = isThemeBg)
+            OwnLyricsButtons(onUpload = onUpload, onCreate = { viewModel.openLyricsEditor() }, isThemeBg = isThemeBg)
         }
         return
     }
@@ -658,7 +658,7 @@ private fun SearchResults(
 
         item(key = "upload-own") {
             Spacer(Modifier.height(4.dp))
-            UploadOwnLyricsButton(onClick = onUpload, isThemeBg = isThemeBg)
+            OwnLyricsButtons(onUpload = onUpload, onCreate = { viewModel.openLyricsEditor() }, isThemeBg = isThemeBg)
         }
     }
 }
@@ -977,6 +977,33 @@ private fun TimingBadge(result: UnifiedLyricResult, isThemeBg: Boolean) {
             color = contentColor,
             maxLines = 1
         )
+    }
+}
+
+/**
+ * Your own lyrics (desktop tester's list, 28): two connected buttons, make synced lyrics in the editor, or import a
+ * file (LRC, enhanced LRC, TTML, lyricsfile YAML, QRC, SRT).
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun OwnLyricsButtons(onUpload: () -> Unit, onCreate: () -> Unit, isThemeBg: Boolean) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        androidx.compose.material3.Button(
+            onClick = onCreate,
+            shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp),
+            modifier = Modifier.weight(1f).height(52.dp),
+        ) {
+            Text(stringResource(R.string.lyrics_editor_create), fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+        }
+        androidx.compose.material3.FilledTonalButton(
+            onClick = onUpload,
+            shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp),
+            modifier = Modifier.weight(1f).height(52.dp),
+        ) {
+            Icon(Icons.Rounded.UploadFile, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.lyrics_editor_import), fontWeight = FontWeight.SemiBold, maxLines = 2, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 
