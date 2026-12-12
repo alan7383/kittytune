@@ -248,12 +248,10 @@ internal fun AutomixWindowContent(viewModel: PlayerViewModel) {
                     Text(stringResource(R.string.automix), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(statusText, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Switch(
+                // The app's own switch: a check when on, a cross when off.
+                com.alananasss.kittytune.ui.common.SettingsSwitch(
                     checked = enabled,
                     onCheckedChange = { if (com.alananasss.kittytune.data.together.Together.mayChangeAutomix()) prefs.setAutomixEnabled(it) },
-                    thumbContent = if (enabled) {
-                        { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
-                    } else null,
                 )
             }
 
@@ -359,7 +357,7 @@ internal fun AutomixWindowContent(viewModel: PlayerViewModel) {
                     Text(stringResource(R.string.mix_mode_setting_desc), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.width(12.dp))
-                Switch(checked = mixMode, onCheckedChange = { MixModePref.set(it) })
+                com.alananasss.kittytune.ui.common.SettingsSwitch(checked = mixMode, onCheckedChange = { MixModePref.set(it) })
             }
         }
     }
