@@ -91,9 +91,8 @@ object AudioFxExporter {
 
     fun cancel() {
         transformer?.cancel()
-        transformer = null
         job?.cancel()
-        _state.value = State.Idle
+        // Keep ownership until cancellation cleanup has completed.
     }
 
     /** True when what plays for [track] is a protected (DRM) stream: those are played, never copied. */
@@ -140,8 +139,7 @@ object AudioFxExporter {
                 val saved = withContext(Dispatchers.IO) { publish(app, output, name, track) }
                 _state.value = if (saved != null) State.Done(saved, name) else State.Failed(Failure.WRITE)
             } catch (e: kotlinx.coroutines.CancellationException) {
-                transformer?.cancel()
-                transformer = null
+                _state.value = State.Idle
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "export failed", e)
@@ -222,7 +220,7 @@ object AudioFxExporter {
             built.cancel()
             throw e
         } finally {
-            transformer = null
+            if (transformer === built) transformer = null
         }
     }
 
