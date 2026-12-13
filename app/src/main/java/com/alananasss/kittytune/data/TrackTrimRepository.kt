@@ -33,6 +33,8 @@ object TrackTrimRepository {
     /** Kept apart from [TrimSegment] so a stored shape and a runtime one can change independently. */
     private data class StoredSegment(val startMs: Long = 0, val endMs: Long = 0)
 
+    internal fun invalidate() { synchronized(cache) { cache.clear() } }
+
     suspend fun get(trackId: Long): TrackTrim {
         synchronized(cache) { cache[trackId] }?.let { return it }
         val trim = runCatching { dao.getTrackTrim(trackId)?.let(::parse) }.getOrNull() ?: TrackTrim.none()

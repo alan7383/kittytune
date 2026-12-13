@@ -627,6 +627,11 @@ object LikeRepository {
         }
     }
 
+    internal fun restorePlaylistLikes(ids: Set<Long>) {
+        _likedPlaylists.value = _likedPlaylists.value + ids
+        saveLikedPlaylists()
+    }
+
     private fun saveLikedPlaylists() {
         prefs.edit()
             .putStringSet(KEY_LIKED_PLAYLISTS, _likedPlaylists.value.map { it.toString() }.toSet())

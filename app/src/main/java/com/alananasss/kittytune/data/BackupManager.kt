@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.data
 
+import androidx.room.withTransaction
 import android.content.Context
 import android.net.Uri
 import com.alananasss.kittytune.R
@@ -17,7 +18,7 @@ import java.util.Locale
 
 // Global backup model
 data class FullBackupData(
-    val version: Int = 1,
+    val version: Int = 2,
     val timestamp: Long = System.currentTimeMillis(),
     val localTracks: List<LocalTrack>,
     val localPlaylists: List<LocalPlaylist>,
@@ -27,7 +28,12 @@ data class FullBackupData(
     val likedTracks: List<Track>,
     val achievements: Map<String, Any?>,
     val playerPrefs: Map<String, Any?>,
-    val listeningStats: List<ListeningStatsEvent>? = emptyList()
+    val listeningStats: List<ListeningStatsEvent>? = emptyList(),
+    val folders: List<LibraryFolder>? = null,
+    val itemMetas: List<LibraryItemMeta>? = null,
+    val trims: List<TrackTrimRow>? = null,
+    val lyricsOffsets: Map<String, String>? = null,
+    val likedPlaylistIds: Set<Long>? = null
 )
 
 object BackupManager {
@@ -68,7 +74,12 @@ object BackupManager {
                 likedTracks = likes,
                 achievements = achievementPrefs,
                 playerPrefs = playerPrefsMap,
-                listeningStats = stats
+                listeningStats = stats,
+                folders = AppDatabase.getDatabase(context).folderDao().getAllFolders().first(),
+                itemMetas = AppDatabase.getDatabase(context).folderDao().getAllItemMetas().first(),
+                trims = db.getAllTrackTrims(),
+                lyricsOffsets = context.getSharedPreferences("lyrics_offsets", Context.MODE_PRIVATE).all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap(),
+                likedPlaylistIds = LikeRepository.likedPlaylists.value
             )
 
             val jsonString = gson.toJson(backupData)
@@ -89,6 +100,8 @@ object BackupManager {
 
             val data: FullBackupData = gson.fromJson(jsonString, FullBackupData::class.java)
 
+            val database = AppDatabase.getDatabase(context)
+            database.withTransaction {
             // Tracks
             data.localTracks.forEach { db.insertTrack(it) }
 
@@ -109,7 +122,33 @@ object BackupManager {
                 ListeningStatsRepository.onStatsChanged()
             }
 
+                val foldersDao = database.folderDao()
+                val remapped = mutableMapOf<Long, Long>()
+                val remaining = data.folders.orEmpty().toMutableList()
+                while (remaining.isNotEmpty()) {
+                    val ready = remaining.filter { it.parentFolderId == null || remapped.containsKey(it.parentFolderId) }
+                    require(ready.isNotEmpty()) { "Invalid backup folder hierarchy" }
+                    for (folder in ready) {
+                        remapped[folder.id] = foldersDao.insertFolder(folder.copy(id = 0, parentFolderId = folder.parentFolderId?.let { remapped.getValue(it) }))
+                        remaining.remove(folder)
+                    }
+                }
+                data.itemMetas.orEmpty().forEach { meta ->
+                    foldersDao.upsertItemMeta(meta.copy(folderId = meta.folderId?.let { remapped[it] }))
+                }
+                data.trims.orEmpty().forEach { db.putTrackTrim(it) }
+            }
+
             LikeRepository.replaceAllLikes(data.likedTracks)
+
+            data.lyricsOffsets?.let { offsets ->
+                val editor = context.getSharedPreferences("lyrics_offsets", Context.MODE_PRIVATE).edit()
+                offsets.forEach { (key, value) -> editor.putString(key, value) }
+                check(editor.commit()) { "Cannot restore lyrics offsets" }
+                LyricsOffsetRepository.invalidate()
+            }
+            TrackTrimRepository.invalidate()
+            data.likedPlaylistIds?.let { LikeRepository.restorePlaylistLikes(it) }
 
             // 4. Restoration of Preferences
             restorePrefs(context, "achievements_prefs", data.achievements)

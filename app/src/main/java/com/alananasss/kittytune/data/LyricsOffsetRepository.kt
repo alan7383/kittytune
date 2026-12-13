@@ -19,6 +19,8 @@ object LyricsOffsetRepository {
         KittyTuneApp.instance.getSharedPreferences("lyrics_offsets", Context.MODE_PRIVATE)
     }
 
+    internal fun invalidate() { cache.evictAll() }
+
     suspend fun get(trackId: Long): LyricsSync {
         cache.get(trackId)?.let { return it }
         val raw = prefs.getString(trackId.toString(), null)

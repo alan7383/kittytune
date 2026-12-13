@@ -378,6 +378,9 @@
         @Query("SELECT * FROM track_trim WHERE trackId = :trackId")
         suspend fun getTrackTrim(trackId: Long): TrackTrimRow?
 
+        @Query("SELECT * FROM track_trim")
+        suspend fun getAllTrackTrims(): List<TrackTrimRow>
+
         @Query("SELECT trackId FROM track_trim")
         suspend fun getTrimmedTrackIds(): List<Long>
 
