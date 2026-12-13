@@ -1129,7 +1129,7 @@ fun PlaylistDetailScreen(
                                         newTracks[i] = t.copy(artworkUrl = online.fullResArtwork, user = online.user ?: t.user)
                                         val localInDb = db.getTrack(t.id)
                                         if (localInDb != null) {
-                                            db.updateTrack(localInDb.copy(artworkUrl = online.fullResArtwork))
+                                            db.updateTrackArtwork(localInDb.id, online.fullResArtwork)
                                         }
                                     }
                                 }

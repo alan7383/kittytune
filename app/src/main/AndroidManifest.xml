@@ -29,6 +29,7 @@
         <!-- Upload feature: read audio files from device -->
         <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
         <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+        <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     
         <!-- fix: explicitly declare automotive support is optional (hybrid app) -->
         <uses-feature android:name="android.hardware.type.automotive" android:required="false" />

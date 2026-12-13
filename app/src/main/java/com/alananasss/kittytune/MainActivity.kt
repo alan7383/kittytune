@@ -45,6 +45,12 @@ import com.zionhuang.innertube.models.YouTubeLocale
 
     class MainActivity : ComponentActivity() {
 
+        private val legacyMusicPermission = registerForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) com.alananasss.kittytune.data.PublicDownloadMigration.schedule(applicationContext)
+        }
+
         private var rawBaseContext: Context? = null
         private var startupComplete = false
         private var startupDrawGate: android.view.ViewTreeObserver.OnPreDrawListener? = null
@@ -169,6 +175,12 @@ import com.zionhuang.innertube.models.YouTubeLocale
 
             _pendingTogetherCode.value = savedInstanceState?.getString("pending_together_code")
             startupComplete = true
+            if (Build.VERSION.SDK_INT < 29 &&
+                !com.alananasss.kittytune.data.PublicMusicDownloads.available(this) &&
+                !sharedPrefs.getBoolean("legacy_public_music_permission_requested", false)) {
+                sharedPrefs.edit().putBoolean("legacy_public_music_permission_requested", true).apply()
+                legacyMusicPermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
             handleIntent(startupIntent, readTogetherInvite = startupReadTogether)
             while (pendingStartupIntents.isNotEmpty()) handleIntent(pendingStartupIntents.removeFirst())
             startupIntent = null

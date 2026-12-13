@@ -201,7 +201,7 @@ object AudioScannerManager {
 
             if (lufs > -70f) {
                 val updated = track.copy(lufs = lufs, truePeak = truePeak)
-                dao.updateTrack(updated)
+                dao.updateTrackLoudness(track.id, lufs, truePeak)
                 rememberLoudness(updated)
                 Log.d(TAG, "Successfully scanned track ${track.id}: LUFS=${"%.1f".format(lufs)}, TP=${"%.1f".format(truePeak)} dB")
             } else {

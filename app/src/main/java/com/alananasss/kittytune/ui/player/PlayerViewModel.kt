@@ -670,7 +670,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val dao = AppDatabase.getDatabase(getApplication()).downloadDao()
                 val existing = dao.getTrack(healed.id)
                 if (existing != null && existing.duration <= 45_000L) {
-                    dao.updateTrack(existing.copy(duration = realDurationMs))
+                    dao.updateTrackDuration(existing.id, realDurationMs)
                 }
             } catch (_: Exception) {}
         }

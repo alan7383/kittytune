@@ -263,6 +263,7 @@ object DownloadManager {
         }
         refreshStoredLibrary()
         OfflineDrmLicenses.scheduleSweep(context)
+        PublicDownloadMigration.schedule(context)
     }
 
     private fun refreshStoredLibrary() {
@@ -291,7 +292,7 @@ object DownloadManager {
                             chunk.forEach { localTrack ->
                                 val online = onlineMap[localTrack.id]
                                 if (online != null && online.fullResArtwork.startsWith("http")) {
-                                    dao.updateTrack(localTrack.copy(artworkUrl = online.fullResArtwork))
+                                    dao.updateTrackArtwork(localTrack.id, online.fullResArtwork)
                                 }
                             }
                         } catch (e: Exception) {
@@ -488,6 +489,10 @@ object DownloadManager {
                 e.printStackTrace(); throw e
             }
         } else {
+            if (PublicMusicDownloads.available(context)) {
+                return PublicMusicDownloads.store(context, source, fileName, mimeType, subDir)
+            }
+            // Android 8/9: preserve functionality and old data when storage permission was denied.
             val parentDir = if (subDir != null) {
                 File(context.filesDir, subDir)
             } else {
@@ -515,7 +520,10 @@ object DownloadManager {
                 return
             }
             if (path.startsWith("content://")) {
-                DocumentFile.fromSingleUri(context, Uri.parse(path))?.delete()
+                val uri = Uri.parse(path)
+                if (uri.authority == android.provider.MediaStore.AUTHORITY) {
+                    context.contentResolver.delete(uri, null, null)
+                } else DocumentFile.fromSingleUri(context, uri)?.delete()
             } else {
                 val file = File(path)
                 if (file.exists()) file.delete()
@@ -632,7 +640,7 @@ object DownloadManager {
             needsUpdate = true
         }
         if (needsUpdate) {
-            dao.updateTrack(updated)
+            dao.updateTrackMetadata(updated.id, updated.title, updated.artist, updated.duration, updated.artworkUrl)
         }
     }
 
@@ -1183,6 +1191,11 @@ object DownloadManager {
     }
 
     fun notifyLibraryUpdated() {
+        _libraryUpdated.tryEmit(Unit)
+    }
+
+    internal fun notifyStorageChanged() {
+        _storageTrigger.update { it + 1 }
         _libraryUpdated.tryEmit(Unit)
     }
 

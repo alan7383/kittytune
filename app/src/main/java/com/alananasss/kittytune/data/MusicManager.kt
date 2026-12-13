@@ -561,6 +561,13 @@ object MusicManager {
 
     private var preloadedTrack: Track? = null
 
+    /** Called on Main before deleting a migrated source that a deck could reopen on seek. */
+    internal fun retainsDownloadedTrack(trackId: Long): Boolean = listOfNotNull(_player1, _player2).any { deck ->
+        (0 until deck.mediaItemCount).any { index ->
+            deck.getMediaItemAt(index).mediaId.removePrefix("yt_").toLongOrNull() == trackId
+        }
+    }
+
     private val aiDetectionProcessors = listOf(AiDetectionAudioProcessor(), AiDetectionAudioProcessor())
     /** The creative effects of each deck, as one set the export renderer builds too. */
     private val fxDecks = listOf(FxDeck(), FxDeck())
