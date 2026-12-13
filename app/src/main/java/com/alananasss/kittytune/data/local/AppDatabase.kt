@@ -57,6 +57,9 @@
         @Query("SELECT * FROM downloaded_tracks")
         suspend fun getAllStoredTracksList(): List<LocalTrack>
 
+        @Query("UPDATE downloaded_tracks SET title = :title, artist = :artist, duration = :duration, artworkUrl = :artwork, localArtworkPath = :localArtwork, lufs = NULL, truePeak = NULL WHERE id = :id AND localAudioPath = :path")
+        suspend fun refreshImportedMetadata(id: Long, path: String, title: String, artist: String, duration: Long, artwork: String, localArtwork: String)
+
         // playlists
         @Insert(onConflict = OnConflictStrategy.REPLACE)
         suspend fun insertPlaylist(playlist: LocalPlaylist)
