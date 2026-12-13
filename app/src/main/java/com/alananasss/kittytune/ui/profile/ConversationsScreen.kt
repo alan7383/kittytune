@@ -1,6 +1,7 @@
     package com.alananasss.kittytune.ui.profile
 
-    import androidx.compose.foundation.clickable
+        import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.clickable
     import androidx.compose.foundation.layout.*
     import androidx.compose.foundation.lazy.LazyColumn
     import androidx.compose.foundation.lazy.items
@@ -101,7 +102,10 @@ import com.alananasss.kittytune.domain.parseUserIdFromUrn
                         .fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 180.dp)
                 ) {
-                    items(viewModel.conversations) { conversation ->
+                    itemsIndexed(viewModel.conversations) { index, conversation ->
+                        if (index >= viewModel.conversations.size - 5) {
+                            androidx.compose.runtime.LaunchedEffect(index, viewModel.conversations.size) { viewModel.loadMore() }
+                        }
                         ConversationItemCard(
                             conversation = conversation,
                             myUrn = viewModel.currentUserUrn,

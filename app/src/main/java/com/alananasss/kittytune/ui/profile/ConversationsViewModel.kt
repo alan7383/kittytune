@@ -18,6 +18,25 @@
         var isLoading by mutableStateOf(true)
         var currentUserUrn by mutableStateOf("")
 
+        private var nextUrl: String? = null
+        var isLoadingMore by mutableStateOf(false)
+
+        fun loadMore() {
+            val url = nextUrl ?: return
+            if (isLoading || isLoadingMore) return
+            isLoadingMore = true
+            viewModelScope.launch {
+                try {
+                    val response = api.getInboxNextPage(url)
+                    val ids = conversations.mapTo(hashSetOf()) { it.id }
+                    conversations.addAll(response.collection.filter { ids.add(it.id) })
+                    nextUrl = response.links?.get("next")?.href?.takeUnless { it == url }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { e.printStackTrace() }
+                finally { isLoadingMore = false }
+            }
+        }
+
         fun loadConversations() {
             viewModelScope.launch {
                 isLoading = true
@@ -32,6 +51,7 @@
                     }
                     conversations.clear()
                     conversations.addAll(response.collection)
+                    nextUrl = response.links?.get("next")?.href
                 } catch (e: Exception) {
                     e.printStackTrace()
                 } finally {
