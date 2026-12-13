@@ -989,7 +989,7 @@ private fun SoundCloudStatsCard(user: User) {
                 Spacer(Modifier.width(8.dp))
                 StatCounterBox(
                     modifier = Modifier.weight(1f),
-                    count = user.likesCount,
+                    count = rememberOwnLikesCount(apiCount = user.likesCount),
                     label = stringResource(R.string.account_stat_likes),
                     icon = Icons.Rounded.Favorite
                 )

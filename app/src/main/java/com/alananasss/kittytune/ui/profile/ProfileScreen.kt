@@ -1666,7 +1666,7 @@ fun ModernProfileHeader(
                 Spacer(Modifier.height(14.dp))
                 OwnProfileStats(
                     tracks = user.trackCount,
-                    likes = profileViewModel.likedTracks.size,
+                    likes = rememberOwnLikesCount(apiCount = if (user.likesCount > 0) user.likesCount else profileViewModel.likedTracks.size),
                     playlists = profileViewModel.playlists.size,
                     reposts = profileViewModel.repostedTracks.size,
                     onOpen = onSectionClick
