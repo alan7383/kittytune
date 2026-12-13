@@ -1,5 +1,7 @@
 package com.alananasss.kittytune.data.upload
 
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Base64
@@ -57,7 +59,8 @@ class UploadRepository(context: Context) {
         policy: UploadPolicyResponse,
         onProgress: (Float) -> Unit
     ): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
+            Result.success(run {
             val contentType = policy.headers["Content-Type"]
                 ?: policy.headers.entries.firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }?.value
                 ?: "audio/mpeg"
@@ -79,7 +82,18 @@ class UploadRepository(context: Context) {
             }
             val request = requestBuilder.method(method, progressBody).build()
 
-            val response = s3HttpClient.newCall(request).execute()
+            val response = suspendCancellableCoroutine<okhttp3.Response> { continuation ->
+                val call = s3HttpClient.newCall(request)
+                continuation.invokeOnCancellation { call.cancel() }
+                call.enqueue(object : okhttp3.Callback {
+                    override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
+                        if (continuation.isActive) continuation.resumeWithException(e)
+                    }
+                    override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                        continuation.resume(response) { _, value, _ -> value.close() }
+                    }
+                })
+            }
             if (!response.isSuccessful) {
                 val body = response.body.string()
                 response.close()
@@ -87,7 +101,9 @@ class UploadRepository(context: Context) {
             }
             response.close()
             policy.uid
-        }
+            })
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { Result.failure(e) }
     }
 
     suspend fun createTrack(
