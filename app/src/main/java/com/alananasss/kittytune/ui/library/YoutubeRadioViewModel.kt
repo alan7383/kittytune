@@ -1,6 +1,7 @@
     package com.alananasss.kittytune.ui.library
 
-    import android.app.Application
+    import com.alananasss.kittytune.data.YouTubeLink
+import android.app.Application
     import androidx.compose.runtime.getValue
     import androidx.compose.runtime.mutableStateListOf
     import androidx.compose.runtime.mutableStateOf
@@ -33,13 +34,16 @@
                 isLoading = true
                 withContext(Dispatchers.IO) {
                     try {
-                        val cleanId = youtubeUrl.substringAfter("v=").substringBefore("&")
+                        val link = YouTubeLink.parse(youtubeUrl) ?: error("Invalid YouTube link")
+                        val cleanId = link.videoId
                         videoId = cleanId
 
-                        val endpoint = WatchEndpoint(videoId = cleanId)
-                        val result = YouTube.next(endpoint).getOrNull()
-
-                        val items = result?.items ?: emptyList()
+                        val items = if (cleanId != null) {
+                            YouTube.next(WatchEndpoint(videoId = cleanId)).getOrThrow().items
+                        } else {
+                            val page = YouTube.playlist(requireNotNull(link.playlistId)).getOrThrow()
+                            page.songs
+                        }
 
                         val newTracks = items.filterIsInstance<SongItem>().map { item ->
                             Track(

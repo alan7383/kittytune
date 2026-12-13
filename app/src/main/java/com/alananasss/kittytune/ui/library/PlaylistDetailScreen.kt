@@ -454,7 +454,8 @@ fun PlaylistDetailScreen(
             playlistId.startsWith("station:") -> "https://soundcloud.com/discover/sets/track-stations:$currentIdLong"
             playlistId.startsWith("yt_radio:") -> {
                 val decodedUrl = Uri.decode(cleanIdStr)
-                val videoId = decodedUrl.substringAfter("v=").substringBefore("&")
+                val videoId = com.alananasss.kittytune.data.YouTubeLink.parse(decodedUrl)?.videoId
+                if (videoId == null) return@remember decodedUrl
                 "https://www.youtube.com/watch?v=$videoId&list=RD$videoId"
             }
 
