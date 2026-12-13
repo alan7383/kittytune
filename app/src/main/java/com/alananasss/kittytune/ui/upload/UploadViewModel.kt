@@ -416,8 +416,15 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
                 val artwork = artworkBitmap
                 if (artwork != null) {
                     _uploadState.value = UploadState.Uploading(UploadStep.UPLOADING_ARTWORK, 0f)
-                    repo.uploadArtwork(trackUrn, artwork)
-                        .onFailure {}
+                    repo.uploadArtwork(trackUrn, artwork).getOrElse { e ->
+                        ProfileViewModel.triggerRefresh()
+                        // The track exists: switch to editing it so retry cannot upload a duplicate.
+                        editingTrackUrn = trackUrn
+                        editingTrackId = trackUrn.substringAfterLast(":").toLongOrNull()
+                        selectedFileUri = null
+                        _uploadState.value = UploadState.Error(R.string.upload_error_edit, e.message)
+                        return@launch
+                    }
                 }
                 ProfileViewModel.triggerRefresh()
                 _uploadState.value = UploadState.Success(
