@@ -427,6 +427,8 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
                     trackTitle = trackTitle
                 )
 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uploadState.value = UploadState.Error(R.string.upload_error_unknown, e.message)
             }
