@@ -35,7 +35,7 @@
         var currentConversationId: String? = null
 
         val linkMetadataCache = mutableStateMapOf<String, Any?>()
-        private val processedLinks = mutableSetOf<String>()
+        private val metadataRequests = LinkMetadataRequests()
 
         private var pollingJob: Job? = null
 
@@ -143,12 +143,10 @@
         }
 
         fun fetchLinkMetadata(url: String) {
-            if (linkMetadataCache.containsKey(url) || processedLinks.contains(url)) return
-
-            processedLinks.add(url)
+            if (linkMetadataCache.containsKey(url) || !metadataRequests.begin(url)) return
             viewModelScope.launch {
                 try {
-                    val jsonObject = api.resolveUrl(url)
+                    val jsonObject = metadataRequests.retry { api.resolveUrl(url) }
                     val kind = jsonObject.get("kind")?.asString
 
                     val result: Any? = when (kind) {
@@ -158,12 +156,13 @@
                         else -> null
                     }
 
-                    if (result != null) {
-                        linkMetadataCache[url] = result
-                    }
+                    linkMetadataCache[url] = result
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     e.printStackTrace()
-                    linkMetadataCache[url] = null
+                } finally {
+                    metadataRequests.finish(url)
                 }
             }
         }
