@@ -961,7 +961,7 @@
     <string name="achievements_status_done">Разблокировано</string>
     <string name="achievements_secret_title">Секрет</string>
     <string name="achievements_reset_success">Прогресс сброшен</string>
-    <string name="ach_secret_desc">?</string>
+    <string name="ach_secret_desc">\?</string>
     <string name="pref_achievement_popups">Тосты в честь достижений</string>
     <string name="pref_achievement_popups_sub">Уведомлять при разблокировке</string>
     <string name="ach_cat_time">Выносливость ( ˘_˘) …</string>

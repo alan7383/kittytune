@@ -1159,9 +1159,9 @@
     <string name="block_reason_manual">Manuel olarak engellendi</string>
     <string name="block_restore">Geri Yükle</string>
     <string name="block_unblock_track_title">Bu parça geri yüklensin mi?</string>
-    <string name="block_unblock_track_body">"%s" yeniden sıralarda ve önerilerde görünecek.</string>
+    <string name="block_unblock_track_body">\"%s\" yeniden sıralarda ve önerilerde görünecek.</string>
     <string name="block_unblock_artist_title">Bu sanatçının engeli kaldırılsın mı?</string>
-    <string name="block_unblock_artist_body">"%s" tarafından yapılan parçalar yeniden sıralarda ve önerilerde görünecek.</string>
+    <string name="block_unblock_artist_body">\"%s\" tarafından yapılan parçalar yeniden sıralarda ve önerilerde görünecek.</string>
     <string name="block_clear_all_title">Tümünü temizle</string>
     <string name="block_clear_all_body">Tüm gizlenen parçalar ve engellenen sanatçılar geri yüklenecek. Bu işlem geri alınamaz.</string>
     <string name="block_clear_all_confirm">Tümünü temizle</string>
@@ -1189,7 +1189,7 @@
     <string name="ai_sheet_meter_ai">100% YZ</string>
     <string name="ai_sheet_privacy_note">Analiz, ArtifactNet kullanılarak 100% cihaz içinde gerçekleştirilir. Tespit kusursuz değildir: ara sıra yanlış pozitifler oluşabilir. Hiçbir ses verisi asla cihazınızdan dışarı çıkmaz.</string>
     <string name="ai_sheet_block_track">Bu parçayı engelle</string>
-    <string name="ai_sheet_block_artist">"%s" sanatçısını engelle</string>
+    <string name="ai_sheet_block_artist">\"%s\" sanatçısını engelle</string>
     <string name="ai_sheet_unblock_track">Parçayı geri yükle</string>
     <string name="ai_sheet_open_settings">Filtre ve YZ Ayarları</string>
     <string name="block_ai_spare_favorites">Beğenilen parçaları atlama</string>
@@ -1223,7 +1223,7 @@
     <string name="notif_btn_off">Devre dışı</string>
     <string name="notif_btn_off_sub">Ekstra bir eylem düğmesi gösterme</string>
     <string name="notif_dislike_toast">Parça engellendi ve atlandı</string>
-    <string name="notif_added_to_playlist">"%s" listesine eklendi</string>
+    <string name="notif_added_to_playlist">\"%s\" listesine eklendi</string>
     <string name="notif_added_to_playlist_unnamed">Çalma listesine eklendi</string>
     <string name="notif_no_track_playing">Çalan parça yok</string>
     <string name="notif_no_playlist_available">Henüz kullanılabilir çalma listesi yok</string>

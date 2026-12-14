@@ -2822,9 +2822,9 @@
     <string name="block_reason_manual">Masqué manuellement</string>
     <string name="block_restore">Restaurer</string>
     <string name="block_unblock_track_title">Restaurer ce morceau ?</string>
-    <string name="block_unblock_track_body">"%s" réapparaîtra dans vos files de lecture et recommandations.</string>
+    <string name="block_unblock_track_body">\"%s\" réapparaîtra dans vos files de lecture et recommandations.</string>
     <string name="block_unblock_artist_title">Débloquer cet artiste ?</string>
-    <string name="block_unblock_artist_body">Les morceaux de "%s" réapparaîtront dans vos files de lecture et recommandations.</string>
+    <string name="block_unblock_artist_body">Les morceaux de \"%s\" réapparaîtront dans vos files de lecture et recommandations.</string>
     <string name="block_clear_all_title">Tout effacer</string>
     <string name="block_clear_all_body">Tous les titres masqués et artistes bloqués seront réintégrés. Cette action est irréversible.</string>
     <string name="block_clear_all_confirm">Tout effacer</string>
@@ -3543,7 +3543,7 @@
     <string name="mix_smart_sort">Tri de mix intelligent</string>
     <string name="mix_smart_sort_applied">File d’attente ordonnée pour un mix harmonique</string>
     <string name="mix_badge_bpm_only">%1$d BPM</string>
-    <string name="wave_unavailable">"Forme d'onde indisponible"</string>
+    <string name="wave_unavailable">Forme d\'onde indisponible</string>
     <string name="wave_loading_pct">Chargement %1$d %%</string>
     <string name="edit_transition_title">Modifier la transition</string>
     <string name="edit_transition_beta">BETA</string>
