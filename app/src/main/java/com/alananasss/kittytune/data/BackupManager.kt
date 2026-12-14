@@ -27,7 +27,8 @@ data class FullBackupData(
     val likedTracks: List<Track>,
     val achievements: Map<String, Any?>,
     val playerPrefs: Map<String, Any?>,
-    val listeningStats: List<ListeningStatsEvent>? = emptyList()
+    val listeningStats: List<ListeningStatsEvent>? = emptyList(),
+    val preferenceTypes: Map<String, Map<String, String>>? = null
 )
 
 object BackupManager {
@@ -68,7 +69,11 @@ object BackupManager {
                 likedTracks = likes,
                 achievements = achievementPrefs,
                 playerPrefs = playerPrefsMap,
-                listeningStats = stats
+                listeningStats = stats,
+                preferenceTypes = mapOf(
+                    "achievements_prefs" to BackupPreferenceValues.types(achievementPrefs),
+                    "player_state" to BackupPreferenceValues.types(playerPrefsMap),
+                )
             )
 
             val jsonString = gson.toJson(backupData)
@@ -88,6 +93,9 @@ object BackupManager {
             } ?: throw Exception(context.getString(R.string.error_backup_read))
 
             val data: FullBackupData = gson.fromJson(jsonString, FullBackupData::class.java)
+            val root = com.google.gson.JsonParser.parseString(jsonString).asJsonObject
+            val achievements = BackupPreferenceValues.decode("achievements_prefs", root.getAsJsonObject("achievements"), data.preferenceTypes?.get("achievements_prefs").orEmpty())
+            val playerPrefs = BackupPreferenceValues.decode("player_state", root.getAsJsonObject("playerPrefs"), data.preferenceTypes?.get("player_state").orEmpty())
 
             // Tracks
             data.localTracks.forEach { db.insertTrack(it) }
@@ -112,8 +120,8 @@ object BackupManager {
             LikeRepository.replaceAllLikes(data.likedTracks)
 
             // 4. Restoration of Preferences
-            restorePrefs(context, "achievements_prefs", data.achievements)
-            restorePrefs(context, "player_state", data.playerPrefs)
+            restorePrefs(context, "achievements_prefs", achievements)
+            restorePrefs(context, "player_state", playerPrefs)
 
             // 5. Re-initializing managers to take changes into account. The library
             // is notified too: without it the restored playlists kept showing the
@@ -138,19 +146,9 @@ object BackupManager {
                     val set = value.mapNotNull { it?.toString() }.toSet()
                     editor.putStringSet(key, set)
                 }
-                is Number -> {
-                    when {
-                        key.startsWith("time_") || key == "last_position" -> {
-                            editor.putLong(key, value.toLong())
-                        }
-                        key == "font_wdth" || key == "font_slnt" || key == "font_rond" || key == "font_grad" || key == "font_opsz" || key == "lyrics_font_size" -> {
-                            editor.putFloat(key, value.toFloat())
-                        }
-                        else -> {
-                            editor.putInt(key, value.toInt())
-                        }
-                    }
-                }
+                is Long -> editor.putLong(key, value)
+                is Float -> editor.putFloat(key, value)
+                is Int -> editor.putInt(key, value)
             }
         }
         editor.commit()
