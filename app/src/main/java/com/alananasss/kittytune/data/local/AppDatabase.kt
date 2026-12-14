@@ -24,8 +24,23 @@
         @Update
         suspend fun updateTrack(track: LocalTrack)
 
+        @Query("UPDATE downloaded_tracks SET artworkUrl = :artworkUrl WHERE id = :trackId")
+        suspend fun updateTrackArtwork(trackId: Long, artworkUrl: String)
+
+        @Query("UPDATE downloaded_tracks SET duration = :duration WHERE id = :trackId")
+        suspend fun updateTrackDuration(trackId: Long, duration: Long)
+
+        @Query("UPDATE downloaded_tracks SET lufs = :lufs, truePeak = :truePeak WHERE id = :trackId")
+        suspend fun updateTrackLoudness(trackId: Long, lufs: Float, truePeak: Float)
+
+        @Query("UPDATE downloaded_tracks SET title = :title, artist = :artist, duration = :duration, artworkUrl = :artworkUrl WHERE id = :trackId")
+        suspend fun updateTrackMetadata(trackId: Long, title: String, artist: String, duration: Long, artworkUrl: String)
+
         @Query("SELECT * FROM downloaded_tracks WHERE id = :trackId")
         suspend fun getTrack(trackId: Long): LocalTrack?
+
+        @Query("UPDATE downloaded_tracks SET localAudioPath = :destination WHERE id = :trackId AND localAudioPath = :original")
+        suspend fun moveDownloadedAudioPath(trackId: Long, original: String, destination: String): Int
 
         @Query("DELETE FROM downloaded_tracks WHERE id = :trackId")
         suspend fun deleteTrack(trackId: Long)

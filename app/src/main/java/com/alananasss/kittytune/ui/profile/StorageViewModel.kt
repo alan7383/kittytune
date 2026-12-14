@@ -381,7 +381,9 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
     private fun updatePathText(uriStr: String?) {
         currentPath = if (uriStr == null) {
             isExternal = false
-            context.getString(R.string.storage_internal_mem)
+            if (com.alananasss.kittytune.data.PublicMusicDownloads.available(context)) {
+                com.alananasss.kittytune.data.PublicMusicDownloads.RELATIVE_DIRECTORY.trimEnd('/')
+            } else context.getString(R.string.storage_internal_mem)
         } else {
             isExternal = true
             try {
