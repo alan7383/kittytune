@@ -293,6 +293,9 @@ interface SoundCloudApi {
         @Query("linked_partitioning") linkedPartitioning: Int = 1
     ): InboxCollection
 
+    @GET
+    suspend fun getInboxNextPage(@Url url: String): InboxCollection
+
     @GET("https://api-mobile.soundcloud.com/conversations/unread")
     suspend fun getUnreadConversations(): UnreadConversationsResponse
 
