@@ -25,6 +25,7 @@ object SyncLog {
     private val file: File by lazy { File(KittyTuneApp.instance.filesDir, "sync_log.jsonl") }
 
     /** Payloads stay in the journal; only metadata is retained for the process lifetime. */
+    private val sequenceFloor by lazy { SyncSequenceFloor(File(file.parentFile, file.name + ".sequence")) }
     private val journal by lazy { SyncJournal(file, gson) }
     private val maxSeqByDevice = HashMap<String, Long>()
     private var receivedMarks = emptyMap<String, Long>()
@@ -103,7 +104,7 @@ object SyncLog {
         ensureLoaded()
         val event = SyncEvent(
             deviceId = deviceId,
-            seq = (maxSeqByDevice[deviceId] ?: 0L) + 1,
+            seq = nextSyncSequence((maxSeqByDevice[deviceId] ?: 0L), sequenceFloor.read()),
             timestampMs = timestampMs,
             kind = kind,
             payload = gson.toJson(payload),
@@ -118,7 +119,7 @@ object SyncLog {
     fun appendBatch(items: List<BatchItem>): List<SyncEvent> {
         if (items.isEmpty()) return emptyList()
         ensureLoaded()
-        var currentSeq = (maxSeqByDevice[deviceId] ?: 0L) + 1
+        var currentSeq = nextSyncSequence((maxSeqByDevice[deviceId] ?: 0L), sequenceFloor.read())
         val created = ArrayList<SyncEvent>(items.size)
         for (item in items) {
             created.add(
@@ -208,6 +209,9 @@ object SyncLog {
      */
     @Synchronized
     fun clear() {
+        ensureLoaded()
+        val floor = maxOf((maxSeqByDevice[deviceId] ?: 0L), sequenceFloor.read())
+        sequenceFloor.save(floor)
         journal.clear()
         maxSeqByDevice.clear()
         receivedMarks = emptyMap()
