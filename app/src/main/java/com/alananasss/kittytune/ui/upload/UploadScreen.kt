@@ -121,27 +121,33 @@ fun UploadScreen(
         uri?.let { viewModel.onFileSelected(it, context) }
     }
 
+    val artworkDecodeScope = rememberCoroutineScope()
     val artworkPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
         onResult = { uri: Uri? ->
             if (uri != null) {
-                try {
-                    val bitmap = if (Build.VERSION.SDK_INT < 28) {
-                        @Suppress("DEPRECATION")
-                        MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
-                    } else {
-                        val source = ImageDecoder.createSource(context.contentResolver, uri)
-                        ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
-                            decoder.isMutableRequired = true
-                            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                        }
+                val resolver = context.contentResolver
+                // Decode outside Main and bound the crop preview to the screen's useful resolution.
+                artworkDecodeScope.launch {
+                    val bitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching {
+                            if (Build.VERSION.SDK_INT >= 28) {
+                                ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+                                    val scale = minOf(1.0, 2048.0 / maxOf(info.size.width, info.size.height))
+                                    decoder.setTargetSize(maxOf(1, (info.size.width * scale).toInt()), maxOf(1, (info.size.height * scale).toInt()))
+                                    decoder.isMutableRequired = true
+                                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                                }
+                            } else {
+                                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+                                val options = android.graphics.BitmapFactory.Options()
+                                while (maxOf(bounds.outWidth, bounds.outHeight) / options.inSampleSize > 2048) options.inSampleSize *= 2
+                                resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+                            }
+                        }.getOrNull()
                     }
-                    if (bitmap != null) {
-                        tempArtworkBitmap = bitmap
-                        showCropDialog = true
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
+                    if (bitmap != null) { tempArtworkBitmap = bitmap; showCropDialog = true }
                 }
             }
         }
