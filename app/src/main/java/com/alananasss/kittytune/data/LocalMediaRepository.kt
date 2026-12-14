@@ -90,9 +90,14 @@ object LocalMediaRepository {
                     currentCoroutineContext().ensureActive()
                     val fileKey = localMediaIdentity(file.uri.toString()) ?: return@forEach
                     if (fileKey in downloadedFiles || fileKey in seen) return@forEach
-                    if (fileKey in localFiles) return@forEach
+
                     val track = processFile(context, file) ?: return@forEach
                     seen.add(fileKey)
+                    if (fileKey in localFiles) {
+                        val existing = stored.firstOrNull { it.isUserLocalMedia && localMediaIdentity(it.localAudioPath) == fileKey }
+                        if (existing != null) dao.refreshImportedMetadata(existing.id, existing.localAudioPath, track.title, track.artist, track.duration, track.artworkUrl, track.localArtworkPath)
+                        return@forEach
+                    }
                     var id = track.id
                     while (!usedIds.add(id)) id--
                     tracksToInsert.add(track.copy(id = id))
@@ -102,7 +107,7 @@ object LocalMediaRepository {
                 database.withTransaction {
                     tracksToInsert.forEach { track -> dao.insertTrack(track) }
                 }
-                if (tracksToInsert.isNotEmpty()) {
+                if (foundFiles.isNotEmpty()) {
                     DownloadManager.notifyLibraryUpdated()
                     AudioScannerManager.scanDownloadedTracks(context)
                 }
