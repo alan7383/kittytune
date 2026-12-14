@@ -82,7 +82,8 @@
         }
 
         fun loadMore() {
-            val nextHref = if (selectedTabIndex == 0) popularNextUrl else recentNextUrl
+            val requestedTab = selectedTabIndex
+            val nextHref = if (requestedTab == 0) popularNextUrl else recentNextUrl
 
             if (isLoadingMore || nextHref == null) return
 
@@ -92,7 +93,7 @@
                 try {
                     val result = api.getSearchTracksNextPage(nextHref)
 
-                    if (selectedTabIndex == 0) {
+                    if (requestedTab == 0) {
                         popularTracks.addAll(result.collection)
                         popularNextUrl = result.next_href
                     } else {
