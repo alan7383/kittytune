@@ -118,6 +118,7 @@ data class LikePayload(
     val liked: Boolean,
     val atMs: Long,
     val track: com.alananasss.kittytune.domain.Track? = null,
+    val source: String? = null,
 )
 
 /**
