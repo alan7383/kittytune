@@ -12,15 +12,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.nio.ByteBuffer
-import java.util.concurrent.atomic.AtomicBoolean
 
 object AudioScannerManager {
     private const val TAG = "AudioScannerManager"
 
     private val scanScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val scanMutex = Mutex()
-    private val isRunning = AtomicBoolean(false)
-    private var hasPendingWork = AtomicBoolean(false)
+    private val scanRequests = PendingScanRequests()
 
     // true if kittytune_audio_dsp.so has loaded. Otherwise JNI calls throw UnsatisfiedLinkError
     // (an Error, not an Exception - catch(e: Exception) does NOT catch it and would kill the scanning coroutine).
@@ -36,19 +34,15 @@ object AudioScannerManager {
     }
 
     fun scanDownloadedTracks(context: Context) {
-        hasPendingWork.set(true)
-        if (isRunning.compareAndSet(false, true)) {
-            scanScope.launch {
+        if (!scanRequests.request()) return
+        scanScope.launch {
+            do {
                 try {
-                    while (hasPendingWork.getAndSet(false)) {
-                        scanMutex.withLock {
-                            processUnscannedTracks(context.applicationContext)
-                        }
-                    }
-                } finally {
-                    isRunning.set(false)
+                    scanMutex.withLock { processUnscannedTracks(context.applicationContext) }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Loudness scan failed", e)
                 }
-            }
+            } while (scanRequests.complete())
         }
     }
 
