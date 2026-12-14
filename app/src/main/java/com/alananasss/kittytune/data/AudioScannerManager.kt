@@ -171,7 +171,7 @@ object AudioScannerManager {
                                 if (localFloatBuffer.size < requiredSize) {
                                     localFloatBuffer = FloatArray(requiredSize)
                                 }
-                                val shortBuf = outputBuffer.duplicate()
+                                val shortBuf = decodedPcm16(outputBuffer, bufferInfo.offset, bufferInfo.size)
                                 shortBuf.position(bufferInfo.offset)
                                 shortBuf.limit(bufferInfo.offset + bufferInfo.size)
                                 for (i in 0 until requiredSize) {
