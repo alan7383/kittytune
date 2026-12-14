@@ -134,10 +134,17 @@ object AudioScannerManager {
             decoder.configure(extractor.getTrackFormat(audioTrackIndex), null, null, 0)
             decoder.start()
 
-            nativeHandle = nativeCreateAnalyzer(channels, sampleRate)
-            if (nativeHandle == 0L) {
-                Log.e(TAG, "Failed to create native audio analyzer for track ${track.id}")
-                return@withContext
+            val analyzerFormat = DecodedAudioFormat()
+            fun configureAnalyzer(format: MediaFormat) {
+                val rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE, sampleRate)
+                val count = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT, channels)
+                analyzerFormat.accept(rate, count)
+                channels = count
+                sampleRate = rate
+                if (nativeHandle == 0L) {
+                    nativeHandle = nativeCreateAnalyzer(channels, sampleRate)
+                    check(nativeHandle != 0L) { "Failed to create native audio analyzer" }
+                }
             }
 
             val bufferInfo = MediaCodec.BufferInfo()
@@ -165,6 +172,7 @@ object AudioScannerManager {
                     outIndex >= 0 -> {
                         val outputBuffer = decoder.getOutputBuffer(outIndex)
                         if (outputBuffer != null && bufferInfo.size > 0) {
+                            if (nativeHandle == 0L) configureAnalyzer(decoder.outputFormat)
                             val numFrames = bufferInfo.size / (channels * 2)
                             if (numFrames > 0) {
                                 val requiredSize = numFrames * channels
@@ -188,9 +196,7 @@ object AudioScannerManager {
                         }
                     }
                     outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                        val newFormat = decoder.outputFormat
-                        channels = newFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT, channels)
-                        sampleRate = newFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE, sampleRate)
+                        configureAnalyzer(decoder.outputFormat)
                     }
                     outIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> {}
                 }
