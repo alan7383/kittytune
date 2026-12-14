@@ -77,7 +77,7 @@ object SyncClient {
     suspend fun exchange(rawPeer: PairingPayload): Result = withContext(Dispatchers.IO) {
         val peer = rawPeer.normalized()
         val (marks, events) = try {
-            SyncLog.marks() to SyncLog.eventsToSend(SyncLog.peerMarks(peer.deviceId), peer.deviceId)
+            SyncLog.marks() to SyncLog.eventsToSend(SyncLog.peerMarks(peer.deviceId), peer.deviceId, SyncLog.peerRanges(peer.deviceId))
         } catch (failure: IOException) {
             return@withContext Result.Failed(describe(failure, peer))
         }
@@ -85,6 +85,7 @@ object SyncClient {
             deviceId = SyncLog.deviceId,
             deviceName = SyncLog.deviceName,
             marks = marks,
+            ranges = SyncLog.ranges(),
             events = events,
             // Only when we are actually reachable. Handing over an address that answers nothing would
             // have the peer retrying it for ever instead of waiting to be called.
@@ -157,6 +158,7 @@ object SyncClient {
                 // What it reported already accounts for what we just sent, so the next exchange
                 // starts from there instead of from the beginning of the log.
                 SyncLog.setPeerMarks(reply.deviceId, reply.marks)
+                SyncLog.setPeerRanges(reply.deviceId, reply.ranges)
 
                 // The address that just worked, and the secret we used, are now what we know about it.
                 SyncPeers.remember(
@@ -174,7 +176,7 @@ object SyncClient {
                 NetLog.i("sync", "Synced with ${reply.deviceName.ifBlank { peer.deviceName }} at $targetHost: ${applied.size} in, ${outgoing.events.size} out")
                 Result.Success(
                     peerName = reply.deviceName.ifBlank { peer.deviceName },
-                    received = applied.size,
+                    received = reply.events.size,
                     sent = outgoing.events.size,
                 )
             }

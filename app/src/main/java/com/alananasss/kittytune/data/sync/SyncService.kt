@@ -306,6 +306,7 @@ object SyncService {
         ConnectManager.importRelayUrl(request.relayUrl)
         ConnectManager.importInternetControl(request.internetControl)
         SyncLog.setPeerMarks(request.deviceId, request.marks)
+        SyncLog.setPeerRanges(request.deviceId, request.ranges)
 
         val callback = request.callback
         SyncPeers.remember(
@@ -324,7 +325,8 @@ object SyncService {
             deviceId = SyncLog.deviceId,
             deviceName = SyncLog.deviceName,
             marks = SyncLog.marks(),
-            events = SyncLog.eventsToSend(request.marks, request.deviceId),
+            events = SyncLog.eventsToSend(request.marks, request.deviceId, request.ranges.orEmpty()),
+            ranges = SyncLog.ranges(),
             callback = selfPairing().takeIf { isRunning },
             playback = SyncPlayback.current(),
             relayUrl = ConnectManager.relayUrl.ifBlank { null },
@@ -484,6 +486,7 @@ data class SyncExchange(
     @SerializedName("deviceName") val deviceName: String,
     @SerializedName("marks") val marks: Map<String, Long>,
     @SerializedName("events") val events: List<SyncEvent>,
+    val ranges: Map<String, List<SyncSeqRange>>? = null,
     /**
      * How to call the sender back, when it can be called.
      *
