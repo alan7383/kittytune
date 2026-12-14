@@ -78,7 +78,6 @@ import com.alananasss.kittytune.ui.player.EqualizerPresets
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import kotlin.math.abs
 import kotlin.math.ln
-import kotlin.math.pow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -1180,6 +1179,8 @@ private fun EqualizerCurveVisualizer(
     val curveColor = if (isEnabled) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
     val zeroLineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
 
+    val response = remember(bandGains, preampDb) { EqualizerCurveData(bandGains, preampDb) }
+
     Canvas(modifier = modifier) {
         val cW = size.width
         val cH = size.height
@@ -1217,17 +1218,12 @@ private fun EqualizerCurveVisualizer(
         val maxVisualDb = 15f
         val verticalMargin = 6.dp.toPx()
 
-        // Evaluate actual parametric biquad cascade response across 128 log-spaced frequencies
-        val sampleCount = 128
+        // Draw cached response samples across the same log-spaced frequencies
+        val sampleCount = EqualizerCurveData.SAMPLE_COUNT
         val strokePath = Path()
         for (s in 0..sampleCount) {
             val t = s.toFloat() / sampleCount.toFloat()
-            val freq = (minFreq * logRatio.pow(t.toDouble())).toFloat()
-            val responseDb = EqualizerAudioProcessor.computeResponseDbAt(
-                freqHz = freq,
-                bandGainsDb = bandGains,
-                preampDb = preampDb
-            )
+            val responseDb = response.samples[s]
             val x = t * cW
             val y = (midY - (responseDb / maxVisualDb) * (midY - verticalMargin)).coerceIn(4f, cH - 4f)
             if (s == 0) strokePath.moveTo(x, y) else strokePath.lineTo(x, y)
@@ -1264,11 +1260,7 @@ private fun EqualizerCurveVisualizer(
         for (i in 0 until minOf(numBands, EqualizerAudioProcessor.BAND_FREQUENCIES.size)) {
             val f0 = EqualizerAudioProcessor.BAND_FREQUENCIES[i].toDouble()
             val t = (ln(f0 / minFreq) / lnRatio).toFloat().coerceIn(0f, 1f)
-            val respDb = EqualizerAudioProcessor.computeResponseDbAt(
-                freqHz = f0.toFloat(),
-                bandGainsDb = bandGains,
-                preampDb = preampDb
-            )
+            val respDb = response.nodes[i]
             val ptX = t * cW
             val ptY = (midY - (respDb / maxVisualDb) * (midY - verticalMargin)).coerceIn(4f, cH - 4f)
             drawCircle(

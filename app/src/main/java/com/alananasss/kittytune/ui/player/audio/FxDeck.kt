@@ -44,156 +44,161 @@ class FxDeck {
     val nightDrive = NightDriveAudioProcessor()
     val equalizer = EqualizerAudioProcessor()
 
+    // Owned by this deck's control caller; PCM state remains owned by each processor.
+    private var appliedEffects: AudioEffectsState? = null
+
     fun applyEffects(state: AudioEffectsState) {
+        val previous = appliedEffects
         eightD.apply {
-            setEnabled(state.is8DEnabled)
-            setSpeed(state.eightDSpeed)
+            if (previous == null || previous.is8DEnabled != state.is8DEnabled) setEnabled(state.is8DEnabled)
+            if (previous == null || previous.eightDSpeed != state.eightDSpeed) setSpeed(state.eightDSpeed)
         }
         fx.apply {
-            setEffects(state.isMuffledEnabled, state.isBassBoostEnabled)
-            setBassBoostGain(state.bassBoostIntensity)
-            setMuffledCutoff(state.muffledIntensity)
+            if (previous == null || previous.isMuffledEnabled != state.isMuffledEnabled || previous.isBassBoostEnabled != state.isBassBoostEnabled) setEffects(state.isMuffledEnabled, state.isBassBoostEnabled)
+            if (previous == null || previous.bassBoostIntensity != state.bassBoostIntensity) setBassBoostGain(state.bassBoostIntensity)
+            if (previous == null || previous.muffledIntensity != state.muffledIntensity) setMuffledCutoff(state.muffledIntensity)
         }
         reverb.apply {
-            setEnabled(state.isReverbEnabled)
-            setDecay(state.reverbIntensity)
+            if (previous == null || previous.isReverbEnabled != state.isReverbEnabled) setEnabled(state.isReverbEnabled)
+            if (previous == null || previous.reverbIntensity != state.reverbIntensity) setDecay(state.reverbIntensity)
         }
         earrape.apply {
-            setEnabled(state.isEarrapeEnabled)
-            setIntensity(state.earrapeIntensity)
+            if (previous == null || previous.isEarrapeEnabled != state.isEarrapeEnabled) setEnabled(state.isEarrapeEnabled)
+            if (previous == null || previous.earrapeIntensity != state.earrapeIntensity) setIntensity(state.earrapeIntensity)
         }
         mono.apply {
-            setEnabled(state.isMonoEnabled)
+            if (previous == null || previous.isMonoEnabled != state.isMonoEnabled) setEnabled(state.isMonoEnabled)
         }
         vintageMp3.apply {
-            setEnabled(state.isVintageMp3Enabled)
-            setCompression(state.vintageMp3Compression)
+            if (previous == null || previous.isVintageMp3Enabled != state.isVintageMp3Enabled) setEnabled(state.isVintageMp3Enabled)
+            if (previous == null || previous.vintageMp3Compression != state.vintageMp3Compression) setCompression(state.vintageMp3Compression)
         }
         vocalRemover.apply {
-            setEnabled(state.isVocalRemoverEnabled)
-            setSuppressionLevel(state.vocalRemoverLevel)
+            if (previous == null || previous.isVocalRemoverEnabled != state.isVocalRemoverEnabled) setEnabled(state.isVocalRemoverEnabled)
+            if (previous == null || previous.vocalRemoverLevel != state.vocalRemoverLevel) setSuppressionLevel(state.vocalRemoverLevel)
         }
         vocalBoost.apply {
-            setEnabled(state.isVocalBoostEnabled)
-            setIntensity(state.vocalBoostIntensity)
+            if (previous == null || previous.isVocalBoostEnabled != state.isVocalBoostEnabled) setEnabled(state.isVocalBoostEnabled)
+            if (previous == null || previous.vocalBoostIntensity != state.vocalBoostIntensity) setIntensity(state.vocalBoostIntensity)
         }
         flanger.apply {
-            setEnabled(state.isFlangerEnabled)
-            setIntensity(state.flangerIntensity)
-            setSpeed(state.flangerSpeed)
+            if (previous == null || previous.isFlangerEnabled != state.isFlangerEnabled) setEnabled(state.isFlangerEnabled)
+            if (previous == null || previous.flangerIntensity != state.flangerIntensity) setIntensity(state.flangerIntensity)
+            if (previous == null || previous.flangerSpeed != state.flangerSpeed) setSpeed(state.flangerSpeed)
         }
         partyNextDoor.apply {
-            setEnabled(state.isPartyNextDoorEnabled)
-            setIsolation(state.partyNextDoorIsolation)
-            setReverb(state.partyNextDoorReverb)
-            setBassRumble(state.partyNextDoorBassRumble)
+            if (previous == null || previous.isPartyNextDoorEnabled != state.isPartyNextDoorEnabled) setEnabled(state.isPartyNextDoorEnabled)
+            if (previous == null || previous.partyNextDoorIsolation != state.partyNextDoorIsolation) setIsolation(state.partyNextDoorIsolation)
+            if (previous == null || previous.partyNextDoorReverb != state.partyNextDoorReverb) setReverb(state.partyNextDoorReverb)
+            if (previous == null || previous.partyNextDoorBassRumble != state.partyNextDoorBassRumble) setBassRumble(state.partyNextDoorBassRumble)
         }
         superWide.apply {
-            setEnabled(state.isSuperWideEnabled)
-            setWidth(state.superWideWidth)
-            setDepth(state.superWideDepth)
+            if (previous == null || previous.isSuperWideEnabled != state.isSuperWideEnabled) setEnabled(state.isSuperWideEnabled)
+            if (previous == null || previous.superWideWidth != state.superWideWidth) setWidth(state.superWideWidth)
+            if (previous == null || previous.superWideDepth != state.superWideDepth) setDepth(state.superWideDepth)
         }
         vinylLoFi.apply {
-            setEnabled(state.isVinylLoFiEnabled)
-            setCrackles(state.vinylCrackles)
-            setFlutter(state.vinylFlutter)
+            if (previous == null || previous.isVinylLoFiEnabled != state.isVinylLoFiEnabled) setEnabled(state.isVinylLoFiEnabled)
+            if (previous == null || previous.vinylCrackles != state.vinylCrackles) setCrackles(state.vinylCrackles)
+            if (previous == null || previous.vinylFlutter != state.vinylFlutter) setFlutter(state.vinylFlutter)
         }
         phaser.apply {
-            setEnabled(state.isPhaserEnabled)
-            setSpeed(state.phaserSpeed)
-            setFeedback(state.phaserFeedback)
+            if (previous == null || previous.isPhaserEnabled != state.isPhaserEnabled) setEnabled(state.isPhaserEnabled)
+            if (previous == null || previous.phaserSpeed != state.phaserSpeed) setSpeed(state.phaserSpeed)
+            if (previous == null || previous.phaserFeedback != state.phaserFeedback) setFeedback(state.phaserFeedback)
         }
         megaphone.apply {
-            setEnabled(state.isMegaphoneEnabled)
-            setTone(state.megaphoneTone)
-            setDrive(state.megaphoneDrive)
+            if (previous == null || previous.isMegaphoneEnabled != state.isMegaphoneEnabled) setEnabled(state.isMegaphoneEnabled)
+            if (previous == null || previous.megaphoneTone != state.megaphoneTone) setTone(state.megaphoneTone)
+            if (previous == null || previous.megaphoneDrive != state.megaphoneDrive) setDrive(state.megaphoneDrive)
         }
         robotVocoder.apply {
-            setEnabled(state.isRobotVocoderEnabled)
-            setFrequency(state.robotFrequency)
-            setMix(state.robotMix)
+            if (previous == null || previous.isRobotVocoderEnabled != state.isRobotVocoderEnabled) setEnabled(state.isRobotVocoderEnabled)
+            if (previous == null || previous.robotFrequency != state.robotFrequency) setFrequency(state.robotFrequency)
+            if (previous == null || previous.robotMix != state.robotMix) setMix(state.robotMix)
         }
         chorus.apply {
-            setEnabled(state.isChorusEnabled)
-            setRate(state.chorusRate)
-            setDepth(state.chorusDepth)
+            if (previous == null || previous.isChorusEnabled != state.isChorusEnabled) setEnabled(state.isChorusEnabled)
+            if (previous == null || previous.chorusRate != state.chorusRate) setRate(state.chorusRate)
+            if (previous == null || previous.chorusDepth != state.chorusDepth) setDepth(state.chorusDepth)
         }
         underwater.apply {
-            setEnabled(state.isUnderwaterEnabled)
-            setDepth(state.underwaterDepth)
-            setBubbles(state.underwaterBubbles)
+            if (previous == null || previous.isUnderwaterEnabled != state.isUnderwaterEnabled) setEnabled(state.isUnderwaterEnabled)
+            if (previous == null || previous.underwaterDepth != state.underwaterDepth) setDepth(state.underwaterDepth)
+            if (previous == null || previous.underwaterBubbles != state.underwaterBubbles) setBubbles(state.underwaterBubbles)
         }
         tranceGate.apply {
-            setEnabled(state.isTranceGateEnabled)
-            setSpeed(state.tranceGateSpeed)
-            setPattern(state.tranceGatePattern)
-            setMix(state.tranceGateMix)
+            if (previous == null || previous.isTranceGateEnabled != state.isTranceGateEnabled) setEnabled(state.isTranceGateEnabled)
+            if (previous == null || previous.tranceGateSpeed != state.tranceGateSpeed) setSpeed(state.tranceGateSpeed)
+            if (previous == null || previous.tranceGatePattern != state.tranceGatePattern) setPattern(state.tranceGatePattern)
+            if (previous == null || previous.tranceGateMix != state.tranceGateMix) setMix(state.tranceGateMix)
         }
         pingPongDelay.apply {
-            setEnabled(state.isPingPongDelayEnabled)
-            setDelayTime(state.pingPongDelayTime)
-            setFeedback(state.pingPongFeedback)
+            if (previous == null || previous.isPingPongDelayEnabled != state.isPingPongDelayEnabled) setEnabled(state.isPingPongDelayEnabled)
+            if (previous == null || previous.pingPongDelayTime != state.pingPongDelayTime) setDelayTime(state.pingPongDelayTime)
+            if (previous == null || previous.pingPongFeedback != state.pingPongFeedback) setFeedback(state.pingPongFeedback)
         }
         chiptune.apply {
-            setEnabled(state.isChiptuneEnabled)
-            setBits(state.chiptuneBits)
-            setSampleRateDown(state.chiptuneSampleRate)
+            if (previous == null || previous.isChiptuneEnabled != state.isChiptuneEnabled) setEnabled(state.isChiptuneEnabled)
+            if (previous == null || previous.chiptuneBits != state.chiptuneBits) setBits(state.chiptuneBits)
+            if (previous == null || previous.chiptuneSampleRate != state.chiptuneSampleRate) setSampleRateDown(state.chiptuneSampleRate)
         }
         shimmerReverb.apply {
-            setEnabled(state.isShimmerReverbEnabled)
-            setSize(state.shimmerSize)
-            setShimmerMix(state.shimmerMix)
+            if (previous == null || previous.isShimmerReverbEnabled != state.isShimmerReverbEnabled) setEnabled(state.isShimmerReverbEnabled)
+            if (previous == null || previous.shimmerSize != state.shimmerSize) setSize(state.shimmerSize)
+            if (previous == null || previous.shimmerMix != state.shimmerMix) setShimmerMix(state.shimmerMix)
         }
         rotarySpeaker.apply {
-            setEnabled(state.isRotarySpeakerEnabled)
-            setSpeed(state.rotarySpeed)
-            setDepth(state.rotaryDepth)
+            if (previous == null || previous.isRotarySpeakerEnabled != state.isRotarySpeakerEnabled) setEnabled(state.isRotarySpeakerEnabled)
+            if (previous == null || previous.rotarySpeed != state.rotarySpeed) setSpeed(state.rotarySpeed)
+            if (previous == null || previous.rotaryDepth != state.rotaryDepth) setDepth(state.rotaryDepth)
         }
         tapeSaturation.apply {
-            setEnabled(state.isTapeSaturationEnabled)
-            setWarmth(state.tapeWarmth)
-            setExciter(state.tapeExciter)
+            if (previous == null || previous.isTapeSaturationEnabled != state.isTapeSaturationEnabled) setEnabled(state.isTapeSaturationEnabled)
+            if (previous == null || previous.tapeWarmth != state.tapeWarmth) setWarmth(state.tapeWarmth)
+            if (previous == null || previous.tapeExciter != state.tapeExciter) setExciter(state.tapeExciter)
         }
         subOctaver.apply {
-            setEnabled(state.isSubOctaverEnabled)
-            setSubLevel(state.subOctaverLevel)
-            setSubCutoff(state.subOctaverCutoff)
+            if (previous == null || previous.isSubOctaverEnabled != state.isSubOctaverEnabled) setEnabled(state.isSubOctaverEnabled)
+            if (previous == null || previous.subOctaverLevel != state.subOctaverLevel) setSubLevel(state.subOctaverLevel)
+            if (previous == null || previous.subOctaverCutoff != state.subOctaverCutoff) setSubCutoff(state.subOctaverCutoff)
         }
         emptyMall.apply {
-            setEnabled(state.isEmptyMallEnabled)
-            setDistance(state.emptyMallDistance)
-            setGlassReverb(state.emptyMallReverb)
+            if (previous == null || previous.isEmptyMallEnabled != state.isEmptyMallEnabled) setEnabled(state.isEmptyMallEnabled)
+            if (previous == null || previous.emptyMallDistance != state.emptyMallDistance) setDistance(state.emptyMallDistance)
+            if (previous == null || previous.emptyMallReverb != state.emptyMallReverb) setGlassReverb(state.emptyMallReverb)
         }
         gramophone.apply {
-            setEnabled(state.isGramophoneEnabled)
-            setShellacAge(state.gramophoneAge)
-            setHornResonance(state.gramophoneHorn)
+            if (previous == null || previous.isGramophoneEnabled != state.isGramophoneEnabled) setEnabled(state.isGramophoneEnabled)
+            if (previous == null || previous.gramophoneAge != state.gramophoneAge) setShellacAge(state.gramophoneAge)
+            if (previous == null || previous.gramophoneHorn != state.gramophoneHorn) setHornResonance(state.gramophoneHorn)
         }
         reverseEcho.apply {
-            setEnabled(state.isReverseEchoEnabled)
-            setTime(state.reverseEchoTime)
-            setFeedback(state.reverseEchoFeedback)
+            if (previous == null || previous.isReverseEchoEnabled != state.isReverseEchoEnabled) setEnabled(state.isReverseEchoEnabled)
+            if (previous == null || previous.reverseEchoTime != state.reverseEchoTime) setTime(state.reverseEchoTime)
+            if (previous == null || previous.reverseEchoFeedback != state.reverseEchoFeedback) setFeedback(state.reverseEchoFeedback)
         }
         stadium.apply {
-            setEnabled(state.isStadiumEnabled)
-            setStadiumSize(state.stadiumSize)
-            setAtmosphere(state.stadiumAtmosphere)
+            if (previous == null || previous.isStadiumEnabled != state.isStadiumEnabled) setEnabled(state.isStadiumEnabled)
+            if (previous == null || previous.stadiumSize != state.stadiumSize) setStadiumSize(state.stadiumSize)
+            if (previous == null || previous.stadiumAtmosphere != state.stadiumAtmosphere) setAtmosphere(state.stadiumAtmosphere)
         }
         cassetteWalkman.apply {
-            setEnabled(state.isWalkmanEnabled)
-            setDrive(state.walkmanDrive)
-            setTapeHiss(state.walkmanHiss)
+            if (previous == null || previous.isWalkmanEnabled != state.isWalkmanEnabled) setEnabled(state.isWalkmanEnabled)
+            if (previous == null || previous.walkmanDrive != state.walkmanDrive) setDrive(state.walkmanDrive)
+            if (previous == null || previous.walkmanHiss != state.walkmanHiss) setTapeHiss(state.walkmanHiss)
         }
         asmrVocal.apply {
-            setEnabled(state.isAsmrVocalEnabled)
-            setProximity(state.asmrProximity)
-            setAirSheen(state.asmrAir)
+            if (previous == null || previous.isAsmrVocalEnabled != state.isAsmrVocalEnabled) setEnabled(state.isAsmrVocalEnabled)
+            if (previous == null || previous.asmrProximity != state.asmrProximity) setProximity(state.asmrProximity)
+            if (previous == null || previous.asmrAir != state.asmrAir) setAirSheen(state.asmrAir)
         }
         nightDrive.apply {
-            setEnabled(state.isNightDriveEnabled)
-            setCabinWidth(state.nightDriveCabin)
-            setRoadRumble(state.nightDriveRoad)
+            if (previous == null || previous.isNightDriveEnabled != state.isNightDriveEnabled) setEnabled(state.isNightDriveEnabled)
+            if (previous == null || previous.nightDriveCabin != state.nightDriveCabin) setCabinWidth(state.nightDriveCabin)
+            if (previous == null || previous.nightDriveRoad != state.nightDriveRoad) setRoadRumble(state.nightDriveRoad)
         }
+        appliedEffects = state
     }
 
     fun applyEqualizer(state: EqualizerState) {
