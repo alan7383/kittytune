@@ -16,6 +16,7 @@
     import com.alananasss.kittytune.domain.Track
     import com.alananasss.kittytune.domain.User
     import com.google.gson.Gson
+    import kotlinx.coroutines.CancellationException
     import kotlinx.coroutines.Job
     import kotlinx.coroutines.delay
     import kotlinx.coroutines.isActive
@@ -38,7 +39,7 @@
 
         private var pollingJob: Job? = null
 
-        private val pendingSentContents = mutableListOf<String>()
+        private val pendingSentUrns = mutableSetOf<String>()
 
         fun loadMessages(conversationId: String) {
             currentConversationId = conversationId
@@ -54,7 +55,7 @@
 
                     val response = api.getConversationMessages(conversationId)
                     messages.clear()
-                    pendingSentContents.clear()
+                    pendingSentUrns.clear()
                     messages.addAll(response.collection)
 
                     startPolling()
@@ -75,34 +76,17 @@
                 while (isActive) {
                     delay(5000)
                     try {
-                        val response = api.getConversationMessages(convId, limit = 10)
-
-                        val newMessages = response.collection.filter { serverMsg ->
-                            val isAlreadyDisplayed = messages.any { local ->
-                                local.urn == serverMsg.urn ||
-                                    (local.content == serverMsg.content &&
-                                        local.sender?.urn == serverMsg.sender?.urn &&
-                                        (local.sentAt == serverMsg.sentAt ||
-                                            (serverMsg.sender?.urn == myUserUrn && serverMsg.content in pendingSentContents)))
-                            }
-                            !isAlreadyDisplayed
+                        val known = messages.mapTo(hashSetOf()) { it.urn }
+                        val incoming = collectMessageUpdates(known - pendingSentUrns, id = { it.urn }) { offset ->
+                            api.getConversationMessages(convId, limit = 20, offset = offset).collection
                         }
+                        val newMessages = incoming.filter { it.urn !in known }
+                        pendingSentUrns.removeAll(incoming.map { it.urn }.toSet())
+                        // The API is newest-first; prepend the batch as a whole to retain that order.
+                        messages.addAll(0, newMessages)
 
-                        if (newMessages.isNotEmpty()) {
-                            newMessages.forEach { serverMsg ->
-                                if (serverMsg.sender?.urn == myUserUrn && serverMsg.content in pendingSentContents) {
-                                    val localIndex = messages.indexOfFirst { local ->
-                                        local.sender?.urn == myUserUrn && local.content == serverMsg.content
-                                    }
-                                    if (localIndex != -1) {
-                                        messages[localIndex] = serverMsg
-                                        pendingSentContents.remove(serverMsg.content)
-                                    }
-                                } else {
-                                    messages.add(0, serverMsg)
-                                }
-                            }
-                        }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         e.printStackTrace()
                     }
@@ -146,7 +130,7 @@
                     )
 
                     messages.add(0, displayMessage)
-                    pendingSentContents.add(text)
+                    pendingSentUrns.add(sentResponse.urn)
 
                 } catch (e: Exception) {
                     e.printStackTrace()
