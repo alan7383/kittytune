@@ -409,16 +409,8 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun resetToDefault() {
-        val oldUriStr = prefs.getDownloadLocation()
-        if (oldUriStr != null) {
-            try {
-                // release permission if we don't use it anymore
-                context.contentResolver.releasePersistableUriPermission(
-                    Uri.parse(oldUriStr),
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                )
-            } catch (e: Exception) {}
-        }
+        // Existing downloads may still refer to documents in the previous tree.
+        // Resetting the destination affects future downloads only.
         prefs.saveDownloadLocation(null)
         refreshStorageInfo()
     }
