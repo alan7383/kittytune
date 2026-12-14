@@ -1918,7 +1918,7 @@ object DownloadManager {
         activeHlsDownloaders.remove(trackId)?.cancel()
         _downloadProgress.update { it - trackId }
         try {
-            context.cacheDir.listFiles { file -> file.name.contains("${trackId}") }?.forEach { it.delete() }
+            context.cacheDir.listFiles { file -> DownloadTemporaryFiles.belongsTo(file.name, trackId) }?.forEach { it.delete() }
         } catch (e: Exception) {
         }
         _storageTrigger.update { it + 1 }
