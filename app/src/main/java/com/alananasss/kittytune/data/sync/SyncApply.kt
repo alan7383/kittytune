@@ -20,6 +20,7 @@ object SyncApply {
     private var needsListenReplay = true
 
     suspend fun mergeAndApply(incoming: List<SyncEvent>): List<SyncEvent> = gate.withLock {
+        check(!SyncLog.sessionPaused) { "Sync session is suspended" }
         val events = SyncLog.merge(incoming)
         projectListens(if (needsListenReplay) SyncLog.ofKind(SyncKinds.LISTEN) else events)
         if (events.any { it.kind == SyncKinds.LIKE || it.kind == SyncKinds.PLAYLIST_LIKE }) {
@@ -30,6 +31,7 @@ object SyncApply {
 
     /** Rebuilds missing rows. Replaying an existing event leaves its statistics unchanged. */
     suspend fun reconcile(): Int = withContext(Dispatchers.IO) {
+        if (SyncLog.sessionPaused) return@withContext 0
         val restored = gate.withLock {
             needsListenReplay = true
             projectListens(SyncLog.ofKind(SyncKinds.LISTEN))
