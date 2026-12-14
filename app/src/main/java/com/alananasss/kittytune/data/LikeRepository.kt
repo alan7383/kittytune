@@ -92,7 +92,7 @@ object LikeRepository {
         loadFromStorage()
         _likedTrackIds.value = _likedTracks.value.mapTo(HashSet(_likedTracks.value.size)) { it.id }
         scope.launch {
-            com.alananasss.kittytune.data.sync.SyncLikes.seedMissing()
+            com.alananasss.kittytune.data.sync.SyncLikes.seedAllMissing()
             com.alananasss.kittytune.data.sync.SyncLikes.seedMissingPlaylists()
         }
     }
@@ -450,7 +450,7 @@ object LikeRepository {
         saveLikedTracks()
         _isSyncing.value = false
         scope.launch {
-            com.alananasss.kittytune.data.sync.SyncLikes.seedMissing()
+            com.alananasss.kittytune.data.sync.SyncLikes.seedAllMissing()
         }
     }
 
