@@ -34,6 +34,8 @@
     import kotlinx.coroutines.Dispatchers
     import kotlinx.coroutines.flow.MutableSharedFlow
     import kotlinx.coroutines.flow.asSharedFlow
+    import kotlinx.coroutines.currentCoroutineContext
+    import kotlinx.coroutines.ensureActive
     import kotlinx.coroutines.Job
     import kotlinx.coroutines.async
     import kotlinx.coroutines.coroutineScope
@@ -315,6 +317,7 @@
 
         fun runRecentSearch(query: String) {
             searchQuery = query
+            searchPageJob?.cancel()
             searchJob?.cancel()
             searchJob = viewModelScope.launch { performSearch(query) }
         }
@@ -394,7 +397,8 @@
                         verifiedOnly = true
                     }
                     if (changed && searchQuery.isNotBlank()) {
-                        searchJob?.cancel()
+                        searchPageJob?.cancel()
+            searchJob?.cancel()
                         searchJob = viewModelScope.launch { performSearch(searchQuery) }
                     }
                 }
@@ -455,6 +459,7 @@
 
         fun onSearchQueryChanged(query: String) {
             searchQuery = query
+            searchPageJob?.cancel()
             searchJob?.cancel()
 
             val trimmed = query.trim()
@@ -771,7 +776,8 @@
                 playerPrefs.setLastSearchFilter(filter.name)
             }
             if (searchQuery.isNotBlank()) {
-                searchJob?.cancel()
+                searchPageJob?.cancel()
+            searchJob?.cancel()
                 searchJob = viewModelScope.launch { performSearch(searchQuery) }
             }
         }
@@ -793,7 +799,8 @@
                 trackVerificationStatus = TrackVerification.Status.IDLE
             }
             if (searchQuery.isNotBlank()) {
-                searchJob?.cancel()
+                searchPageJob?.cancel()
+            searchJob?.cancel()
                 searchJob = viewModelScope.launch { performSearch(searchQuery) }
             }
         }
@@ -902,12 +909,20 @@
             if (activeSearchSource == source) return
             activeSearchSource = source
             if (searchQuery.isNotBlank()) {
-                searchJob?.cancel()
+                searchPageJob?.cancel()
+            searchJob?.cancel()
                 searchJob = viewModelScope.launch { performSearch(searchQuery) }
             }
         }
 
+        private var searchPageJob: Job? = null
+        private var searchGeneration = 0L
+
         private fun clearSearchResults() {
+            searchGeneration++
+            searchPageJob?.cancel()
+            searchPageJob = null
+            isSearchLoadingMore = false
             searchResultsTracks.clear(); searchResultsArtists.clear(); searchResultsAlbums.clear(); searchResultsPlaylists.clear(); searchResultsYoutube.clear()
             searchResultsSpotify.clear(); searchResultsSpotifyAlbums.clear(); searchResultsSpotifyPlaylists.clear(); searchResultsSpotifyArtists.clear(); searchResultsSpotifyTopUris.clear()
             searchResultsVk.clear()
@@ -1504,8 +1519,16 @@
 
         fun loadMoreSearchResults() {
             if (isSearchLoadingMore) return
-            viewModelScope.launch {
-                isSearchLoadingMore = true
+            val generation = searchGeneration
+            val query = searchQuery
+            val source = activeSearchSource
+            val filter = activeFilter
+            isSearchLoadingMore = true
+            searchPageJob = viewModelScope.launch {
+                suspend fun checkRequest() {
+                    currentCoroutineContext().ensureActive()
+                    check(generation == searchGeneration && searchQuery == query && activeSearchSource == source && activeFilter == filter) { "Search changed" }
+                }
                 try {
                     if (activeSearchSource == SearchSource.VK) {
                         // Offset follows what the page returned, not what survived the verified
@@ -1515,6 +1538,7 @@
                         if (searchQuery.isNotBlank() && currentCount > 0) {
                             val vkApi = com.alananasss.kittytune.data.vk.VkApi(getApplication())
                             val results = vkApi.searchAudios(searchQuery, offset = currentCount)
+                            checkRequest()
                             vkSearchFetchedCount = currentCount + results.tracks.size
                             if (results.tracks.isNotEmpty()) {
                                 val newTracks = BlockManager.filterBlocked(results.tracks.filter { nt -> searchResultsVk.none { it.id == nt.id && it.user?.id == nt.user?.id } })
@@ -1527,6 +1551,7 @@
                             val contResult = withContext(Dispatchers.IO) {
                                 YouTube.searchContinuation(continuation).getOrNull()
                             }
+                            checkRequest()
                             youtubeContinuation = contResult?.continuation
                             val newTracks = contResult?.items?.mapNotNull { item ->
                                 if (item is SongItem) {
@@ -1559,29 +1584,33 @@
                             SearchFilter.TRACKS -> {
                                 if (tracksNextUrl != null) {
                                     val response = api.getSearchTracksNextPage(tracksNextUrl!!)
+                                    checkRequest()
                                     appendVerifiedTracks(searchResultsTracks, BlockManager.filterBlocked(response.collection))
                                     tracksNextUrl = response.next_href
                                 }
                             }
                             SearchFilter.ARTISTS -> {
                                 if (artistsNextUrl != null) {
-                                    val response = api.getSearchUsersNextPage(artistsNextUrl!!); searchResultsArtists.addAll(response.collection.filter { artist -> artist.id !in BlockManager.blockedArtistIdsFlow.value }); artistsNextUrl = response.next_href
+                                    val response = api.getSearchUsersNextPage(artistsNextUrl!!); checkRequest(); searchResultsArtists.addAll(response.collection.filter { artist -> artist.id !in BlockManager.blockedArtistIdsFlow.value }); artistsNextUrl = response.next_href
                                 }
                             }
                             SearchFilter.PLAYLISTS -> {
                                 if (albumsNextUrl != null) {
                                     val response = api.getSearchPlaylistsNextPage(albumsNextUrl!!)
+                                    checkRequest()
                                     searchResultsAlbums.addAll(response.collection.map { if (it.isRealAlbum) it else it.copy(isAlbum = true) })
                                     albumsNextUrl = response.next_href
                                 }
                                 if (playlistsNextUrl != null) {
-                                    val response = api.getSearchPlaylistsNextPage(playlistsNextUrl!!); searchResultsPlaylists.addAll(response.collection); playlistsNextUrl = response.next_href
+                                    val response = api.getSearchPlaylistsNextPage(playlistsNextUrl!!); checkRequest(); searchResultsPlaylists.addAll(response.collection); playlistsNextUrl = response.next_href
                                 }
                             }
                             else -> {}
                         }
                     }
-                } catch (e: Exception) { e.printStackTrace() } finally { isSearchLoadingMore = false }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e
+                } catch (e: Exception) { e.printStackTrace()
+                } finally { if (generation == searchGeneration) isSearchLoadingMore = false }
             }
         }
 
