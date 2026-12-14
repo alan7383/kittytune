@@ -30,6 +30,7 @@
         var isSending by mutableStateOf(false)
 
         var myUserUrn by mutableStateOf("")
+        private var mySender: InboxSender? = null
         var currentConversationId: String? = null
 
         val linkMetadataCache = mutableStateMapOf<String, Any?>()
@@ -49,6 +50,7 @@
                     val meResponse = api.getMeMobile()
                     val me = meResponse.user
                     myUserUrn = me.urn ?: "soundcloud:users:${me.id}"
+                    mySender = InboxSender(urn = myUserUrn, username = me.username.orEmpty(), avatarUrl = me.avatarUrl)
 
                     val response = api.getConversationMessages(conversationId)
                     messages.clear()
@@ -139,7 +141,7 @@
                         urn = sentResponse.urn,
                         content = text,
                         conversationId = convId,
-                        sender = null,
+                        sender = mySender,
                         sentAt = currentTimestamp
                     )
 
