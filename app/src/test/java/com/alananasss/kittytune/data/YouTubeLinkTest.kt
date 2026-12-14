@@ -7,6 +7,7 @@ class YouTubeLinkTest {
    val link = YouTubeLink.parse(url)!!
    assertEquals("abcdefghijk", link.videoId); assertEquals("RDabc", link.playlistId)
   }
+  assertEquals("abcdefghijk", YouTubeLink.parse("https://youtube.com/shorts/abcdefghijk/")?.videoId)
  }
  @Test fun playlistHasNoInventedVideo() {
   val link = YouTubeLink.parse("https://music.youtube.com/playlist?list=PLabc")!!

@@ -196,6 +196,11 @@ object AudioScannerManager {
                 }
             }
 
+            if (nativeHandle == 0L) {
+                Log.w(TAG, "Track ${track.id} produced no decoded audio format")
+                return@withContext
+            }
+
             val lufs = nativeGetAnalyzedLoudness(nativeHandle)
             val truePeak = nativeGetAnalyzedTruePeakDb(nativeHandle)
 

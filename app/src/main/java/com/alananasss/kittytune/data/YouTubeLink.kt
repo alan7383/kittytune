@@ -13,8 +13,9 @@ internal data class YouTubeLink(val videoId: String?, val playlistId: String?) {
                 val parts = it.split('=', limit = 2)
                 if (parts.size == 2) parts[0] to URLDecoder.decode(parts[1], "UTF-8") else null
             }.toMap()
+            val trimmedPath = uri.path.orEmpty().trimEnd('/')
             val video = if (host == "youtu.be") uri.path.trim('/').substringBefore('/') else query["v"]
-                ?: uri.path.takeIf { it.startsWith("/shorts/") || it.startsWith("/embed/") }?.substringAfterLast('/')
+                ?: trimmedPath.takeIf { it.startsWith("/shorts/") || it.startsWith("/embed/") }?.substringAfterLast('/')
             val validVideo = video?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
             val playlist = query["list"]?.takeIf { it.matches(Regex("[A-Za-z0-9_-]+")) }
             if (validVideo == null && playlist == null) null else YouTubeLink(validVideo, playlist)
