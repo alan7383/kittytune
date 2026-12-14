@@ -113,13 +113,14 @@ object SyncLikes {
         var changed = 0
         val present = runCatching { LikeRepository.likedTrackIds() }.getOrDefault(emptySet())
 
+        val localTimes = LikeRepository.likedTracks.value.associate { it.id to it.likedAt }
         val toAdd = ArrayList<Pair<Track, Long>>()
         val toRemove = HashSet<Long>()
 
         for ((trackId, resolved) in resolveTracks()) {
             val isPresent = trackId in present
             when {
-                resolved.liked && !isPresent -> {
+                resolved.liked && syncLikeNeedsRefresh(isPresent, localTimes[trackId], resolved.atMs) -> {
                     val track = resolved.track ?: continue
                     toAdd.add(track to resolved.atMs)
                 }

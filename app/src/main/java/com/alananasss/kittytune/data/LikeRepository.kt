@@ -498,6 +498,12 @@ object LikeRepository {
                 if (existing != null) {
                     trackMap[track.id] = existing.copy(
                         isLiked = true,
+                        title = track.title ?: existing.title,
+                        artworkUrl = track.artworkUrl ?: existing.artworkUrl,
+                        durationMs = track.durationMs ?: existing.durationMs,
+                        user = track.user ?: existing.user,
+                        publisherMetadata = track.publisherMetadata ?: existing.publisherMetadata,
+                        artists = track.artists ?: existing.artists,
                         source = safeSource,
                         likedAt = likedAtMs.takeIf { t -> t > 0 } ?: existing.likedAt ?: now,
                     )
