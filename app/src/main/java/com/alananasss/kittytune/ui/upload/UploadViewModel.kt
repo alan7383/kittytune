@@ -1,5 +1,7 @@
 package com.alananasss.kittytune.ui.upload
 
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
@@ -1100,17 +1102,30 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
         geoBlockingRegions = geoBlockingRegions.trim()
     )
 
-    private fun uriToTempFile(context: Context, uri: Uri, fileName: String): File? {
-        return try {
+    private suspend fun uriToTempFile(context: Context, uri: Uri, fileName: String): File? = withContext(Dispatchers.IO) {
+        var partial: File? = null
+        try {
             val ext = fileName.substringAfterLast(".", "mp3")
             val temp = File.createTempFile("kittytune_upload_", ".$ext", context.cacheDir)
-            context.contentResolver.openInputStream(uri)?.use { input ->
+            partial = temp
+            val source = context.contentResolver.openInputStream(uri) ?: error("Cannot open selected audio")
+            source.use { input ->
                 FileOutputStream(temp).use { output ->
-                    input.copyTo(output)
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                    }
                 }
             }
             temp
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            partial?.delete()
+            throw e
         } catch (e: Exception) {
+            partial?.delete()
             null
         }
     }
