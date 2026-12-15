@@ -187,7 +187,10 @@ object YoutubeFallbackMatcher {
     private fun artistKey(value: String): String = normalize(value.trim().replace(channelSuffix, ""))
         .replace(" ", "")
 
+    private val combiningMarks = Regex("\\p{M}+")
+    private val nonAlphanumeric = Regex("[^\\p{L}\\p{N}]+")
+
     private fun normalize(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFKD)
-        .replace(Regex("\\p{M}+"), "").lowercase(Locale.ROOT)
-        .replace("&", " and ").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        .replace(combiningMarks, "").lowercase(Locale.ROOT)
+        .replace("&", " and ").replace(nonAlphanumeric, " ").trim()
 }
