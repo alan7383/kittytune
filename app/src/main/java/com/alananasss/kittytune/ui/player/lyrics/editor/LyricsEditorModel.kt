@@ -247,9 +247,15 @@ class LyricsEditorState(
 
 internal fun buildLines(lines: List<EditorLine>, mode: SyncMode, durationMs: Long): List<LyricLine> {
     val timed = lines.filter { it.isTimed }.sortedBy { it.start }
+    val nextLeadIndices = IntArray(timed.size)
+    var nextLeadIndex = -1
+    for (i in timed.indices.reversed()) {
+        nextLeadIndices[i] = nextLeadIndex
+        if (!timed[i].isBackground) nextLeadIndex = i
+    }
     return timed.mapIndexed { i, l ->
         val start = l.start!!
-        val nextLead = timed.drop(i + 1).firstOrNull { !it.isBackground }?.start
+        val nextLead = timed.getOrNull(nextLeadIndices[i])?.start
         val fallbackEnd = (nextLead ?: (start + 4_000L)).let { if (durationMs > 0) it.coerceAtMost(durationMs) else it }
         val end = (l.end ?: fallbackEnd).coerceAtLeast(start + 1)
         val words = if (mode == SyncMode.WORD && l.words.any { it.start != null }) {
