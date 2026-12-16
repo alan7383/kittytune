@@ -378,7 +378,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
 
     fun isAudioFxPresetActive(name: String): Boolean = audioFxPresets[name] == currentAudioFxPreset.portable()
-    var isPreciseSpeedEnabled by mutableStateOf(playerPrefs.getPreciseSpeedEnabled())
+    var speedDivisions by mutableStateOf(playerPrefs.getSpeedDivisions())
+        private set
+    val isPreciseSpeedEnabled: Boolean get() = speedDivisions != 10
 
     var isHapticsEnabled by mutableStateOf(playerPrefs.getHapticsEnabled())
         private set
@@ -7446,7 +7448,30 @@ query CommentsWithReactions(
     }
 
     fun togglePreciseSpeedEnabled(enabled: Boolean) {
-        isPreciseSpeedEnabled = enabled; playerPrefs.setPreciseSpeedEnabled(enabled)
+        selectSpeedDivisions(if (enabled) 20 else 10)
+    }
+
+    fun selectSpeedDivisions(divisions: Int) {
+        require(divisions in listOf(10, 20, 40))
+        speedDivisions = divisions
+        playerPrefs.setSpeedDivisions(divisions)
+    }
+
+    fun linkPitch(link: Boolean) {
+        effectsState = effectsState.withPitchLink(link)
+        applyEffectsAndSave()
+    }
+
+    fun changePitch(pitch: Float) {
+        if (pitch !in 0.5f..2f) return
+        effectsState = effectsState.copy(isPitchEnabled = true, fixedPitch = pitch)
+        applyEffectsAndSave()
+    }
+
+    fun resetSpeedAndPitch() {
+        effectsState = effectsState.copy(speed = 1f, isPitchEnabled = true, fixedPitch = null)
+        applyEffectsAndSave()
+        ConnectManager.publish(connectSnapshot())
     }
 
     fun toggleRain() {
@@ -7459,14 +7484,19 @@ query CommentsWithReactions(
     }
 
     fun setCustomSpeed(speed: Float) {
+        setExactSpeed(if (isRemotePlayback) speed else snapMultiplier(speed, speedDivisions))
+    }
+
+    fun setExactSpeed(speed: Float) {
+        if (speed !in 0.25f..3f) return
         if (routeRemote("speed", (speed * 100f).toLong())) {
             effectsState = effectsState.copy(speed = speed)
             clearModifiedAudioFxPreset()
             return
         }
-        val factor = if (isPreciseSpeedEnabled) 20f else 10f;
-        val r = (speed * factor).roundToInt() / factor; effectsState =
-            effectsState.copy(speed = r); applyEffectsAndSave()
+        if (effectsState.speed == speed) return
+        effectsState = effectsState.copy(speed = speed)
+        applyEffectsAndSave()
         ConnectManager.publish(connectSnapshot())
     }
 
@@ -7474,6 +7504,7 @@ query CommentsWithReactions(
         effectsState = AudioEffectsState(
             speed = effectsState.speed,
             isPitchEnabled = effectsState.isPitchEnabled,
+            fixedPitch = effectsState.fixedPitch,
             ambientType = effectsState.ambientType
         )
         applyEffectsAndSave()

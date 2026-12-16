@@ -5367,7 +5367,10 @@ private fun PlayerSlotButton(
 @Composable
 fun AudioControlDock(viewModel: PlayerViewModel) {
     val view = LocalView.current;
-    val isPrecise = viewModel.isPreciseSpeedEnabled
+    var showSpeedPanel by remember { mutableStateOf(false) }
+    if (showSpeedPanel && !viewModel.isRemotePlayback) {
+        SpeedPitchPanel(viewModel) { showSpeedPanel = false }
+    }
     var showRainVolumeDialog by remember { mutableStateOf(false) }
     var showBassBoostDialog by remember { mutableStateOf(false) }
     var showEarrapeDialog by remember { mutableStateOf(false) }
@@ -5482,10 +5485,10 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainer).padding(20.dp)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.Center
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -5494,10 +5497,11 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Spacer(Modifier.width(12.dp))
-                    Text(
-                        text = "${viewModel.uiPlaybackSpeed}x",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                    MultiplierValue(
+                        label = stringResource(R.string.fx_export_speed),
+                        value = viewModel.uiPlaybackSpeed,
+                        editable = !viewModel.isRemotePlayback,
+                        onValue = viewModel::setExactSpeed,
                     )
                     if (viewModel.uiPlaybackSpeed != 1f) {
                         Spacer(Modifier.width(4.dp))
@@ -5524,33 +5528,40 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                     targetValue = if (isPitchActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                     label = "pitchContent"
                 )
-                Surface(
-                    onClick = { viewModel.togglePitchEnabled(!isPitchActive) },
-                    shape = CircleShape,
-                    color = pitchContainerColor,
-                    border = if (isPitchActive) null else BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    ),
-                    contentColor = pitchContentColor
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        onClick = { viewModel.togglePitchEnabled(!isPitchActive) },
+                        shape = CircleShape,
+                        color = pitchContainerColor,
+                        border = if (isPitchActive) null else BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                        ),
+                        contentColor = pitchContentColor
                     ) {
-                        AnimatedVisibility(visible = isPitchActive) {
-                            Row {
-                                Icon(
-                                    Icons.Default.Check,
-                                    null,
-                                    modifier = Modifier.size(16.dp)
-                                ); Spacer(Modifier.width(8.dp))
-                            }
-                        }; Text(
-                        stringResource(R.string.player_pitch),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AnimatedVisibility(visible = isPitchActive) {
+                                Row {
+                                    Icon(
+                                        Icons.Default.Check,
+                                        null,
+                                        modifier = Modifier.size(16.dp)
+                                    ); Spacer(Modifier.width(8.dp))
+                                }
+                            }; Text(
+                            stringResource(R.string.player_pitch),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        }
+                    }
+                    if (!viewModel.isRemotePlayback) {
+                        IconButton(onClick = { showSpeedPanel = true }) {
+                            Icon(Icons.Rounded.Settings, stringResource(R.string.speed_pitch_controls))
+                        }
                     }
                 }
             }
@@ -5562,7 +5573,9 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
             )
             },
             valueRange = 0.5f..2.0f,
-            steps = if (isPrecise) 29 else 14,
+            steps = if (viewModel.isRemotePlayback) {
+                    if (viewModel.isPreciseSpeedEnabled) 29 else 14
+                } else multiplierSteps(viewModel.uiPlaybackSpeed, viewModel.speedDivisions),
             modifier = Modifier.fillMaxWidth()
         )
         }
@@ -15135,4 +15148,3 @@ fun SoundCloudPlayerView(
         }
     }
 }
-

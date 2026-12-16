@@ -1893,7 +1893,7 @@ object MusicManager {
     private fun requestedPlaybackParameters(fallback: PlaybackParameters): PlaybackParameters {
         if (bitPerfectBlocksResample) return PlaybackParameters.DEFAULT
         val effects = lastEffectsState ?: return fallback
-        return PlaybackParameters(effects.speed, if (effects.isPitchEnabled) effects.speed else 1f)
+        return PlaybackParameters(effects.speed, effects.playbackPitch)
     }
 
     fun applyEffects(state: AudioEffectsState) {
@@ -1906,7 +1906,7 @@ object MusicManager {
                 _player2?.playbackParameters = PlaybackParameters(1f, 1f)
             } catch (_: Exception) {}
         } else {
-            val pitch = if (state.isPitchEnabled) state.speed else 1f
+            val pitch = state.playbackPitch
             _player1?.playbackParameters = PlaybackParameters(state.speed, pitch)
             _player2?.playbackParameters = PlaybackParameters(state.speed, pitch)
         }

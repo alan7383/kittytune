@@ -1591,7 +1591,18 @@ class PlayerPreferences(context: Context) {
     fun setAchievementPopupsEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_ACHIEVEMENT_POPUPS, enabled) }
 
     fun getPreciseSpeedEnabled(): Boolean = prefs.getBoolean(KEY_PRECISE_SPEED, false)
-    fun setPreciseSpeedEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_PRECISE_SPEED, enabled) }
+    fun getSpeedDivisions(): Int = when {
+        !getPreciseSpeedEnabled() -> 10
+        prefs.getBoolean("speed_step_025", false) -> 40
+        else -> 20
+    }
+
+    fun setSpeedDivisions(divisions: Int) = prefs.edit {
+        putBoolean(KEY_PRECISE_SPEED, divisions != 10)
+        putBoolean("speed_step_025", divisions == 40)
+    }
+
+    fun setPreciseSpeedEnabled(enabled: Boolean) = setSpeedDivisions(if (enabled) 20 else 10)
 
     fun getRememberSearchFilter(): Boolean = prefs.getBoolean(KEY_REMEMBER_SEARCH_FILTER, false)
     fun setRememberSearchFilter(enabled: Boolean) = prefs.edit { putBoolean(KEY_REMEMBER_SEARCH_FILTER, enabled) }
@@ -2929,6 +2940,7 @@ class PlayerPreferences(context: Context) {
                 AudioEffectsState(
                     speed = state?.speed ?: 1f,
                     isPitchEnabled = state?.isPitchEnabled ?: true,
+                    fixedPitch = state?.fixedPitch,
                     is8DEnabled = state?.is8DEnabled ?: false,
                     isMuffledEnabled = state?.isMuffledEnabled ?: false,
                     isBassBoostEnabled = state?.isBassBoostEnabled ?: false,
@@ -3797,4 +3809,3 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 }
-

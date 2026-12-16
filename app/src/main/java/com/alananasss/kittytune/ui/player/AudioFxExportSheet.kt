@@ -118,10 +118,12 @@ internal fun speedText(speed: Float): String =
 
 internal fun appliedFx(context: Context, state: AudioEffectsState, equalizer: EqualizerState, effects: List<AudioFxDefinition>): List<AppliedFx> {
     val list = mutableListOf<AppliedFx>()
-    if (state.speed != 1f) {
+    if (state.speed != 1f || state.playbackPitch != 1f) {
         list += AppliedFx(
             context.getString(R.string.fx_export_speed),
-            speedText(state.speed) + " · " + context.getString(if (state.isPitchEnabled) R.string.fx_export_with_pitch else R.string.fx_export_pitch_kept),
+            multiplierText(state.speed) + " · " + if (state.fixedPitch != null && state.isPitchEnabled) {
+                context.getString(R.string.player_pitch) + " " + multiplierText(state.playbackPitch)
+            } else context.getString(if (state.isPitchEnabled) R.string.fx_export_with_pitch else R.string.fx_export_pitch_kept),
             Icons.Rounded.Speed,
         )
     }
