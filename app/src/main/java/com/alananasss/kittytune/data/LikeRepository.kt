@@ -601,10 +601,14 @@ object LikeRepository {
         saveLikedTracks()
     }
 
+    private val pendingSaves = SaveGeneration()
+
     private fun saveLikedTracks() {
-        val tracks = _likedTracks.value
+        val ticket = pendingSaves.request()
         scope.launch(Dispatchers.IO) {
             synchronized(fileLock) {
+                if (!pendingSaves.isCurrent(ticket)) return@synchronized
+                val tracks = _likedTracks.value
                 try {
                     val file = File(appContext.filesDir, LIKED_TRACKS_FILE)
                     val tmpFile = File(appContext.filesDir, "$LIKED_TRACKS_FILE.tmp")
