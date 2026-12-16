@@ -776,8 +776,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         } catch (e: Exception) {
                             currentCoroutineContext().ensureActive()
                             Log.e("LibraryVM", "Failed to fetch playlist likes", e)
+                            return@async allLiked to false
                         }
-                        allLiked
+                        allLiked to true
                     }
                     val createdPlaylistsDeferred = async {
                         val allCreated = mutableListOf<Playlist>()
@@ -816,6 +817,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     }
                     val libraryAllDeferred = async {
                         val allLibraryItems = mutableListOf<StationLibraryItem>()
+                        val complete: Boolean
                         try {
                             var resp = api.getMyLibraryAll(limit = 200)
                             allLibraryItems.addAll(resp.collection)
@@ -825,11 +827,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                                 allLibraryItems.addAll(resp.collection)
                                 pageCount++
                             }
+                            complete = resp.next_href.isNullOrEmpty()
                         } catch (e: Exception) {
                             currentCoroutineContext().ensureActive()
                             Log.e("LibraryVM", "Failed to fetch library/all", e)
+                            return@async allLibraryItems to false
                         }
-                        allLibraryItems
+                        allLibraryItems to complete
                     }
                     val followedArtistsDeferred = async {
                         val allArtists = mutableListOf<User>()
@@ -881,10 +885,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         allArtists
                     }
 
-                    val likedResponse = likedPlaylistsDeferred.await()
+                    val (likedResponse, likesComplete) = likedPlaylistsDeferred.await()
                     val createdResponse = createdPlaylistsDeferred.await()
                     val repostedResponse = repostedPlaylistsDeferred.await()
-                    val libraryAllResponse = libraryAllDeferred.await()
+                    val (libraryAllResponse, libraryComplete) = libraryAllDeferred.await()
                     val followingsResponse = followedArtistsDeferred.await()
                     val uploadedResponse = uploadedTracksDeferred.await()
                     withContext(Dispatchers.Main) {
@@ -1129,7 +1133,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         }
                     }
 
-                    LikeRepository.setLikedPlaylists(trulyLikedIds)
+                    if (playlistRefreshComplete(likesComplete, libraryComplete)) {
+                        LikeRepository.setLikedPlaylists(trulyLikedIds)
+                    } else {
+                        // A partial page can prove membership, never removal.
+                        LikeRepository.restorePlaylistLikes(trulyLikedIds)
+                    }
 
                     runLibraryHydration(
                         acquire = {
