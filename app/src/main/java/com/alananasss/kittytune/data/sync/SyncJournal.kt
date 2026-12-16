@@ -16,11 +16,14 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
     private val records = LinkedHashMap<String, Record>()
     private val sequences = HashMap<String, Long>()
     private var loaded = false
+    // Reuse record references across pages. Payloads remain on disk.
+    private var sendOrder: List<Record>? = null
     internal var payloadReads: Long = 0
         private set
 
     @Synchronized fun load() {
         if (loaded) return
+        sendOrder = null
         records.clear()
         sequences.clear()
         if (file.exists()) file.inputStream().buffered().use { input ->
@@ -66,6 +69,7 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
 
     private fun index(event: SyncEvent, offset: Long, length: Int) {
         if (records.containsKey(event.id)) return
+        sendOrder = null
         records[event.id] = Record(event.deviceId, event.seq, event.kind, offset, length, event.isWellFormed)
         sequences[event.deviceId] = maxOf(sequences[event.deviceId] ?: Long.MIN_VALUE, event.seq)
     }
@@ -85,10 +89,22 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
         limit: Int = SyncMerge.MAX_EVENTS_PER_EXCHANGE,
     ): List<SyncEvent> {
         load()
-        val selected = records.values.asSequence()
-            .filter { it.wellFormed && it.deviceId != peerDeviceId && it.seq > (peerMarks[it.deviceId] ?: 0L) }
-            .sortedWith(compareBy({ it.deviceId }, { it.seq }))
-            .take(limit).toList()
+        require(limit >= 0)
+        val eligible: (Record) -> Boolean = {
+            it.wellFormed && it.deviceId != peerDeviceId && it.seq > (peerMarks[it.deviceId] ?: 0L)
+        }
+        val ordered = sendOrder
+        val selected = if (ordered != null) {
+            ordered.asSequence().filter(eligible).take(limit).toList()
+        } else {
+            val order = compareBy<Record>({ it.deviceId }, { it.seq })
+            val first = records.values.asSequence().filter(eligible).take(if (limit == Int.MAX_VALUE) limit else limit + 1).toList()
+            if (first.size <= limit) first.sortedWith(order) else {
+                val snapshot = records.values.sortedWith(order)
+                sendOrder = snapshot
+                snapshot.asSequence().filter(eligible).take(limit).toList()
+            }
+        }
         return read(selected)
     }
 
@@ -142,6 +158,7 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
 
     @Synchronized fun clear() {
         Files.deleteIfExists(file.toPath())
+        sendOrder = null
         records.clear()
         sequences.clear()
         loaded = true
