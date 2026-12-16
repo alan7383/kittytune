@@ -406,9 +406,7 @@ object DownloadManager {
                     val isSpotify = localPlaylist.permalinkUrl?.contains("spotify") == true
                     val isLiked = LikeRepository.likedPlaylists.value.contains(localPlaylist.id)
                     if (!localPlaylist.isUserCreated && localPlaylist.id > 0 && !isSpotify && !isExternal && !isLiked) {
-                        val tracks = dao.getTracksForPlaylistSync(localPlaylist.id)
-                        val hasDownloadedTracks = tracks.any { it.localAudioPath.isNotEmpty() }
-                        if (!hasDownloadedTracks) {
+                        if (!dao.hasDownloadedPlaylistTrack(localPlaylist.id)) {
                             dao.deletePlaylist(localPlaylist.id)
                             dao.deletePlaylistRefs(localPlaylist.id)
                         }

@@ -229,6 +229,15 @@
             """)
         suspend fun getTracksForPlaylistSync(playlistId: Long): List<LocalTrack>
 
+        @Query("""
+            SELECT EXISTS(
+                SELECT 1 FROM playlist_track_cross_ref AS ref
+                INNER JOIN downloaded_tracks AS track ON track.id = ref.trackId
+                WHERE ref.playlistId = :playlistId AND track.localAudioPath != ''
+            )
+        """)
+        suspend fun hasDownloadedPlaylistTrack(playlistId: Long): Boolean
+
         @Query("DELETE FROM play_history")
         suspend fun clearHistory()
 
