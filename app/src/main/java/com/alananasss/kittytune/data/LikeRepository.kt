@@ -18,9 +18,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import java.io.File
-import java.io.FileWriter
 import java.io.FileReader
-import java.io.BufferedWriter
 import java.io.BufferedReader
 import java.lang.reflect.Type
 
@@ -607,19 +605,12 @@ object LikeRepository {
             synchronized(fileLock) {
                 try {
                     val file = File(appContext.filesDir, LIKED_TRACKS_FILE)
-                    val tmpFile = File(appContext.filesDir, "$LIKED_TRACKS_FILE.tmp")
-                    FileWriter(tmpFile).use { fileWriter ->
-                        BufferedWriter(fileWriter).use { bufferedWriter ->
-                            val safeTracks = (tracks as? List<*>)?.filterIsInstance<Track>() ?: emptyList()
-                            gson.toJson(safeTracks, bufferedWriter)
-                        }
+                    writeFavoritesAtomically(file) { writer ->
+                        val safeTracks = (tracks as? List<*>)?.filterIsInstance<Track>() ?: emptyList()
+                        gson.toJson(safeTracks, writer)
                     }
-                    if (tmpFile.exists()) {
-                        if (file.exists()) {
-                            file.delete()
-                        }
-                        tmpFile.renameTo(file)
-                    }
+                    // Keep the legacy copy until its replacement has been committed.
+                    if (prefs.contains(KEY_LIKED_TRACKS)) prefs.edit().remove(KEY_LIKED_TRACKS).apply()
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
@@ -660,7 +651,6 @@ object LikeRepository {
                 try {
                     loadedList = gson.fromJson<Array<Track>>(json, Array<Track>::class.java)?.filterNotNull()
                     loadedLegacyPreferences = loadedList != null
-                    prefs.edit().remove(KEY_LIKED_TRACKS).apply()
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
