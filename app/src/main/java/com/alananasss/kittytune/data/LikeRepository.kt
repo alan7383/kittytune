@@ -554,6 +554,7 @@ object LikeRepository {
     }
 
     fun clear() {
+        com.alananasss.kittytune.data.sync.SyncLikes.discardPendingLikes()
         cachedUserId = null
         _likedTracks.value = emptyList()
         _likedTrackIds.value = emptySet()
