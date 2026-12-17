@@ -37,23 +37,30 @@ object SyncLikes {
     /** What the log says about one track, once every event about it has been taken into account. */
     private data class Resolved(val liked: Boolean, val atMs: Long, val track: Track?, val source: String?)
 
-    /**
-     * Records that the user liked or unliked [trackId] here, now.
-     */
+    private val writes = com.alananasss.kittytune.data.LikeJournalQueue(
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+    )
+
+    internal fun discardPendingLikes() = writes.invalidate()
+
     fun record(trackId: Long, liked: Boolean, track: Track?) {
-        runCatching {
-            SyncLog.append(
-                kind = SyncKinds.LIKE,
-                payload = LikePayload(
-                    trackId = trackId,
-                    liked = liked,
-                    atMs = System.currentTimeMillis(),
-                    track = track?.takeIf { liked },
-                    source = track?.source,
-                ),
-            )
-        }.onFailure { Log.w("SyncLikes", "could not record like for $trackId: ${it.message}") }
-        SyncScheduler.requestSync("like changed")
+        val atMs = System.currentTimeMillis()
+        writes.enqueue {
+            runCatching {
+                SyncLog.append(
+                    kind = SyncKinds.LIKE,
+                    payload = LikePayload(
+                        trackId = trackId,
+                        liked = liked,
+                        atMs = atMs,
+                        track = track?.takeIf { liked },
+                        source = track?.source,
+                    ),
+                    timestampMs = atMs,
+                )
+            }.onFailure { Log.w("SyncLikes", "could not record like for $trackId", it) }
+            SyncScheduler.requestSync("like changed")
+        }
     }
 
     fun recordBulk(tracks: List<Track>, atMs: Long) {
