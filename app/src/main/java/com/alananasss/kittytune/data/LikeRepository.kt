@@ -264,6 +264,7 @@ object LikeRepository {
     }
 
     fun removeLike(trackId: Long) {
+        val syncTrack = _likedTracks.value.firstOrNull { it.id == trackId }
         val targetTrack = _likedTracks.value.find { it.id == trackId }
         val isVk = targetTrack?.source == "vk"
         val isSpotify = targetTrack?.source == "spotify" || targetTrack?.user?.urn?.startsWith("spotify") == true
@@ -274,7 +275,7 @@ object LikeRepository {
         updateLikedTracks { it.filterNot { t -> t.id == trackId } }
 
         saveLikedTracks()
-        com.alananasss.kittytune.data.sync.SyncLikes.record(trackId, liked = false, track = null)
+        com.alananasss.kittytune.data.sync.SyncLikes.record(trackId, liked = false, track = syncTrack)
 
         if (isVk) {
             scope.launch {

@@ -35,7 +35,7 @@ object SyncLikes {
     }
 
     /** What the log says about one track, once every event about it has been taken into account. */
-    private data class Resolved(val liked: Boolean, val atMs: Long, val track: Track?)
+    private data class Resolved(val liked: Boolean, val atMs: Long, val track: Track?, val source: String?)
 
     /**
      * Records that the user liked or unliked [trackId] here, now.
@@ -49,6 +49,7 @@ object SyncLikes {
                     liked = liked,
                     atMs = System.currentTimeMillis(),
                     track = track?.takeIf { liked },
+                    source = track?.source,
                 ),
             )
         }.onFailure { Log.w("SyncLikes", "could not record like for $trackId: ${it.message}") }
@@ -102,6 +103,7 @@ object SyncLikes {
                     liked = true,
                     atMs = atMs,
                     track = track,
+                    source = track.source,
                 ),
                 timestampMs = atMs,
             )
@@ -149,12 +151,15 @@ object SyncLikes {
         var changed = 0
         val present = runCatching { LikeRepository.likedTrackIds() }.getOrDefault(emptySet())
 
-        val localTimes = LikeRepository.likedTracks.value.associate { it.id to it.likedAt }
+        val localTracks = LikeRepository.likedTracks.value
+        val localTimes = localTracks.associate { it.id to it.likedAt }
+        val localProviders = localTracks.associate { it.id to it.source }
         val toAdd = ArrayList<Pair<Track, Long>>()
         val toRemove = HashSet<Long>()
 
         for ((trackId, resolved) in resolveTracks()) {
             val isPresent = trackId in present
+            if (isPresent && !syncProviderMatches(localProviders[trackId] ?: "soundcloud", resolved.source ?: if (canonicalSyncProvider(localProviders[trackId] ?: "soundcloud") == "soundcloud") "soundcloud" else null)) continue
             when {
                 resolved.liked && syncLikeNeedsRefresh(isPresent, localTimes[trackId], resolved.atMs) -> {
                     val track = resolved.track ?: continue
@@ -217,6 +222,7 @@ object SyncLikes {
                 liked = won.second.liked,
                 atMs = won.second.atMs,
                 track = won.second.track ?: bestKnownTrack[trackId],
+                source = won.second.source ?: won.second.track?.source ?: bestKnownTrack[trackId]?.source,
             )
         }
     }
