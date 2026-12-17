@@ -115,8 +115,17 @@
         @SerializedName("nightDriveCabin") val nightDriveCabin: Float = 0.65f,
         @SerializedName("nightDriveRoad") val nightDriveRoad: Float = 0.45f,
         @SerializedName("ambientType") val ambientType: String = "rain",
-        @SerializedName("isEqualizerEnabled") val isEqualizerEnabled: Boolean = false
-    )
+        @SerializedName("isEqualizerEnabled") val isEqualizerEnabled: Boolean = false,
+        @SerializedName("fixedPitch") val fixedPitch: Float? = null,
+    ) {
+        val playbackPitch: Float
+            get() = if (!isPitchEnabled) 1f else fixedPitch?.takeIf { it in 0.5f..2f } ?: speed
+
+        fun withPitchLink(link: Boolean) = copy(
+            isPitchEnabled = true,
+            fixedPitch = if (link) null else playbackPitch,
+        )
+    }
 
     data class PlaybackContext(
         @SerializedName("displayText") val displayText: String,
@@ -246,5 +255,3 @@
 
         fun getByName(name: String): EqualizerPreset = all.find { it.name.equals(name, ignoreCase = true) } ?: Flat
     }
-
-

@@ -170,7 +170,7 @@ object AudioFxExporter {
         }
         val sonic = SonicAudioProcessor().apply {
             setSpeed(effects.speed)
-            setPitch(if (effects.isPitchEnabled) effects.speed else 1f)
+            setPitch(effects.playbackPitch)
         }
         val processors: List<AudioProcessor> = deck.processors() + sonic
         val edited = EditedMediaItem.Builder(source)
