@@ -115,6 +115,9 @@
         @Query("SELECT * FROM downloaded_playlists")
         suspend fun getAllPlaylistsList(): List<LocalPlaylist>
 
+        @Query("SELECT id FROM downloaded_playlists")
+        suspend fun getAllPlaylistIdsSync(): List<Long>
+
         @Query("UPDATE downloaded_playlists SET isDownloaded = :isDownloaded WHERE id = :playlistId")
         suspend fun setPlaylistDownloaded(playlistId: Long, isDownloaded: Boolean)
 

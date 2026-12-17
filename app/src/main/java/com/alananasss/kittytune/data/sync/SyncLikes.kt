@@ -65,18 +65,27 @@ object SyncLikes {
 
     fun recordBulk(tracks: List<Track>, atMs: Long) {
         if (tracks.isEmpty()) return
-        tracks.forEachLikeBatch { batch ->
-            runCatching {
-                SyncLog.appendBatch(batch.map { track ->
-                    SyncLog.BatchItem(
-                        kind = SyncKinds.LIKE,
-                        payload = LikePayload(trackId = track.id, liked = true, atMs = atMs, track = track),
-                        timestampMs = atMs,
-                    )
-                })
-            }.onFailure { Log.w("SyncLikes", "Could not journal bulk likes", it) }
+        val snapshot = tracks.toList()
+        writes.enqueue {
+            snapshot.forEachLikeBatch { batch ->
+                runCatching {
+                    SyncLog.appendBatch(batch.map { track ->
+                        SyncLog.BatchItem(
+                            kind = SyncKinds.LIKE,
+                            payload = LikePayload(
+                                trackId = track.id,
+                                liked = true,
+                                atMs = atMs,
+                                track = track,
+                                source = track.source,
+                            ),
+                            timestampMs = atMs,
+                        )
+                    })
+                }.onFailure { Log.w("SyncLikes", "Could not journal bulk likes", it) }
+            }
+            SyncScheduler.requestSync("bulk likes")
         }
-        SyncScheduler.requestSync("bulk likes")
     }
 
     /** The same, for a playlist. */
@@ -101,12 +110,16 @@ object SyncLikes {
         } }
     }
 
+    private val seedGate = kotlinx.coroutines.sync.Mutex()
+
     /**
      * Gives every like already in the library an event of its own, once per track.
      */
     suspend fun seedAllMissing() {
-        drainSyncSeedBatches { seedMissing() }
-        drainSyncSeedBatches { seedMissingPlaylists() }
+        seedGate.withLock {
+            drainSyncSeedBatches { seedMissing() }
+            drainSyncSeedBatches { seedMissingPlaylistsLocked() }
+        }
     }
 
     fun seedMissing(): Int {
@@ -140,7 +153,9 @@ object SyncLikes {
     }
 
     /** The same for playlist likes. */
-    suspend fun seedMissingPlaylists(): Int {
+    suspend fun seedMissingPlaylists(): Int = seedGate.withLock { seedMissingPlaylistsLocked() }
+
+    private suspend fun seedMissingPlaylistsLocked(): Int {
         val known = playlistEventsById()
         val resolved = resolvePlaylists()
         val library = runCatching { LikeRepository.likedPlaylists.value }.getOrDefault(emptySet())
@@ -205,8 +220,14 @@ object SyncLikes {
         }
 
         val likedPlaylists = runCatching { LikeRepository.likedPlaylists.value }.getOrDefault(emptySet())
+        val existingPlaylists = runCatching {
+            com.alananasss.kittytune.data.local.AppDatabase.getDatabase(KittyTuneApp.instance)
+                .downloadDao().getAllPlaylistIdsSync().toHashSet()
+        }.getOrDefault(emptySet())
         for ((playlistId, resolved) in resolvePlaylists()) {
-            if (resolved.liked) resolved.info?.let { importPlaylist(playlistId, it) }
+            if (resolved.liked && playlistId !in existingPlaylists) {
+                resolved.info?.let { importPlaylist(playlistId, it) }
+            }
             val isPresent = playlistId in likedPlaylists
             if (resolved.liked != isPresent) {
                 LikeRepository.applyRemotePlaylistLike(

@@ -38,12 +38,17 @@ object SyncLog {
      * look like it came from a device we have never met, and Android identifiers are exactly the kind
      * of thing that changes on a reinstall or a restore.
      */
+    @Volatile private var cachedDeviceId: String? = null
+
     @get:Synchronized
     val deviceId: String
         get() {
-        return sessionFile.read()?.deviceId ?: prefs.getString(KEY_DEVICE_ID, null)?.takeIf { it.isNotBlank() }
-            ?: UUID.randomUUID().toString().also { prefs.edit().putString(KEY_DEVICE_ID, it).apply() }
-    }
+            cachedDeviceId?.let { return it }
+            val resolved = sessionFile.read()?.deviceId ?: prefs.getString(KEY_DEVICE_ID, null)?.takeIf { it.isNotBlank() }
+                ?: UUID.randomUUID().toString().also { prefs.edit().putString(KEY_DEVICE_ID, it).apply() }
+            cachedDeviceId = resolved
+            return resolved
+        }
 
     /** A name for the pairing screen, so two devices are told apart by something readable. */
     var deviceName: String
@@ -59,8 +64,10 @@ object SyncLog {
 
     @Synchronized fun endAccountSession() {
         pauseRequested = true
+        SyncLikes.discardPendingLikes()
         SyncScheduler.stop()
         SyncService.stop()
+        SyncService.regeneratePairingSecret()
         sessionFile.write(SyncSessionState(deviceId, true))
         check(prefs.edit().putBoolean("session_paused", true).commit()) { "Cannot suspend sync" }
         SyncScheduler.stop()
@@ -70,11 +77,15 @@ object SyncLog {
         // The archive remains available; reset only the live journal's in-memory index.
         journal.clear()
         java.nio.file.Files.deleteIfExists(File(file.parentFile, file.name + ".sequence").toPath())
+        sequenceFloor.reset()
         maxSeqByDevice.clear()
         receivedMarks = emptyMap()
         val nextDeviceId = UUID.randomUUID().toString()
+        cachedDeviceId = nextDeviceId
         val editor = prefs.edit().putString(KEY_DEVICE_ID, nextDeviceId).remove(KEY_MARKS).remove("cleared_local_seq")
-        prefs.all.keys.filter { it.startsWith("peer_marks_") }.forEach { editor.remove(it) }
+        prefs.all.keys
+            .filter { it.startsWith("peer_marks_") || it.startsWith("peer_ranges_") }
+            .forEach { editor.remove(it) }
         check(editor.commit()) { "Cannot rotate sync session" }
         sessionFile.write(SyncSessionState(nextDeviceId, true))
         loaded = true
@@ -246,12 +257,16 @@ object SyncLog {
 
     @Synchronized fun ranges(): Map<String, List<SyncSeqRange>> { ensureLoaded(); return journal.ranges() }
 
+    @Synchronized
     fun peerRanges(id: String): Map<String, List<SyncSeqRange>> {
-        val raw=prefs.getString("peer_ranges_$id", null) ?: return emptyMap()
-        val type=object : com.google.gson.reflect.TypeToken<Map<String, List<SyncSeqRange>>>() {}.type
-        return runCatching { gson.fromJson<Map<String,List<SyncSeqRange>>>(raw,type) }.getOrNull().orEmpty()
+        val raw = prefs.getString("peer_ranges_$id", null) ?: return emptyMap()
+        val type = object : com.google.gson.reflect.TypeToken<Map<String, List<SyncSeqRange>>>() {}.type
+        return runCatching { gson.fromJson<Map<String, List<SyncSeqRange>>>(raw, type) }.getOrNull().orEmpty()
     }
+
+    @Synchronized
     fun setPeerRanges(id: String, ranges: Map<String, List<SyncSeqRange>>?) {
+        if (id.isBlank()) return
         prefs.edit().putString("peer_ranges_$id", gson.toJson(ranges.orEmpty())).apply()
     }
 
@@ -281,7 +296,7 @@ object SyncLog {
         loaded = true
         val editor = prefs.edit()
         prefs.all.keys
-            .filter { it == KEY_MARKS || it.startsWith("peer_marks_") }
+            .filter { it == KEY_MARKS || it.startsWith("peer_marks_") || it.startsWith("peer_ranges_") }
             .forEach { editor.remove(it) }
         editor.apply()
     }

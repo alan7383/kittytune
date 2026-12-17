@@ -378,8 +378,10 @@ private fun MyCodeSheet(onDismiss: () -> Unit) {
     val wasRunning = remember { SyncService.isRunning }
 
     DisposableEffect(Unit) {
+        SyncService.beginPairingWindow()
         onDispose {
             SyncDiscovery.isAdvertising = false
+            SyncService.endPairingWindow()
             SyncService.finishPairing(wasRunning)
         }
     }
@@ -518,7 +520,6 @@ fun SyncOptionsScreen(onBackClick: () -> Unit) {
                             if (it) {
                                 scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                                     SyncLikes.seedAllMissing()
-                                    SyncLikes.seedMissingPlaylists()
                                     SyncScheduler.triggerImmediateSync("likes_toggled")
                                 }
                             }

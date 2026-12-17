@@ -44,7 +44,12 @@ object SyncClient {
 
     /** What came of an exchange, in a form the settings screen can show without interpreting. */
     sealed interface Result {
-        data class Success(val peerName: String, val received: Int, val sent: Int) : Result
+        data class Success(
+            val peerName: String,
+            val received: Int,
+            val sent: Int,
+            val receivedPageSize: Int = received,
+        ) : Result
 
         /** Reached, and it refused us: the secret is wrong, or it was regenerated on that device. */
         data object Unauthorized : Result
@@ -178,8 +183,9 @@ object SyncClient {
                 NetLog.i("sync", "Synced with ${reply.deviceName.ifBlank { peer.deviceName }} at $targetHost: ${applied.size} in, ${outgoing.events.size} out")
                 Result.Success(
                     peerName = reply.deviceName.ifBlank { peer.deviceName },
-                    received = reply.events.size,
+                    received = applied.size,
                     sent = outgoing.events.size,
+                    receivedPageSize = reply.events.size,
                 )
             }
         } catch (cancelled: CancellationException) {
