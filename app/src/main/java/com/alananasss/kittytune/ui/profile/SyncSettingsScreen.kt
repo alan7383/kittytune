@@ -517,7 +517,7 @@ fun SyncOptionsScreen(onBackClick: () -> Unit) {
                             playerPrefs.setSyncLikesEnabled(it)
                             if (it) {
                                 scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                    SyncLikes.seedMissing()
+                                    SyncLikes.seedAllMissing()
                                     SyncLikes.seedMissingPlaylists()
                                     SyncScheduler.triggerImmediateSync("likes_toggled")
                                 }

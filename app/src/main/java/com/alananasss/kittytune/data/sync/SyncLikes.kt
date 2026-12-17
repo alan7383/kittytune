@@ -58,6 +58,11 @@ object SyncLikes {
     /**
      * Gives every like already in the library an event of its own, once per track.
      */
+    suspend fun seedAllMissing() {
+        drainSyncSeedBatches { seedMissing() }
+        drainSyncSeedBatches { seedMissingPlaylists() }
+    }
+
     fun seedMissing(): Int {
         val known = likeEventsByTrack().keys
         val library = runCatching { LikeRepository.likedTracks.value }.getOrDefault(emptyList())
