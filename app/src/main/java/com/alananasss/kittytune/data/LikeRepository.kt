@@ -40,6 +40,7 @@ object LikeRepository {
     private var cachedUserId: Long? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val fileWrites = FavoriteWriteQueue(scope)
 
     private val _likedTracks = MutableStateFlow<List<Track>>(emptyList())
     val likedTracks = _likedTracks.asStateFlow()
@@ -572,7 +573,7 @@ object LikeRepository {
             .remove(KEY_LOCALLY_UNLIKED_IDS)
             .remove("last_synced_user_id")
             .apply()
-        scope.launch(Dispatchers.IO) {
+        fileWrites.enqueue {
             synchronized(fileLock) {
                 try {
                     val file = File(appContext.filesDir, LIKED_TRACKS_FILE)
@@ -612,7 +613,7 @@ object LikeRepository {
 
     private fun saveLikedTracks() {
         val ticket = pendingSaves.request()
-        scope.launch(Dispatchers.IO) {
+        fileWrites.enqueue {
             synchronized(fileLock) {
                 if (!pendingSaves.isCurrent(ticket)) return@synchronized
                 val tracks = _likedTracks.value
