@@ -4267,4 +4267,10 @@
     <string name="lyrics_editor_singer_2">Stimme 2</string>
     <string name="lyrics_editor_singer_both">Beide</string>
     <string name="lyrics_editor_backing">Background</string>
+    <string name="speed_pitch_controls">Tempo &amp; Tonhöhe</string>
+    <string name="speed_pitch_link">Tempo und Tonhöhe verknüpfen</string>
+    <string name="speed_pitch_hint">Durch Anpassen der Tonhöhe wird die Verknüpfung zum Tempo aufgehoben.</string>
+    <string name="speed_pitch_step">Reglerschrittweite</string>
+    <string name="reset_speed_pitch">Tempo und Tonhöhe zurücksetzen</string>
+    <string name="multiplier_range_hint">0,5× – 2× · Bis zu drei Dezimalstellen</string>
 </resources>

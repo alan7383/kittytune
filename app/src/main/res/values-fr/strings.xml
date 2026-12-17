@@ -4264,4 +4264,10 @@
     <string name="lyrics_editor_singer_2">Voix 2</string>
     <string name="lyrics_editor_singer_both">Les deux</string>
     <string name="lyrics_editor_backing">Chœur</string>
+    <string name="speed_pitch_controls">Vitesse et hauteur</string>
+    <string name="speed_pitch_link">Lier la vitesse et la hauteur</string>
+    <string name="speed_pitch_hint">Modifier la hauteur la dissocie de la vitesse.</string>
+    <string name="speed_pitch_step">Pas du curseur</string>
+    <string name="reset_speed_pitch">Réinitialiser la vitesse et la hauteur</string>
+    <string name="multiplier_range_hint">0,5× – 2× · Jusqu’à trois décimales</string>
 </resources>

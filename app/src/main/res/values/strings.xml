@@ -4274,4 +4274,10 @@
     <string name="lyrics_editor_singer_2">Voice 2</string>
     <string name="lyrics_editor_singer_both">Both</string>
     <string name="lyrics_editor_backing">Backing</string>
+    <string name="speed_pitch_controls">Speed &amp; pitch</string>
+    <string name="speed_pitch_link">Link speed and pitch</string>
+    <string name="speed_pitch_hint">Adjusting pitch unlinks it from speed.</string>
+    <string name="speed_pitch_step">Slider step</string>
+    <string name="reset_speed_pitch">Reset speed and pitch</string>
+    <string name="multiplier_range_hint">0.5× – 2× · Up to three decimal places</string>
 </resources>

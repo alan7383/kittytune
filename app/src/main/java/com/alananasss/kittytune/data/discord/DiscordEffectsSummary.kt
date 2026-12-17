@@ -16,11 +16,17 @@ internal fun summarizeDiscordEffects(
     val tags = mutableListOf<String>()
 
     val speedDelta = abs(effects.speed - 1f)
+    val customPitch = effects.fixedPitch?.takeIf { effects.isPitchEnabled }
+    val pitchDelta = abs(effects.playbackPitch - 1f)
     var reverbCombined = false
     if (speedDelta > 0.02f) {
         val speedLabel = formatSpeed(effects.speed)
         when {
             !effects.isPitchEnabled -> tags += "$speedLabel (Pitch Lock)"
+            customPitch != null && abs(customPitch - effects.speed) > 0.02f -> {
+                val pitchTag = if (pitchDelta > 0.02f) "Pitch ${formatSpeed(customPitch)}" else "Pitch Lock"
+                tags += "$speedLabel ($pitchTag)"
+            }
             effects.speed < 1f && effects.isReverbEnabled -> {
                 tags += "Slowed + Reverb ($speedLabel)"
                 reverbCombined = true
@@ -29,6 +35,8 @@ internal fun summarizeDiscordEffects(
             effects.speed >= 1.15f -> tags += "Nightcore ($speedLabel)"
             else -> tags += "Sped Up ($speedLabel)"
         }
+    } else if (pitchDelta > 0.02f) {
+        tags += "Pitch ${formatSpeed(effects.playbackPitch)}"
     }
 
     if (effects.isBassBoostEnabled) tags += "Bass Boost"

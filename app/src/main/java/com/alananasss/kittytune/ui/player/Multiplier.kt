@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.player
 
+import java.util.Locale
 import kotlin.math.roundToInt
 
 internal fun snapMultiplier(value: Float, divisions: Int) =
@@ -14,4 +15,5 @@ private val multiplierPattern = Regex("[0-9]?(?:[.,][0-9]{1,3})?")
 internal fun parseMultiplier(input: String): Float? = input.trim()
     .takeIf(multiplierPattern::matches)?.replace(',', '.')?.toFloatOrNull()?.takeIf { it in 0.5f..2f }
 
-internal fun multiplierText(value: Float): String = value.toString().removeSuffix(".0") + "×"
+internal fun multiplierText(value: Float): String =
+    String.format(Locale.US, "%.3f", value).trimEnd('0').trimEnd('.') + "×"

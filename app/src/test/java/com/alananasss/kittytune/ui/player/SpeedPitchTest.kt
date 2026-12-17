@@ -35,4 +35,11 @@ class SpeedPitchTest {
         assertEquals(0, multiplierSteps(0.873f, 40))
         assertEquals(0.875f, snapMultiplier(0.873f, 40), 0f)
     }
+
+    @Test fun formatMultiplierAvoidsFloatNoise() {
+        assertEquals("1×", multiplierText(1f))
+        assertEquals("1.1×", multiplierText(1.1000001f))
+        assertEquals("0.873×", multiplierText(0.873f))
+        assertEquals("0.025×", multiplierText(1f / 40))
+    }
 }

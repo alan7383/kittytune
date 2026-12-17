@@ -1,8 +1,0 @@
-<resources>
-    <string name="speed_pitch_controls">Velocità e tonalità</string>
-    <string name="speed_pitch_link">Collega velocità e tonalità</string>
-    <string name="speed_pitch_hint">Regolando la tonalità la scolleghi dalla velocità.</string>
-    <string name="speed_pitch_step">Passo del cursore</string>
-    <string name="reset_speed_pitch">Ripristina velocità e tonalità</string>
-    <string name="multiplier_range_hint">0,5× – 2× · Fino a tre decimali</string>
-</resources>

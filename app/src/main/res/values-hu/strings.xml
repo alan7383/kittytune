@@ -4258,4 +4258,10 @@
     <string name="lyrics_editor_singer_2">2. hang</string>
     <string name="lyrics_editor_singer_both">Mindkettő</string>
     <string name="lyrics_editor_backing">Háttérének</string>
+    <string name="speed_pitch_controls">Sebesség és hangmagasság</string>
+    <string name="speed_pitch_link">Sebesség és hangmagasság összekapcsolása</string>
+    <string name="speed_pitch_hint">A hangmagasság módosítása leválasztja a sebességről.</string>
+    <string name="speed_pitch_step">Csúszka lépésköze</string>
+    <string name="reset_speed_pitch">Sebesség és hangmagasság visszaállítása</string>
+    <string name="multiplier_range_hint">0,5× – 2× · Legfeljebb három tizedesjegy</string>
 </resources>

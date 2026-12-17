@@ -7460,12 +7460,14 @@ query CommentsWithReactions(
     fun linkPitch(link: Boolean) {
         effectsState = effectsState.withPitchLink(link)
         applyEffectsAndSave()
+        ConnectManager.publish(connectSnapshot())
     }
 
     fun changePitch(pitch: Float) {
         if (pitch !in 0.5f..2f) return
         effectsState = effectsState.copy(isPitchEnabled = true, fixedPitch = pitch)
         applyEffectsAndSave()
+        ConnectManager.publish(connectSnapshot())
     }
 
     fun resetSpeedAndPitch() {
@@ -7512,7 +7514,9 @@ query CommentsWithReactions(
     }
 
     fun togglePitchEnabled(e: Boolean) {
-        effectsState = effectsState.copy(isPitchEnabled = e); applyEffectsAndSave()
+        effectsState = effectsState.copy(isPitchEnabled = e)
+        applyEffectsAndSave()
+        ConnectManager.publish(connectSnapshot())
     }
 
     fun toggle8D() {

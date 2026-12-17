@@ -4251,4 +4251,10 @@
     <string name="lyrics_editor_singer_2">Ses 2</string>
     <string name="lyrics_editor_singer_both">İkisi</string>
     <string name="lyrics_editor_backing">Arka vokal</string>
+    <string name="speed_pitch_controls">Hız ve perde</string>
+    <string name="speed_pitch_link">Hız ve perdeyi bağla</string>
+    <string name="speed_pitch_hint">Perdeyi değiştirmek hızla olan bağlantısını kaldırır.</string>
+    <string name="speed_pitch_step">Kaydırıcı adımı</string>
+    <string name="reset_speed_pitch">Hızı ve perdeyi sıfırla</string>
+    <string name="multiplier_range_hint">0,5× – 2× · En fazla üç ondalık basamak</string>
 </resources>

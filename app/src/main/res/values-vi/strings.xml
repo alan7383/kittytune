@@ -4254,4 +4254,10 @@
     <string name="lyrics_editor_singer_2">Giọng 2</string>
     <string name="lyrics_editor_singer_both">Cả hai</string>
     <string name="lyrics_editor_backing">Bè phụ</string>
+    <string name="speed_pitch_controls">Tốc độ &amp; cao độ</string>
+    <string name="speed_pitch_link">Liên kết tốc độ và cao độ</string>
+    <string name="speed_pitch_hint">Điều chỉnh cao độ sẽ tách khỏi tốc độ.</string>
+    <string name="speed_pitch_step">Bước thanh trượt</string>
+    <string name="reset_speed_pitch">Đặt lại tốc độ và cao độ</string>
+    <string name="multiplier_range_hint">0,5× – 2× · Tối đa ba chữ số thập phân</string>
 </resources>

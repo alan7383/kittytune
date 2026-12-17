@@ -58,6 +58,15 @@ class DiscordPresencePortTest {
         assertEquals(listOf(invite), limited.buttons)
         assertEquals("Favorites", limited.artworkDescription)
         assertEquals("Earrape", summarizeDiscordEffects(AudioEffectsState(isEarrapeEnabled = true), EqualizerState()))
+        assertEquals("Pitch 0.85x", summarizeDiscordEffects(AudioEffectsState(fixedPitch = 0.85f), EqualizerState()))
+        assertEquals(
+            "1.1x (Pitch 0.85x)",
+            summarizeDiscordEffects(AudioEffectsState(speed = 1.1f, fixedPitch = 0.85f), EqualizerState()),
+        )
+        assertEquals(
+            "1.2x (Pitch Lock)",
+            summarizeDiscordEffects(AudioEffectsState(speed = 1.2f, fixedPitch = 1f), EqualizerState()),
+        )
     }
 
     @Test fun browsingUsesTheActualAndroidPageAndOnlyPlainOptedInSearchText() {

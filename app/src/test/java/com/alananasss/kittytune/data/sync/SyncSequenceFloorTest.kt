@@ -15,4 +15,17 @@ class SyncSequenceFloorTest {
   val file=java.io.File.createTempFile("sync-floor", ".txt")
   try { file.writeText("corrupt"); SyncSequenceFloor(file).read() } finally { file.delete() }
  }
+ @Test fun resetClearsCachedFloorAfterDeletion() {
+  val dir=java.nio.file.Files.createTempDirectory("sync-floor-reset").toFile()
+  try {
+   val file=java.io.File(dir,"floor")
+   val floor=SyncSequenceFloor(file)
+   floor.save(42L)
+   assertEquals(42L,floor.read())
+   file.delete()
+   assertEquals(42L,floor.read())
+   floor.reset()
+   assertEquals(0L,floor.read())
+  } finally { dir.deleteRecursively() }
+ }
 }

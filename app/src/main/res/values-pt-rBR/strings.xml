@@ -4260,4 +4260,10 @@
     <string name="lyrics_editor_singer_2">Voz 2</string>
     <string name="lyrics_editor_singer_both">Ambos</string>
     <string name="lyrics_editor_backing">Backing</string>
+    <string name="speed_pitch_controls">Velocidade e tom</string>
+    <string name="speed_pitch_link">Vincular velocidade e tom</string>
+    <string name="speed_pitch_hint">Ajustar o tom o desvincula da velocidade.</string>
+    <string name="speed_pitch_step">Passo do controle deslizante</string>
+    <string name="reset_speed_pitch">Redefinir velocidade e tom</string>
+    <string name="multiplier_range_hint">0,5× – 2× · Até três casas decimais</string>
 </resources>

@@ -5488,7 +5488,8 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.Center,
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -5551,15 +5552,23 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                                         modifier = Modifier.size(16.dp)
                                     ); Spacer(Modifier.width(8.dp))
                                 }
-                            }; Text(
-                            stringResource(R.string.player_pitch),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
+                            }; val pitchLabel = if (isPitchActive && viewModel.effectsState.fixedPitch != null) {
+                                "${stringResource(R.string.player_pitch)} · ${multiplierText(viewModel.effectsState.playbackPitch)}"
+                            } else {
+                                stringResource(R.string.player_pitch)
+                            }
+                            Text(
+                                pitchLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                     if (!viewModel.isRemotePlayback) {
-                        IconButton(onClick = { showSpeedPanel = true }) {
+                        IconButton(
+                            onClick = hapticAction(HapticKind.UI) { showSpeedPanel = true },
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
                             Icon(Icons.Rounded.Settings, stringResource(R.string.speed_pitch_controls))
                         }
                     }

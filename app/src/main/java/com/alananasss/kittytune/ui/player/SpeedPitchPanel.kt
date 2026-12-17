@@ -18,6 +18,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.alananasss.kittytune.R
+import com.alananasss.kittytune.ui.common.HapticKind
+import com.alananasss.kittytune.ui.common.KittyModalBottomSheet
+import com.alananasss.kittytune.ui.common.SettingsSwitch
+import com.alananasss.kittytune.ui.common.hapticAction
 
 @Composable
 internal fun MultiplierValue(
@@ -29,7 +33,7 @@ internal fun MultiplierValue(
     var input by rememberSaveable { mutableStateOf<String?>(null) }
     Text(
         if (editable) multiplierText(value) else "${value}x",
-        modifier = Modifier.clickable(enabled = editable) { input = value.toString() }.padding(vertical = 8.dp),
+        modifier = Modifier.clickable(enabled = editable) { input = multiplierText(value).removeSuffix("×") }.padding(vertical = 8.dp),
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Bold,
     )
@@ -75,12 +79,12 @@ private fun MultiplierControl(label: String, value: Float, divisions: Int, chang
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SpeedPitchPanel(model: PlayerViewModel, dismiss: () -> Unit) {
     val state = model.effectsState
     val linked = state.isPitchEnabled && state.fixedPitch == null
-    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    KittyModalBottomSheet(onDismissRequest = dismiss) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -88,7 +92,10 @@ internal fun SpeedPitchPanel(model: PlayerViewModel, dismiss: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.speed_pitch_controls), Modifier.weight(1f),
                     style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                IconButton(onClick = model::resetSpeedAndPitch) {
+                IconButton(
+                    onClick = hapticAction(HapticKind.UI) { model.resetSpeedAndPitch() },
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
                     Icon(Icons.Rounded.RestartAlt, stringResource(R.string.reset_speed_pitch))
                 }
             }
@@ -103,7 +110,7 @@ internal fun SpeedPitchPanel(model: PlayerViewModel, dismiss: () -> Unit) {
                         model.speedDivisions, model::changePitch)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.speed_pitch_link), Modifier.weight(1f))
-                        Switch(checked = linked, onCheckedChange = model::linkPitch)
+                        SettingsSwitch(checked = linked, onCheckedChange = model::linkPitch)
                     }
                     Text(stringResource(R.string.speed_pitch_hint), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
