@@ -79,6 +79,9 @@
         @Insert(onConflict = OnConflictStrategy.REPLACE)
         suspend fun insertPlaylist(playlist: LocalPlaylist)
 
+        @Insert(onConflict = OnConflictStrategy.IGNORE)
+        suspend fun insertSyncedPlaylistIfMissing(playlist: LocalPlaylist)
+
         @Update
         suspend fun updatePlaylist(playlist: LocalPlaylist)
 

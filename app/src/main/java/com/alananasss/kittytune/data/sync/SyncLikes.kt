@@ -1,5 +1,7 @@
 package com.alananasss.kittytune.data.sync
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.launch
 import android.content.Context
 import android.util.Log
 import com.alananasss.kittytune.KittyTuneApp
@@ -15,6 +17,21 @@ object SyncLikes {
     private val gson = Gson()
     private val prefs by lazy {
         KittyTuneApp.instance.getSharedPreferences("sync_state", Context.MODE_PRIVATE)
+    }
+
+    private val playlistGate = kotlinx.coroutines.sync.Mutex()
+    private val playlistWriter = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO.limitedParallelism(1))
+    private suspend fun playlistInfo(id: Long): SyncPlaylistInfo? {
+        val row = com.alananasss.kittytune.data.local.AppDatabase.getDatabase(com.alananasss.kittytune.KittyTuneApp.instance).downloadDao().getPlaylist(id) ?: return null
+        val link = row.permalinkUrl ?: return null
+        if (row.isUserCreated) return null // A local playlist needs its contents, not a hollow placeholder.
+        return SyncPlaylistInfo(row.title, row.artist, row.artworkUrl.takeIf { it.startsWith("https://") }.orEmpty(), link, row.trackCount, row.isAlbum).takeIf { it.usable() }
+    }
+    private suspend fun importPlaylist(id: Long, info: SyncPlaylistInfo) {
+        if (!info.usable()) return
+        com.alananasss.kittytune.data.local.AppDatabase.getDatabase(com.alananasss.kittytune.KittyTuneApp.instance).downloadDao().insertSyncedPlaylistIfMissing(com.alananasss.kittytune.data.local.LocalPlaylist(
+            id=id, title=info.title, artist=info.artist.orEmpty(), artworkUrl=info.artworkUrl.orEmpty(),
+            trackCount=info.trackCount.coerceAtLeast(0), permalinkUrl=info.permalinkUrl, isAlbum=info.isAlbum))
     }
 
     /** What the log says about one track, once every event about it has been taken into account. */
@@ -40,19 +57,24 @@ object SyncLikes {
 
     /** The same, for a playlist. */
     fun recordPlaylist(playlistId: Long, liked: Boolean, permalinkUrl: String?, urn: String?) {
+        val actionAt = System.currentTimeMillis()
+        playlistWriter.launch { playlistGate.withLock {
+        val descriptor = if (liked) playlistInfo(playlistId) else null
         runCatching {
             SyncLog.append(
                 kind = SyncKinds.PLAYLIST_LIKE,
                 payload = PlaylistLikePayload(
                     playlistId = playlistId,
                     liked = liked,
-                    atMs = System.currentTimeMillis(),
+                    atMs = actionAt,
+                    info = descriptor,
                     permalinkUrl = permalinkUrl,
                     urn = urn,
                 ),
             )
         }.onFailure { Log.w("SyncLikes", "could not record playlist like: ${it.message}") }
         SyncScheduler.requestSync("playlist like changed")
+        } }
     }
 
     /**
@@ -93,17 +115,26 @@ object SyncLikes {
     }
 
     /** The same for playlist likes. */
-    fun seedMissingPlaylists(): Int {
-        val known = playlistEventsById().keys
+    suspend fun seedMissingPlaylists(): Int {
+        val known = playlistEventsById()
+        val resolved = resolvePlaylists()
         val library = runCatching { LikeRepository.likedPlaylists.value }.getOrDefault(emptySet())
-        val missing = library.filter { it !in known }
+        val missing = library.filter { id -> id !in known || (
+            resolved[id]?.liked == true && known[id].orEmpty().none { it.info?.usable() == true } && playlistInfo(id) != null)
+        }
         if (missing.isEmpty()) return 0
         val now = System.currentTimeMillis()
         val items = missing.take(MAX_SEED_PER_PASS).map { id ->
+            val backfill = id in known
             SyncLog.BatchItem(
                 kind = SyncKinds.PLAYLIST_LIKE,
-                payload = PlaylistLikePayload(playlistId = id, liked = true, atMs = 0L),
-                timestampMs = 0L,
+                payload = PlaylistLikePayload(
+                    playlistId = id,
+                    liked = true,
+                    atMs = resolved[id]?.atMs ?: 0L,
+                    info = playlistInfo(id),
+                ),
+                timestampMs = if (backfill) now else 0L,
             )
         }
         val added = runCatching { SyncLog.appendBatch(items).size }.getOrDefault(0)
@@ -147,6 +178,7 @@ object SyncLikes {
 
         val likedPlaylists = runCatching { LikeRepository.likedPlaylists.value }.getOrDefault(emptySet())
         for ((playlistId, resolved) in resolvePlaylists()) {
+            if (resolved.liked) resolved.info?.let { importPlaylist(playlistId, it) }
             val isPresent = playlistId in likedPlaylists
             if (resolved.liked != isPresent) {
                 LikeRepository.applyRemotePlaylistLike(
@@ -194,11 +226,14 @@ object SyncLikes {
         val atMs: Long,
         val permalinkUrl: String?,
         val urn: String?,
+        val info: SyncPlaylistInfo?,
     )
 
     private fun resolvePlaylists(): Map<Long, ResolvedPlaylist> {
         val winners = HashMap<Long, Pair<SyncEvent, PlaylistLikePayload>>()
+        val descriptions = HashMap<Long, SyncPlaylistInfo>()
         for ((event, payload) in playlistEvents()) {
+            payload.info?.takeIf { it.usable() }?.let { descriptions[payload.playlistId] = it }
             val current = winners[payload.playlistId]
             if (current == null || syncEditBeats(payload.atMs, event.deviceId, event.seq, current.second.atMs, current.first.deviceId, current.first.seq)) {
                 winners[payload.playlistId] = event to payload
@@ -210,6 +245,7 @@ object SyncLikes {
                 atMs = won.second.atMs,
                 permalinkUrl = won.second.permalinkUrl,
                 urn = won.second.urn,
+                info = won.second.info ?: descriptions[won.second.playlistId],
             )
         }
     }
