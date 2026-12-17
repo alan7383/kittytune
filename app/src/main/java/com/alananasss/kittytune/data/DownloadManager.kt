@@ -373,11 +373,23 @@ object DownloadManager {
                     Log.e("DownloadManager", "Failed to migrate external playlist ids", e)
                 }
                 val refreshedPlaylists = try { dao.getAllPlaylistsList() } catch (_: Exception) { allPlaylists }
-                refreshedPlaylists.forEach { localPlaylist ->
+                refreshedPlaylists.forEachMaintenanceItem { localPlaylist ->
                     val isExternal =
                         com.alananasss.kittytune.data.local.ExternalPlaylists.isExternalPermalink(
                             localPlaylist.permalinkUrl
                         )
+                    val isSpotify = localPlaylist.permalinkUrl?.contains("spotify") == true
+                    val isLiked = LikeRepository.likedPlaylists.value.contains(localPlaylist.id)
+                    if (LikeRepository.isReady && !localPlaylist.isUserCreated && localPlaylist.id > 0 && !isSpotify && !isExternal && !isLiked) {
+                        val tracks = dao.getTracksForPlaylistSync(localPlaylist.id)
+                        val hasDownloadedTracks = tracks.any { it.localAudioPath.isNotEmpty() }
+                        if (!hasDownloadedTracks) {
+                            dao.deletePlaylist(localPlaylist.id)
+                            dao.deletePlaylistRefs(localPlaylist.id)
+                            return@forEachMaintenanceItem
+                        }
+                    }
+
                     if (localPlaylist.id > 0 && !isExternal) {
                         val isBroken = localPlaylist.title == context.getString(R.string.untitled_track) || localPlaylist.title == "Untitled Track" || localPlaylist.artworkUrl.isBlank()
                         try {
@@ -398,19 +410,10 @@ object DownloadManager {
                                     )
                                 )
                             }
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.e("DownloadManager", "Failed to sync playlist metadata for ${localPlaylist.id}", e)
-                        }
-                    }
-
-                    val isSpotify = localPlaylist.permalinkUrl?.contains("spotify") == true
-                    val isLiked = LikeRepository.likedPlaylists.value.contains(localPlaylist.id)
-                    if (!localPlaylist.isUserCreated && localPlaylist.id > 0 && !isSpotify && !isExternal && !isLiked) {
-                        val tracks = dao.getTracksForPlaylistSync(localPlaylist.id)
-                        val hasDownloadedTracks = tracks.any { it.localAudioPath.isNotEmpty() }
-                        if (!hasDownloadedTracks) {
-                            dao.deletePlaylist(localPlaylist.id)
-                            dao.deletePlaylistRefs(localPlaylist.id)
                         }
                     }
                 }
