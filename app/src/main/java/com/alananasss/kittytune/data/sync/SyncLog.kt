@@ -121,6 +121,12 @@ object SyncLog {
     }
 
     @Synchronized
+    internal fun listenIds(): List<String> { ensureLoaded(); return journal.listenIds() }
+
+    @Synchronized
+    internal fun listens(ids: List<String>): List<SyncEvent> { ensureLoaded(); return journal.listens(ids) }
+
+    @Synchronized
     fun ofKind(kind: String): List<SyncEvent> { ensureLoaded(); return journal.ofKind(kind) }
 
     @Synchronized

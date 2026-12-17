@@ -291,6 +291,9 @@
         @Insert(onConflict = OnConflictStrategy.IGNORE)
         suspend fun insertStatsEvents(events: List<ListeningStatsEvent>): List<Long>
 
+        @Query("SELECT syncEventId FROM listening_stats WHERE syncEventId IN (:ids) AND syncEventId IS NOT NULL")
+        suspend fun storedListenIds(ids: List<String>): List<String>
+
         @Query("SELECT * FROM listening_stats WHERE timestamp >= :since ORDER BY timestamp DESC")
         suspend fun getEventsAfter(since: Long): List<ListeningStatsEvent>
 

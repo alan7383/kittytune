@@ -78,6 +78,16 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
     // Materialize detached snapshots while holding the lock: appends or clear cannot invalidate
     // byte ranges while reading, and callers keep their snapshot after the file is cleared.
     @Synchronized fun all(): List<SyncEvent> { load(); return read(records.values) }
+    @Synchronized fun listenIds(): List<String> {
+        load()
+        return records.entries.mapNotNull { (id, record) -> id.takeIf { record.kind == SyncKinds.LISTEN } }
+    }
+
+    @Synchronized fun listens(ids: List<String>): List<SyncEvent> {
+        load()
+        return read(ids.mapNotNull { records[it]?.takeIf { row -> row.kind == SyncKinds.LISTEN } })
+    }
+
     @Synchronized fun ofKind(kind: String): List<SyncEvent> { load(); return read(records.values.filter { it.kind == kind }) }
 
     @Synchronized fun ranges(): Map<String, List<SyncSeqRange>> {
