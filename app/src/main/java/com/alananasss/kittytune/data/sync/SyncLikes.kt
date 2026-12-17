@@ -67,7 +67,7 @@ object SyncLikes {
         val batch = missing.take(MAX_SEED_PER_PASS)
         val now = System.currentTimeMillis()
         val items = batch.map { track ->
-            val atMs = track.likedAt?.takeIf { it in 1..now } ?: now
+            val atMs = historicalSyncTime(track.likedAt, now)
             SyncLog.BatchItem(
                 kind = SyncKinds.LIKE,
                 payload = LikePayload(
@@ -97,8 +97,8 @@ object SyncLikes {
         val items = missing.take(MAX_SEED_PER_PASS).map { id ->
             SyncLog.BatchItem(
                 kind = SyncKinds.PLAYLIST_LIKE,
-                payload = PlaylistLikePayload(playlistId = id, liked = true, atMs = now),
-                timestampMs = now,
+                payload = PlaylistLikePayload(playlistId = id, liked = true, atMs = 0L),
+                timestampMs = 0L,
             )
         }
         val added = runCatching { SyncLog.appendBatch(items).size }.getOrDefault(0)
