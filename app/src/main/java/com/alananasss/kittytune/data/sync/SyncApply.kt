@@ -16,6 +16,8 @@ object SyncApply {
     private val gson = Gson()
     private val gate = Mutex()
 
+    internal suspend fun <T> withListenGate(block: suspend () -> T): T = gate.withLock { block() }
+
     // Retry from the journal if the process stopped or an insert failed after the events landed.
     private var needsListenReplay = true
     private val likesReplay = SyncProjectionReplay()

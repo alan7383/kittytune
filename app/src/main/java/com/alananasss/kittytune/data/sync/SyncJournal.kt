@@ -70,7 +70,7 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
     private fun index(event: SyncEvent, offset: Long, length: Int) {
         if (records.containsKey(event.id)) return
         sendOrder = null
-        records[event.id] = Record(event.deviceId, event.seq, event.kind, offset, length, event.isWellFormed)
+        records[event.id] = Record(event.deviceId, event.seq, event.kind, offset, length, event.isWellFormed && event.kind != "local_cleared_listen")
         sequences[event.deviceId] = maxOf(sequences[event.deviceId] ?: Long.MIN_VALUE, event.seq)
     }
 
@@ -171,6 +171,41 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
         batch.forEachIndexed { i, event ->
             val record = appended[i]
             index(event, record.offset, record.length)
+        }
+    }
+
+    /** Preserve sequence continuity without keeping listening data or losing offline likes. */
+    @Synchronized fun clearListens(localId: String) {
+        load()
+        if (records.values.none { it.kind == SyncKinds.LISTEN }) return
+        val tmp = File.createTempFile("listens-", ".tmp", file.absoluteFile.parentFile)
+        try {
+            RandomAccessFile(file, "r").use { input ->
+                java.io.FileOutputStream(tmp).use { output ->
+                    val writer = output.bufferedWriter(Charsets.UTF_8)
+                    for (record in records.values) {
+                        if (record.kind == SyncKinds.LISTEN) {
+                            // Older peers ignore unknown kinds but still advance their cursor.
+                            val kind = if (record.deviceId == localId) "cleared_listen" else "local_cleared_listen"
+                            writer.write(gson.toJson(SyncEvent(record.deviceId, record.seq, 0, kind, "{}")))
+                        } else {
+                            val bytes = ByteArray(record.length)
+                            input.seek(record.offset)
+                            input.readFully(bytes)
+                            writer.write(String(bytes, Charsets.UTF_8))
+                        }
+                        writer.newLine()
+                    }
+                    writer.flush()
+                    output.fd.sync()
+                }
+            }
+            Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            loaded = false
+            load()
+        } finally {
+            tmp.delete()
         }
     }
 

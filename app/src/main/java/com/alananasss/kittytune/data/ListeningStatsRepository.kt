@@ -9,6 +9,7 @@ import com.alananasss.kittytune.data.local.TopArtistResult
 import com.alananasss.kittytune.data.local.TopTrackResult
 import com.alananasss.kittytune.data.sync.ListenPayload
 import com.alananasss.kittytune.data.sync.SyncKinds
+import com.alananasss.kittytune.data.sync.SyncApply
 import com.alananasss.kittytune.data.sync.SyncLog
 import com.alananasss.kittytune.data.sync.SyncScheduler
 import com.alananasss.kittytune.domain.Track
@@ -116,32 +117,34 @@ object ListeningStatsRepository {
                 genre = track.genre?.trim()?.takeIf { it.isNotEmpty() },
             )
 
-            // The log first, so the row can carry the event's id and be immune to being applied twice.
-            // A log that cannot be written is not a reason to lose the listen, so the id is simply absent
-            // in that case and the row goes in unnumbered.
-            val eventId = runCatching {
-                SyncLog.append(kind = SyncKinds.LISTEN, payload = payload, timestampMs = timestamp).id
-            }.getOrNull()
+            SyncApply.withListenGate {
+                // The log first, so the row can carry the event's id and be immune to being applied twice.
+                // A log that cannot be written is not a reason to lose the listen, so the id is simply absent
+                // in that case and the row goes in unnumbered.
+                val eventId = runCatching {
+                    SyncLog.append(kind = SyncKinds.LISTEN, payload = payload, timestampMs = timestamp).id
+                }.getOrNull()
 
-            dao.insertStatsEvent(
-                ListeningStatsEvent(
-                    trackId = payload.trackId,
-                    trackTitle = payload.trackTitle,
-                    artistName = payload.artistName,
-                    artistId = payload.artistId,
-                    artistPermalink = payload.artistPermalink,
-                    artistAvatarUrl = payload.artistAvatarUrl,
-                    artworkUrl = payload.artworkUrl.orEmpty(),
-                    source = payload.source,
-                    eventType = payload.eventType,
-                    listenDurationMs = payload.listenDurationMs,
-                    trackDurationMs = payload.trackDurationMs,
-                    timestamp = timestamp,
-                    furthestPositionMs = payload.furthestPositionMs,
-                    syncEventId = eventId,
-                    genre = payload.genre,
+                dao.insertStatsEvent(
+                    ListeningStatsEvent(
+                        trackId = payload.trackId,
+                        trackTitle = payload.trackTitle,
+                        artistName = payload.artistName,
+                        artistId = payload.artistId,
+                        artistPermalink = payload.artistPermalink,
+                        artistAvatarUrl = payload.artistAvatarUrl,
+                        artworkUrl = payload.artworkUrl.orEmpty(),
+                        source = payload.source,
+                        eventType = payload.eventType,
+                        listenDurationMs = payload.listenDurationMs,
+                        trackDurationMs = payload.trackDurationMs,
+                        timestamp = timestamp,
+                        furthestPositionMs = payload.furthestPositionMs,
+                        syncEventId = eventId,
+                        genre = payload.genre,
+                    )
                 )
-            )
+            }
             onStatsChanged()
             // The other device should not have to wait for the next heartbeat to hear about this.
             // Debounced and coalesced inside the scheduler, so a shuffled album does not become fifteen
@@ -357,9 +360,10 @@ object ListeningStatsRepository {
 
     fun clearStats() {
         scope.launch {
-            dao.clearStats()
-            // The log is the source; leaving it behind would refill the table on the next sync.
-            SyncLog.clear()
+            SyncApply.withListenGate {
+                SyncLog.clearListens()
+                dao.clearStats()
+            }
             onStatsChanged()
         }
     }

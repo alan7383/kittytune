@@ -257,8 +257,14 @@ object SyncLog {
 
     private fun keyPeerMarks(peerDeviceId: String) = "peer_marks_$peerDeviceId"
 
+    @Synchronized
+    internal fun clearListens() {
+        ensureLoaded()
+        journal.clearListens(deviceId)
+    }
+
     /**
-     * Wipes the log and everything remembered about peers. Used by "clear my statistics".
+     * Wipes the log and everything remembered about peers.
      *
      * The device's own id and name survive on purpose. An id that changed here would make every
      * event this device recorded afterwards look like it came from a stranger, and the peers would
