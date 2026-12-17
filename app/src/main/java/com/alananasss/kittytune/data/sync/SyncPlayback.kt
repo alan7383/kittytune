@@ -59,6 +59,9 @@ data class PlaybackSnapshot(
     @SerializedName("sleepTimerEndOfTrack") val sleepTimerEndOfTrack: Boolean? = null,
     @SerializedName("durationMs") val durationMs: Long? = null,
     @SerializedName("aiVerdict") val aiVerdict: ConnectAiVerdict? = null,
+    // Older renderers omit both fields. A null flag means pitch commands are unsupported.
+    @SerializedName("pitchEnabled") val pitchEnabled: Boolean? = null,
+    @SerializedName("fixedPitch") val fixedPitch: Float? = null,
 ) {
     val currentTrack: Track? get() = (queue as? List<*>)?.getOrNull(currentIndex) as? Track
     val playbackDurationMs: Long? get() = durationMs?.takeIf { it > 0L }

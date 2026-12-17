@@ -123,6 +123,8 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.withFrameMillis
 import kotlin.math.*
+import com.alananasss.kittytune.ui.player.audio.drivePosition
+import com.alananasss.kittytune.ui.player.audio.driveValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.view.ViewConfiguration
@@ -5368,7 +5370,7 @@ private fun PlayerSlotButton(
 fun AudioControlDock(viewModel: PlayerViewModel) {
     val view = LocalView.current;
     var showSpeedPanel by remember { mutableStateOf(false) }
-    if (showSpeedPanel && !viewModel.isRemotePlayback) {
+    if (showSpeedPanel && viewModel.supportsPitchControl) {
         SpeedPitchPanel(viewModel) { showSpeedPanel = false }
     }
     var showRainVolumeDialog by remember { mutableStateOf(false) }
@@ -5501,7 +5503,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                     MultiplierValue(
                         label = stringResource(R.string.fx_export_speed),
                         value = viewModel.uiPlaybackSpeed,
-                        editable = !viewModel.isRemotePlayback,
+                        editable = viewModel.supportsPitchControl,
                         onValue = viewModel::setExactSpeed,
                     )
                     if (viewModel.uiPlaybackSpeed != 1f) {
@@ -5520,7 +5522,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                         }
                     }
                 }
-                val isPitchActive = viewModel.effectsState.isPitchEnabled;
+                val isPitchActive = viewModel.playbackControls.isPitchEnabled;
                 val pitchContainerColor by animateColorAsState(
                     targetValue = if (isPitchActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                     label = "pitchContainer"
@@ -5531,7 +5533,8 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
-                        onClick = { viewModel.togglePitchEnabled(!isPitchActive) },
+                        enabled = viewModel.supportsPitchControl,
+                                onClick = { viewModel.togglePitchEnabled(!isPitchActive) },
                         shape = CircleShape,
                         color = pitchContainerColor,
                         border = if (isPitchActive) null else BorderStroke(
@@ -5552,8 +5555,8 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                                         modifier = Modifier.size(16.dp)
                                     ); Spacer(Modifier.width(8.dp))
                                 }
-                            }; val pitchLabel = if (isPitchActive && viewModel.effectsState.fixedPitch != null) {
-                                "${stringResource(R.string.player_pitch)} · ${multiplierText(viewModel.effectsState.playbackPitch)}"
+                            }; val pitchLabel = if (isPitchActive && viewModel.playbackControls.fixedPitch != null) {
+                                "${stringResource(R.string.player_pitch)} · ${multiplierText(viewModel.playbackControls.playbackPitch)}"
                             } else {
                                 stringResource(R.string.player_pitch)
                             }
@@ -5564,7 +5567,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                     }
-                    if (!viewModel.isRemotePlayback) {
+                    if (viewModel.supportsPitchControl) {
                         IconButton(
                             onClick = hapticAction(HapticKind.UI) { showSpeedPanel = true },
                             shapes = IconButtonDefaults.shapes(),
@@ -5574,19 +5577,14 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp)); Slider(
-            value = viewModel.uiPlaybackSpeed,
-            onValueChange = {
-                if (it != viewModel.uiPlaybackSpeed) view.performAppHaptic(HapticFeedbackConstants.CLOCK_TICK); viewModel.setCustomSpeed(
-                it
+            Spacer(Modifier.height(24.dp))
+            SpeedControlSlider(
+                viewModel.uiPlaybackSpeed,
+                if (!viewModel.supportsPitchControl) {
+                    if (viewModel.isPreciseSpeedEnabled) 20 else 10
+                } else viewModel.speedDivisions,
+                viewModel::setExactSpeed,
             )
-            },
-            valueRange = 0.5f..2.0f,
-            steps = if (viewModel.isRemotePlayback) {
-                    if (viewModel.isPreciseSpeedEnabled) 29 else 14
-                } else multiplierSteps(viewModel.uiPlaybackSpeed, viewModel.speedDivisions),
-            modifier = Modifier.fillMaxWidth()
-        )
         }
         Spacer(Modifier.height(20.dp))
         AudioFxPresetsSection(
@@ -5901,12 +5899,12 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                         )
                         Spacer(Modifier.height(16.dp))
                         Slider(
-                            value = viewModel.effectsState.bassBoostIntensity,
+                            value = drivePosition(viewModel.effectsState.bassBoostIntensity, 2),
                             onValueChange = {
-                                viewModel.setBassBoostIntensity(it)
+                                viewModel.setBassBoostIntensity(driveValue(it, 2))
                                 if (!viewModel.effectsState.isBassBoostEnabled) viewModel.toggleBassBoost()
                             },
-                            valueRange = 0f..5.0f,
+                            valueRange = 0f..1f,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(16.dp))
@@ -5919,7 +5917,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - viewModel.effectsState.bassBoostIntensity) < 0.05f
+                            kotlin.math.abs(it.first - viewModel.effectsState.bassBoostIntensity) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -5966,9 +5964,9 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                         )
                         Spacer(Modifier.height(16.dp))
                         Slider(
-                            value = viewModel.effectsState.earrapeIntensity,
+                            value = drivePosition(viewModel.effectsState.earrapeIntensity, 3),
                             onValueChange = {
-                                viewModel.setEarrapeIntensity(it)
+                                viewModel.setEarrapeIntensity(driveValue(it, 3))
                                 if (!viewModel.effectsState.isEarrapeEnabled) {
                                     if (!viewModel.hasSeenEarrapeWarning()) {
                                         showEarrapeWarning = true
@@ -5977,7 +5975,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                                     }
                                 }
                             },
-                            valueRange = 0f..5.0f,
+                            valueRange = 0f..1f,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(16.dp))
@@ -5990,7 +5988,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - viewModel.effectsState.earrapeIntensity) < 0.05f
+                            kotlin.math.abs(it.first - viewModel.effectsState.earrapeIntensity) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -6317,7 +6315,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - level) < 0.05f
+                            kotlin.math.abs(it.first - level) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -6392,7 +6390,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - level) < 0.05f
+                            kotlin.math.abs(it.first - level) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -6489,7 +6487,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - intensity) < 0.1f && kotlin.math.abs(it.second - speed) < 0.1f
+                            kotlin.math.abs(it.first - intensity) < 0.001f && kotlin.math.abs(it.second - speed) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -6606,7 +6604,8 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - isolation) < 0.1f && kotlin.math.abs(it.second - reverb) < 0.1f
+                            kotlin.math.abs(it.first - isolation) < 0.001f && kotlin.math.abs(it.second - reverb) < 0.001f &&
+                        abs(rumble - (if (it.first > 0.8f) 0.90f else if (it.first < 0.4f) 0.50f else 0.70f)) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -6711,7 +6710,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - width) < 0.08f && kotlin.math.abs(it.second - depth) < 0.08f
+                            kotlin.math.abs(it.first - width) < 0.001f && kotlin.math.abs(it.second - depth) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -6810,7 +6809,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - crackles) < 0.08f && kotlin.math.abs(it.second - flutter) < 0.08f
+                            kotlin.math.abs(it.first - crackles) < 0.001f && kotlin.math.abs(it.second - flutter) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -6910,7 +6909,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - speed) < 0.08f && kotlin.math.abs(it.second - feedback) < 0.08f
+                            kotlin.math.abs(it.first - speed) < 0.001f && kotlin.math.abs(it.second - feedback) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -6968,9 +6967,10 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                         )
                         Spacer(Modifier.height(8.dp))
                         Slider(
-                            value = tone,
+                            value = if (tone < 0.35f) 0f else if (tone < 0.75f) 0.5f else 1f,
+                    steps = 1,
                             onValueChange = {
-                                viewModel.setMegaphoneTone(it)
+                                viewModel.setMegaphoneTone(if (it < 0.25f) 0.05f else if (it < 0.75f) 0.60f else 1f)
                                 if (!viewModel.effectsState.isMegaphoneEnabled) {
                                     viewModel.toggleMegaphone()
                                 }
@@ -7009,7 +7009,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - tone) < 0.08f && kotlin.math.abs(it.second - drive) < 0.08f
+                            kotlin.math.abs(it.first - tone) < 0.001f && kotlin.math.abs(it.second - drive) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -7108,7 +7108,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - frequency) < 0.08f && kotlin.math.abs(it.second - mix) < 0.08f
+                            kotlin.math.abs(it.first - frequency) < 0.001f && kotlin.math.abs(it.second - mix) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -7205,7 +7205,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - rate) < 0.08f && kotlin.math.abs(it.second - depth) < 0.08f
+                            kotlin.math.abs(it.first - rate) < 0.001f && kotlin.math.abs(it.second - depth) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -7300,7 +7300,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - depth) < 0.08f && kotlin.math.abs(it.second - bubbles) < 0.08f
+                            kotlin.math.abs(it.first - depth) < 0.001f && kotlin.math.abs(it.second - bubbles) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -7413,7 +7413,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - speed) < 0.08f && kotlin.math.abs(it.second - pattern) < 0.08f
+                            kotlin.math.abs(it.first - speed) < 0.001f && kotlin.math.abs(it.second - pattern) < 0.001f && abs(mix - 0.90f) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -7509,7 +7509,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - delayTime) < 0.08f && kotlin.math.abs(it.second - feedback) < 0.08f
+                            kotlin.math.abs(it.first - delayTime) < 0.001f && kotlin.math.abs(it.second - feedback) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -7556,8 +7556,8 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                 title = { Text(stringResource(R.string.effect_chiptune)) },
                 text = {
                     Column {
-                        val bits = viewModel.effectsState.chiptuneBits
-                        val sr = viewModel.effectsState.chiptuneSampleRate
+                        val bits = com.alananasss.kittytune.ui.player.audio.chipBitsPosition(viewModel.effectsState.chiptuneBits)
+                        val sr = com.alananasss.kittytune.ui.player.audio.chipRatePosition(viewModel.effectsState.chiptuneSampleRate)
 
                         Text(
                             stringResource(R.string.label_chiptune_bits, (bits * 100).toInt()),
@@ -7567,6 +7567,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                         Spacer(Modifier.height(8.dp))
                         Slider(
                             value = bits,
+                    steps = 6,
                             onValueChange = {
                                 viewModel.setChiptuneBits(it)
                                 if (!viewModel.effectsState.isChiptuneEnabled) viewModel.toggleChiptune()
@@ -7584,6 +7585,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                         Spacer(Modifier.height(8.dp))
                         Slider(
                             value = sr,
+                    steps = 12,
                             onValueChange = {
                                 viewModel.setChiptuneSampleRate(it)
                                 if (!viewModel.effectsState.isChiptuneEnabled) viewModel.toggleChiptune()
@@ -7604,7 +7606,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - bits) < 0.08f && kotlin.math.abs(it.second - sr) < 0.08f
+                            kotlin.math.abs(it.first - bits) < 0.001f && kotlin.math.abs(it.second - sr) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -7699,7 +7701,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - size) < 0.08f && kotlin.math.abs(it.second - mix) < 0.08f
+                            kotlin.math.abs(it.first - size) < 0.001f && kotlin.math.abs(it.second - mix) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -7794,7 +7796,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - speed) < 0.08f && kotlin.math.abs(it.second - depth) < 0.08f
+                            kotlin.math.abs(it.first - speed) < 0.001f && kotlin.math.abs(it.second - depth) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -7889,7 +7891,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - warmth) < 0.08f && kotlin.math.abs(it.second - exciter) < 0.08f
+                            kotlin.math.abs(it.first - warmth) < 0.001f && kotlin.math.abs(it.second - exciter) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -7984,7 +7986,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - level) < 0.08f && kotlin.math.abs(it.second - cutoff) < 0.08f
+                            kotlin.math.abs(it.first - level) < 0.001f && kotlin.math.abs(it.second - cutoff) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -8079,7 +8081,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - distance) < 0.08f && kotlin.math.abs(it.second - reverb) < 0.08f
+                            kotlin.math.abs(it.first - distance) < 0.001f && kotlin.math.abs(it.second - reverb) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -8174,7 +8176,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - age) < 0.08f && kotlin.math.abs(it.second - horn) < 0.08f
+                            kotlin.math.abs(it.first - age) < 0.001f && kotlin.math.abs(it.second - horn) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -8269,7 +8271,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - time) < 0.08f && kotlin.math.abs(it.second - fb) < 0.08f
+                            kotlin.math.abs(it.first - time) < 0.001f && kotlin.math.abs(it.second - fb) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -8364,7 +8366,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - size) < 0.08f && kotlin.math.abs(it.second - atmosphere) < 0.08f
+                            kotlin.math.abs(it.first - size) < 0.001f && kotlin.math.abs(it.second - atmosphere) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -8459,7 +8461,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - drive) < 0.08f && kotlin.math.abs(it.second - hiss) < 0.08f
+                            kotlin.math.abs(it.first - drive) < 0.001f && kotlin.math.abs(it.second - hiss) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -8554,7 +8556,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - proximity) < 0.08f && kotlin.math.abs(it.second - air) < 0.08f
+                            kotlin.math.abs(it.first - proximity) < 0.001f && kotlin.math.abs(it.second - air) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,
@@ -8649,7 +8651,7 @@ fun AudioControlDock(viewModel: PlayerViewModel) {
                             )
                         }
                         val selectedPreset = presets.firstOrNull {
-                            kotlin.math.abs(it.first - cabin) < 0.08f && kotlin.math.abs(it.second - road) < 0.08f
+                            kotlin.math.abs(it.first - cabin) < 0.001f && kotlin.math.abs(it.second - road) < 0.001f
                         }
                         ExpressiveConnectedButtonGroup(
                             options = presets,

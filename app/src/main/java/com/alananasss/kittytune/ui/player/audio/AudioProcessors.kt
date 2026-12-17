@@ -114,7 +114,7 @@ class EightDAudioProcessor : BypassableAudioProcessor() {
                 val left = inputBuffer.getShort().toFloat()
                 val right = inputBuffer.getShort().toFloat()
 
-                time += rotationSpeed
+                time += rotationSpeed * 44100.0 / inputAudioFormat.sampleRate
                 val pan = sin(time)
 
                 val leftVol = (1.0 - pan) / 2.0
@@ -148,10 +148,31 @@ class FxAudioProcessor : BypassableAudioProcessor() {
     private var a1_m = 0f;
     private var a2_m = 0f
 
-    private var x1_m = 0f;
-    private var x2_m = 0f
-    private var y1_m = 0f;
-    private var y2_m = 0f
+    private class History {
+        var x1 = 0f
+        var x2 = 0f
+        var y1 = 0f
+        var y2 = 0f
+
+        fun reset() {
+            x1 = 0f; x2 = 0f; y1 = 0f; y2 = 0f
+        }
+
+        fun filter(x: Float, b0: Float, b1: Float, b2: Float, a1: Float, a2: Float): Float {
+            val y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+            x2 = x1; x1 = x
+            y2 = y1; y1 = y
+            return y
+        }
+    }
+
+    private var lowPass = emptyArray<History>()
+    private var shelf = emptyArray<History>()
+    private var currentGain = 10f
+    private var currentCutoff = 800f
+    private var rate = 44100
+    private var rampFrames = 0
+    private var rendered = false
 
     private var b0_b = 0f;
     private var b1_b = 0f;
@@ -159,64 +180,61 @@ class FxAudioProcessor : BypassableAudioProcessor() {
     private var a1_b = 0f;
     private var a2_b = 0f
 
-    private var x1_b = 0f;
-    private var x2_b = 0f
-    private var y1_b = 0f;
-    private var y2_b = 0f
-
     fun setEffects(muffled: Boolean, bassBoost: Boolean) {
-        if (this.isMuffled != muffled || this.isBassBoost != bassBoost) {
-            this.isMuffled = muffled
-            this.isBassBoost = bassBoost
-
-            resetStates()
-            calculateCoefficients()
-        }
+        if (muffled != isMuffled) lowPass.forEach { it.reset() }
+        if (bassBoost != isBassBoost) shelf.forEach { it.reset() }
+        isMuffled = muffled
+        isBassBoost = bassBoost
+        calculateCoefficients()
     }
 
     fun setBassBoostGain(normalizedIntensity: Float) {
-        val newGain = (4f + normalizedIntensity * 12f).coerceIn(4f, 64f)
-        if (newGain != bassBoostGain) {
-            bassBoostGain = newGain
-            if (isBassBoost) {
-                resetStates()
-                calculateCoefficients()
-            }
-        }
+        // Preserve the previous curve from 25% upwards, with a true flat minimum.
+        val level = normalizedIntensity.coerceIn(0f, 5f)
+        bassBoostGain = if (level < 0.25f) level * 28f else 4f + level * 12f
+        rampFrames = rate / 50
     }
 
     fun setMuffledCutoff(normalizedIntensity: Float) {
-        val newCutoff = (400f + normalizedIntensity * 1100f).coerceIn(400f, 1500f)
-        if (newCutoff != muffledCutoff) {
-            muffledCutoff = newCutoff
-            if (isMuffled) {
-                resetStates()
-                calculateCoefficients()
-            }
-        }
+        muffledCutoff = (400f + normalizedIntensity * 1100f).coerceIn(400f, 1500f)
+        rampFrames = rate / 50
     }
 
     override fun onConfigureEffect(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        resetStates()
-        // Media3 publishes the inputAudioFormat field at flush, after this callback.
-        calculateCoefficients(inputAudioFormat.sampleRate)
+        rate = inputAudioFormat.sampleRate
+        lowPass = Array(inputAudioFormat.channelCount) { History() }
+        shelf = Array(inputAudioFormat.channelCount) { History() }
         return inputAudioFormat
     }
 
     override fun onFlush() {
-        resetStates()
+        lowPass.forEach { it.reset() }
+        shelf.forEach { it.reset() }
+        currentGain = bassBoostGain
+        currentCutoff = muffledCutoff
+        rampFrames = 0
+        rendered = false
+        calculateCoefficients()
     }
 
-    private fun resetStates() {
-        x1_m = 0f; x2_m = 0f; y1_m = 0f; y2_m = 0f
-        x1_b = 0f; x2_b = 0f; y1_b = 0f; y2_b = 0f
+    private fun advance(frames: Int) {
+        val fraction = frames.toFloat() / rampFrames
+        currentGain += (bassBoostGain - currentGain) * fraction
+        currentCutoff += (muffledCutoff - currentCutoff) * fraction
+        rampFrames -= frames
+        if (rampFrames == 0) {
+            currentGain = bassBoostGain
+            currentCutoff = muffledCutoff
+            if (currentGain == 0f) shelf.forEach { it.reset() }
+        }
+        calculateCoefficients()
     }
 
-    private fun calculateCoefficients(sampleRate: Int = inputAudioFormat.sampleRate) {
-        val fs = sampleRate.toFloat().coerceAtLeast(44100f)
+    private fun calculateCoefficients() {
+        val fs = rate.toFloat()
 
         if (isMuffled) {
-            val f0 = muffledCutoff
+            val f0 = currentCutoff
             val q = 0.707f
             val w0 = (2.0 * PI * f0 / fs).toFloat()
             val alpha = (sin(w0) / (2.0 * q)).toFloat()
@@ -232,7 +250,7 @@ class FxAudioProcessor : BypassableAudioProcessor() {
 
         if (isBassBoost) {
             val f0 = 100f
-            val gain = bassBoostGain
+            val gain = currentGain
             val S = 1f
             val A = Math.pow(10.0, gain / 40.0).toFloat()
             val w0 = (2.0 * PI * f0 / fs).toFloat()
@@ -265,32 +283,27 @@ class FxAudioProcessor : BypassableAudioProcessor() {
         }
 
         val buffer = replaceOutputBuffer(remaining)
-
-        while (inputBuffer.hasRemaining()) {
-
-            var x = inputBuffer.getShort().toFloat()
-
-            if (muffled) {
-                val y = b0_m * x + b1_m * x1_m + b2_m * x2_m - a1_m * y1_m - a2_m * y2_m
-
-                x2_m = x1_m; x1_m = x
-                y2_m = y1_m; y1_m = y
-
-                x = y
-            }
-
-            if (bassBoost) {
-                val y = b0_b * x + b1_b * x1_b + b2_b * x2_b - a1_b * y1_b - a2_b * y2_b
-
-                x2_b = x1_b; x1_b = x
-                y2_b = y1_b; y1_b = y
-
-                x = y
-            }
-
-            val out = x.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
-            buffer.putShort(out)
+        if (!rendered) {
+            if (rampFrames > 0) advance(rampFrames)
+            rendered = true
         }
+        val channels = lowPass.size
+        while (inputBuffer.remaining() >= channels * 2) {
+            var frames = inputBuffer.remaining() / (channels * 2)
+            if (rampFrames > 0) {
+                frames = minOf(frames, rampFrames, 32)
+                advance(frames)
+            }
+            repeat(frames) {
+                for (ch in 0 until channels) {
+                    var x = inputBuffer.short.toFloat()
+                    if (muffled) x = lowPass[ch].filter(x, b0_m, b1_m, b2_m, a1_m, a2_m)
+                    if (bassBoost && currentGain > 0f) x = shelf[ch].filter(x, b0_b, b1_b, b2_b, a1_b, a2_b)
+                    buffer.putShort(x.coerceIn(-32768f, 32767f).toInt().toShort())
+                }
+            }
+        }
+        buffer.put(inputBuffer)
         buffer.flip()
     }
 }
@@ -318,7 +331,7 @@ class ReverbAudioProcessor : BypassableAudioProcessor() {
     }
 
     fun setDecay(normalizedIntensity: Float) {
-        decay = (0.2f + normalizedIntensity * 0.6f).coerceIn(0.2f, 0.8f)
+        decay = (0.2f + normalizedIntensity * 0.6f).coerceIn(0.2f, 0.8f) * entrance(normalizedIntensity)
     }
 
     override fun onConfigureEffect(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
@@ -388,7 +401,7 @@ class EarrapeAudioProcessor : BypassableAudioProcessor() {
     }
 
     fun setIntensity(intensity: Float) {
-        this.intensity = intensity.coerceIn(0.05f, 5.0f)
+        this.intensity = intensity.coerceIn(0f, 5f)
     }
 
     override fun onConfigureEffect(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
@@ -408,6 +421,7 @@ class EarrapeAudioProcessor : BypassableAudioProcessor() {
 
         val buffer = replaceOutputBuffer(remaining)
 
+        val wet = (intensity / 0.1f).coerceIn(0f, 1f)
         val stage1Gain = (40f * intensity).coerceIn(2f, 300f)
         val stage2Gain = (20f * intensity).coerceIn(1f, 150f)
         val outputGain = if (intensity <= 1.0f) {
@@ -426,7 +440,7 @@ class EarrapeAudioProcessor : BypassableAudioProcessor() {
             s = s.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat())
 
             val outputSample =
-                (s * outputGain).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
+                (inputSample * (1f - wet) + s * outputGain * wet).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
 
             buffer.putShort(outputSample)
         }
@@ -943,6 +957,7 @@ class VocalBoostAudioProcessor : BypassableAudioProcessor() {
 
         val centerGain = 1.0f + (intensity * 0.40f)
 
+        val amount = entrance(intensity)
         while (inputBuffer.remaining() >= 4) {
             val inL = inputBuffer.getShort().toFloat()
             val inR = inputBuffer.getShort().toFloat()
@@ -967,8 +982,8 @@ class VocalBoostAudioProcessor : BypassableAudioProcessor() {
             val cleanL = boostedMid + attenuatedSide
             val cleanR = boostedMid - attenuatedSide
 
-            val outL = cleanL.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
-            val outR = cleanR.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
+            val outL = (inL * (1f - amount) + cleanL * amount).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
+            val outR = (inR * (1f - amount) + cleanR * amount).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
 
             buffer.putShort(outL)
             buffer.putShort(outR)
@@ -1060,10 +1075,10 @@ class FlangerAudioProcessor : BypassableAudioProcessor() {
         val maxDelaySamples = sampleRate * 0.00920
         val sweepRatio = maxDelaySamples / minDelaySamples
 
-        val feedbackGain = (0.40f + 0.53f * kotlin.math.sqrt(intensity)).coerceIn(0.0f, 0.93f)
+        val feedbackGain = (0.40f + 0.53f * (if (intensity < 0.25f) 2f * intensity else kotlin.math.sqrt(intensity))).coerceIn(0.0f, 0.93f)
 
         val dryGain = (1.0f - 0.70f * intensity).coerceAtLeast(0.18f)
-        val wetGain = 0.95f + 0.65f * intensity
+        val wetGain = (0.95f + 0.65f * intensity) * (intensity / 0.25f).coerceAtMost(1f)
         val outputGainComp = 1.0f / (1.0f + 0.35f * intensity)
 
         while (inputBuffer.remaining() >= 4) {
@@ -1223,7 +1238,7 @@ class PartyNextDoorAudioProcessor : BypassableAudioProcessor() {
         lpfA2 = a2 / a0
 
         val subFc = 75.0
-        val subGainDb = 2.0 + bassRumble.toDouble() * 8.0
+        val subGainDb = (2.0 + bassRumble.toDouble() * 8.0) * entrance(bassRumble)
         val bigA = 10.0.pow(subGainDb / 40.0)
         val subOmega = 2.0 * PI * subFc / sampleRate
         val subSn = sin(subOmega)
@@ -2018,7 +2033,7 @@ class MegaphoneRadioAudioProcessor : BypassableAudioProcessor() {
         val driveGain = 1.0f + drive * 5.0f
 
         val isMegaphoneMode = tone >= 0.75f
-        val isWalkieMode = tone in 0.35f..0.74f
+        val isWalkieMode = tone >= 0.35f && tone < 0.75f
         val isRadioMode = tone < 0.35f
 
         val staticNoiseLevel = when {
@@ -2138,6 +2153,7 @@ class RobotVocoderAudioProcessor : BypassableAudioProcessor() {
         val wetGain = mix
         val dryGain = 1.0f - mix * 0.65f
 
+        val amount = entrance(mix)
         while (inputBuffer.remaining() >= 4) {
             val inL = inputBuffer.getShort().toFloat()
             val inR = inputBuffer.getShort().toFloat()
@@ -2155,8 +2171,8 @@ class RobotVocoderAudioProcessor : BypassableAudioProcessor() {
             val satL = outLFloat / (1.0f + kotlin.math.abs(outLFloat) / 50000.0f)
             val satR = outRFloat / (1.0f + kotlin.math.abs(outRFloat) / 50000.0f)
 
-            val outL = satL.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
-            val outR = satR.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
+            val outL = (inL * (1f - amount) + satL * amount).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
+            val outR = (inR * (1f - amount) + satR * amount).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
 
             buffer.putShort(outL)
             buffer.putShort(outR)
@@ -2574,11 +2590,14 @@ class PingPongDelayAudioProcessor : BypassableAudioProcessor() {
     private var feedback = 0.60f
 
     private var sampleRate = 44100
-    private val bufferSize = 32768
-    private val bufferMask = bufferSize - 1
+    private var bufferSize = 32768
+    private var bufferMask = bufferSize - 1
 
-    private val delayBufferL = FloatArray(bufferSize)
-    private val delayBufferR = FloatArray(bufferSize)
+    private var delayBufferL = FloatArray(bufferSize)
+    private var delayBufferR = FloatArray(bufferSize)
+    private var readDelay = 0
+    private var nextDelay = 0
+    private var crossfade = 0
     private var writePos = 0
 
     private var fbLpL = 0f
@@ -2600,6 +2619,8 @@ class PingPongDelayAudioProcessor : BypassableAudioProcessor() {
     private fun resetState() {
         delayBufferL.fill(0f)
         delayBufferR.fill(0f)
+        readDelay = 0
+        crossfade = 0
         writePos = 0
         fbLpL = 0f
         fbLpR = 0f
@@ -2607,6 +2628,13 @@ class PingPongDelayAudioProcessor : BypassableAudioProcessor() {
 
     override fun onConfigureEffect(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         sampleRate = inputAudioFormat.sampleRate
+        val required = Integer.highestOneBit(sampleRate * 55 / 100 + 10) shl 1
+        if (required != bufferSize) {
+            bufferSize = required
+            bufferMask = required - 1
+            delayBufferL = FloatArray(required)
+            delayBufferR = FloatArray(required)
+        }
         resetState()
         return inputAudioFormat
     }
@@ -2628,17 +2656,30 @@ class PingPongDelayAudioProcessor : BypassableAudioProcessor() {
 
         val buffer = replaceOutputBuffer(remaining)
 
+        val fadeFrames = (sampleRate / 50).coerceAtLeast(1)
         val delaySamples = (sampleRate * (0.08 + delayTime.toDouble() * 0.47)).toInt().coerceIn(100, bufferSize - 10)
-        val fbGain = (0.15f + feedback * 0.62f).coerceIn(0.10f, 0.78f)
+        val fbGain = (0.15f + feedback * 0.62f) * entrance(feedback)
         val tapeAlpha = (2.0 * PI * 4200.0 / sampleRate).coerceIn(0.10, 0.85).toFloat()
 
         while (inputBuffer.remaining() >= 4) {
             val inL = inputBuffer.getShort().toFloat()
             val inR = inputBuffer.getShort().toFloat()
 
-            val readPos = (writePos - delaySamples + bufferSize) and bufferMask
-            val delayedL = delayBufferL[readPos]
-            val delayedR = delayBufferR[readPos]
+            if (readDelay == 0) readDelay = delaySamples
+            if (crossfade == 0 && delaySamples != readDelay) {
+                nextDelay = delaySamples
+                crossfade = fadeFrames
+            }
+            val readPos = (writePos - readDelay) and bufferMask
+            var delayedL = delayBufferL[readPos]
+            var delayedR = delayBufferR[readPos]
+            if (crossfade > 0) {
+                val pos = (writePos - nextDelay) and bufferMask
+                val blend = 1f - crossfade.toFloat() / fadeFrames
+                delayedL += blend * (delayBufferL[pos] - delayedL)
+                delayedR += blend * (delayBufferR[pos] - delayedR)
+                if (--crossfade == 0) readDelay = nextDelay
+            }
 
             fbLpL += tapeAlpha * (delayedL - fbLpL)
             fbLpR += tapeAlpha * (delayedR - fbLpR)
@@ -2716,8 +2757,8 @@ class ChiptuneAudioProcessor : BypassableAudioProcessor() {
 
         val buffer = replaceOutputBuffer(remaining)
 
-        val holdFactor = (1 + (sampleRateDown * 13.0f).toInt()).coerceIn(1, 14)
-        val bitDepth = (10.0f - bits * 7.0f).coerceIn(3.0f, 10.0f)
+        val holdFactor = (1 + (sampleRateDown * 13.0f + 0.00001f).toInt()).coerceIn(1, 14)
+        val bitDepth = (10.0f - bits * 7.0f + 0.00001f).coerceIn(3.0f, 10.0f)
         val step = (1 shl (16 - bitDepth.toInt())).coerceAtLeast(1)
 
         val channelCount = inputAudioFormat.channelCount
@@ -2854,6 +2895,7 @@ class ShimmerReverbAudioProcessor : BypassableAudioProcessor() {
         val grainLen = 1024.0
         val pitchInc = 1.0 / grainLen
 
+        val amount = entrance(size)
         while (inputBuffer.remaining() >= 4) {
             val inL = inputBuffer.getShort().toFloat()
             val inR = inputBuffer.getShort().toFloat()
@@ -2922,8 +2964,8 @@ class ShimmerReverbAudioProcessor : BypassableAudioProcessor() {
             val satL = mixL / (1.0f + kotlin.math.abs(mixL) / 45000.0f)
             val satR = mixR / (1.0f + kotlin.math.abs(mixR) / 45000.0f)
 
-            val outL = satL.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
-            val outR = satR.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
+            val outL = (inL * (1f - amount) + satL * amount).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
+            val outR = (inR * (1f - amount) + satR * amount).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
 
             buffer.putShort(outL)
             buffer.putShort(outR)
@@ -3293,6 +3335,7 @@ class SubOctaverAudioProcessor : BypassableAudioProcessor() {
 
         val subGain = subLevel * 1.55f
 
+        val amount = entrance(subLevel)
         while (inputBuffer.remaining() >= 4) {
             val inL = inputBuffer.getShort().toFloat()
             val inR = inputBuffer.getShort().toFloat()
@@ -3324,8 +3367,8 @@ class SubOctaverAudioProcessor : BypassableAudioProcessor() {
             val satL = mixL / (1.0f + kotlin.math.abs(mixL) / 48000.0f)
             val satR = mixR / (1.0f + kotlin.math.abs(mixR) / 48000.0f)
 
-            val outL = satL.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
-            val outR = satR.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
+            val outL = (inL * (1f - amount) + satL * amount).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
+            val outR = (inR * (1f - amount) + satR * amount).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
 
             buffer.putShort(outL)
             buffer.putShort(outR)
@@ -3617,7 +3660,7 @@ class GramophoneAudioProcessor : BypassableAudioProcessor() {
         lpfB0 = lb0 / la0; lpfB1 = lb1 / la0; lpfB2 = lb2 / la0; lpfA1 = la1 / la0; lpfA2 = la2 / la0
 
         val resFc = 1450.0
-        val resGainDb = 10.0 + hornResonance.toDouble() * 10.0
+        val resGainDb = (10.0 + hornResonance.toDouble() * 10.0) * entrance(hornResonance)
         val bigA = 10.0.pow(resGainDb / 40.0)
         val omegaR = 2.0 * PI * resFc / sampleRate
         val snR = sin(omegaR);
@@ -3738,11 +3781,11 @@ class ReverseEchoAudioProcessor : BypassableAudioProcessor() {
     private var feedback = 0.55f
 
     private var sampleRate = 44100
-    private val bufferSize = 65536
-    private val bufferMask = bufferSize - 1
+    private var bufferSize = 65536
+    private var bufferMask = bufferSize - 1
 
-    private val recordBufferL = FloatArray(bufferSize)
-    private val recordBufferR = FloatArray(bufferSize)
+    private var recordBufferL = FloatArray(bufferSize)
+    private var recordBufferR = FloatArray(bufferSize)
     private var writePos = 0
 
     private var grainPhase = 0.0
@@ -3771,6 +3814,13 @@ class ReverseEchoAudioProcessor : BypassableAudioProcessor() {
 
     override fun onConfigureEffect(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         sampleRate = inputAudioFormat.sampleRate
+        val required = Integer.highestOneBit(sampleRate * 13 / 10 + 2) shl 1
+        if (required != bufferSize) {
+            bufferSize = required
+            bufferMask = required - 1
+            recordBufferL = FloatArray(required)
+            recordBufferR = FloatArray(required)
+        }
         resetState()
         return inputAudioFormat
     }
@@ -3792,9 +3842,9 @@ class ReverseEchoAudioProcessor : BypassableAudioProcessor() {
 
         val buffer = replaceOutputBuffer(remaining)
 
-        val grainLen = (sampleRate * (0.15 + time.toDouble() * 0.50)).toInt().coerceIn(2000, 32000)
+        val grainLen = (sampleRate * (0.15 + time.toDouble() * 0.50)).toInt().coerceIn(1, (bufferSize - 2) / 2)
         val grainInc = 1.0 / grainLen.toDouble()
-        val fbGain = (0.15f + feedback * 0.60f).coerceIn(0.10f, 0.75f)
+        val fbGain = (0.15f + feedback * 0.60f) * entrance(feedback)
         val tapeAlpha = (2.0 * PI * 3800.0 / sampleRate).coerceIn(0.10, 0.85).toFloat()
 
         while (inputBuffer.remaining() >= 4) {
@@ -3807,8 +3857,8 @@ class ReverseEchoAudioProcessor : BypassableAudioProcessor() {
             val win1 = (sin(grainPhase * PI)).toFloat()
             val win2 = (sin(((grainPhase + 0.5) % 1.0) * PI)).toFloat()
 
-            val readPos1 = (writePos - grainLen + (grainLen - p1) + bufferSize * 2) and bufferMask
-            val readPos2 = (writePos - grainLen + (grainLen - p2) + bufferSize * 2) and bufferMask
+            val readPos1 = (writePos - 1 - 2 * p1) and bufferMask
+            val readPos2 = (writePos - 1 - 2 * p2) and bufferMask
 
             val revL = recordBufferL[readPos1] * win1 + recordBufferL[readPos2] * win2
             val revR = recordBufferR[readPos1] * win1 + recordBufferR[readPos2] * win2
@@ -3924,6 +3974,7 @@ class StadiumAudioProcessor : BypassableAudioProcessor() {
             ((erTapsMs[i] * sizeFactor * 0.001 * sampleRate).toInt()).coerceIn(100, erBufferSize - 1)
         }
 
+        val amount = entrance(atmosphere)
         while (inputBuffer.remaining() >= 4) {
             val inL = inputBuffer.getShort().toFloat()
             val inR = inputBuffer.getShort().toFloat()
@@ -3984,8 +4035,8 @@ class StadiumAudioProcessor : BypassableAudioProcessor() {
             val satL = mixL / (1.0f + kotlin.math.abs(mixL) / 48000.0f)
             val satR = mixR / (1.0f + kotlin.math.abs(mixR) / 48000.0f)
 
-            val outL = satL.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
-            val outR = satR.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
+            val outL = (inL * (1f - amount) + satL * amount).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
+            val outR = (inR * (1f - amount) + satR * amount).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
 
             buffer.putShort(outL)
             buffer.putShort(outR)
@@ -4106,6 +4157,7 @@ class CassetteWalkmanAudioProcessor : BypassableAudioProcessor() {
 
         val buffer = replaceOutputBuffer(remaining)
 
+        val saturation = entrance(drive)
         val tapeGain = 1.0f + drive * 1.6f
         val hissAmp = tapeHiss * 95.0f
 
@@ -4141,10 +4193,10 @@ class CassetteWalkmanAudioProcessor : BypassableAudioProcessor() {
             hissFilterR = hissFilterR * 0.6f + rawHiss * 0.4f * hissAmp
 
             val outL =
-                (satL.toFloat() + hissFilterL).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt()
+                (satL.toFloat() * saturation + xL * 32768f * (1f - saturation) + hissFilterL).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt()
                     .toShort()
             val outR =
-                (satR.toFloat() + hissFilterR).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt()
+                (satR.toFloat() * saturation + xR * 32768f * (1f - saturation) + hissFilterR).coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt()
                     .toShort()
 
             buffer.putShort(outL)
@@ -4199,7 +4251,7 @@ class AsmrVocalAudioProcessor : BypassableAudioProcessor() {
         if (sampleRate <= 0) return
 
         val hsFc = 12200.0
-        val hsGainDb = 3.0 + airSheen.toDouble() * 5.5
+        val hsGainDb = (3.0 + airSheen.toDouble() * 5.5) * entrance(airSheen)
         val bigA = 10.0.pow(hsGainDb / 40.0)
         val omega = 2.0 * PI * hsFc / sampleRate
         val sn = sin(omega)
@@ -4334,7 +4386,7 @@ class NightDriveAudioProcessor : BypassableAudioProcessor() {
         if (sampleRate <= 0) return
 
         val subFc = 55.0
-        val subGainDb = 4.5 + roadRumble.toDouble() * 5.0
+        val subGainDb = (4.5 + roadRumble.toDouble() * 5.0) * entrance(roadRumble)
         val bigA = 10.0.pow(subGainDb / 40.0)
         val omega = 2.0 * PI * subFc / sampleRate
         val sn = sin(omega);
@@ -4422,3 +4474,6 @@ class NightDriveAudioProcessor : BypassableAudioProcessor() {
         buffer.flip()
     }
 }
+
+// Leave established settings above the first fifth unchanged.
+private fun entrance(level: Float): Float = (level * 5f).coerceIn(0f, 1f)

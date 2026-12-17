@@ -2730,6 +2730,13 @@ class PlayerPreferences(context: Context) {
         }
     }
 
+    fun saveAudioControls(state: AudioEffectsState, equalizer: EqualizerState) {
+        prefs.edit {
+            putString(KEY_EFFECTS, gson.toJson(state))
+            putString(KEY_EQUALIZER_STATE, gson.toJson(equalizer))
+        }
+    }
+
     fun saveEffects(state: AudioEffectsState) {
         prefs.edit { putString(KEY_EFFECTS, gson.toJson(state)) }
     }

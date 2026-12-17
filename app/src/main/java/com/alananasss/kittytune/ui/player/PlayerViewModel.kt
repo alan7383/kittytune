@@ -163,6 +163,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         get() = remotePeer?.snapshot?.repeatMode?.let { runCatching { RepeatMode.valueOf(it) }.getOrDefault(RepeatMode.NONE) } ?: repeatMode
         set(value) { repeatMode = value }
 
+    val supportsPitchControl: Boolean
+        get() = !isRemotePlayback || remotePeer?.snapshot?.pitchEnabled != null
+
+    val playbackControls: AudioEffectsState
+        get() {
+            if (!isRemotePlayback) return effectsState
+            val remote = remotePeer?.snapshot
+            return effectsState.copy(
+                speed = uiPlaybackSpeed,
+                isPitchEnabled = remote?.pitchEnabled == true,
+                fixedPitch = remote?.fixedPitch?.takeIf { it in 0.5f..2f },
+            )
+        }
+
     val uiPlaybackSpeed: Float
         get() = if (isRemotePlayback) remotePeer?.snapshot?.playbackSpeed ?: 1f else effectsState.speed
 
@@ -260,6 +274,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     val api = RetrofitClient.create(application)
     private val context get() = getApplication<Application>().applicationContext
     val playerPrefs = PlayerPreferences(context)
+    // A drag produces many intermediate values. The last snapshot survives screen disposal.
+    private val pendingFxSaves = kotlinx.coroutines.channels.Channel<AudioFxPreset>(
+        kotlinx.coroutines.channels.Channel.CONFLATED
+    ).also { queue ->
+        val prefs = playerPrefs
+        CoroutineScope(Dispatchers.IO).launch {
+            for (snapshot in queue) {
+                delay(120)
+                val latest = queue.tryReceive().getOrNull() ?: snapshot
+                prefs.saveAudioControls(latest.effects, latest.equalizer)
+            }
+        }
+    }
+
     private val tokenManager = TokenManager(context)
 
     suspend fun getWaveformForTrack(track: Track): FloatArray? {
@@ -2393,6 +2421,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     override fun onCleared() {
+        pendingFxSaves.close()
         remoteTicker?.cancel()
         remoteVolumeJob?.cancel()
         ConnectManager.releaseRenderer(::connectSnapshot)
@@ -7457,7 +7486,14 @@ query CommentsWithReactions(
         playerPrefs.setSpeedDivisions(divisions)
     }
 
+    private fun routePitch(action: String, value: Long): Boolean {
+        if (applyingConnectCommand || !isRemotePlayback) return false
+        if (supportsPitchControl) routeRemote(action, value)
+        return true
+    }
+
     fun linkPitch(link: Boolean) {
+        if (routePitch("pitch_link", if (link) 1L else 0L)) return
         effectsState = effectsState.withPitchLink(link)
         applyEffectsAndSave()
         ConnectManager.publish(connectSnapshot())
@@ -7465,12 +7501,14 @@ query CommentsWithReactions(
 
     fun changePitch(pitch: Float) {
         if (pitch !in 0.5f..2f) return
+        if (routePitch("pitch", (pitch * 1000f).roundToInt().toLong())) return
         effectsState = effectsState.copy(isPitchEnabled = true, fixedPitch = pitch)
         applyEffectsAndSave()
         ConnectManager.publish(connectSnapshot())
     }
 
     fun resetSpeedAndPitch() {
+        if (routePitch("pitch_reset", 0L)) return
         effectsState = effectsState.copy(speed = 1f, isPitchEnabled = true, fixedPitch = null)
         applyEffectsAndSave()
         ConnectManager.publish(connectSnapshot())
@@ -7489,13 +7527,14 @@ query CommentsWithReactions(
         setExactSpeed(if (isRemotePlayback) speed else snapMultiplier(speed, speedDivisions))
     }
 
+    // Legacy peers use hundredths. Upgraded peers also receive the exact thousandths.
+    private fun routeSpeed(speed: Float) = routeRemote(
+        "speed", (speed * 100f).roundToInt().toLong(), (speed * 1000f).roundToInt().toLong()
+    )
+
     fun setExactSpeed(speed: Float) {
         if (speed !in 0.25f..3f) return
-        if (routeRemote("speed", (speed * 100f).toLong())) {
-            effectsState = effectsState.copy(speed = speed)
-            clearModifiedAudioFxPreset()
-            return
-        }
+        if (routeSpeed(speed)) return
         if (effectsState.speed == speed) return
         effectsState = effectsState.copy(speed = speed)
         applyEffectsAndSave()
@@ -7503,6 +7542,8 @@ query CommentsWithReactions(
     }
 
     fun resetAllEffects() {
+        equalizerState = EqualizerState()
+        MusicManager.applyEqualizer(equalizerState)
         effectsState = AudioEffectsState(
             speed = effectsState.speed,
             isPitchEnabled = effectsState.isPitchEnabled,
@@ -7514,6 +7555,7 @@ query CommentsWithReactions(
     }
 
     fun togglePitchEnabled(e: Boolean) {
+        if (routePitch("pitch_enabled", if (e) 1L else 0L)) return
         effectsState = effectsState.copy(isPitchEnabled = e)
         applyEffectsAndSave()
         ConnectManager.publish(connectSnapshot())
@@ -7990,8 +8032,8 @@ query CommentsWithReactions(
         val activation = audioFxPresetActivation?.takeIf { audioFxPresets[it.name] == current.portable() }
         val target = if (isOn) activation?.previous ?: AudioFxPreset.neutral(current) else preset
         if (target.effects.isEarrapeEnabled && !hasSeenEarrapeWarning()) return false
-        if (effectsState.speed != target.effects.speed) {
-            routeRemote("speed", (target.effects.speed * 100f).roundToInt().toLong())
+        if (uiPlaybackSpeed != target.effects.speed) {
+            routeSpeed(target.effects.speed)
         }
 
         effectsState = target.effects
@@ -8106,20 +8148,15 @@ query CommentsWithReactions(
 
     private fun applyEffectsAndSave() {
         clearModifiedAudioFxPreset()
-        MusicManager.applyEffects(effectsState); viewModelScope.launch(Dispatchers.IO) {
-            playerPrefs.saveEffects(
-                effectsState
-            )
-        }
+        MusicManager.applyEffects(effectsState)
+        pendingFxSaves.trySend(currentAudioFxPreset)
     }
 
     private fun applyEqualizerAndSave() {
         clearModifiedAudioFxPreset()
         effectsState = effectsState.copy(isEqualizerEnabled = equalizerState.isEnabled)
         MusicManager.applyEqualizer(equalizerState)
-        viewModelScope.launch(Dispatchers.IO) {
-            playerPrefs.saveEqualizerState(equalizerState)
-        }
+        pendingFxSaves.trySend(currentAudioFxPreset)
     }
 
     fun toggleEqualizer() {
@@ -8132,6 +8169,7 @@ query CommentsWithReactions(
         if (bandIndex in currentGains.indices) {
             currentGains[bandIndex] = gainDb.coerceIn(-12f, 12f)
             equalizerState = equalizerState.copy(
+                isEnabled = true,
                 bandGainsDb = currentGains,
                 selectedPreset = "Custom",
                 autoProfileId = null,
@@ -8145,7 +8183,11 @@ query CommentsWithReactions(
     }
 
     fun setEqualizerPreamp(preampDb: Float) {
-        equalizerState = equalizerState.copy(preampDb = preampDb.coerceIn(-12f, 12f))
+        equalizerState = equalizerState.copy(
+            isEnabled = true, preampDb = preampDb.coerceIn(-12f, 12f), selectedPreset = "Custom",
+            autoProfileId = null, autoProfileName = null, autoProfileSource = null,
+            autoProfileDeviceKey = null, autoProfileDeviceName = null,
+        )
         applyEqualizerAndSave()
     }
 
@@ -8541,6 +8583,8 @@ query CommentsWithReactions(
             currentQueueIndex, currentPosition.coerceAtLeast(0L), isPlaying, shuffleEnabled, repeatMode.name,
             volume = connectVolume(), isLiked = isLiked, isYourMixActive = isYourMixActive,
             speed = effectsState.speed,
+            pitchEnabled = effectsState.isPitchEnabled,
+            fixedPitch = effectsState.fixedPitch,
             sleepTimerRemainingMs = sleepTimerRemainingMs.takeIf { isSleepTimerActive && !sleepTimerEndOfTrack },
             sleepTimerEndOfTrack = sleepTimerEndOfTrack.takeIf { isSleepTimerActive },
             durationMs = duration.takeIf { it > 0L && track.playbackKey() == currentTrack?.playbackKey() },
@@ -8594,9 +8638,17 @@ query CommentsWithReactions(
                 dislikeCurrentTrackInMix()
                 ConnectManager.publish(connectSnapshot())
             }
+            "pitch" -> {
+                require(command.value in 500L..2000L)
+                changePitch(command.value / 1000f)
+            }
+            "pitch_enabled" -> togglePitchEnabled(command.value == 1L)
+            "pitch_link" -> linkPitch(command.value == 1L)
+            "pitch_reset" -> resetSpeedAndPitch()
             "speed" -> {
-                val s = (command.value / 100f).coerceIn(0.25f, 3.0f)
-                setCustomSpeed(s)
+                val exact = command.value2.takeIf { it in 250L..3000L && kotlin.math.abs(it / 10f - command.value) <= 0.51f }
+                val speed = exact?.let { it / 1000f } ?: (command.value / 100f).coerceIn(0.25f, 3f)
+                setExactSpeed(speed)
                 ConnectManager.publish(connectSnapshot())
             }
             "sleep_timer" -> {

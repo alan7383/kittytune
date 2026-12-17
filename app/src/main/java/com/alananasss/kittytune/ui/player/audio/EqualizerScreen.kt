@@ -1046,7 +1046,7 @@ private fun EqualizerBandColumn(
     ) {
         // Gain value badge
         Text(
-            text = if (abs(gainDb) < 0.2f) "0" else String.format("%+.0f", gainDb),
+            text = if (abs(gainDb) < 0.05f) "0" else String.format("%+.1f", gainDb),
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
             fontWeight = if (abs(gainDb) >= 0.5f) FontWeight.Bold else FontWeight.Normal,
             color = if (isEnabled && abs(gainDb) >= 0.5f) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1063,8 +1063,7 @@ private fun EqualizerBandColumn(
                         onDoubleTap = { onReset() },
                         onTap = { offset ->
                             val heightPx = size.height.toFloat()
-                            val frac = 1f - (offset.y / heightPx).coerceIn(0f, 1f)
-                            val newGain = (frac * 24f - 12f).coerceIn(-12f, 12f)
+                        val newGain = bandTouchGain(offset.y, heightPx, thumbSize.toPx())
                             onGainChange(newGain)
                         }
                     )
@@ -1073,10 +1072,9 @@ private fun EqualizerBandColumn(
                     detectVerticalDragGestures { change, _ ->
                         change.consume()
                         val heightPx = size.height.toFloat()
-                        val frac = 1f - (change.position.y / heightPx).coerceIn(0f, 1f)
-                        val newGain = (frac * 24f - 12f).coerceIn(-12f, 12f)
+                    val newGain = bandTouchGain(change.position.y, heightPx, thumbSize.toPx())
 
-                        val nearZero = abs(newGain) < 0.5f
+                        val nearZero = newGain == 0f
                         if (nearZero && !lastHapticCrossZero) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             lastHapticCrossZero = true
@@ -1179,7 +1177,9 @@ private fun EqualizerCurveVisualizer(
     val curveColor = if (isEnabled) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
     val zeroLineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
 
-    val response = remember(bandGains, preampDb) { EqualizerCurveData(bandGains, preampDb) }
+    val format by com.alananasss.kittytune.data.MusicManager.currentAudioFormatFlow.collectAsState()
+    val rate = format?.sampleRate?.takeIf { it > 0 }?.toFloat() ?: 48000f
+    val response = remember(bandGains, preampDb, rate) { EqualizerCurveData(bandGains, preampDb, rate) }
 
     Canvas(modifier = modifier) {
         val cW = size.width

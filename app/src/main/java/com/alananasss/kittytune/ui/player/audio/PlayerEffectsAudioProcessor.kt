@@ -14,6 +14,7 @@ import java.nio.ByteBuffer
  */
 class PlayerEffectsAudioProcessor(
     private val effects: Array<BypassableAudioProcessor>,
+    private val deck: FxDeck? = null,
 ) : BaseAudioProcessor() {
     private val pendingActive = BooleanArray(effects.size)
     private val active = BooleanArray(effects.size)
@@ -30,6 +31,7 @@ class PlayerEffectsAudioProcessor(
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         if (!inputBuffer.hasRemaining()) return
+        deck?.beginBlock(inputBuffer.remaining() / inputAudioFormat.bytesPerFrame, inputAudioFormat.sampleRate)
         var pcm = inputBuffer
         for (i in effects.indices) {
             val effect = effects[i]

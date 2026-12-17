@@ -131,25 +131,21 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
     private var s1 = Array(2) { FloatArray(NUM_BANDS) }
     private var s2 = Array(2) { FloatArray(NUM_BANDS) }
 
+    private var builtRate = 0
+    private val builtGains = FloatArray(NUM_BANDS)
+
+    @Synchronized
     fun setParameters(enabled: Boolean, preampDb: Float, gainsDb: FloatArray) {
-        val clampedPreamp = preampDb.coerceIn(-12f, 12f)
-        val clampedGains = FloatArray(NUM_BANDS) { i ->
-            if (i < gainsDb.size) gainsDb[i].coerceIn(-12f, 12f) else 0f
+        val preamp = preampDb.coerceIn(-12f, 12f)
+        var changed = cachedEnabled != enabled || cachedPreampDb != preamp
+        cachedEnabled = enabled
+        cachedPreampDb = preamp
+        for (i in cachedGainsDb.indices) {
+            val gain = gainsDb.getOrElse(i) { 0f }.coerceIn(-12f, 12f)
+            if (gain != cachedGainsDb[i]) changed = true
+            cachedGainsDb[i] = gain
         }
-
-        synchronized(this) {
-            val enabledChanged = cachedEnabled != enabled
-            cachedEnabled = enabled
-            cachedPreampDb = clampedPreamp
-            System.arraycopy(clampedGains, 0, cachedGainsDb, 0, NUM_BANDS)
-
-            val sampleRate = if (inputAudioFormat.sampleRate > 0) inputAudioFormat.sampleRate else 44100
-            rebuildFilterConfig(sampleRate)
-
-            if (!enabled && enabledChanged) {
-                resetStates()
-            }
-        }
+        if (changed) rebuildFilterConfig(builtRate.takeIf { it > 0 } ?: 44100)
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
@@ -158,6 +154,8 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
             channelCount = channels
             s1 = Array(channels) { FloatArray(NUM_BANDS) }
             s2 = Array(channels) { FloatArray(NUM_BANDS) }
+            previousS1 = Array(channels) { FloatArray(NUM_BANDS) }
+            previousS2 = Array(channels) { FloatArray(NUM_BANDS) }
             rebuildFilterConfig(inputAudioFormat.sampleRate)
         }
 
@@ -181,7 +179,16 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
         resetStates()
     }
 
+    private var previousS1 = emptyArray<FloatArray>()
+    private var previousS2 = emptyArray<FloatArray>()
+    private var audible: FilterConfig? = null
+    private var fading: FilterConfig? = null
+    private var fadeRemaining = 0
+
     private fun resetStates() {
+        audible = null
+        fading = null
+        fadeRemaining = 0
         for (ch in 0 until channelCount) {
             if (ch < s1.size) s1[ch].fill(0f)
             if (ch < s2.size) s2[ch].fill(0f)
@@ -202,6 +209,17 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
 
         for (i in 0 until NUM_BANDS) {
             val gain = cachedGainsDb[i]
+            if (builtRate == sampleRate && builtGains[i] == gain) {
+                val last = filterConfig
+                if (last.isBandActive[i]) {
+                    isBandActive[i] = true
+                    anyActive = true
+                    b0[i] = last.b0[i]; b1[i] = last.b1[i]; b2[i] = last.b2[i]
+                    a1[i] = last.a1[i]; a2[i] = last.a2[i]
+                }
+                continue
+            }
+            builtGains[i] = gain
             if (abs(gain) < 0.05f) {
                 isBandActive[i] = false
                 continue
@@ -231,6 +249,7 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
             a2[i] = ((1.0 - alpha / aVal) / a0).toFloat()
         }
 
+        builtRate = sampleRate
         val hasPreamp = abs(cachedPreampDb) > 0.05f
         val preampLinear = 10.0.pow(cachedPreampDb.toDouble() / 20.0).toFloat()
 
@@ -262,99 +281,71 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
             return
         }
 
-        val config = filterConfig
-
-        if (!config.isEnabled || (!config.hasAnyActiveBand && !config.hasPreamp)) {
-            val buffer = replaceOutputBuffer(remaining)
+        val target = filterConfig
+        val frames = (inputAudioFormat.sampleRate / 100).coerceAtLeast(1)
+        if (audible == null) audible = target
+        if (target !== audible && fadeRemaining == 0) {
+            // Complete one crossfade before accepting the newest snapshot from a drag.
+            fading = audible
+            for (ch in s1.indices) {
+                s1[ch].copyInto(previousS1[ch])
+                s2[ch].copyInto(previousS2[ch])
+                for (band in 0 until NUM_BANDS) {
+                    if (!target.isEnabled || !target.isBandActive[band]) {
+                        s1[ch][band] = 0f
+                        s2[ch][band] = 0f
+                    }
+                }
+            }
+            audible = target
+            fadeRemaining = frames
+        }
+        val config = audible ?: return
+        val buffer = replaceOutputBuffer(remaining)
+        if (fadeRemaining == 0 && !config.active()) {
             buffer.put(inputBuffer)
             buffer.flip()
             return
         }
 
-        val buffer = replaceOutputBuffer(remaining)
-        val channels = channelCount
-        val localS1 = s1
-        val localS2 = s2
-        val b0 = config.b0
-        val b1 = config.b1
-        val b2 = config.b2
-        val a1 = config.a1
-        val a2 = config.a2
-        val isBandActive = config.isBandActive
-        val hasActiveBands = config.hasAnyActiveBand
-        val preamp = config.preampLinear
-        val isFloat = encoding == C.ENCODING_PCM_FLOAT
-
-        var channelIndex = 0
-        if (isFloat) {
-            while (inputBuffer.remaining() >= 4) {
-                val sample = inputBuffer.getFloat() * MAX_PCM_VAL
-                val ch = channelIndex
-                var x = sample * preamp
-
-                if (hasActiveBands && ch < localS1.size) {
-                    val chS1 = localS1[ch]
-                    val chS2 = localS2[ch]
-                    for (b in 0 until NUM_BANDS) {
-                        if (!isBandActive[b]) continue
-                        val y = b0[b] * x + chS1[b]
-                        var nextS1 = b1[b] * x - a1[b] * y + chS2[b]
-                        var nextS2 = b2[b] * x - a2[b] * y
-                        if (abs(nextS1) < DENORMAL_THRESHOLD) nextS1 = 0f
-                        if (abs(nextS2) < DENORMAL_THRESHOLD) nextS2 = 0f
-                        chS1[b] = nextS1
-                        chS2[b] = nextS2
-                        x = y
-                    }
-                }
-                buffer.putFloat(softLimitFloat(x) / MAX_PCM_VAL)
-                channelIndex = (channelIndex + 1) % channels
+        val floats = encoding == C.ENCODING_PCM_FLOAT
+        val bytes = if (floats) 4 else 2
+        var ch = 0
+        while (inputBuffer.remaining() >= bytes) {
+            val input = if (floats) inputBuffer.float * MAX_PCM_VAL else inputBuffer.short.toFloat()
+            var output = processSample(input, config, s1[ch], s2[ch])
+            val from = fading
+            if (from != null) {
+                val earlier = processSample(input, from, previousS1[ch], previousS2[ch])
+                output += (earlier - output) * (fadeRemaining.toFloat() / frames)
             }
-        } else {
-            while (inputBuffer.remaining() >= 2) {
-                val sample = inputBuffer.getShort().toFloat()
-                val ch = channelIndex
-                var x = sample * preamp
-
-                if (hasActiveBands && ch < localS1.size) {
-                    val chS1 = localS1[ch]
-                    val chS2 = localS2[ch]
-
-                    for (b in 0 until NUM_BANDS) {
-                        if (!isBandActive[b]) continue
-
-                        val nb0 = b0[b]
-                        val nb1 = b1[b]
-                        val nb2 = b2[b]
-                        val na1 = a1[b]
-                        val na2 = a2[b]
-
-                        val s1Val = chS1[b]
-                        val s2Val = chS2[b]
-
-                        val y = nb0 * x + s1Val
-                        var nextS1 = nb1 * x - na1 * y + s2Val
-                        var nextS2 = nb2 * x - na2 * y
-
-                        if (abs(nextS1) < DENORMAL_THRESHOLD) nextS1 = 0f
-                        if (abs(nextS2) < DENORMAL_THRESHOLD) nextS2 = 0f
-
-                        chS1[b] = nextS1
-                        chS2[b] = nextS2
-                        x = y
-                    }
-                }
-
-                buffer.putShort(softLimit(x))
-                channelIndex = (channelIndex + 1) % channels
+            if (floats) buffer.putFloat(output / MAX_PCM_VAL) else buffer.putShort(output.toInt().toShort())
+            if (++ch == channelCount) {
+                ch = 0
+                if (fadeRemaining > 0 && --fadeRemaining == 0) fading = null
             }
         }
-
-        if (inputBuffer.hasRemaining()) {
-            inputBuffer.position(inputBuffer.limit())
-        }
-
+        buffer.put(inputBuffer)
         buffer.flip()
+    }
+
+    private fun FilterConfig.active() = isEnabled && (hasAnyActiveBand || hasPreamp)
+
+    private fun processSample(sample: Float, config: FilterConfig, z1: FloatArray, z2: FloatArray): Float {
+        if (!config.active()) return sample
+        var x = sample * config.preampLinear
+        if (config.hasAnyActiveBand) {
+            for (b in 0 until NUM_BANDS) {
+                if (!config.isBandActive[b]) continue
+                val y = config.b0[b] * x + z1[b]
+                val first = config.b1[b] * x - config.a1[b] * y + z2[b]
+                val second = config.b2[b] * x - config.a2[b] * y
+                z1[b] = if (abs(first) < DENORMAL_THRESHOLD) 0f else first
+                z2[b] = if (abs(second) < DENORMAL_THRESHOLD) 0f else second
+                x = y
+            }
+        }
+        return softLimitFloat(x)
     }
 
     private fun softLimitFloat(sample: Float): Float {
@@ -366,7 +357,4 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
         return (sign * compressed).coerceIn(-32768f, 32767f)
     }
 
-    private fun softLimit(sample: Float): Short {
-        return softLimitFloat(sample).toInt().toShort()
-    }
 }

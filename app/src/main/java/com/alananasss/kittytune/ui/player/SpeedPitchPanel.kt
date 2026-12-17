@@ -71,18 +71,32 @@ private fun MultiplierControl(label: String, value: Float, divisions: Int, chang
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         MultiplierValue(label, value, onValue = change)
     }
-    Slider(
+    SpeedControlSlider(value, divisions, change)
+}
+
+@Composable
+internal fun SpeedControlSlider(value: Float, divisions: Int, change: (Float) -> Unit) {
+    // Preserve the slider state for the duration of a drag starting off-grid.
+    var dragSteps by remember(divisions) { mutableStateOf<Int?>(null) }
+    val steps = dragSteps ?: multiplierSteps(value, divisions)
+    com.alananasss.kittytune.ui.common.Slider(
         value = value.coerceIn(0.5f, 2f),
-        onValueChange = { change(snapMultiplier(it, divisions)) },
+        onValueChange = {
+            dragSteps = steps
+            val snapped = snapMultiplier(it, divisions)
+            if (snapped != value) change(snapped)
+        },
+        onValueChangeFinished = { dragSteps = null },
         valueRange = 0.5f..2f,
-        steps = multiplierSteps(value, divisions),
+        steps = steps,
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SpeedPitchPanel(model: PlayerViewModel, dismiss: () -> Unit) {
-    val state = model.effectsState
+    val state = model.playbackControls
     val linked = state.isPitchEnabled && state.fixedPitch == null
     KittyModalBottomSheet(onDismissRequest = dismiss) {
         Column(

@@ -930,7 +930,7 @@ object MusicManager {
                                     earrapeProcessors[index], monoProcessors[index], vinylLoFiProcessors[index],
                                     gramophoneProcessors[index], megaphoneProcessors[index], chiptuneProcessors[index],
                                     vintageMp3Processors[index]
-                                )), safetyLimiterProcessors[index]
+                                ), fxDecks[index]), safetyLimiterProcessors[index]
                             )
 
                             return DefaultAudioSink.Builder(context)
@@ -1907,8 +1907,14 @@ object MusicManager {
             } catch (_: Exception) {}
         } else {
             val pitch = state.playbackPitch
-            _player1?.playbackParameters = PlaybackParameters(state.speed, pitch)
-            _player2?.playbackParameters = PlaybackParameters(state.speed, pitch)
+            fun applyTo(player: androidx.media3.common.Player?) {
+                val current = player?.playbackParameters ?: return
+                if (current.speed != state.speed || current.pitch != pitch) {
+                    player.playbackParameters = PlaybackParameters(state.speed, pitch)
+                }
+            }
+            applyTo(_player1)
+            applyTo(_player2)
         }
 
         appContext?.let { ctx ->
@@ -1917,7 +1923,7 @@ object MusicManager {
             hapticMgr.bassBoostMultiplier = if (state.isBassBoostEnabled) (1.0f + state.bassBoostIntensity * 0.8f) else 1.0f
         }
 
-        fxDecks.forEach { it.applyEffects(state) }
+        fxDecks.forEach { it.publish(state) }
         normalizerProcessors.forEach {
             it.setParameters(state.isNormalizationEnabled, state.normalizationLevel)
         }

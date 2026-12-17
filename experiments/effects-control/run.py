@@ -90,12 +90,13 @@ object AudioRoutingMatrix {
 ''', encoding='utf-8')
     usb = generated / 'Usb.kt'
     usb.write_text('package com.alananasss.kittytune.audio.usb; object UsbAudioManager', encoding='utf-8')
-    sources = [ROOT / f'app/src/main/java/com/alananasss/kittytune/ui/player/audio/{name}.kt' for name in ['AudioProcessors', 'PlayerEffectsAudioProcessor', 'EqualizerAudioProcessor', 'EqualizerCurveData', 'FxDeck']]
+    sources = [ROOT / f'app/src/main/java/com/alananasss/kittytune/ui/player/audio/{name}.kt' for name in ['ControlMapping', 'AudioProcessors', 'PlayerEffectsAudioProcessor', 'EqualizerAudioProcessor', 'EqualizerCurveData', 'FxDeck']]
     legacy = generated / 'LegacyFxDeck.kt'
     legacy_text = subprocess.check_output(['git', 'show', '24d585e5278d403576e34abd58aa1c1a52e0f85c:app/src/main/java/com/alananasss/kittytune/ui/player/audio/FxDeck.kt'], cwd=ROOT, text=True)
     legacy.write_text(legacy_text.replace('class FxDeck {', 'class LegacyFxDeck {'), encoding='utf-8')
     sources += [ROOT / 'app/src/main/java/com/alananasss/kittytune/ui/player/PlayerModels.kt',
                 ROOT / 'app/src/test/java/com/alananasss/kittytune/ui/player/audio/PlayerEffectsAudioProcessorTest.kt',
+                ROOT / 'app/src/test/java/com/alananasss/kittytune/ui/player/audio/EffectResponseTest.kt',
                 ROOT / 'experiments/effects-control/FxDeckUpdateTest.kt',
                 ROOT / 'app/src/test/java/com/alananasss/kittytune/ui/player/audio/FxAudioProcessorFormatTest.kt',
                 ROOT / 'experiments/effects-control/Benchmark.kt', legacy]
@@ -105,7 +106,7 @@ object AudioRoutingMatrix {
         'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler', '-no-stdlib', '-no-reflect', '-jvm-target', '11',
         '-classpath', classpath, '-d', str(classes), *map(str, sources), str(routing), str(usb)], check=True)
     print('Starting audio pipeline regressions', flush=True)
-    result = subprocess.run([java, '-Xmx512m', '-cp', classpath, 'org.junit.runner.JUnitCore',
+    result = subprocess.run([java, '-Xmx512m', '-cp', classpath, 'org.junit.runner.JUnitCore','com.alananasss.kittytune.ui.player.audio.EffectResponseTest',
         'com.alananasss.kittytune.ui.player.audio.PlayerEffectsAudioProcessorTest',
         'com.alananasss.kittytune.ui.player.audio.FxDeckUpdateTest',
         'com.alananasss.kittytune.ui.player.audio.FxAudioProcessorFormatTest'], text=True, capture_output=True, timeout=300)

@@ -541,6 +541,7 @@ object ConnectManager {
                 old.isPlaying != state.isPlaying || old.shuffleEnabled != state.shuffleEnabled ||
                 old.repeatMode != state.repeatMode || old.volume != state.volume || old.isLiked != state.isLiked ||
                 old.isYourMixActive != state.isYourMixActive || old.speed != state.speed ||
+                old.pitchEnabled != state.pitchEnabled || old.fixedPitch != state.fixedPitch ||
                 old.sleepTimerEndOfTrack != state.sleepTimerEndOfTrack ||
                 (old.sleepTimerRemainingMs == null) != (state.sleepTimerRemainingMs == null) ||
                 state.durationMs != old.durationMs || queueChanged || version != lastQueue ||
