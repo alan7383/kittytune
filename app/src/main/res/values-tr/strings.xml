@@ -1,5 +1,5 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources xmlns:ns0="http://schemas.android.com/tools" ns0:ignore="Typos,Grammar,TypographyDashes">
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
     <string name="app_name">KittyTune</string>
     <string name="msg_retrying">Yeniden deneniyor…</string>
     <string name="success_generic">Başarılı</string>
@@ -207,27 +207,15 @@
     <string name="lib_local_media_subtitle">Bu cihazdaki ses dosyaları</string>
     <string name="lib_create_playlist_title">Yeni Çalma Listesi</string>
     <string name="lib_create_playlist_hint">Çalma listesi adı</string>
-    <plurals name="playlist_num_tracks">
-        <item quantity="other">%1$d parça</item>
-    </plurals>
     <string name="playlist_by_user">%1$s tarafından</string>
     <string name="playlist_downloading_progress">İndiriliyor… %1$d%%</string>
     <string name="add_to_playlist_new">Yeni çalma listesi</string>
     <string name="add_to_playlist_title_single">Şuraya ekle…</string>
-    <plurals name="add_to_playlist_title_multi">
-        <item quantity="other">%1$d parçayı şuraya ekle…</item>
-    </plurals>
     <string name="select_tracks_title">Parçaları seç</string>
     <string name="select_all">Tümünü seç</string>
     <string name="deselect_all">Tüm seçimi kaldır</string>
     <string name="selected_count">%1$d / %2$d seçildi</string>
-    <plurals name="btn_add_selected_tracks">
-        <item quantity="other">%1$d parçayı ekle</item>
-    </plurals>
     <string name="adding_to_playlist">Şuraya ekleniyor: %1$s</string>
-    <plurals name="tracks_added_to_playlist_success">
-        <item quantity="other">%1$d parça %2$s listesine eklendi</item>
-    </plurals>
     <string name="pref_track_removal_title">Parça kaldırma yöntemi</string>
     <string name="pref_track_removal_subtitle">Parçaların çalma listelerinden nasıl kaldırılacağını seçin</string>
     <string name="menu_track_removal">Parça kaldırma</string>
@@ -1034,9 +1022,6 @@
     <string name="music_import_likes_title">Beğenilerimi içe aktar</string>
     <string name="music_import_likes_subtitle">%1$d beğenilen şarkı aktarılacak</string>
     <string name="music_import_playlists_header">Çalma listeleri</string>
-    <plurals name="music_import_playlist_count">
-        <item quantity="other">%1$d parça</item>
-    </plurals>
     <string name="music_import_empty">Bu platformda çalma listesi veya beğeni bulunamadı.</string>
     <string name="music_import_start">Seçilenleri içe aktar</string>
     <string name="music_import_transfer_title">Aktarım sürüyor</string>
@@ -1062,9 +1047,6 @@
     <string name="portable_import_add_to_likes_desc">Eşleşen parçalar beğenilerine dayalı radyonu da besler.</string>
     <string name="portable_import_select_all">Tümünü seç</string>
     <string name="portable_import_select_none">Hiçbirini seçme</string>
-    <plurals name="portable_import_start">
-        <item quantity="other">%1$d parçayı içe aktar</item>
-    </plurals>
     <string name="portable_import_not_found">Bulunamadı</string>
     <string name="portable_import_likely">Olası</string>
     <string name="portable_import_matched">Eşleşti</string>
@@ -2470,9 +2452,6 @@
     <string name="account_section_creator_settings">İçerik Üretici ve İçerik Ayrıntıları</string>
     <string name="account_label_default_license">Varsayılan Yükleme Lisansı</string>
     <string name="account_label_spotlight_limit">Öne Çıkarma (Spotlight) Sınırı</string>
-    <plurals name="account_label_spotlight_desc">
-        <item quantity="other">%1$d öne çıkan parçaya izin verilir</item>
-    </plurals>
     <string name="account_label_station">Sanatçı Radyo İstasyonu</string>
     <string name="account_license_all_rights">Tüm Hakları Saklıdır</string>
     <string name="account_license_cc">Creative Commons</string>
@@ -2494,13 +2473,6 @@
     <string name="account_vk_diagnose_copy">Kopyala</string>
     <string name="sync_devices">Cihazlar</string>
     <string name="sync_pair_device">Bir cihazla eşle</string>
-    <string name="sync_show_my_code">Kodumu göster</string>
-    <string name="sync_my_code_title">Bu cihazın eşleme kodu</string>
-    <string name="sync_my_code_hint">QR kodunu Eşlenen Cihazlar bölümünden tara veya kodu diğer cihazın eşitleme ayarlarına yapıştır.</string>
-    <string name="sync_my_code_waiting">Diğer cihaz bekleniyor…</string>
-    <string name="sync_my_code_unavailable">KittyTune diğer cihazlardan bağlantı alamıyor. Bu ekranı kapat ve tekrar dene.</string>
-    <string name="sync_my_code_copy">Kodu kopyala</string>
-    <string name="sync_my_code_copied">Kod kopyalandı</string>
     <string name="sync_state_syncing">Eşitleniyor…</string>
     <string name="sync_state_not_paired">Henüz cihaz yok</string>
     <string name="sync_state_not_paired_sub">Dinleme geçmişini yerel ağ üzerinden eşitlemek için başka bir cihazla eşle.</string>
@@ -2549,6 +2521,13 @@
     <string name="sync_scan_found">Kod bulundu, eşleniyor…</string>
     <string name="sync_scan_no_camera">KittyTune\'un eşleme kodunu okumak için kameraya ihtiyacı var. Kodu bunun yerine manuel olarak da yapıştırabilirsin.</string>
     <string name="sync_scan_allow_camera">Kameraya izin ver</string>
+    <string name="sync_show_my_code">Kodumu göster</string>
+    <string name="sync_my_code_title">Bu cihazın eşleme kodu</string>
+    <string name="sync_my_code_hint">QR kodunu Eşlenen Cihazlar bölümünden tara veya kodu diğer cihazın eşitleme ayarlarına yapıştır.</string>
+    <string name="sync_my_code_waiting">Diğer cihaz bekleniyor…</string>
+    <string name="sync_my_code_unavailable">KittyTune diğer cihazlardan bağlantı alamıyor. Bu ekranı kapat ve tekrar dene.</string>
+    <string name="sync_my_code_copy">Kodu kopyala</string>
+    <string name="sync_my_code_copied">Kod kopyalandı</string>
     <string name="sync_local_network_needed">Eşleme için KittyTune uygulamasının Wi-Fi ağındaki cihazlara erişmesine izin ver.</string>
     <string name="sync_local_network_allow">Yerel ağa izin ver</string>
     <string name="account_vk_qr_same_device">Bu telefonda onayla</string>
@@ -2741,6 +2720,15 @@
     <string name="setup_auth_guest_badge">Anında Erişim</string>
     <string name="setup_auth_guest_desc">Giriş yapmadan herhangi bir şarkıyı anında dinle. Tüm favorilerin ve geçmişin yerel olarak saklanır.</string>
     <string name="setup_auth_footer_hint">İstediğin zaman Ayarlar\'dan hesap bağlayabilir veya değiştirebilirsin.</string>
+    <string name="setup_player_design_apple_desc">Ikonik Apple Music düzeni: büyük kapak görseli, senkronize şarkı sözleri ve Liquid Glass kontrolleri.</string>
+    <!-- Playlist Mix (Spotify-Mix mode) -->
+    <string name="mix_mode_enable">Mix modunu aç</string>
+    <string name="mix_mode_disable">Mix modunu kapat</string>
+    <string name="mix_smart_sort">Akıllı mix sıralaması</string>
+    <string name="mix_smart_sort_applied">Sıra, uyumlu miksaj için düzenlendi</string>
+    <string name="mix_badge_bpm_only">%1$d BPM</string>
+    <string name="wave_unavailable">Dalga formu kullanılamıyor</string>
+    <string name="wave_loading_pct">Yükleniyor %1$d %%</string>
     <string name="setup_permission_media_title">Ses Dosyaları İzni</string>
     <string name="setup_permission_media_description">KittyTune, yerel müzikleri ve önbelleğe alınmış parçaları bulmak için ses dosyalarına erişim iznine ihtiyaç duyar.</string>
     <string name="setup_permission_notifications_title">Çalma Bildirimleri</string>
@@ -2933,18 +2921,85 @@
     <string name="mix_nothing_found">Hiçbir şey bulunamadı. Bağlantını kontrol edip tekrar dene.</string>
     <string name="mix_no_seeds">Bu sanatçı SoundCloud\'da bulunamadı. Tam adını girmeyi dene.</string>
     <string name="mix_all_known">Bulunan her şey zaten kitaplığında var. Farklı bir sanatçı veya tür dene.</string>
-    <plurals name="mix_track_count">
-        <item quantity="other">%1$d parça</item>
-    </plurals>
     <string name="mix_basis">%1$s temel alınarak</string>
     <string name="mix_basis_more">+%1$d tane daha</string>
-    <plurals name="mix_done">
-        <item quantity="other">%2$s kaynağından %1$d parça sırana eklendi.</item>
-    </plurals>
     <string name="mix_customise_sub">Favori sanatçıların ve türlerin etrafında şekillendir.</string>
     <string name="mix_artists_section">Sanatçılar</string>
     <string name="mix_genres_section">Türler ve etiketler</string>
     <string name="mix_artist_search_placeholder">Sanatçı ara veya ekle…</string>
+    <!-- Playlist Mix: action pills -->
+    <!-- Playlist Mix: transition editor -->
+    <string name="edit_transition_title">Geçişi düzenle</string>
+    <string name="edit_transition_beta">BETA</string>
+    <string name="edit_transition_save">Kaydet</string>
+    <string name="transition_saved">Geçiş kaydedildi</string>
+    <string name="transition_bars_value">%1$d ölçü</string>
+    <string name="mix_bpm_unknown">— BPM</string>
+    <string name="edit_transition_preset_custom">Özel</string>
+    <string name="edit_transition_preset_auto">Otomatik</string>
+    <string name="edit_transition_preset_fade">Solma</string>
+    <string name="edit_transition_preset_rise">Yükseliş</string>
+    <string name="edit_transition_preset_blend">Harman</string>
+    <string name="edit_transition_preset_wave">Dalga</string>
+    <string name="edit_transition_preset_melt">Erime</string>
+    <string name="edit_transition_preset_slam">Slam</string>
+    <string name="edit_transition_preset_dissolve">Çözünme</string>
+    <string name="edit_transition_preset_none">Geçiş yok</string>
+    <string name="customize_curve">Özel eğri</string>
+    <string name="curve_editor_done">Bitti</string>
+    <string name="curve_editor_hint">Nokta eklemek için çizgiye dokunun, şeklini değiştirmek için noktaları sürükleyin, bir noktayı kaldırmak için uzun basın.</string>
+    <!-- Playlist Mix: option sheets -->
+    <string name="transition_section_volume">Ses düzeyi</string>
+    <string name="transition_section_eq">EQ</string>
+    <string name="transition_section_filter">Filtre</string>
+    <string name="volume_option_overlap">Örtüşme</string>
+    <string name="volume_option_smooth_crossfade">Yumuşak çapraz geçiş</string>
+    <string name="volume_option_fade_in_fade_out">Yavaş giriş, yavaş çıkış</string>
+    <string name="volume_option_cut_in_fade_out">Ani giriş, yavaş çıkış</string>
+    <string name="volume_option_fade_in_cut_out">Yavaş giriş, ani çıkış</string>
+    <string name="volume_option_center_cut">Ortadan kesmeli çapraz geçiş</string>
+    <!-- Legacy single-curve option names: CrowdIN carries translations for these
+     keys, but the default values were missing, so aapt stripped the resource
+     from the APK with a "without required default value" build warning. -->
+    <string name="eq_option_centre_bass_swap">Ortada bas değişimi</string>
+    <string name="eq_option_end_bass_swap">Sonda bas değişimi</string>
+    <string name="eq_option_start_bass_swap">Başta bas değişimi</string>
+    <string name="eq_option_three_band_fade">3 bantlı geçiş</string>
+    <string name="eq_option_none">Yok</string>
+    <string name="filter_option_high_pass_out">Yüksek geçiren filtre çıkış</string>
+    <string name="filter_option_low_pass_in">Alçak geçiren filtre giriş</string>
+    <string name="filter_option_rise_sweep">Yükselen tarama</string>
+    <string name="filter_option_none">Yok</string>
+    <string name="filter_option_low_pass_out">Alçak geçiren filtre çıkış</string>
+    <string name="filter_option_high_pass_in">Yüksek geçiren filtre giriş</string>
+    <string name="filter_option_hpf_out_lpf_in">Yüksek geçiren çıkış / alçak geçiren giriş</string>
+    <string name="volume_option_fade_in_fast_out">Yavaş giriş, hızlı çıkış</string>
+    <string name="eq_option_quick_bass_cut">Hızlı bas kesme</string>
+    <string name="eq_option_long_bass_cut">Uzun bas kesme</string>
+    <!-- Playlist Mix: effects, looping, beatmatch (Spotify-parity controls) -->
+    <string name="transition_section_effects">Efektler</string>
+    <string name="transition_section_looping">Döngü</string>
+    <string name="transition_section_beatmatch">Tempo eşleme</string>
+    <string name="effect_option_none">Yok</string>
+    <string name="effect_option_reverb_out_center">Yankı çıkış, orta</string>
+    <string name="effect_option_reverb_cut_end">Yankı, sonda kesmeli</string>
+    <string name="effect_option_reverb_out_end">Yankı çıkış, son</string>
+    <string name="effect_option_delay_half_cut_end">Delay ½, sonda kesmeli</string>
+    <string name="effect_option_delay_three_quarter_cut_end">Delay ¾, sonda kesmeli</string>
+    <string name="effect_option_echo_half_cut_end">Eko ½, sonda kesmeli</string>
+    <string name="effect_option_echo_half_out_end">Eko ½ çıkış, son</string>
+    <string name="loop_option_none">Yok</string>
+    <string name="loop_option_beat_1">1 vuruşluk döngü</string>
+    <string name="loop_option_beat_2">2 vuruşluk döngü</string>
+    <string name="loop_option_beat_4">4 vuruşluk döngü</string>
+    <string name="loop_option_beat_8">8 vuruşluk döngü</string>
+    <string name="loop_option_beat_16">16 vuruşluk döngü</string>
+    <string name="beatmatch_option_auto">Otomatik</string>
+    <string name="beatmatch_option_match">Tempoyu eşleştir</string>
+    <string name="beatmatch_option_original">Özgün tempo</string>
+    <string name="effect_spotify_hint">Yankı geniş bir kuyruk ekler, delay ve eko zamanlı tekrarlar ekler — son notanın da kendi anı olsun.</string>
+    <string name="looping_spotify_hint">Döngü, miks sırasında çıkan şarkının bir bölümünü tekrarlar — 1, 2, 4, 8 veya 16 vuruş seçin.</string>
+    <string name="beatmatch_spotify_hint">“Tempoyu eşleştir”, gelen parçayı çıkan parçanın temposuna uzatır; “Özgün tempo” her iki hızı da korur.</string>
     <string name="mix_start_with_count">Miksi başlat (%1$d seçildi)</string>
     <string name="mix_suggested_artists">Önerilen sanatçılar</string>
     <string name="mix_followers_count">%1$s takipçi</string>
@@ -3231,9 +3286,6 @@
     <string name="sort_all_time">Tüm zamanlar</string>
     <string name="sort_likes">En çok beğenilenler</string>
     <string name="like_all_prompt_title">Bu şarkıları beğendin mi?</string>
-    <plurals name="like_all_prompt_text">
-        <item quantity="other">Bu albümde %1$d parça var; %2$d tanesi giriş, ses kaydı veya uzun sessizlikler gibi çok kısa ya da çok uzun parçalar.</item>
-    </plurals>
     <string name="like_all_prompt_skip_odd">Alışılmadık olanları atla</string>
     <string name="like_all_prompt_all">Hepsini beğen</string>
     <string name="night_screen_title">Gece ekranı</string>
@@ -3263,14 +3315,8 @@
     <string name="vk_import_private">VK bu çalma listesini açamıyor: liste gizli ya da bağlantıda erişim anahtarı yok. VK\'de Paylaş\'a, ardından Bağlantıyı kopyala\'ya dokunup buraya yapıştır.</string>
     <string name="vk_import_empty">Bu çalma listesi boş.</string>
     <string name="vk_import_failed">VK\'ye ulaşılamadı: %1$s</string>
-    <plurals name="vk_import_tracks">
-        <item quantity="other">%1$d parça</item>
-    </plurals>
     <string name="vk_import_start">Çalma listesini içe aktar</string>
     <string name="vk_import_progress">Parçalar aranıyor: %1$d / %2$d · %3$d bulundu</string>
-    <plurals name="vk_import_done">
-        <item quantity="other">Tamamlandı: %1$d / %2$d parça “%3$s” çalma listesine eklendi</item>
-    </plurals>
     <string name="vk_import_missing">Bulunamadı (%1$d)</string>
     <string name="vk_import_open">Çalma listesini aç</string>
     <string name="vk_import_another">Başka bir liste aktar</string>
@@ -3317,14 +3363,14 @@
     <string name="connect_feedback_track_changed">Aktarım sırasında parça değişti. Cihazı tekrar seç.</string>
     <string name="connect_feedback_prepare_failed">Parça bu cihazda açılamadı.</string>
     <string name="connect_error_connection">Bağlantı hatası: %1$s</string>
-<string name="connect_error_lan">%1$s yerel ağda bulunamıyor. İki cihaz da aynı Wi-Fi ağında olmalı ve bilgisayarın güvenlik duvarı KittyTune’a izin vermeli.</string>
-<string name="connect_error_unauthorized">%1$s bu cihazı reddetti. Onları yeniden eşleştir.</string>
-<string name="connect_error_relay">İnternet aktarıcısına ulaşılamıyor (%1$s).</string>
-<string name="connect_internet_section">Evin dışında</string>
-<string name="connect_internet_title">İnternet üzerinden kontrol</string>
-<string name="connect_internet_sub">Cihazlarını yalnızca Wi-Fi’da değil, her yerden (mobil veri, iş) kontrol et. Herkese açık aktarıcılardan geçer, her şey uçtan uca şifrelidir. İki cihazda da aç.</string>
-<string name="sync_copy_diagnostics">Bağlantı günlüğünü kopyala</string>
-<string name="sync_diagnostics_copied">Bağlantı günlüğü kopyalandı</string>
+    <string name="connect_error_lan">%1$s yerel ağda bulunamıyor. İki cihaz da aynı Wi-Fi ağında olmalı ve bilgisayarın güvenlik duvarı KittyTune’a izin vermeli.</string>
+    <string name="connect_error_unauthorized">%1$s bu cihazı reddetti. Onları yeniden eşleştir.</string>
+    <string name="connect_error_relay">İnternet aktarıcısına ulaşılamıyor (%1$s).</string>
+    <string name="connect_internet_section">Evin dışında</string>
+    <string name="connect_internet_title">İnternet üzerinden kontrol</string>
+    <string name="connect_internet_sub">Cihazlarını yalnızca Wi-Fi’da değil, her yerden (mobil veri, iş) kontrol et. Herkese açık aktarıcılardan geçer, her şey uçtan uca şifrelidir. İki cihazda da aç.</string>
+    <string name="sync_copy_diagnostics">Bağlantı günlüğünü kopyala</string>
+    <string name="sync_diagnostics_copied">Bağlantı günlüğü kopyalandı</string>
     <string name="connect_devices_hero">Bir cihaza bağlan</string>
     <string name="connect_listening_on">ŞU ANDA ŞURADA ÇALINIYOR</string>
     <string name="connect_this_phone">Bu telefon</string>
@@ -3525,43 +3571,6 @@
     <string name="passport_open_failed">Görseli açacak uygulama bulunamadı</string>
     <string name="passport_copy_mrz">MRZ kodunu kopyala</string>
     <string name="passport_mrz_copied">MRZ kodu panoya kopyalandı</string>
-    <string name="setup_player_design_apple_desc">Ikonik Apple Music düzeni: büyük kapak görseli, senkronize şarkı sözleri ve Liquid Glass kontrolleri.</string>
-    <string name="mix_mode_enable">Mix modunu aç</string>
-    <string name="mix_mode_disable">Mix modunu kapat</string>
-    <string name="mix_smart_sort">Akıllı mix sıralaması</string>
-    <string name="mix_smart_sort_applied">Sıra, uyumlu miksaj için düzenlendi</string>
-    <string name="mix_badge_bpm_only">%1$d BPM</string>
-    <string name="wave_unavailable">Dalga formu kullanılamıyor</string>
-    <string name="wave_loading_pct">Yükleniyor %1$d %%</string>
-    <string name="edit_transition_title">Geçişi düzenle</string>
-    <string name="edit_transition_beta">BETA</string>
-    <string name="edit_transition_save">Kaydet</string>
-    <string name="transition_saved">Geçiş kaydedildi</string>
-    <string name="transition_bars_value">%1$d ölçü</string>
-    <string name="mix_bpm_unknown">— BPM</string>
-    <string name="edit_transition_preset_custom">Özel</string>
-    <string name="edit_transition_preset_auto">Otomatik</string>
-    <string name="edit_transition_preset_fade">Solma</string>
-    <string name="edit_transition_preset_rise">Yükseliş</string>
-    <string name="edit_transition_preset_blend">Harman</string>
-    <string name="edit_transition_preset_wave">Dalga</string>
-    <string name="edit_transition_preset_melt">Erime</string>
-    <string name="edit_transition_preset_slam">Slam</string>
-    <string name="edit_transition_preset_none">Geçiş yok</string>
-    <string name="transition_section_volume">Ses düzeyi</string>
-    <string name="transition_section_eq">EQ</string>
-    <string name="transition_section_filter">Filtre</string>
-    <string name="volume_option_overlap">Örtüşme</string>
-    <string name="volume_option_smooth_crossfade">Yumuşak çapraz geçiş</string>
-    <string name="volume_option_fade_in_cut_out">Yavaş giriş, ani çıkış</string>
-    <string name="eq_option_centre_bass_swap">Ortada bas değişimi</string>
-    <string name="eq_option_end_bass_swap">Sonda bas değişimi</string>
-    <string name="eq_option_start_bass_swap">Başta bas değişimi</string>
-    <string name="eq_option_three_band_fade">3 bantlı geçiş</string>
-    <string name="eq_option_none">Yok</string>
-    <string name="filter_option_high_pass_out">Yüksek geçiren filtre çıkış</string>
-    <string name="filter_option_low_pass_in">Alçak geçiren filtre giriş</string>
-    <string name="filter_option_none">Yok</string>
     <string name="style_live_mesh">Live Mesh</string>
     <string name="pref_waveform_pause_title">Duraklatıldığında dalga formu</string>
     <string name="wave_pause_keep">Dalgalanmaya devam et (eskisi gibi)</string>
@@ -3638,6 +3647,11 @@
     <string name="pref_instrumental_off">Kapalı</string>
     <string name="pref_tablet_nav_placement">Tablet gezinti konumu</string>
     <string name="pref_tablet_nav_bottom">Alt</string>
+    <string name="pref_tablet_interface">Tablet arayüzü</string>
+    <string name="pref_tablet_interface_sub">Tabletlerde gezinme çubuğunu, oynatıcı panelini ve etiketleri seçin</string>
+    <string name="pref_tablet_nav_classic_dock">Orijinal tablet alt çubuğu</string>
+    <string name="pref_tablet_side_player">Sağ oynatıcı paneli</string>
+    <string name="pref_tablet_side_player_sub">Mini oynatıcıya dokunmak, tam ekran oynatıcı yerine yan paneli açar</string>
     <string name="pref_tablet_nav_left">Sol taraf</string>
     <string name="pref_mini_player_style">Mini oynatıcı stili</string>
     <string name="pref_mini_player_style_classic">Klasik</string>
@@ -3725,20 +3739,11 @@
     <string name="usb_status_no_device">USB DAC bağlı değil</string>
     <string name="usb_status_active">Bit-Perfect etkin</string>
     <string name="usb_status_unsupported">DAC, Bit-Perfect desteği bildirmiyor</string>
+    <string name="usb_status_track_mismatch">Bit-Perfect doğrulanamadı: ses kanalı biçimi DAC mikserinden farklı</string>
+    <string name="usb_automix_conflict">Bit-Perfect etkinken Otomatik miks duraklatılır: parçalar çapraz geçişsiz değişir</string>
     <string name="usb_status_android_version">Android 14 veya üstü gerekir</string>
     <string name="usb_section_title">USB DAC &amp; Bit-Perfect ses</string>
     <string name="pref_lyrics_line_animation_sub">Geçerli satır yukarıdan aşağıya bir gradyanla dolar</string>
-    <string name="edit_transition_preset_dissolve">Çözünme</string>
-    <string name="volume_option_fade_in_fade_out">Yavaş giriş, yavaş çıkış</string>
-    <string name="volume_option_cut_in_fade_out">Ani giriş, yavaş çıkış</string>
-    <string name="volume_option_center_cut">Ortadan kesmeli çapraz geçiş</string>
-    <string name="filter_option_rise_sweep">Yükselen tarama</string>
-    <string name="filter_option_low_pass_out">Alçak geçiren filtre çıkış</string>
-    <string name="filter_option_high_pass_in">Yüksek geçiren filtre giriş</string>
-    <string name="filter_option_hpf_out_lpf_in">Yüksek geçiren çıkış / alçak geçiren giriş</string>
-    <string name="volume_option_fade_in_fast_out">Yavaş giriş, hızlı çıkış</string>
-    <string name="eq_option_quick_bass_cut">Hızlı bas kesme</string>
-    <string name="eq_option_long_bass_cut">Uzun bas kesme</string>
     <string name="discard_changes_title">Değişiklikler silinsin mi?</string>
     <string name="discard_changes_text">Şimdi geri dönerseniz değişikliklerinizi kaybedersiniz.</string>
     <string name="keep_editing">Düzenlemeye devam et</string>
@@ -3749,59 +3754,23 @@
     <string name="volume_option_crossfade">Çapraz geçiş</string>
     <string name="diag_section_routing">Ses yönlendirme matrisi</string>
     <string name="diag_routing_isolated">Çıkışı DAC yönetiyor — DSP tamamen devre dışı</string>
-
     <!-- kept from upstream 3.0.0 -->
     <string name="pref_queue_preserve_upcoming">Atlama sırasında yaklaşan sırayı koru</string>
     <string name="pref_queue_preserve_upcoming_sub">Aradaki parçaları atlamak yerine tıklanan parçayı sıradaki konuma taşır</string>
     <string name="pref_keep_played_tracks_visible">Çalınan parçaları görünür tut</string>
     <string name="pref_keep_played_tracks_visible_sub">Bölüm daraltıldığında çalınan tüm parçaları kompakt satırlarda gösterir.</string>
-
-    <!-- added translations -->
-    <string name="customize_curve">Özel eğri</string>
-    <string name="curve_editor_done">Bitti</string>
-    <string name="curve_editor_hint">Nokta eklemek için çizgiye dokunun, şeklini değiştirmek için noktaları sürükleyin, bir noktayı kaldırmak için uzun basın.</string>
-    <string name="transition_section_effects">Efektler</string>
-    <string name="transition_section_looping">Döngü</string>
-    <string name="transition_section_beatmatch">Tempo eşleme</string>
-    <string name="effect_option_none">Yok</string>
-    <string name="effect_option_reverb_out_center">Yankı çıkış, orta</string>
-    <string name="effect_option_reverb_cut_end">Yankı, sonda kesmeli</string>
-    <string name="effect_option_reverb_out_end">Yankı çıkış, son</string>
-    <string name="effect_option_delay_half_cut_end">Delay ½, sonda kesmeli</string>
-    <string name="effect_option_delay_three_quarter_cut_end">Delay ¾, sonda kesmeli</string>
-    <string name="effect_option_echo_half_cut_end">Eko ½, sonda kesmeli</string>
-    <string name="effect_option_echo_half_out_end">Eko ½ çıkış, son</string>
-    <string name="loop_option_none">Yok</string>
-    <string name="loop_option_beat_1">1 vuruşluk döngü</string>
-    <string name="loop_option_beat_2">2 vuruşluk döngü</string>
-    <string name="loop_option_beat_4">4 vuruşluk döngü</string>
-    <string name="loop_option_beat_8">8 vuruşluk döngü</string>
-    <string name="loop_option_beat_16">16 vuruşluk döngü</string>
-    <string name="beatmatch_option_auto">Otomatik</string>
-    <string name="beatmatch_option_match">Tempoyu eşleştir</string>
-    <string name="beatmatch_option_original">Özgün tempo</string>
-    <string name="effect_spotify_hint">Yankı geniş bir kuyruk ekler, delay ve eko zamanlı tekrarlar ekler — son notanın da kendi anı olsun.</string>
-    <string name="looping_spotify_hint">Döngü, miks sırasında çıkan şarkının bir bölümünü tekrarlar — 1, 2, 4, 8 veya 16 vuruş seçin.</string>
-    <string name="beatmatch_spotify_hint">“Tempoyu eşleştir”, gelen parçayı çıkan parçanın temposuna uzatır; “Özgün tempo” her iki hızı da korur.</string>
-    <string name="usb_status_track_mismatch">Bit-Perfect doğrulanamadı: ses kanalı biçimi DAC mikserinden farklı</string>
-    <string name="usb_automix_conflict">Bit-Perfect etkinken Otomatik miks duraklatılır: parçalar çapraz geçişsiz değişir</string>
-    <string name="pref_tablet_interface">Tablet arayüzü</string>
-    <string name="pref_tablet_interface_sub">Tabletlerde gezinme çubuğunu, oynatıcı panelini ve etiketleri seçin</string>
-    <string name="pref_tablet_nav_classic_dock">Orijinal tablet alt çubuğu</string>
-    <string name="pref_tablet_side_player">Sağ oynatıcı paneli</string>
-    <string name="pref_tablet_side_player_sub">Mini oynatıcıya dokunmak, tam ekran oynatıcı yerine yan paneli açar</string>
-    <string name="together_copy_code">Oturum kodunu kopyala</string>
-    <string name="together_invite_qr">Together davet QR kodu</string>
-    <string name="together_invite_qr_instructions">Kodu kameranla tara, ardından KittyTune’da Katıl’a dokun.</string>
     <string name="together_listener_joined">%1$s Together oturumuna katıldı</string>
-    <string name="together_local_not_shareable">Yerel parçalar paylaşılamaz</string>
-    <string name="together_propose_playlist">Together’da çalma listesi öner</string>
-    <string name="together_propose_session">Together oturumuna öner</string>
     <string name="together_reactions">Canlı tepkiler</string>
-    <string name="together_sync_connecting">Bağlanılıyor…</string>
     <string name="together_sync_synced">Eşitlendi</string>
     <string name="together_sync_syncing">Eşitleniyor…</string>
     <string name="together_sync_waiting">Oturum sahibi bekleniyor</string>
+    <string name="together_sync_connecting">Bağlanılıyor…</string>
+    <string name="together_propose_session">Together oturumuna öner</string>
+    <string name="together_propose_playlist">Together’da çalma listesi öner</string>
+    <string name="together_local_not_shareable">Yerel parçalar paylaşılamaz</string>
+    <string name="together_invite_qr">Together davet QR kodu</string>
+    <string name="together_copy_code">Oturum kodunu kopyala</string>
+    <string name="together_invite_qr_instructions">Kodu kameranla tara, ardından KittyTune’da Katıl’a dokun.</string>
     <string name="pref_mini_player_classic_cover">Kapağı solda göster</string>
     <string name="pref_mini_player_classic_cover_left_desc">Başlığın solunda küçük bir kapak gösterir</string>
     <string name="pref_mini_player_classic_background">Arka planda kapak</string>
@@ -4084,7 +4053,6 @@
     <string name="stats_games_empty">Henüz oyun oynanmadı</string>
     <string name="stats_games_play">Oyna</string>
     <string name="stats_games_title">Oyunda geçen süre</string>
-
     <string name="all_releases_scroll_hint">En eski sürümler için aşağı kaydırın</string>
     <string name="discord_browsing_import">Çalma Listesi Aktarımı</string>
     <string name="discord_browsing_label">Geziniyor</string>
@@ -4170,9 +4138,6 @@
     <string name="sc_telemetry_previews_sub">Fragman modunda çalınan kısa bölümleri de bildirir.</string>
     <string name="sc_telemetry_wifi_title">Yalnızca Wi-Fi ile gönder</string>
     <string name="sc_telemetry_wifi_sub">Raporlar Wi-Fi\'ye bağlanana kadar cihazda bekler.</string>
-    <plurals name="playlist_full_tracks_not_added">
-        <item quantity="other">Bu çalma listesi dolu: SoundCloud bir çalma listesinde en fazla 500 parça tutar, bu yüzden %1$d parça eklenmedi.</item>
-    </plurals>
     <string name="playlist_sync_failed">Çalma listesi SoundCloud\'da güncellenemedi. Değişiklik geri alındı, tekrar deneyin.</string>
     <string name="pref_lyrics_hide_section_tags">Bölüm etiketlerini gizle</string>
     <string name="pref_lyrics_hide_section_tags_sub">Senkronize olmayan sözlerden [Intro], [Verse], [Nakarat] etiketlerini kaldır</string>
@@ -4251,4 +4216,10 @@
     <string name="lyrics_editor_singer_2">Ses 2</string>
     <string name="lyrics_editor_singer_both">İkisi</string>
     <string name="lyrics_editor_backing">Arka vokal</string>
+    <string name="speed_pitch_controls">Hız ve perde</string>
+    <string name="speed_pitch_link">Hız ve perdeyi bağla</string>
+    <string name="speed_pitch_hint">Perdeyi değiştirmek hızla olan bağlantısını kaldırır.</string>
+    <string name="speed_pitch_step">Kaydırıcı adımı</string>
+    <string name="reset_speed_pitch">Hızı ve perdeyi sıfırla</string>
+    <string name="multiplier_range_hint">0,5× – 2× · En fazla üç ondalık basamak</string>
 </resources>
