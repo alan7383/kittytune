@@ -2501,13 +2501,6 @@
     <string name="account_vk_diagnose_copy">Copiar</string>
     <string name="sync_devices">Dispositivos</string>
     <string name="sync_pair_device">Parear com um dispositivo</string>
-    <string name="sync_show_my_code">Mostrar meu código</string>
-    <string name="sync_my_code_title">Código de pareamento deste dispositivo</string>
-    <string name="sync_my_code_hint">Escaneie o QR code em Dispositivos pareados ou cole o código nos ajustes de sincronização do outro dispositivo.</string>
-    <string name="sync_my_code_waiting">Aguardando o outro dispositivo…</string>
-    <string name="sync_my_code_unavailable">O KittyTune não conseguiu começar a receber conexões de outros dispositivos. Feche esta tela e tente novamente.</string>
-    <string name="sync_my_code_copy">Copiar código</string>
-    <string name="sync_my_code_copied">Código copiado</string>
     <string name="sync_state_syncing">Sincronizando…</string>
     <string name="sync_state_not_paired">Nenhum dispositivo pareado</string>
     <string name="sync_state_not_paired_sub">Pareie com outro dispositivo para sincronizar o histórico de reprodução pela rede local.</string>
@@ -2556,6 +2549,13 @@
     <string name="sync_scan_found">Código encontrado, pareando…</string>
     <string name="sync_scan_no_camera">O KittyTune precisa da câmera para ler o código de pareamento. Você também pode colar o código manualmente.</string>
     <string name="sync_scan_allow_camera">Permitir acesso à câmera</string>
+    <string name="sync_show_my_code">Mostrar meu código</string>
+    <string name="sync_my_code_title">Código de pareamento deste dispositivo</string>
+    <string name="sync_my_code_hint">Escaneie o QR code em Dispositivos pareados ou cole o código nos ajustes de sincronização do outro dispositivo.</string>
+    <string name="sync_my_code_waiting">Aguardando o outro dispositivo…</string>
+    <string name="sync_my_code_unavailable">O KittyTune não conseguiu começar a receber conexões de outros dispositivos. Feche esta tela e tente novamente.</string>
+    <string name="sync_my_code_copy">Copiar código</string>
+    <string name="sync_my_code_copied">Código copiado</string>
     <string name="sync_local_network_needed">Permita que o KittyTune acesse os dispositivos na sua rede Wi-Fi para pareá-los.</string>
     <string name="sync_local_network_allow">Permitir acesso à rede local</string>
     <string name="account_vk_qr_same_device">Confirmar neste celular</string>
@@ -2749,6 +2749,7 @@
     <string name="setup_auth_guest_desc">Ouça música na hora sem entrar em uma conta. Seus favoritos e o histórico ficam no dispositivo.</string>
     <string name="setup_auth_footer_hint">Você pode conectar ou trocar de conta a qualquer momento nas Configurações.</string>
     <string name="setup_player_design_apple_desc">O visual clássico do Apple Music: capa grande, letras sincronizadas e controles Liquid Glass.</string>
+    <!-- Playlist Mix (Spotify-Mix mode) -->
     <string name="mix_mode_enable">Ativar modo Mix</string>
     <string name="mix_mode_disable">Desativar modo Mix</string>
     <string name="mix_smart_sort">Ordenação inteligente para mixagem</string>
@@ -2962,6 +2963,8 @@
     <string name="mix_artists_section">Artistas</string>
     <string name="mix_genres_section">Gêneros e marcadores</string>
     <string name="mix_artist_search_placeholder">Buscar ou adicionar artista…</string>
+    <!-- Playlist Mix: action pills -->
+    <!-- Playlist Mix: transition editor -->
     <string name="edit_transition_title">Editar transição</string>
     <string name="edit_transition_beta">BETA</string>
     <string name="edit_transition_save">Salvar</string>
@@ -2981,6 +2984,7 @@
     <string name="customize_curve">Curva personalizada</string>
     <string name="curve_editor_done">Concluído</string>
     <string name="curve_editor_hint">Toque na linha para adicionar um ponto. Arraste os pontos para mudar a curva e toque e segure um ponto para removê-lo.</string>
+    <!-- Playlist Mix: option sheets -->
     <string name="transition_section_volume">Volume</string>
     <string name="transition_section_eq">EQ</string>
     <string name="transition_section_filter">Filtro</string>
@@ -2990,6 +2994,9 @@
     <string name="volume_option_cut_in_fade_out">Entrada direta e saída gradual</string>
     <string name="volume_option_fade_in_cut_out">Entrada gradual e saída direta</string>
     <string name="volume_option_center_cut">Transição com corte no meio</string>
+    <!-- Legacy single-curve option names: CrowdIN carries translations for these
+     keys, but the default values were missing, so aapt stripped the resource
+     from the APK with a "without required default value" build warning. -->
     <string name="eq_option_centre_bass_swap">Trocar graves no meio</string>
     <string name="eq_option_end_bass_swap">Trocar graves no fim</string>
     <string name="eq_option_start_bass_swap">Trocar graves no início</string>
@@ -3005,6 +3012,7 @@
     <string name="volume_option_fade_in_fast_out">Entrada gradual e saída rápida</string>
     <string name="eq_option_quick_bass_cut">Corte rápido de graves</string>
     <string name="eq_option_long_bass_cut">Corte prolongado de graves</string>
+    <!-- Playlist Mix: effects, looping, beatmatch (Spotify-parity controls) -->
     <string name="transition_section_effects">Efeitos</string>
     <string name="transition_section_looping">Repetição em loop</string>
     <string name="transition_section_beatmatch">Sincronização de batidas</string>
@@ -3403,14 +3411,14 @@
     <string name="connect_feedback_track_changed">A faixa mudou durante a transferência. Selecione o dispositivo novamente.</string>
     <string name="connect_feedback_prepare_failed">Não foi possível abrir a faixa neste dispositivo.</string>
     <string name="connect_error_connection">Erro de conexão: %1$s</string>
-<string name="connect_error_lan">Não foi possível alcançar %1$s na rede local. Os dois aparelhos precisam estar no mesmo Wi-Fi, e o firewall do computador precisa liberar o KittyTune.</string>
-<string name="connect_error_unauthorized">%1$s recusou este aparelho. Pareie os dois de novo.</string>
-<string name="connect_error_relay">Não foi possível alcançar o relay da Internet (%1$s).</string>
-<string name="connect_internet_section">Fora de casa</string>
-<string name="connect_internet_title">Controle pela Internet</string>
-<string name="connect_internet_sub">Controle seus aparelhos de qualquer lugar (4G, trabalho), não só no seu Wi-Fi. Passa por relays públicos, tudo com criptografia de ponta a ponta. Ative nos dois aparelhos.</string>
-<string name="sync_copy_diagnostics">Copiar registro de conexão</string>
-<string name="sync_diagnostics_copied">Registro de conexão copiado</string>
+    <string name="connect_error_lan">Não foi possível alcançar %1$s na rede local. Os dois aparelhos precisam estar no mesmo Wi-Fi, e o firewall do computador precisa liberar o KittyTune.</string>
+    <string name="connect_error_unauthorized">%1$s recusou este aparelho. Pareie os dois de novo.</string>
+    <string name="connect_error_relay">Não foi possível alcançar o relay da Internet (%1$s).</string>
+    <string name="connect_internet_section">Fora de casa</string>
+    <string name="connect_internet_title">Controle pela Internet</string>
+    <string name="connect_internet_sub">Controle seus aparelhos de qualquer lugar (4G, trabalho), não só no seu Wi-Fi. Passa por relays públicos, tudo com criptografia de ponta a ponta. Ative nos dois aparelhos.</string>
+    <string name="sync_copy_diagnostics">Copiar registro de conexão</string>
+    <string name="sync_diagnostics_copied">Registro de conexão copiado</string>
     <string name="connect_devices_hero">Conectar a um dispositivo</string>
     <string name="connect_listening_on">TOCANDO AGORA EM</string>
     <string name="connect_this_phone">Este celular</string>
@@ -3732,6 +3740,7 @@
     <string name="pref_pause_on_audio_focus_loss_sub">Desative esta opção para ouvir o KittyTune junto com outros apps</string>
     <string name="pref_pause_on_mute">Pausar quando o volume chegar a zero</string>
     <string name="pref_pause_on_mute_sub">Pause a reprodução quando o volume de mídia chegar a zero e retome quando ele aumentar</string>
+    <string name="pref_resume_on_unmute">Retomar quando o volume voltar</string>
     <string name="pref_keep_screen_on">Manter a tela ligada no player</string>
     <string name="pref_keep_screen_on_sub">Evite que a tela desligue enquanto o player estiver expandido e tocando</string>
     <string name="pref_pause_listen_history">Pausar histórico de reprodução</string>
@@ -3793,23 +3802,23 @@
     <string name="volume_option_crossfade">Transição suave</string>
     <string name="diag_section_routing">Matriz de roteamento de áudio</string>
     <string name="diag_routing_isolated">Saída exclusiva do DAC, com o DSP totalmente isolado</string>
+    <!-- kept from upstream 3.0.0 -->
     <string name="pref_queue_preserve_upcoming">Preservar próximas faixas ao saltar</string>
     <string name="pref_queue_preserve_upcoming_sub">Coloque a faixa escolhida logo a seguir e mantenha as faixas intermediárias na fila</string>
     <string name="pref_keep_played_tracks_visible">Manter faixas já tocadas visíveis</string>
     <string name="pref_keep_played_tracks_visible_sub">Mostra todas as faixas já tocadas em linhas compactas quando a seção está recolhida.</string>
-    <string name="together_copy_code">Copiar código da sessão</string>
-    <string name="together_invite_qr">Código QR do convite para o Together</string>
-    <string name="together_invite_qr_instructions">Escaneie o código com a câmera e toque em Entrar no KittyTune.</string>
     <string name="together_listener_joined">%1$s entrou na sua sessão Together</string>
-    <string name="together_local_not_shareable">Faixas locais não podem ser compartilhadas</string>
-    <string name="together_propose_playlist">Sugerir playlist no Together</string>
-    <string name="together_propose_session">Sugerir para a sessão Together</string>
     <string name="together_reactions">Reações ao vivo</string>
-    <string name="together_sync_connecting">Conectando…</string>
     <string name="together_sync_synced">Sincronizado</string>
     <string name="together_sync_syncing">Sincronizando…</string>
     <string name="together_sync_waiting">Aguardando o anfitrião</string>
-    <string name="pref_resume_on_unmute">Retomar quando o volume voltar</string>
+    <string name="together_sync_connecting">Conectando…</string>
+    <string name="together_propose_session">Sugerir para a sessão Together</string>
+    <string name="together_propose_playlist">Sugerir playlist no Together</string>
+    <string name="together_local_not_shareable">Faixas locais não podem ser compartilhadas</string>
+    <string name="together_invite_qr">Código QR do convite para o Together</string>
+    <string name="together_copy_code">Copiar código da sessão</string>
+    <string name="together_invite_qr_instructions">Escaneie o código com a câmera e toque em Entrar no KittyTune.</string>
     <string name="pref_mini_player_classic_cover">Mostrar capa à esquerda</string>
     <string name="pref_mini_player_classic_cover_left_desc">Mostra uma miniatura à esquerda do título</string>
     <string name="pref_mini_player_classic_background">Capa como fundo</string>
@@ -4092,7 +4101,6 @@
     <string name="stats_games_empty">Nenhum jogo ainda</string>
     <string name="stats_games_play">Jogar</string>
     <string name="stats_games_title">Tempo jogando</string>
-
     <string name="all_releases_scroll_hint">Role para baixo até os lançamentos mais antigos</string>
     <string name="discord_browsing_import">Transferência de playlists</string>
     <string name="discord_browsing_label">Navegando</string>
@@ -4260,4 +4268,10 @@
     <string name="lyrics_editor_singer_2">Voz 2</string>
     <string name="lyrics_editor_singer_both">Ambos</string>
     <string name="lyrics_editor_backing">Backing</string>
+    <string name="speed_pitch_controls">Velocidade e tom</string>
+    <string name="speed_pitch_link">Vincular velocidade e tom</string>
+    <string name="speed_pitch_hint">Ajustar o tom o desvincula da velocidade.</string>
+    <string name="speed_pitch_step">Passo do controle deslizante</string>
+    <string name="reset_speed_pitch">Redefinir velocidade e tom</string>
+    <string name="multiplier_range_hint">0,5× – 2× · Até três casas decimais</string>
 </resources>
