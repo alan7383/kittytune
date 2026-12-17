@@ -128,6 +128,8 @@ class TokenManager(private val context: Context) {
     }
 
     fun logout() {
+        runCatching { com.alananasss.kittytune.data.sync.SyncLog.endAccountSession() }
+            .onFailure { android.util.Log.e("SyncSession", "Sync session remains suspended", it) }
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()
 

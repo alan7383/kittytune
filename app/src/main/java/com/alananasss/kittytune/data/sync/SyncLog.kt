@@ -38,8 +38,10 @@ object SyncLog {
      * look like it came from a device we have never met, and Android identifiers are exactly the kind
      * of thing that changes on a reinstall or a restore.
      */
-    val deviceId: String by lazy {
-        prefs.getString(KEY_DEVICE_ID, null)?.takeIf { it.isNotBlank() }
+    @get:Synchronized
+    val deviceId: String
+        get() {
+        return sessionFile.read()?.deviceId ?: prefs.getString(KEY_DEVICE_ID, null)?.takeIf { it.isNotBlank() }
             ?: UUID.randomUUID().toString().also { prefs.edit().putString(KEY_DEVICE_ID, it).apply() }
     }
 
@@ -50,6 +52,42 @@ object SyncLog {
         set(value) {
             prefs.edit().putString(KEY_DEVICE_NAME, value.trim().take(64)).apply()
         }
+
+    @Volatile private var pauseRequested = false
+    private val sessionFile by lazy { SyncSessionFile(File(file.parentFile, file.name + ".session")) }
+    val sessionPaused: Boolean get() = pauseRequested || (sessionFile.read()?.paused ?: prefs.getBoolean("session_paused", false))
+
+    @Synchronized fun endAccountSession() {
+        pauseRequested = true
+        SyncScheduler.stop()
+        SyncService.stop()
+        sessionFile.write(SyncSessionState(deviceId, true))
+        check(prefs.edit().putBoolean("session_paused", true).commit()) { "Cannot suspend sync" }
+        SyncScheduler.stop()
+        SyncService.stop()
+        SyncPeers.forgetAll()
+        archiveSyncJournal(file)
+        // The archive remains available; reset only the live journal's in-memory index.
+        journal.clear()
+        java.nio.file.Files.deleteIfExists(File(file.parentFile, file.name + ".sequence").toPath())
+        maxSeqByDevice.clear()
+        receivedMarks = emptyMap()
+        val nextDeviceId = UUID.randomUUID().toString()
+        val editor = prefs.edit().putString(KEY_DEVICE_ID, nextDeviceId).remove(KEY_MARKS).remove("cleared_local_seq")
+        prefs.all.keys.filter { it.startsWith("peer_marks_") }.forEach { editor.remove(it) }
+        check(editor.commit()) { "Cannot rotate sync session" }
+        sessionFile.write(SyncSessionState(nextDeviceId, true))
+        loaded = true
+    }
+
+    @Synchronized fun beginPairedSession() {
+        if (!sessionPaused) return
+        // Retry an interrupted logout before allowing explicit pairing to send anything.
+        endAccountSession()
+        check(prefs.edit().putBoolean("session_paused", false).commit()) { "Cannot resume sync" }
+        sessionFile.write(SyncSessionState(deviceId, false))
+        pauseRequested = false
+    }
 
     private const val KEY_DEVICE_ID = "device_id"
     private const val KEY_DEVICE_NAME = "device_name"
@@ -101,6 +139,7 @@ object SyncLog {
      */
     @Synchronized
     fun append(kind: String, payload: Any, timestampMs: Long = System.currentTimeMillis()): SyncEvent {
+        check(!sessionPaused) { "Sync is paused until explicit pairing" }
         ensureLoaded()
         val event = SyncEvent(
             deviceId = deviceId,
@@ -117,6 +156,7 @@ object SyncLog {
 
     @Synchronized
     fun appendBatch(items: List<BatchItem>): List<SyncEvent> {
+        check(!sessionPaused) { "Sync is paused until explicit pairing" }
         if (items.isEmpty()) return emptyList()
         ensureLoaded()
         var currentSeq = nextSyncSequence((maxSeqByDevice[deviceId] ?: 0L), sequenceFloor.read())
