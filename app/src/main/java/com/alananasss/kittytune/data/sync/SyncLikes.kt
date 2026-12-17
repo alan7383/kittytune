@@ -56,6 +56,22 @@ object SyncLikes {
         SyncScheduler.requestSync("like changed")
     }
 
+    fun recordBulk(tracks: List<Track>, atMs: Long) {
+        if (tracks.isEmpty()) return
+        tracks.forEachLikeBatch { batch ->
+            runCatching {
+                SyncLog.appendBatch(batch.map { track ->
+                    SyncLog.BatchItem(
+                        kind = SyncKinds.LIKE,
+                        payload = LikePayload(trackId = track.id, liked = true, atMs = atMs, track = track),
+                        timestampMs = atMs,
+                    )
+                })
+            }.onFailure { Log.w("SyncLikes", "Could not journal bulk likes", it) }
+        }
+        SyncScheduler.requestSync("bulk likes")
+    }
+
     /** The same, for a playlist. */
     fun recordPlaylist(playlistId: Long, liked: Boolean, permalinkUrl: String?, urn: String?) {
         val actionAt = System.currentTimeMillis()

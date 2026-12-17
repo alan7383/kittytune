@@ -200,7 +200,7 @@ object LikeRepository {
             byId.values.sortedByDescending { it.likedAt ?: 0L }
         }
         saveLikedTracks()
-        toLike.forEach { com.alananasss.kittytune.data.sync.SyncLikes.record(it.id, liked = true, track = it) }
+        com.alananasss.kittytune.data.sync.SyncLikes.recordBulk(toLike, now)
 
         val soundCloudLikeable = toLike.filter { track ->
             track.id > 0 &&

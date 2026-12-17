@@ -1,6 +1,11 @@
 package com.alananasss.kittytune.ui.library
 
 import androidx.compose.material3.AlertDialog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
@@ -48,6 +53,16 @@ object LikeAllPrompt {
         ms in MIN_MS..MAX_MS
     }
 
+    // Dismissing the dialog must not cancel an accepted import.
+    private val worker = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+    internal fun submit(tracks: List<Track>, done: (Int) -> Unit) {
+        worker.launch {
+            val count = like(tracks)
+            withContext(Dispatchers.Main) { done(count) }
+        }
+    }
+
     /** Likes [tracks] and toasts how many went in. */
     internal fun like(tracks: List<Track>): Int {
         val liked = LikeRepository.addLikesBulk(tracks)
@@ -59,7 +74,7 @@ object LikeAllPrompt {
 @Composable
 fun LikeAllPromptHost() {
     val tracks = LikeAllPrompt.pending ?: return
-    val context = LocalContext.current
+    val context = LocalContext.current.applicationContext
     val sensible = LikeAllPrompt.sensible(tracks)
 
     fun toast(liked: Int) {
@@ -81,7 +96,7 @@ fun LikeAllPromptHost() {
             FilledTonalButton(
                 onClick = hapticAction(HapticKind.UI) {
                     LikeAllPrompt.dismiss()
-                    toast(LikeAllPrompt.like(sensible))
+                    LikeAllPrompt.submit(sensible, ::toast)
                 },
                 shapes = ButtonDefaults.shapes(),
                 enabled = sensible.isNotEmpty() && sensible.size < tracks.size,
@@ -91,7 +106,7 @@ fun LikeAllPromptHost() {
             TextButton(
                 onClick = hapticAction(HapticKind.UI) {
                     LikeAllPrompt.dismiss()
-                    toast(LikeAllPrompt.like(tracks))
+                    LikeAllPrompt.submit(tracks, ::toast)
                 },
                 shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(R.string.like_all_prompt_all)) }
