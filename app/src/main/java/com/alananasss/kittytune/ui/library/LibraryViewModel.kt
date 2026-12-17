@@ -46,7 +46,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
 import java.util.Locale
 
 import com.alananasss.kittytune.data.local.LibraryFolder
@@ -763,7 +762,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    val isoParser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+                    val isoParser = libraryUtcParser()
                     val likedPlaylistsDeferred = async {
                         val allLiked = mutableListOf<PlaylistLikeItem>()
                         try {
@@ -1161,7 +1160,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             LikeRepository.setSyncing(false)
                         },
                         work = {
-                            val isoParser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+                            val isoParser = libraryUtcParser()
                             val allCollectedLikes = mutableListOf<Track>()
                             var nextUrl: String? = null
 
