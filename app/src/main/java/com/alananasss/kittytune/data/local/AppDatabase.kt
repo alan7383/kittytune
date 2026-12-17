@@ -82,6 +82,12 @@
         @Insert(onConflict = OnConflictStrategy.IGNORE)
         suspend fun insertSyncedPlaylistIfMissing(playlist: LocalPlaylist)
 
+        @Insert(onConflict = OnConflictStrategy.IGNORE)
+        suspend fun cacheOnlinePlaylist(playlist: LocalPlaylist)
+
+        @Query("UPDATE downloaded_playlists SET isUserCreated = 1 WHERE id = :id AND isUserCreated = 0")
+        suspend fun markPlaylistCreated(id: Long)
+
         @Update
         suspend fun updatePlaylist(playlist: LocalPlaylist)
 

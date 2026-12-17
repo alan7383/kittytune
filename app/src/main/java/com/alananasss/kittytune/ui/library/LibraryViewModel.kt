@@ -999,9 +999,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     launch(Dispatchers.IO) {
                         createdResponse.forEach { playlist ->
                             try {
-                                val localInDb = db.getPlaylist(playlist.id)
+                                val localInDb = localPlaylistsById[playlist.id]
                                 if (localInDb == null) {
-                                    db.insertPlaylist(
+                                    db.cacheOnlinePlaylist(
                                         LocalPlaylist(
                                             id = playlist.id,
                                             title = playlist.title ?: app.getString(R.string.untitled_track),
@@ -1015,8 +1015,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                                             isDownloaded = false
                                         )
                                     )
-                                } else if (!localInDb.isUserCreated) {
-                                    db.updatePlaylist(localInDb.copy(isUserCreated = true))
+                                }
+                                if (localInDb?.isUserCreated != true) {
+                                    db.markPlaylistCreated(playlist.id)
                                 }
                             } catch (e: Exception) {
                                 currentCoroutineContext().ensureActive()
@@ -1102,9 +1103,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         launch(Dispatchers.IO) {
                             libraryPlaylistsToCache.forEach { playlist ->
                                 try {
-                                    val localInDb = db.getPlaylist(playlist.id)
+                                    val localInDb = localPlaylistsById[playlist.id]
                                     if (localInDb == null) {
-                                        db.insertPlaylist(
+                                        db.cacheOnlinePlaylist(
                                             LocalPlaylist(
                                                 id = playlist.id,
                                                 title = playlist.title ?: app.getString(R.string.untitled_track),
@@ -1118,8 +1119,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                                                 isDownloaded = false
                                             )
                                         )
-                                    } else if (!localInDb.isUserCreated && playlist.user?.id == user.id) {
-                                        db.updatePlaylist(localInDb.copy(isUserCreated = true))
+                                    }
+                                    if (localInDb?.isUserCreated != true && playlist.user?.id == user.id) {
+                                        db.markPlaylistCreated(playlist.id)
                                     }
                                 } catch (e: Exception) {
                                     currentCoroutineContext().ensureActive()
