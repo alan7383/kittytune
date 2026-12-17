@@ -171,7 +171,7 @@ object SyncLikes {
         val events = likeEvents()
         for ((event, payload) in events) {
             val current = winners[payload.trackId]
-            if (current == null || beats(payload.atMs, event.deviceId, current.second.atMs, current.first.deviceId)) {
+            if (current == null || syncEditBeats(payload.atMs, event.deviceId, event.seq, current.second.atMs, current.first.deviceId, current.first.seq)) {
                 winners[payload.trackId] = event to payload
             }
         }
@@ -199,7 +199,7 @@ object SyncLikes {
         val winners = HashMap<Long, Pair<SyncEvent, PlaylistLikePayload>>()
         for ((event, payload) in playlistEvents()) {
             val current = winners[payload.playlistId]
-            if (current == null || beats(payload.atMs, event.deviceId, current.second.atMs, current.first.deviceId)) {
+            if (current == null || syncEditBeats(payload.atMs, event.deviceId, event.seq, current.second.atMs, current.first.deviceId, current.first.seq)) {
                 winners[payload.playlistId] = event to payload
             }
         }
