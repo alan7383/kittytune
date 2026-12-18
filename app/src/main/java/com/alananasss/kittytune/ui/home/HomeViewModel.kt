@@ -1032,14 +1032,24 @@
             withContext(Dispatchers.IO) {
                 val db = AppDatabase.getDatabase(getApplication()).downloadDao()
 
-                // 1. Downloaded tracks
+                // Match both sections in one pass. Keep Kotlin Unicode casing
+                // for non-ASCII artist names and preserve the database order.
+                val matchingTracks = ArrayList<LocalTrack>()
+                val matchingArtists = LinkedHashMap<String, LocalTrack>()
+                try {
+                    for (row in db.getAllTracksList()) {
+                        val artist = row.artist.lowercase()
+                        val artistMatch = artist.contains(cleanQuery)
+                        if (artistMatch) matchingArtists.putIfAbsent(artist.trim(), row)
+                        if (artistMatch || row.title.lowercase().contains(cleanQuery)) matchingTracks.add(row)
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Other offline sources are still available.
+                }
                 val downloadedTracks: List<Track> = try {
-                    db.getAllTracksList().filter {
-                        it.localAudioPath.isNotEmpty() && (
-                            it.title.lowercase().contains(cleanQuery) ||
-                            it.artist.lowercase().contains(cleanQuery)
-                        )
-                    }.map {
+                    matchingTracks.map {
                         it.toTrack(
                             artworkOverride = it.localArtworkPath.ifEmpty { it.artworkUrl },
                             isLiked = true
@@ -1118,9 +1128,7 @@
                 }
 
                 val downloadedArtists: List<User> = try {
-                    db.getAllTracksList().filter {
-                        it.localAudioPath.isNotEmpty() && it.artist.lowercase().contains(cleanQuery)
-                    }.map {
+                    matchingArtists.values.map {
                         User(
                             id = kotlin.math.abs(it.artist.hashCode().toLong()),
                             username = it.artist,
