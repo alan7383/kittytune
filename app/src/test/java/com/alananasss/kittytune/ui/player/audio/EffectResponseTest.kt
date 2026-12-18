@@ -116,4 +116,83 @@ class EffectResponseTest {
         assertEquals(up[1900], down.first())
         assertEquals(1000, down[1900].toInt())
     }
+
+    @Test fun everyEffectConsumesFloatFramesAndPreservesDuration() {
+        for (effect in playerEffects()) {
+            enable(effect, true)
+            val format = AudioProcessor.AudioFormat(48000, 2, C.ENCODING_PCM_FLOAT)
+            assertEquals(format, effect.configure(format))
+            effect.flush()
+            val block = ByteBuffer.allocateDirect(513 * 8).order(ByteOrder.nativeOrder())
+            repeat(513) { block.putFloat(sin(it * 0.1f)).putFloat(-0.2f) }
+            block.flip()
+            effect.queueInput(block)
+            val out = effect.output
+            assertFalse(block.hasRemaining())
+            assertEquals(effect.javaClass.name, 513 * 8, out.remaining())
+            while (out.hasRemaining()) assertTrue(effect.javaClass.name, out.float in -1f..1f)
+            effect.reset()
+        }
+    }
+
+    @Test fun surroundPairsStayIndependentAndPreserveFractionalPcm() {
+        for (count in listOf(4, 6, 8)) {
+            val deck = FxDeck()
+            val chain = deck.creativeChain()
+            val format = AudioProcessor.AudioFormat(48000, count, C.ENCODING_PCM_FLOAT)
+            chain.configure(format)
+            chain.flush()
+            val samples = FloatArray(count) { (it + 1) * 0.000001f }
+            for (enabled in listOf(false, true, false)) {
+                deck.publish(AudioEffectsState(isMonoEnabled = enabled))
+                val block = ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder())
+                for (value in samples) block.putFloat(value)
+                block.flip()
+                chain.queueInput(block)
+                val result = chain.output
+                for (ch in samples.indices) {
+                    val expected = if (!enabled || (count > 4 && ch in 2..3)) samples[ch]
+                        else (samples[ch] + samples[ch xor 1]) / 2
+                    assertEquals(expected, result.float, 0f)
+                }
+            }
+            chain.reset()
+        }
+    }
+
+    @Test fun bassAndStackedEqAvoidHardClippingAndRecoverAfterFlush() {
+        for (rate in listOf(44100, 48000, 96000)) {
+            val eq = EqualizerAudioProcessor()
+            eq.setParameters(true, 12f, FloatArray(16) { 12f })
+            val bass = FxAudioProcessor()
+            bass.setEffects(false, true)
+            bass.setBassBoostGain(5f)
+            eq.prepare(rate)
+            bass.prepare(rate)
+            val boosted = eq.render(rate / 2) { (24000 * sin(2 * PI * 60 * it / rate)).toInt() }
+            val result = bass.render(rate / 2) { boosted[it * 2].toInt() }
+            for (block in listOf(boosted, result)) {
+                assertTrue(block.none { it == Short.MAX_VALUE || it == Short.MIN_VALUE })
+                assertTrue(block.any { abs(it.toInt()) > 10000 })
+            }
+            bass.setBassBoostGain(0f)
+            bass.flush()
+            assertEquals(1234, bass.render(1) { 1234 }[0].toInt())
+        }
+    }
+
+    @Test fun distortionDriveDoesNotDropAtTheOldBreakpoint() {
+        val fx = EarrapeAudioProcessor()
+        fx.setEnabled(true)
+        fx.prepare()
+        var last = 0
+        for (i in 0..500) {
+            fx.setIntensity(i / 100f)
+            val sample = fx.render(1) { 3000 }[0].toInt()
+            assertTrue(sample in last..16057)
+            if (i == 100) assertTrue(sample in 8000..8192)
+            if (i == 500) assertTrue(sample in 15900..16057)
+            last = sample
+        }
+    }
 }

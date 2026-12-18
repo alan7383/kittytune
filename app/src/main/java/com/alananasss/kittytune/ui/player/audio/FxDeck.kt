@@ -45,7 +45,8 @@ class FxDeck {
     val equalizer = EqualizerAudioProcessor()
 
     // Owned by this deck's control caller; PCM state remains owned by each processor.
-    private var appliedEffects: AudioEffectsState? = null
+    internal var appliedEffects: AudioEffectsState? = null
+        private set
 
     @Volatile private var target: AudioEffectsState? = null
     private var ramping = false
@@ -289,6 +290,10 @@ class FxDeck {
     fun applyEqualizer(state: EqualizerState) {
         equalizer.setParameters(state.isEnabled, state.preampDb, state.bandGainsDb.toFloatArray())
     }
+
+    internal fun creativeChain() = PlayerEffectsAudioProcessor(
+        processors().filterIsInstance<BypassableAudioProcessor>().toTypedArray(), this
+    )
 
     /** In the player's order (see MusicManager's sink), for an offline chain. */
     fun processors(): List<AudioProcessor> = listOf(

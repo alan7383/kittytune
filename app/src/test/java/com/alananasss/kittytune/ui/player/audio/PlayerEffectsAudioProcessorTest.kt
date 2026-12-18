@@ -149,7 +149,7 @@ class PlayerEffectsAudioProcessorTest {
         assertArrayEquals(bytes(pcm(128, 1)), bytes(group.output))
     }
 
-    @Test fun floatInputOptsOutAndPendingConfigDoesNotChangeCurrentBlock() {
+    @Test fun floatInputActivatesAfterFlushAndPendingConfigDoesNotChangeCurrentBlock() {
         val old = playerEffects()
         val fresh = playerEffects()
         enable(old[23], true)
@@ -159,13 +159,12 @@ class PlayerEffectsAudioProcessorTest {
         old.forEach { it.configure(previousFormat); it.flush() }
         val nextFormat = AudioProcessor.AudioFormat(96000, 2, C.ENCODING_PCM_FLOAT)
         old.forEach { it.configure(nextFormat) }
-        assertEquals(AudioProcessor.AudioFormat.NOT_SET,
-            group.configure(nextFormat))
+        assertEquals(nextFormat, group.configure(nextFormat))
         val expected = bytes(reference(old, pcm(256)))
         group.queueInput(pcm(256))
         assertArrayEquals(expected, bytes(group.output))
         group.flush()
-        assertFalse(group.isActive)
+        assertTrue(group.isActive)
     }
 
     @Test fun reverbCanBeReenabledAfterADirtyDelayLineWithoutReconfigure() {

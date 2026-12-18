@@ -185,7 +185,12 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
     private var fading: FilterConfig? = null
     private var fadeRemaining = 0
 
+    private val headroom = PeakHeadroom()
+    private var frame = FloatArray(2)
+
     private fun resetStates() {
+        headroom.reset(inputAudioFormat.sampleRate)
+        if (frame.size != channelCount) frame = FloatArray(channelCount)
         audible = null
         fading = null
         fadeRemaining = 0
@@ -311,7 +316,8 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
         val floats = encoding == C.ENCODING_PCM_FLOAT
         val bytes = if (floats) 4 else 2
         var ch = 0
-        while (inputBuffer.remaining() >= bytes) {
+        var peak = 0f
+        while (inputBuffer.remaining() >= bytes * (channelCount - ch)) {
             val input = if (floats) inputBuffer.float * MAX_PCM_VAL else inputBuffer.short.toFloat()
             var output = processSample(input, config, s1[ch], s2[ch])
             val from = fading
@@ -319,8 +325,15 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
                 val earlier = processSample(input, from, previousS1[ch], previousS2[ch])
                 output += (earlier - output) * (fadeRemaining.toFloat() / frames)
             }
-            if (floats) buffer.putFloat(output / MAX_PCM_VAL) else buffer.putShort(output.toInt().toShort())
+            frame[ch] = output
+            peak = maxOf(peak, abs(output))
             if (++ch == channelCount) {
+                val gain = headroom.gain(peak)
+                for (channel in 0 until channelCount) {
+                    val limited = softLimitFloat(frame[channel] * gain)
+                    if (floats) buffer.putFloat(limited / MAX_PCM_VAL) else buffer.putShort(limited.toInt().toShort())
+                }
+                peak = 0f
                 ch = 0
                 if (fadeRemaining > 0 && --fadeRemaining == 0) fading = null
             }
@@ -345,7 +358,7 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
                 x = y
             }
         }
-        return softLimitFloat(x)
+        return x
     }
 
     private fun softLimitFloat(sample: Float): Float {

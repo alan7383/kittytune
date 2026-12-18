@@ -172,7 +172,7 @@ object AudioFxExporter {
             setSpeed(effects.speed)
             setPitch(effects.playbackPitch)
         }
-        val processors: List<AudioProcessor> = deck.processors() + sonic
+        val processors: List<AudioProcessor> = listOf(deck.equalizer, deck.creativeChain(), sonic)
         val edited = EditedMediaItem.Builder(source)
             .setRemoveVideo(true)
             .setEffects(Effects(processors, emptyList()))
