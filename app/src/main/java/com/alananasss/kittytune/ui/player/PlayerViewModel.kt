@@ -6270,7 +6270,8 @@ query CommentsWithReactions(
             }
 
             if (radioTracks.isNotEmpty()) {
-                val newTracks = radioTracks.filter { track -> _queue.none { it.id == track.id } && !BlockManager.isBlocked(track) }
+                val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
+                val newTracks = radioTracks.filter { track -> track.id !in queuedIds && !BlockManager.isBlocked(track) }
                 val existingSignatures = _queue.map { "${normalizeStationTitle(it.title)}|${it.displayArtist.lowercase().trim()}" }.toMutableSet()
                 val dedupedTracks = newTracks.filter { track ->
                     val norm = normalizeStationTitle(track.title)
@@ -6297,17 +6298,16 @@ query CommentsWithReactions(
             val station = api.getTrackStation(lastTrack.id)
             val partialTracks = station.tracks
             if (!partialTracks.isNullOrEmpty()) {
-                val newTrackIds = partialTracks.map { it.id }.filter { trackId -> _queue.none { it.id == trackId } }
+                val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
+                val newTrackIds = partialTracks.map { it.id }.filter { trackId -> trackId !in queuedIds }
                 if (newTrackIds.isNotEmpty()) {
-                    val unorderedFullTracks = newTrackIds.chunked(50).flatMap { chunk ->
-                        try {
-                            api.getTracksByIds(chunk.joinToString(","))
-                        } catch (_: Exception) {
-                            emptyList()
-                        }
-                    }
-                    val trackMap = unorderedFullTracks.associateBy { it.id }
-                    val orderedFullTracks = newTrackIds.mapNotNull { id -> trackMap[id] }.filter { !BlockManager.isBlocked(it) }
+                    val trackMap = com.alananasss.kittytune.data.fetchTrackBatches<Track>(
+                        newTrackIds, { it.id }
+                    ) { api.getTracksByIds(it) }
+                    // Manual queue edits can arrive while the requests are suspended.
+                    val currentIds = _queue.mapTo(hashSetOf()) { it.id }
+                    val orderedFullTracks = newTrackIds.mapNotNull { trackMap[it] }
+                        .filter { it.id !in currentIds && !BlockManager.isBlocked(it) }
                     val existingSignatures = _queue.map { "${normalizeStationTitle(it.title)}|${it.displayArtist.lowercase().trim()}" }.toMutableSet()
                     val dedupedTracks = orderedFullTracks.filter { track ->
                         val norm = normalizeStationTitle(track.title)
@@ -6351,8 +6351,9 @@ query CommentsWithReactions(
                     spotifyId
                 )
 
+            val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
             val tracksToAdd =
-                rawTracks.drop(1).map { it.toTrack() }.filter { track -> _queue.none { it.id == track.id } && !BlockManager.isBlocked(track) }
+                rawTracks.drop(1).map { it.toTrack() }.filter { track -> track.id !in queuedIds && !BlockManager.isBlocked(track) }
 
             if (tracksToAdd.isNotEmpty()) {
                 val existingSignatures = _queue.map { "${normalizeStationTitle(it.title)}|${it.displayArtist.lowercase().trim()}" }.toMutableSet()
@@ -6396,10 +6397,11 @@ query CommentsWithReactions(
             val radioTracks = com.alananasss.kittytune.data.tidal.TidalSearchRepository
                 .getRadio(getApplication(), tidalId)
 
+            val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
             val tracksToAdd = radioTracks
                 .filter { it.id != lastTrack.id }
                 .distinctBy { it.id }
-                .filter { track -> _queue.none { it.id == track.id } }
+                .filter { track -> track.id !in queuedIds }
                 .filter { !BlockManager.isBlocked(it) }
 
             if (tracksToAdd.isNotEmpty()) {
@@ -6443,10 +6445,11 @@ query CommentsWithReactions(
         try {
             val radioTracks = com.alananasss.kittytune.data.deezer.DeezerSearchRepository.getRadio(artistId)
 
+            val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
             val tracksToAdd = radioTracks
                 .filter { it.id != lastTrack.id }
                 .distinctBy { it.id }
-                .filter { track -> _queue.none { it.id == track.id } }
+                .filter { track -> track.id !in queuedIds }
                 .filter { !BlockManager.isBlocked(it) }
 
             if (tracksToAdd.isNotEmpty()) {
@@ -6484,10 +6487,11 @@ query CommentsWithReactions(
         try {
             val radioTracks = com.alananasss.kittytune.data.qobuz.QobuzSearchRepository.getRadio(trackId)
 
+            val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
             val tracksToAdd = radioTracks
                 .filter { it.id != lastTrack.id }
                 .distinctBy { it.id }
-                .filter { track -> _queue.none { it.id == track.id } }
+                .filter { track -> track.id !in queuedIds }
                 .filter { !BlockManager.isBlocked(it) }
 
             if (tracksToAdd.isNotEmpty()) {
