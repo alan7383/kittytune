@@ -1434,18 +1434,7 @@ object DownloadManager {
 
         if (incompleteIds.isEmpty()) return tracks
 
-        val fetchedMap = mutableMapOf<Long, Track>()
-        val chunks = incompleteIds.chunked(50)
-        for (chunk in chunks) {
-            try {
-                val fetched = api.getTracksByIds(chunk.joinToString(","))
-                for (t in fetched) {
-                    fetchedMap[t.id] = t
-                }
-            } catch (e: Exception) {
-                Log.w("DownloadManager", "Failed hydrating chunk of ${chunk.size} tracks: ${e.message}")
-            }
-        }
+        val fetchedMap = fetchTrackBatches<Track>(incompleteIds, { it.id }) { api.getTracksByIds(it) }
         return if (fetchedMap.isNotEmpty()) {
             tracks.map { fetchedMap[it.id] ?: it }
         } else {

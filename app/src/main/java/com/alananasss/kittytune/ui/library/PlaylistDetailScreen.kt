@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.library
 
+import com.alananasss.kittytune.data.fetchTrackBatches
 import com.alananasss.kittytune.audio.haptics.performAppHaptic
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
@@ -1705,15 +1706,8 @@ fun PlaylistDetailScreen(
                                 rawTracks.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }
 
                             if (incompleteIds.isNotEmpty()) {
-                                val fetchedTracksMap = mutableMapOf<Long, Track>()
-                                val chunks = incompleteIds.chunked(50)
-                                chunks.forEach { batchIds ->
-                                    try {
-                                        val fetched = api.getTracksByIds(batchIds.joinToString(","))
-                                        fetched.forEach { fetchedTracksMap[it.id] = it }
-                                    } catch (e: Exception) {
-                                        e.printStackTrace()
-                                    }
+                                val fetchedTracksMap = fetchTrackBatches<Track>(incompleteIds, { it.id }) { ids ->
+                                    api.getTracksByIds(ids)
                                 }
                                 val hydratedList = rawTracks.map { track ->
                                     if (track.title.isNullOrBlank() || track.user == null) fetchedTracksMap[track.id]
@@ -1742,8 +1736,9 @@ fun PlaylistDetailScreen(
                     if (newTracks.isEmpty()) {
                         newTracks.addAll(localMappedTracks)
                     } else {
+                        val seenIds = newTracks.mapTo(hashSetOf()) { it.id }
                         for (lt in localMappedTracks) {
-                            if (newTracks.none { it.id == lt.id }) {
+                            if (seenIds.add(lt.id)) {
                                 newTracks.add(lt)
                             }
                         }
