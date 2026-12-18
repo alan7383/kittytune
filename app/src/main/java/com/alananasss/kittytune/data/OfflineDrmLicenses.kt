@@ -204,8 +204,8 @@ internal object OfflineDrmLicenses {
     private suspend fun sweep(context: Context): Boolean {
         var failures = 0
         var requests = 0
-        for (track in AppDatabase.getDatabase(context).downloadDao().getAllTracksList()) {
-            val download = HlsDownload.parse(track.localAudioPath)?.takeIf { it.isEncrypted } ?: continue
+        for (path in AppDatabase.getDatabase(context).downloadDao().hlsPaths()) {
+            val download = HlsDownload.parse(path)?.takeIf { it.isEncrypted } ?: continue
             if (licenseState(context, download) == State.VALID) continue
             // Same pace as the official app, which spares the license server a burst.
             if (requests > 0 && requests % BATCH_SIZE == 0) delay(BATCH_PAUSE_MS)
