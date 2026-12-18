@@ -212,10 +212,7 @@ object WaveTaste {
      * engine's order kept among near-equals so the wave does not turn into one artist.
      */
     fun reshape(upcoming: List<Track>, bpm: (Track) -> Int?): Pair<List<Track>, List<Track>> {
-        val (keep, drop) = upcoming.partition { !isOffMood(it, bpm(it)) }
-        val ranked = keep.withIndex()
-            .sortedByDescending { (i, t) -> score(t, bpm(t)) - i * 0.05f }
-            .map { it.value }
+        val (ranked, drop) = rankWave(upcoming, 0.05f, -2.5f) { score(it, bpm(it)) }
         return MyWave.interleave(ranked, emptyList(), 0f) to drop
     }
 }
