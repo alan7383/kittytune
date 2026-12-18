@@ -8674,8 +8674,8 @@ query CommentsWithReactions(
     private fun saveStateAsync(saveQueue: Boolean = false, savePositionOnly: Boolean = false) {
         if (isRestoringSession) return
         try { ConnectManager.publish(connectSnapshot()) } catch (_: Throwable) {}
-        if (syncPlaybackReady && ConnectManager.selectedDevice.value == null) {
-            val q = (queueState as? List<*>)?.filterIsInstance<Track>() ?: emptyList()
+        if (syncPlaybackReady && SyncPlayback.enabled && ConnectManager.selectedDevice.value == null) {
+            val q = connectQueueCopy()
             val currentId = currentTrack?.id
             val index = resolveQueueIndex(q, currentId, currentQueueIndex)
             if (index >= 0) {

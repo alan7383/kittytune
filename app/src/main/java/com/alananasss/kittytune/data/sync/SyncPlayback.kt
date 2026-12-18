@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.data.sync
 
+import com.alananasss.kittytune.data.playbackWindowStart
 import com.alananasss.kittytune.KittyTuneApp
 import android.content.Context
 import com.alananasss.kittytune.domain.SafeTrackListAdapter
@@ -98,21 +99,18 @@ object SyncPlayback {
                 isYourMixActive: Boolean? = null, speed: Float? = null,
                 sleepTimerRemainingMs: Long? = null, sleepTimerEndOfTrack: Boolean? = null): PlaybackSnapshot? {
         if (!enabled || !localOwner || queue.isEmpty() || currentIndex !in queue.indices) return null
-        // Never publish a queue containing maps or any other non-Track value.
-        val cleanQueue = (queue as? List<*>)?.filterIsInstance<Track>() ?: return null
-        if (cleanQueue.isEmpty() || currentIndex !in cleanQueue.indices) return null
-        val start = if (cleanQueue.size > MAX_QUEUE)
-            (currentIndex - MAX_QUEUE / 2).coerceIn(0, cleanQueue.size - MAX_QUEUE) else 0
-        val selectedQueue = cleanQueue.drop(start).take(MAX_QUEUE)
+        // The player supplies an already validated immutable snapshot. Copy
+        // only the transferable window, never the full tail of a long queue.
+        val start = playbackWindowStart(queue.size, currentIndex, MAX_QUEUE)
+        val selectedQueue = queue.subList(start, minOf(queue.size, start + MAX_QUEUE)).toList()
+        if ((selectedQueue as List<*>).any { it !is Track }) return null
         val selectedIndex = currentIndex - start
         val now = System.currentTimeMillis()
         // A snapshot written by an older/minified build can still be sitting in
         // SharedPreferences. Treat it as absent instead of dereferencing its queue.
         val old = _latest.value?.sanitized()?.takeIf(::isValid)
-        val oldQueue = (old?.queue as? List<*>)?.filterIsInstance<Track>() ?: emptyList()
-        val safeSelectedQueue = (selectedQueue as? List<*>)?.filterIsInstance<Track>() ?: emptyList()
-        val queueChanged = old == null || oldQueue.size != safeSelectedQueue.size ||
-            oldQueue.map { it.id } != safeSelectedQueue.map { it.id }
+        val queueChanged = old == null || old.queue.size != selectedQueue.size ||
+            selectedQueue.indices.any { old.queue[it].id != selectedQueue[it].id }
         val changed = old == null || old.deviceId != SyncLog.deviceId || old.currentIndex != selectedIndex ||
             old.isPlaying != isPlaying || old.shuffleEnabled != shuffleEnabled ||
             old.repeatMode != repeatMode || old.isLiked != isLiked ||
