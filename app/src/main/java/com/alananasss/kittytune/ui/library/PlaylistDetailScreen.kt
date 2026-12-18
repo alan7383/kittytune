@@ -700,7 +700,7 @@ fun PlaylistDetailScreen(
     LaunchedEffect(isMixMode) { if (!isMixMode) transitionEditor = null }
     // The smart sort's order, as track ids. Kept separate from `tracks` so it survives
     // re-fetches and composes with the existing search/sort pipeline instead of fighting it.
-    var mixOrderedIds by remember { mutableStateOf<List<Long>?>(null) }
+    var mixOrderedIds by remember(playlistId) { mutableStateOf<List<Long>?>(null) }
     LaunchedEffect(isMixMode) { if (!isMixMode) mixOrderedIds = null }
 
     val currentPlayingTrack = playerViewModel.uiCurrentTrack
@@ -775,17 +775,24 @@ fun PlaylistDetailScreen(
         if (orderedIds == null) base
         else {
             val byId = base.associateBy { it.id }
-            orderedIds.mapNotNull { byId[it] } + base.filter { it.id !in orderedIds }
+            val orderedSet = orderedIds.toHashSet()
+            orderedIds.mapNotNull { byId[it] } + base.filter { it.id !in orderedSet }
         }
     }
 
+    val latestTracks by androidx.compose.runtime.rememberUpdatedState(tracksToDisplay)
+    val latestMixMode by androidx.compose.runtime.rememberUpdatedState(isMixMode)
     val applySmartMixSort: () -> Unit = {
         scope.launch {
             val source = tracksToDisplay.toList()
             if (source.size > 1) {
                 val profiles = com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer.profilesFor(context, source)
-                val ordered = com.alananasss.kittytune.data.mix.MixQueuePlanner.greedyMixOrder(source) { profiles[it.id] }
-                mixOrderedIds = ordered.map { it.id }
+                val ordered = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    com.alananasss.kittytune.data.mix.MixQueuePlanner.greedyMixOrder(source) { profiles[it.id] }
+                        .map { it.id }
+                }
+                if (!latestMixMode || source != latestTracks) return@launch
+                mixOrderedIds = ordered
                 Toast.makeText(context, R.string.mix_smart_sort_applied, Toast.LENGTH_SHORT).show()
             }
         }
