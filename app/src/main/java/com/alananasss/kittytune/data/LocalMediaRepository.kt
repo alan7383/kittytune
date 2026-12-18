@@ -47,11 +47,14 @@ object LocalMediaRepository {
                 val database = AppDatabase.getDatabase(context)
                 val dao = database.downloadDao()
                 val stored = dao.getAllStoredTracksList()
-                val usedIds = stored.mapTo(hashSetOf()) { it.id }
-                val localFiles = stored.filter { it.isUserLocalMedia }
-                    .mapNotNullTo(hashSetOf()) { localMediaIdentity(it.localAudioPath) }
-                val downloadedFiles = stored.filterNot { it.isUserLocalMedia }
-                    .mapNotNullTo(hashSetOf()) { localMediaIdentity(it.localAudioPath) }
+                val usedIds = HashSet<Long>()
+                val localFiles = HashMap<String, LocalTrack>()
+                val downloadedFiles = HashSet<String>()
+                for (track in stored) {
+                    usedIds.add(track.id)
+                    val key = localMediaIdentity(track.localAudioPath) ?: continue
+                    if (track.isUserLocalMedia) localFiles.putIfAbsent(key, track) else downloadedFiles.add(key)
+                }
                 val seen = hashSetOf<String>()
                 val foundFiles = mutableListOf<DocumentFile>()
 
@@ -93,9 +96,9 @@ object LocalMediaRepository {
 
                     val track = processFile(context, file) ?: return@forEach
                     seen.add(fileKey)
-                    if (fileKey in localFiles) {
-                        val existing = stored.firstOrNull { it.isUserLocalMedia && localMediaIdentity(it.localAudioPath) == fileKey }
-                        if (existing != null) dao.refreshImportedMetadata(existing.id, existing.localAudioPath, track.title, track.artist, track.duration, track.artworkUrl, track.localArtworkPath)
+                    val existing = localFiles[fileKey]
+                    if (existing != null) {
+                        dao.refreshImportedMetadata(existing.id, existing.localAudioPath, track.title, track.artist, track.duration, track.artworkUrl, track.localArtworkPath)
                         return@forEach
                     }
                     var id = track.id
