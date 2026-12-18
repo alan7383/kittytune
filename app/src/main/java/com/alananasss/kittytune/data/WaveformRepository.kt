@@ -38,7 +38,7 @@ object WaveformRepository {
     private val inFlightRequests = ConcurrentHashMap<Long, Boolean>()
 
     // Guards the full-track decode: one pass per track id, others wait for the result.
-    private val inFlightDecodes = ConcurrentHashMap<Long, Boolean>()
+    private val inFlightDecodes = SharedDecode<FullTrackWaveformDecoder.DecodedWaveform?>()
 
     // Disk format version of the decoded-waveform cache (`wfdec_*.bin`). Bumped to 2 to
     // drop any partial wave an interrupted decode may have persisted under v1.
@@ -184,71 +184,63 @@ object WaveformRepository {
         onProgress: ((Float) -> Unit)?,
     ): FullTrackWaveformDecoder.DecodedWaveform? =
         withContext(Dispatchers.IO) {
-            try {
-                if (inFlightDecodes.putIfAbsent(track.id, true) != null) {
-                    val startedAt = android.os.SystemClock.elapsedRealtime()
-                    while (coroutineContext.isActive) {
-                        decodedCache.get(track.id)?.let { return@withContext it }
-                        if (android.os.SystemClock.elapsedRealtime() - startedAt > 100_000L) break
-                        if (!inFlightDecodes.containsKey(track.id)) break
-                        kotlinx.coroutines.delay(250L)
+            inFlightDecodes.run(track.id) {
+                decodedCache.get(track.id)?.let { return@run it }
+                try {
+                    // Up to three passes, each with a freshly resolved stream: the stream URL
+                    // can expire between resolve and decode, and a mobile read can stall
+                    // mid-song - both used to surface as "waveform unavailable" in the editor.
+                    var best: FullTrackWaveformDecoder.DecodedWaveform? = null
+                    var attempts = 0
+                    while (attempts < 3 && coroutineContext.isActive) {
+                        attempts++
+                        if (attempts > 1) kotlinx.coroutines.delay(1_500L)
+
+                        val stream = StreamResolver.resolveStreamWithDrm(context, track)
+                        if (stream == null || stream.url.isBlank()) {
+                            Log.w(TAG, "No stream to decode a waveform from for track ${track.id} (attempt $attempts)")
+                            continue
+                        }
+                        val durationHintMs = track.actualDurationMs.takeIf { it > 0L }
+                            ?: track.durationMs.takeIf { (it ?: 0L) > 0L }
+                            ?: 0L
+                        val decoded = FullTrackWaveformDecoder.decodePeaks(
+                            context = context,
+                            streamUrl = stream.url,
+                            licenseAuthToken = stream.licenseAuthToken,
+                            durationHintMs = durationHintMs,
+                            shouldCancel = { !coroutineContext.isActive },
+                            onProgress = onProgress,
+                        ) ?: continue // hard failure - a fresh URL usually heals the next pass
+
+                        if (decoded.complete) {
+                            best = decoded
+                            break
+                        }
+                        // A partial pass is still worth showing if nothing better arrives.
+                        if (best == null || decoded.durationMs > best.durationMs) best = decoded
                     }
-                    decodedCache.get(track.id)?.let { return@withContext it }
-                }
 
-                // Up to three passes, each with a freshly resolved stream: the stream URL
-                // can expire between resolve and decode, and a mobile read can stall
-                // mid-song - both used to surface as "waveform unavailable" in the editor.
-                var best: FullTrackWaveformDecoder.DecodedWaveform? = null
-                var attempts = 0
-                while (attempts < 3 && coroutineContext.isActive) {
-                    attempts++
-                    if (attempts > 1) kotlinx.coroutines.delay(1_500L)
-
-                    val stream = StreamResolver.resolveStreamWithDrm(context, track)
-                    if (stream == null || stream.url.isBlank()) {
-                        Log.w(TAG, "No stream to decode a waveform from for track ${track.id} (attempt $attempts)")
-                        continue
+                    // Only a complete pass may become THE waveform of the track: caching a partial
+                    // one is how the editor ended up showing a 45-second wave for a 73-second song.
+                    if (best != null && best.complete) {
+                        decodedCache.put(track.id, best)
+                        val diskFile = getDecodedCacheFile(context, track.id)
+                        saveDecodedToDisk(diskFile, best)
+                    } else if (best != null) {
+                        Log.w(
+                            TAG,
+                            "Waveform decode still incomplete for track ${track.id}; " +
+                                "showing partial wave without caching it",
+                        )
                     }
-                    val durationHintMs = track.actualDurationMs.takeIf { it > 0L }
-                        ?: track.durationMs.takeIf { (it ?: 0L) > 0L }
-                        ?: 0L
-                    val decoded = FullTrackWaveformDecoder.decodePeaks(
-                        context = context,
-                        streamUrl = stream.url,
-                        licenseAuthToken = stream.licenseAuthToken,
-                        durationHintMs = durationHintMs,
-                        shouldCancel = { !coroutineContext.isActive },
-                        onProgress = onProgress,
-                    ) ?: continue // hard failure - a fresh URL usually heals the next pass
-
-                    if (decoded.complete) {
-                        best = decoded
-                        break
-                    }
-                    // A partial pass is still worth showing if nothing better arrives.
-                    if (best == null || decoded.durationMs > best.durationMs) best = decoded
+                    best
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Waveform decode failed for track ${track.id}: ${e.message}")
+                    null
                 }
-
-                // Only a complete pass may become THE waveform of the track: caching a partial
-                // one is how the editor ended up showing a 45-second wave for a 73-second song.
-                if (best != null && best.complete) {
-                    decodedCache.put(track.id, best)
-                    val diskFile = getDecodedCacheFile(context, track.id)
-                    saveDecodedToDisk(diskFile, best)
-                } else if (best != null) {
-                    Log.w(
-                        TAG,
-                        "Waveform decode still incomplete for track ${track.id}; " +
-                            "showing partial wave without caching it",
-                    )
-                }
-                best
-            } catch (e: Exception) {
-                Log.e(TAG, "Waveform decode failed for track ${track.id}: ${e.message}")
-                null
-            } finally {
-                inFlightDecodes.remove(track.id)
             }
         }
 
