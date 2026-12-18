@@ -15,6 +15,8 @@
     import androidx.sqlite.db.SupportSQLiteDatabase
     import kotlinx.coroutines.flow.Flow
 
+    data class ArtworkRefs(val localArtworkPath: String, val artworkUrl: String)
+
     @Dao
     interface DownloadDao {
         // tracks
@@ -58,6 +60,13 @@
 
         @Query("SELECT * FROM downloaded_tracks WHERE localAudioPath != '' ORDER BY downloadedAt DESC")
         fun getAllTracks(): Flow<List<LocalTrack>>
+        @Query("SELECT localArtworkPath, artworkUrl FROM downloaded_tracks")
+        suspend fun artworkRefs(): List<ArtworkRefs>
+
+        @Query("""SELECT R.* FROM playlist_track_cross_ref R
+            INNER JOIN downloaded_tracks T ON R.trackId = T.id WHERE T.localAudioPath != ''""")
+        fun downloadedMemberships(): Flow<List<PlaylistTrackCrossRef>>
+
 
         // ID membership only: same predicate as getAllTracks, with no full-row hydration/sort.
         @Query("SELECT id FROM downloaded_tracks WHERE localAudioPath != ''")

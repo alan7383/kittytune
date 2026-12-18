@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.profile
 
+import com.alananasss.kittytune.data.local.ArtworkRefs
 import android.app.Application
 import android.app.usage.StorageStatsManager
 import android.content.Context
@@ -27,7 +28,9 @@ import com.alananasss.kittytune.data.local.LocalPlaylist
 import com.alananasss.kittytune.data.local.LocalTrack
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.alananasss.kittytune.utils.PlayerArtworkCache
 import java.io.File
@@ -63,81 +66,44 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
     var currentPath by mutableStateOf(context.getString(R.string.storage_loading))
     var isExternal by mutableStateOf(false)
 
-    init {
-        refreshStorageInfo()
-        observeDownloads()
-    }
+    private val refresh = MutableStateFlow(0L)
 
-    /** Live refresh like desktop's collectAsState on getAllTracks(). */
-    private fun observeDownloads() {
+    init {
         viewModelScope.launch(Dispatchers.IO) {
-            launch {
-                dao.getAllTracks().collect { list ->
-                    downloadedTracks = list.filterNot { it.isUserLocalMedia }
-                    downloadedCount = downloadedTracks.size
-                    recalculateSizes(list)
-                }
+            // Derive playlist sizes from the same file measurements as the totals.
+            var previousRefresh = -1L
+            var previousRows = emptyMap<Long, LocalTrack>()
+            val measured = combine(dao.getAllTracks().distinctUntilChanged(), refresh) { rows, version ->
+                refreshDiskStats()
+                updatePathText(prefs.getDownloadLocation())
+                downloadedTracks = rows.filterNot { it.isUserLocalMedia }
+                downloadedCount = downloadedTracks.size
+                recalculateSizes(rows, if (previousRefresh == version) previousRows else emptyMap())
+                previousRefresh = version
+                previousRows = rows.associateBy { it.id }
+                downloadedTracks.mapTo(hashSetOf()) { it.id } to trackSizes
             }
+            combine(measured, dao.getDownloadedPlaylists(), dao.downloadedMemberships()) { sizes, playlists, refs ->
+                val (eligible, bytes) = sizes
+                val counts = playlists.associate { it.id to 0 }.toMutableMap()
+                val totals = playlists.associate { it.id to 0L }.toMutableMap()
+                for (ref in refs) {
+                    if (ref.trackId !in eligible || ref.playlistId !in counts) continue
+                    counts[ref.playlistId] = counts.getValue(ref.playlistId) + 1
+                    totals[ref.playlistId] = totals.getValue(ref.playlistId) + (bytes[ref.trackId] ?: 0L)
+                }
+                downloadedPlaylists = playlists
+                playlistDownloadedCounts = counts
+                playlistSizes = totals
+            }.collect {}
         }
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                dao.getDownloadedPlaylists().collect { playlists ->
-                    downloadedPlaylists = playlists
-                    val counts = mutableMapOf<Long, Int>()
-                    val sizes = mutableMapOf<Long, Long>()
-                    playlists.forEach { pl ->
-                        try {
-                            val tracks = dao.getTracksForPlaylistSync(pl.id)
-                            val downloadedInPl = tracks.filter { it.localAudioPath.isNotEmpty() && !it.isUserLocalMedia }
-                            counts[pl.id] = downloadedInPl.size
-                            sizes[pl.id] = downloadedInPl.sumOf { trackSizes[it.id] ?: audioFileSize(it.localAudioPath) }
-                        } catch (_: Exception) {
-                            counts[pl.id] = 0
-                            sizes[pl.id] = 0L
-                        }
-                    }
-                    playlistDownloadedCounts = counts
-                    playlistSizes = sizes
-                }
-            } catch (_: Exception) { }
-        }
-        // Keep disk free-space fresh when downloads finish elsewhere.
-        viewModelScope.launch {
-            try {
-                DownloadManager.storageTrigger.collect { refreshDiskStats() }
-            } catch (_: Exception) { }
+            DownloadManager.storageTrigger.collect { refreshDiskStats() }
         }
     }
 
     fun refreshStorageInfo() {
-        viewModelScope.launch(Dispatchers.IO) {
-            refreshDiskStats()
-            val uriStr = prefs.getDownloadLocation()
-            try {
-                val all = dao.getAllTracksList()
-                downloadedTracks = all.filterNot { it.isUserLocalMedia }
-                downloadedCount = downloadedTracks.size
-                recalculateSizes(all)
-                val playlists = try { dao.getDownloadedPlaylists().first() } catch (_: Exception) { emptyList() }
-                downloadedPlaylists = playlists
-                val counts = mutableMapOf<Long, Int>()
-                val sizes = mutableMapOf<Long, Long>()
-                playlists.forEach { pl ->
-                    try {
-                        val tracks = dao.getTracksForPlaylistSync(pl.id)
-                        val downloadedInPl = tracks.filter { it.localAudioPath.isNotEmpty() && !it.isUserLocalMedia }
-                        counts[pl.id] = downloadedInPl.size
-                        sizes[pl.id] = downloadedInPl.sumOf { trackSizes[it.id] ?: audioFileSize(it.localAudioPath) }
-                    } catch (_: Exception) {
-                        counts[pl.id] = 0
-                        sizes[pl.id] = 0L
-                    }
-                }
-                playlistDownloadedCounts = counts
-                playlistSizes = sizes
-            } catch (e: Exception) { e.printStackTrace() }
-            updatePathText(uriStr)
-        }
+        refresh.value++
     }
 
     fun deleteTrack(trackId: Long) {
@@ -199,18 +165,22 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
      * exo_cache:// rows have no file — their bytes live in exo_offline_cache,
      * attributed to audio when at least one such track exists.
      */
-    private suspend fun recalculateSizes(all: List<LocalTrack>) {
+    private suspend fun recalculateSizes(all: List<LocalTrack>, previous: Map<Long, LocalTrack>) {
         var aSize = 0L
         var iSize = 0L
         val sizes = mutableMapOf<Long, Long>()
         var hasExo = false
         all.forEach { track ->
-            val s = audioFileSize(track.localAudioPath)
+            val old = previous[track.id]
+            val cached = if (old?.localAudioPath == track.localAudioPath && old.downloadedAt == track.downloadedAt) {
+                trackSizes[track.id]?.takeIf { it > 0 }
+            } else null
+            val s = cached ?: audioFileSize(track.localAudioPath)
             sizes[track.id] = s
             if (!track.isUserLocalMedia) aSize += s
             if (track.localAudioPath.startsWith("exo_cache://")) hasExo = true
         }
-        val stored = dao.getAllStoredTracksList()
+        val stored = dao.artworkRefs()
         iSize += stored.map { it.localArtworkPath }.distinct().sumOf(::imageFileSize)
         try {
             context.filesDir.listFiles()?.forEach { f ->
@@ -219,14 +189,13 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
         } catch (_: Exception) { }
 
         val exoDir = File(context.cacheDir, "exo_offline_cache")
-        val exoSize = getFolderSize(exoDir) + getFolderSize(File(context.filesDir, "exo_offline_cache"))
-        if (hasExo) aSize += exoSize
-
-        var cSize = getFolderSize(context.cacheDir) +
-                context.externalCacheDirs.filterNotNull().sumOf { getFolderSize(it) }
+        if (hasExo) {
+            aSize += getFolderSize(exoDir) + getFolderSize(File(context.filesDir, "exo_offline_cache"))
+        }
+        var cSize = getFolderSize(context.cacheDir, if (hasExo) exoDir else null) +
+            context.externalCacheDirs.filterNotNull().sumOf { getFolderSize(it) }
         val orphanPlayerArt = orphanLegacyPlayerArtwork(stored)
         cSize += orphanPlayerArt.sumOf { it.length() }
-        if (hasExo) cSize = (cSize - getFolderSize(exoDir)).coerceAtLeast(0L)
 
         val dbName = "soundtune_db"
         val dbFile = context.getDatabasePath(dbName)
@@ -304,16 +273,17 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun trackSizeLabel(track: LocalTrack): String {
-        val s = trackSizes[track.id] ?: audioFileSize(track.localAudioPath)
+        val s = trackSizes[track.id] ?: 0L
         return if (s > 0L) formatSize(s)
         else if (track.localAudioPath.startsWith("exo_cache://")) context.getString(R.string.storage_size_cached)
         else "—"
     }
 
-    private fun getFolderSize(dir: File): Long {
+    private fun getFolderSize(dir: File, skip: File? = null): Long {
         var size = 0L
         try {
             dir.listFiles()?.forEach {
+                if (it == skip) return@forEach
                 size += if (it.isDirectory) getFolderSize(it) else it.length()
             }
         } catch (_: Exception) { }
@@ -336,7 +306,7 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun orphanLegacyPlayerArtwork(tracks: List<LocalTrack>): List<File> {
+    private fun orphanLegacyPlayerArtwork(tracks: List<ArtworkRefs>): List<File> {
         val referenced = tracks.flatMapTo(hashSetOf()) { listOf(it.localArtworkPath, it.artworkUrl) }
         return context.filesDir.listFiles().orEmpty().filter {
             if (!it.isFile || !PlayerArtworkCache.isLegacyArtwork(it.name) || it.absolutePath in referenced) {
@@ -352,7 +322,7 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 ExoCacheManager.clearTransientCaches(context)
-                val tracks = AppDatabase.getDatabase(context).downloadDao().getAllStoredTracksList()
+                val tracks = dao.artworkRefs()
                 orphanLegacyPlayerArtwork(tracks).forEach { it.delete() }
                 try {
                     coil.Coil.imageLoader(context).diskCache?.clear()
