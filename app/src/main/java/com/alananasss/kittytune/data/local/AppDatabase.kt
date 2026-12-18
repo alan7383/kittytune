@@ -42,6 +42,23 @@
         @Query("UPDATE downloaded_tracks SET localAudioPath = :destination WHERE id = :trackId AND localAudioPath = :original")
         suspend fun moveDownloadedAudioPath(trackId: Long, original: String, destination: String): Int
 
+        @Query("SELECT * FROM downloaded_tracks WHERE id IN (:ids)")
+        suspend fun playlistTracksById(ids: List<Long>): List<LocalTrack>
+
+        @Query("""SELECT R.trackId FROM playlist_track_cross_ref R
+            INNER JOIN downloaded_tracks T ON R.trackId = T.id WHERE R.playlistId = :playlistId""")
+        suspend fun memberIds(playlistId: Long): List<Long>
+
+        @Query("""SELECT COUNT(*) FROM playlist_track_cross_ref R
+            INNER JOIN downloaded_tracks T ON R.trackId = T.id WHERE R.playlistId = :playlistId""")
+        suspend fun memberCount(playlistId: Long): Int
+
+        @Insert(onConflict = OnConflictStrategy.IGNORE)
+        suspend fun insertMissingTracks(tracks: List<LocalTrack>)
+
+        @Insert(onConflict = OnConflictStrategy.IGNORE)
+        suspend fun insertMissingRefs(refs: List<PlaylistTrackCrossRef>)
+
         @Query("DELETE FROM downloaded_tracks WHERE id = :trackId")
         suspend fun deleteTrack(trackId: Long)
 
