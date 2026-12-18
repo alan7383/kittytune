@@ -8720,10 +8720,12 @@ query CommentsWithReactions(
             val freshS = shuffleEnabled
             val freshR = repeatMode
             val freshIndex = currentQueueIndex
-            val qSnapshot = (_queue.toList() as? List<*>)?.filterIsInstance<Track>() ?: emptyList()
+            // CopyOnWriteArrayList iterators pin a stable snapshot, including
+            // hydrated tracks not yet reflected in the UI queue.
+            val queueSnapshot = _queue.iterator()
             withContext(Dispatchers.IO) {
                 try {
-                    playerPrefs.savePlaybackState(freshT, freshP, qSnapshot, freshC, freshS, freshR, freshIndex)
+                    playerPrefs.savePlaybackState(freshT, freshP, queueSnapshot.asSequence().toList(), freshC, freshS, freshR, freshIndex)
                 } catch (_: Throwable) {}
             }
         }

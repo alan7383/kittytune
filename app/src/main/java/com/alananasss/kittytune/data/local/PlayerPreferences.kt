@@ -6,6 +6,7 @@
  */
 package com.alananasss.kittytune.data.local
 
+import com.alananasss.kittytune.data.sameQueueEntries
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
@@ -22,8 +23,7 @@ import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import com.google.gson.reflect.TypeToken
 import java.io.File
-import java.io.FileReader
-import java.io.FileWriter
+import android.util.AtomicFile
 import com.alananasss.kittytune.data.discord.DiscordPresenceOption
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -379,8 +379,14 @@ class PlayerPreferences(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("player_state", Context.MODE_PRIVATE)
     private val gson = com.alananasss.kittytune.utils.AppUtils.gson
     private val queueFile = File(context.filesDir, "queue_cache.json")
+    private val queueStorage = AtomicFile(queueFile)
+    private var lastWrittenQueue: List<Track>? = null
+    private var writtenVersion = -1L
 
     companion object {
+        private val queueLock = Any()
+        private var queueVersion = 0L
+
         const val MENU_TRACK = "track"
         const val MENU_PLAYLIST = "playlist"
         val likedSpotifyArtistsVersion = kotlinx.coroutines.flow.MutableStateFlow(0)
@@ -2698,25 +2704,49 @@ class PlayerPreferences(context: Context) {
                 putString(KEY_REPEAT_MODE, repeatMode.name)
                 remove(KEY_TRACK_JSON)
                 remove("last_queue_index")
-                if (queueFile.exists()) queueFile.delete()
+                synchronized(queueLock) {
+                    queueStorage.delete()
+                    lastWrittenQueue = null
+                    queueVersion++
+                }
                 remove(KEY_POSITION)
                 remove(KEY_CONTEXT_JSON)
             }
             return
         }
 
-        val safeQueue = (queue as? List<*>)?.filterIsInstance<Track>() ?: emptyList()
-        if (safeQueue.isNotEmpty()) {
-            try {
-                FileWriter(queueFile).use { writer ->
-                    gson.toJson(safeQueue, writer)
+        synchronized(queueLock) {
+            val previous = lastWrittenQueue
+            // Identity includes metadata replacements even when the song ID is unchanged.
+            if (previous == null || writtenVersion != queueVersion || !queueFile.exists() ||
+                !sameQueueEntries(previous, queue)
+            ) {
+                val safeQueue = (queue as List<*>).filterIsInstance<Track>()
+                if (safeQueue.isEmpty()) {
+                    queueStorage.delete()
+                    lastWrittenQueue = null
+                    queueVersion++
+                    prefs.edit { remove("last_queue_full_json") }
+                } else {
+                    try {
+                        val stream = queueStorage.startWrite()
+                        try {
+                            val writer = stream.bufferedWriter()
+                            gson.toJson(safeQueue, writer)
+                            writer.flush()
+                            queueStorage.finishWrite(stream)
+                        } catch (failure: Throwable) {
+                            queueStorage.failWrite(stream)
+                            throw failure
+                        }
+                        lastWrittenQueue = safeQueue
+                        queueVersion++
+                        writtenVersion = queueVersion
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
             }
-        } else {
-            queueFile.delete()
-            prefs.edit { remove("last_queue_full_json") }
         }
 
         val safeTrack = if (track is Track && track.id != 0L) track else null
@@ -2893,7 +2923,7 @@ class PlayerPreferences(context: Context) {
         // depend on reflective generic signatures surviving R8.
         if (queueFile.exists()) {
             return try {
-                FileReader(queueFile).use { reader ->
+                synchronized(queueLock) { queueStorage.openRead() }.bufferedReader().use { reader ->
                     gson.fromJson<Array<Track>>(reader, Array<Track>::class.java)?.filterNotNull() ?: emptyList()
                 }
             } catch (_: Exception) {
