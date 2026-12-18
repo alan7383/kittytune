@@ -7091,7 +7091,7 @@ query CommentsWithReactions(
     /** Drops everything after the song playing, in both the live queue and the unshuffled original. */
     fun clearUpcoming() {
         val originalIndex = matchingQueueIndex(_queue, currentQueueIndex, _originalQueue)
-        while (_queue.size > currentQueueIndex + 1) _queue.removeAt(_queue.size - 1)
+        com.alananasss.kittytune.data.clearQueueTail(_queue, currentQueueIndex)
         if (originalIndex >= 0 && originalIndex + 1 < _originalQueue.size) {
             _originalQueue.subList(originalIndex + 1, _originalQueue.size).clear()
         }
@@ -7143,14 +7143,15 @@ query CommentsWithReactions(
         before.take(3).filter { profiles[it.id] == null }.forEach {
             com.alananasss.kittytune.audio.automix.AutomixManager.maybeAnalyzeBeat(it, com.alananasss.kittytune.audio.automix.BeatAnalysisPriority.LOOKAHEAD)
         }
-        val (ordered, dropped) = com.alananasss.kittytune.data.wave.WaveTaste.reshape(before, bpmOf)
+        val (ordered, dropped) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.alananasss.kittytune.data.wave.WaveTaste.reshape(before, bpmOf)
+        }
         // The queue may have moved while the profiles were read: only apply to the queue they were read from.
-        if (!isMyWaveActive || currentQueueIndex + 1 != from || slots.any { it !in _queue.indices } ||
+        if (!isMyWaveActive || com.alananasss.kittytune.audio.automix.AutomixManager.isAutomixing.value || currentQueueIndex + 1 != from || slots.any { it !in _queue.indices } ||
             slots.map { _queue[it] }.zip(before).any { (a, b) -> a !== b }
         ) return
         if (ordered == before && dropped.isEmpty()) return
-        ordered.forEachIndexed { i, t -> _queue[slots[i]] = t }
-        slots.drop(ordered.size).sortedDescending().forEach { _queue.removeAt(it) }
+        com.alananasss.kittytune.data.replaceWaveSlots(_queue, slots, ordered)
         if (dropped.isNotEmpty()) {
             val gone = dropped.map { it.id }.toHashSet()
             _originalQueue.removeAll { it.id in gone }
