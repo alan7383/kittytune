@@ -10,7 +10,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
-import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -36,12 +35,8 @@ object CoverFingerprint {
 
     private val cache = object : LruCache<String, Long>(CACHE_SIZE) {}
 
-    /** URLs that will not be tried again during this process (404, not an image, local file…). */
-    private val unavailable: MutableSet<String> =
-        Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
-
-    /** One lock per URL so a page of rows sharing an album does not download it twice. */
-    private val locks = ConcurrentHashMap<String, Mutex>()
+    private val unavailable = CoverFailures(CACHE_SIZE, 15_000L)
+    private val locks = Array(64) { Mutex() }
 
     private val client by lazy {
         ZapretManager.newBuilder()
@@ -54,31 +49,27 @@ object CoverFingerprint {
     suspend fun fingerprint(url: String): Long? {
         if (url.isBlank() || !url.startsWith("http", ignoreCase = true)) return null
         cache.get(url)?.let { return it }
-        if (url in unavailable) return null
+        if (unavailable.recent(url, android.os.SystemClock.elapsedRealtime())) return null
 
-        val lock = locks.getOrPut(url) { Mutex() }
+        val lock = locks[url.hashCode() and locks.lastIndex]
         return lock.withLock {
-            try {
-                cache.get(url)?.let { return@withLock it }
-                if (url in unavailable) return@withLock null
+            cache.get(url)?.let { return@withLock it }
+            if (unavailable.recent(url, android.os.SystemClock.elapsedRealtime())) return@withLock null
 
-                val hash = try {
-                    withTimeoutOrNull(FETCH_TIMEOUT_MS) { download(url) }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    null
-                }
-
-                if (hash == null) {
-                    unavailable.add(url)
-                } else {
-                    cache.put(url, hash)
-                }
-                hash
-            } finally {
-                locks.remove(url)
+            val hash = try {
+                withTimeoutOrNull(FETCH_TIMEOUT_MS) { download(url) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
             }
+
+            if (hash == null) {
+                unavailable.record(url, android.os.SystemClock.elapsedRealtime())
+            } else {
+                cache.put(url, hash)
+            }
+            hash
         }
     }
 
@@ -126,9 +117,18 @@ object CoverFingerprint {
 
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return@use null
-            val bytes = response.body?.bytes() ?: return@use null
-            if (bytes.isEmpty() || bytes.size > MAX_BYTES) return@use null
-            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@use null
+            val body = response.body ?: return@use null
+            if (body.contentLength() > MAX_BYTES) return@use null
+            val source = body.source()
+            if (source.request(MAX_BYTES + 1L)) return@use null
+            if (source.exhausted()) return@use null
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeStream(source.peek().inputStream(), null, options)
+            val sample = fingerprintSampleSize(options.outWidth, options.outHeight)
+            if (sample == 0) return@use null
+            options.inSampleSize = sample
+            options.inJustDecodeBounds = false
+            val bitmap = BitmapFactory.decodeStream(source.inputStream(), null, options) ?: return@use null
             try {
                 fromBitmap(bitmap)
             } finally {
