@@ -82,4 +82,26 @@ class PublicMusicDownloadDeviceTest {
             assertEquals(expected,fingerprint(PublicMusicDownloads.input(context,destination)))
         } finally { PublicMusicDownloads.discard(context,destination);source.delete();db.close() }
     }
+
+    @Test fun staleMaintenanceCannotClearMigratedFilesOrReplaceNewCovers() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val dao = db.downloadDao()
+            val old = LocalTrack(42, "Song", "Artist", "", 10, "/old.mp3", "", downloadedAt = 123L)
+            dao.insertTrack(old)
+            val destination = "content://media/external/audio/media/456"
+            assertEquals(1, dao.moveDownloadedAudioPath(42, old.localAudioPath, destination))
+            dao.updateTrackArtwork(42, "https://example.com/new")
+            assertEquals(0, dao.clearMissingDownload(42, old.localAudioPath, 123L, ""))
+            assertEquals(0, dao.repairArtwork(42, "", "", "https://example.com/old"))
+            assertEquals(destination, dao.getTrack(42)?.localAudioPath)
+            assertEquals("https://example.com/new", dao.getTrack(42)?.artworkUrl)
+            dao.insertTrack(old.copy(id = 43))
+            assertEquals(1, dao.clearMissingDownload(43, old.localAudioPath, 123L, ""))
+            assertEquals("", dao.getTrack(43)?.localAudioPath)
+        } finally {
+            db.close()
+        }
+    }
 }

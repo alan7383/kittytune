@@ -1113,30 +1113,29 @@ fun PlaylistDetailScreen(
 
                         newTracks.addAll(filteredTracks.map { local -> local.toTrack() })
 
-                        val brokenTracks = filteredTracks.filter { local ->
-                            local.id > 0 && !local.artworkUrl.startsWith("http") &&
-                                    (local.localArtworkPath.isEmpty() || !File(local.localArtworkPath).exists() || File(local.localArtworkPath).length() == 0L)
-                        }
-                        if (brokenTracks.isNotEmpty() && com.alananasss.kittytune.utils.NetworkUtils.isInternetAvailable(context)) {
-                            try {
-                                val idsStr = brokenTracks.map { it.id }.joinToString(",")
-                                val onlineTracks = api.getTracksByIds(idsStr)
-                                val onlineMap = onlineTracks.associateBy { it.id }
-
+                        try {
+                            val repaired = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                val broken = filteredTracks.filter { local ->
+                                    local.id > 0 && (local.source.isBlank() || local.source == "soundcloud") &&
+                                        !com.alananasss.kittytune.domain.hasExternalIdentity(null, local.permalinkUrl) &&
+                                        !local.artworkUrl.startsWith("http") &&
+                                        (local.localArtworkPath.isEmpty() || File(local.localArtworkPath).length() == 0L)
+                                }
+                                if (broken.isNotEmpty() && com.alananasss.kittytune.utils.NetworkUtils.isInternetAvailable(context)) {
+                                    DownloadManager.repairMissingArtwork(broken)
+                                } else emptyMap()
+                            }
+                            if (repaired.isNotEmpty()) {
                                 for (i in newTracks.indices) {
                                     val t = newTracks[i]
-                                    val online = onlineMap[t.id]
-                                    if (online != null && online.fullResArtwork.startsWith("http")) {
-                                        newTracks[i] = t.copy(artworkUrl = online.fullResArtwork, user = online.user ?: t.user)
-                                        val localInDb = db.getTrack(t.id)
-                                        if (localInDb != null) {
-                                            db.updateTrackArtwork(localInDb.id, online.fullResArtwork)
-                                        }
-                                    }
+                                    val online = repaired[t.id] ?: continue
+                                    newTracks[i] = t.copy(artworkUrl = online.fullResArtwork, user = online.user ?: t.user)
                                 }
-                            } catch (e: Exception) {
-                                Log.e("PlaylistDetailScreen", "Failed to fetch missing track artworks", e)
                             }
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            Log.e("PlaylistDetailScreen", "Failed to fetch missing track artworks", e)
                         }
                     } else {
                         val isSystemPlaylistRoute = playlistId.startsWith("system_playlist:") || playlistId.startsWith("soundcloud:system-playlists:")

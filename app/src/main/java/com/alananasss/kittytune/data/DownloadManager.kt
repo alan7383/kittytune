@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.data
 
+import androidx.room.withTransaction
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -266,6 +267,25 @@ object DownloadManager {
         PublicDownloadMigration.schedule(context)
     }
 
+    internal suspend fun repairMissingArtwork(rows: List<LocalTrack>, keepResults: Boolean = true): Map<Long, Track> {
+        val repaired = HashMap<Long, Track>()
+        val dao = database.downloadDao()
+        for (batch in rows.asSequence().chunked(150)) {
+            val online = fetchTrackBatches<Track>(batch.map { it.id }, { it.id }) { api.getTracksByIds(it) }
+            if (online.isEmpty()) continue
+            database.withTransaction {
+                for (row in batch) {
+                    val track = online[row.id] ?: continue
+                    val url = track.fullResArtwork
+                    if (url.startsWith("http") &&
+                        dao.repairArtwork(row.id, row.artworkUrl, row.localArtworkPath, url) == 1 && keepResults
+                    ) repaired[row.id] = track
+                }
+            }
+        }
+        return repaired
+    }
+
     private fun refreshStoredLibrary() {
         // Keep the original per-entry integrity/metadata checks, coalescing overlapping
         // Activity/service requests instead of accumulating concurrent repair passes.
@@ -274,7 +294,7 @@ object DownloadManager {
                 val dao = database.downloadDao()
                 dao.fixNegativeIdPlaylistsUserCreated()
 
-                val storedTracks = dao.getAllStoredTracksList()
+                val storedTracks = dao.artworkRepairCandidates()
                 val brokenTracks = storedTracks.filter { track ->
                     track.id > 0 && (track.source.isBlank() || track.source == "soundcloud") &&
                     !com.alananasss.kittytune.domain.hasExternalIdentity(null, track.permalinkUrl) &&
@@ -283,22 +303,7 @@ object DownloadManager {
                 }
 
                 if (brokenTracks.isNotEmpty()) {
-                    val chunks = brokenTracks.chunked(50)
-                    chunks.forEach { chunk ->
-                        try {
-                            val idsStr = chunk.map { it.id }.joinToString(",")
-                            val onlineTracks = api.getTracksByIds(idsStr)
-                            val onlineMap = onlineTracks.associateBy { it.id }
-                            chunk.forEach { localTrack ->
-                                val online = onlineMap[localTrack.id]
-                                if (online != null && online.fullResArtwork.startsWith("http")) {
-                                    dao.updateTrackArtwork(localTrack.id, online.fullResArtwork)
-                                }
-                            }
-                        } catch (e: Exception) {
-                            Log.e("DownloadManager", "Failed to repair track artworks", e)
-                        }
-                    }
+                    repairMissingArtwork(brokenTracks, keepResults = false)
                     _libraryUpdated.tryEmit(Unit)
                 }
 
@@ -416,27 +421,19 @@ object DownloadManager {
                     }
                 }
 
-                val allDownloadedTracks = dao.getAllTracksList()
-                var cleanedAny = false
-                allDownloadedTracks.forEach { track ->
-                    if (track.id > 0 && track.localAudioPath.isNotEmpty() && !track.localAudioPath.startsWith("content://") && !track.localAudioPath.startsWith(
-                            "exo_cache://"
-                        )
-                    ) {
-                        if (!File(track.localAudioPath).exists()) {
-                            val refCount = dao.getPlaylistRefCount(track.id)
-                            if (refCount > 0) {
-                                dao.updateTrack(track.copy(localAudioPath = "", localArtworkPath = ""))
-                            } else {
-                                dao.deleteTrack(track.id)
-                            }
-                            cleanedAny = true
-                        }
-                    }
+                val missing = dao.fileDownloads().filter { track ->
+                    track.id > 0 && !track.isUserLocalMedia && !isTrackDownloading(track.id) &&
+                        !File(track.localAudioPath).exists()
                 }
-                if (cleanedAny) {
-                    dao.cleanUnreferencedEmptyTracks()
-                    _storageTrigger.update { it + 1 }
+                if (missing.isNotEmpty()) {
+                    val changed = database.withTransaction {
+                        val count = missing.sumOf { track ->
+                            dao.clearMissingDownload(track.id, track.localAudioPath, track.downloadedAt, track.localArtworkPath)
+                        }
+                        if (count > 0) dao.cleanUnreferencedEmptyTracks()
+                        count
+                    }
+                    if (changed > 0) _storageTrigger.update { it + 1 }
                 }
 
                 AudioScannerManager.scanDownloadedTracks(context)

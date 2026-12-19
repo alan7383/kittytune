@@ -88,7 +88,7 @@ internal object PublicDownloadMigration {
             catch (e: Exception) { Log.w("PublicDownloadMigration", "Unfinished move retained for retry", e) }
         }
 
-        for (track in dao.getAllTracksList()) {
+        for (track in dao.fileDownloads()) {
             currentCoroutineContext().ensureActive()
             if (track.isUserLocalMedia || DownloadManager.isTrackDownloading(track.id) || journal.contains(track.id.toString())) continue
             val original = legacyDownloadFile(track.localAudioPath, roots) ?: continue
