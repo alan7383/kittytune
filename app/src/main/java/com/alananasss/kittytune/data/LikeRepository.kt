@@ -14,7 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.collections.immutable.persistentHashSetOf
+import kotlinx.collections.immutable.toPersistentHashSet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -43,14 +44,17 @@ object LikeRepository {
     private val _likedTracks = MutableStateFlow<List<Track>>(emptyList())
     val likedTracks = _likedTracks.asStateFlow()
 
-    private val _likedTrackIds = MutableStateFlow<Set<Long>>(emptySet())
-    val likedTrackIds = _likedTrackIds.asStateFlow()
+    private val _likedTrackIds = MutableStateFlow(persistentHashSetOf<Long>())
+    val likedTrackIds: kotlinx.coroutines.flow.StateFlow<Set<Long>> = _likedTrackIds.asStateFlow()
 
-    private inline fun updateLikedTracks(crossinline block: (List<Track>) -> List<Track>) {
-        _likedTracks.update { current ->
-            val result = block(current)
-            _likedTrackIds.value = result.mapTo(HashSet(result.size)) { it.id }
-            result
+    private val likesLock = Any()
+
+    private fun updateLikedTracks(block: (List<Track>) -> List<Track>) = synchronized(likesLock) {
+        val current = _likedTracks.value
+        val result = block(current)
+        if (result !== current) {
+            _likedTrackIds.value = result.map { it.id }.toPersistentHashSet()
+            _likedTracks.value = result
         }
     }
 
@@ -89,7 +93,6 @@ object LikeRepository {
         api = RetrofitClient.create(context)
         playerPrefs = com.alananasss.kittytune.data.local.PlayerPreferences(context)
         loadFromStorage()
-        _likedTrackIds.value = _likedTracks.value.mapTo(HashSet(_likedTracks.value.size)) { it.id }
         scope.launch {
             com.alananasss.kittytune.data.sync.SyncLikes.seedAllMissing()
         }
@@ -114,21 +117,17 @@ object LikeRepository {
     fun addLike(track: Track) {
         removeFromBlacklist(track.id)
 
-        updateLikedTracks { current ->
-            val safeSource = track.source ?: "soundcloud"
-            if (current.any { it.id == track.id }) {
-                current
-            } else {
-                val newTrack = track.copy(
-                    isLiked = true,
-                    source = safeSource,
-                    likedAt = System.currentTimeMillis()
-                )
-                (listOf(newTrack) + current).sortedByDescending { it.likedAt ?: 0L }
+        val added = synchronized(likesLock) {
+            val ids = _likedTrackIds.value
+            if (track.id in ids) false else {
+                val newTrack = track.copy(isLiked = true, source = track.source ?: "soundcloud", likedAt = System.currentTimeMillis())
+                val updated = insertLike(_likedTracks.value, newTrack) { it.likedAt ?: 0L }
+                _likedTrackIds.value = ids.add(track.id)
+                _likedTracks.value = updated
+                true
             }
         }
-
-        saveLikedTracks()
+        if (added) saveLikedTracks()
         com.alananasss.kittytune.data.sync.SyncLikes.record(track.id, liked = true, track = track)
 
         scope.launch {
@@ -561,8 +560,7 @@ object LikeRepository {
         com.alananasss.kittytune.data.sync.SyncLikes.discardPendingLikes()
         pendingSaves.request()
         cachedUserId = null
-        _likedTracks.value = emptyList()
-        _likedTrackIds.value = emptySet()
+        updateLikedTracks { emptyList() }
         _likedPlaylists.value = emptySet()
         _isSyncing.value = false
         prefs.edit()
@@ -575,6 +573,7 @@ object LikeRepository {
             synchronized(fileLock) {
                 try {
                     val file = File(appContext.filesDir, LIKED_TRACKS_FILE)
+                    snapshot = FavoriteSnapshot()
                     if (file.exists()) file.delete()
                     val tmpFile = File(appContext.filesDir, "$LIKED_TRACKS_FILE.tmp")
                     if (tmpFile.exists()) tmpFile.delete()
@@ -607,6 +606,7 @@ object LikeRepository {
         saveLikedTracks()
     }
 
+    private var snapshot = FavoriteSnapshot<Track>()
     private val pendingSaves = SaveGeneration()
 
     private fun saveLikedTracks() {
@@ -617,10 +617,7 @@ object LikeRepository {
                 val tracks = _likedTracks.value
                 try {
                     val file = File(appContext.filesDir, LIKED_TRACKS_FILE)
-                    writeFavoritesAtomically(file) { writer ->
-                        val safeTracks = (tracks as? List<*>)?.filterIsInstance<Track>() ?: emptyList()
-                        gson.toJson(safeTracks, writer)
-                    }
+                    snapshot.save(file, tracks) { items, writer -> gson.toJson(items, writer) }
                     // Keep the legacy copy until its replacement has been committed.
                     if (prefs.contains(KEY_LIKED_TRACKS)) prefs.edit().remove(KEY_LIKED_TRACKS).apply()
                 } catch (e: Exception) {
@@ -671,8 +668,7 @@ object LikeRepository {
 
         if (loadedList != null) {
             val restored = prepareStoredLikes(loadedList, getBlacklist(), System.currentTimeMillis())
-            _likedTracks.value = restored.tracks
-            _likedTrackIds.value = restored.tracks.mapTo(HashSet(restored.tracks.size)) { it.id }
+            updateLikedTracks { restored.tracks }
             if (restored.changed || loadedLegacyPreferences) saveLikedTracks()
         }
 
