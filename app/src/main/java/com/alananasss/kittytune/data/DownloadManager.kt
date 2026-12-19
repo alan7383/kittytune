@@ -134,7 +134,7 @@ object DownloadManager {
                             artworkUrl = onlinePlaylist.fullResArtwork.takeIf { it.isNotBlank() } ?: current.artworkUrl,
                             artist = onlinePlaylist.user?.username ?: current.artist,
                             // Tracks from other services stay here too, so count this device's list.
-                            trackCount = dao.getTracksForPlaylistSync(playlistId).size,
+                            trackCount = dao.memberCount(playlistId),
                             permalinkUrl = onlinePlaylist.permalinkUrl ?: current.permalinkUrl,
                             isAlbum = onlinePlaylist.isRealAlbum
                         )
@@ -144,7 +144,7 @@ object DownloadManager {
                 Log.e("DownloadManager", "could not add ${trackIds.size} tracks to playlist $playlistId", e)
                 addedLocally.forEach { dao.removeTrackFromPlaylist(playlistId, it) }
                 dao.getPlaylist(playlistId)?.let { current ->
-                    dao.updatePlaylist(current.copy(trackCount = dao.getTracksForPlaylistSync(playlistId).size))
+                    dao.updatePlaylist(current.copy(trackCount = dao.memberCount(playlistId)))
                 }
                 _playlistEditEvents.tryEmit(PlaylistEditEvent.SyncFailed(playlistId))
             }
@@ -170,7 +170,7 @@ object DownloadManager {
         val stale = PlaylistTrackEdits.staleLocalRefs(local, remoteTrackIds, PlaylistTrackEdits.pendingAdds(playlistId))
         stale.forEach { dao.removeTrackFromPlaylist(playlistId, it) }
         dao.getPlaylist(playlistId)?.let { current ->
-            val count = dao.getTracksForPlaylistSync(playlistId).size
+            val count = dao.memberCount(playlistId)
             if (current.trackCount != count) dao.updatePlaylist(current.copy(trackCount = count))
         }
         if (stale.isNotEmpty()) {
@@ -611,7 +611,7 @@ object DownloadManager {
         return finalId
     }
 
-    internal suspend fun updateStubTrackIfNeeded(dao: com.alananasss.kittytune.data.local.DownloadDao, existingTrack: LocalTrack, track: Track) {
+    internal suspend fun updateStubTrackIfNeeded(dao: com.alananasss.kittytune.data.local.DownloadDao, existingTrack: LocalTrack, track: Track): LocalTrack {
         var updated: LocalTrack = existingTrack
         var needsUpdate = false
         if ((existingTrack.duration <= 0L && track.actualDurationMs > 0L) ||
@@ -640,6 +640,7 @@ object DownloadManager {
         if (needsUpdate) {
             dao.updateTrackMetadata(updated.id, updated.title, updated.artist, updated.duration, updated.artworkUrl)
         }
+        return updated
     }
 
     fun addTrackToPlaylist(playlistId: Long, track: Track) {
@@ -690,7 +691,7 @@ object DownloadManager {
             }
             val addedLocally = if (dao.getRef(playlistId, track.id) == null) listOf(track.id) else emptyList()
             dao.insertPlaylistTrackRef(PlaylistTrackCrossRef(playlistId, track.id))
-            val updatedCount = dao.getTracksForPlaylistSync(playlistId).size
+            val updatedCount = dao.memberCount(playlistId)
             dao.updatePlaylist(playlist.copy(trackCount = updatedCount))
             _libraryUpdated.tryEmit(Unit)
 
@@ -1056,36 +1057,7 @@ object DownloadManager {
         )
         dao.insertPlaylist(localPlaylist)
 
-        hydratedTracks.forEachIndexed { index, track ->
-            val existingTrack = dao.getTrack(track.id)
-
-            if (existingTrack == null) {
-                val localTrack = LocalTrack(
-                    id = track.id,
-                    title = track.title ?: context.getString(R.string.untitled_track),
-                    artist = track.displayArtist.ifBlank { track.user?.username ?: context.getString(R.string.unknown_artist) },
-                    artworkUrl = track.fullResArtwork,
-                    duration = track.actualDurationMs,
-                    localAudioPath = "",
-                    localArtworkPath = "",
-                    source = track.source ?: "soundcloud",
-                    permalinkUrl = track.permalinkUrl,
-                    ownerId = track.user?.id ?: 0L,
-                    secretToken = track.secretToken
-                )
-                dao.insertTrack(localTrack)
-            } else {
-                updateStubTrackIfNeeded(dao, existingTrack, track)
-            }
-
-            dao.insertPlaylistTrackRef(
-                PlaylistTrackCrossRef(
-                    playlistId = libraryId,
-                    trackId = track.id,
-                    addedAt = baseTime + index
-                )
-            )
-        }
+        insertPlaylistMembers(dao, libraryId, hydratedTracks, baseTime)
         _libraryUpdated.tryEmit(Unit)
     }
 
@@ -1940,6 +1912,51 @@ object DownloadManager {
     fun isTrackDownloading(trackId: Long): Boolean = activeJobs.containsKey(trackId)
     suspend fun getLocalTrack(id: Long): LocalTrack? = database.downloadDao().getTrack(id)
 
+    private suspend fun insertPlaylistMembers(
+        dao: DownloadDao,
+        playlistId: Long,
+        tracks: List<Track>,
+        baseTime: Long? = null,
+    ) = database.withTransaction {
+        val existing = tracks.map { it.id }.distinct().chunked(900)
+            .flatMap { dao.playlistTracksById(it) }.associateByTo(HashMap()) { it.id }
+        val missing = ArrayList<LocalTrack>()
+        val repeated = ArrayList<Track>()
+        val added = HashSet<Long>()
+        val refs = ArrayList<PlaylistTrackCrossRef>(tracks.size)
+        tracks.forEachIndexed { index, track ->
+            val saved = existing[track.id]
+            if (!added.add(track.id)) {
+                repeated.add(track)
+            } else if (saved == null) {
+                val row = LocalTrack(
+                    id = track.id,
+                    title = track.title ?: context.getString(R.string.untitled_track),
+                    artist = track.displayArtist.ifBlank { track.user?.username ?: context.getString(R.string.unknown_artist) },
+                    artworkUrl = track.fullResArtwork,
+                    duration = track.actualDurationMs,
+                    localAudioPath = "",
+                    localArtworkPath = "",
+                    source = track.source ?: "soundcloud",
+                    permalinkUrl = track.permalinkUrl,
+                    ownerId = track.user?.id ?: 0L,
+                    secretToken = track.secretToken
+                )
+                missing.add(row)
+                existing[track.id] = row
+            } else {
+                existing[track.id] = updateStubTrackIfNeeded(dao, saved, track)
+            }
+            refs.add(if (baseTime == null) PlaylistTrackCrossRef(playlistId, track.id)
+                else PlaylistTrackCrossRef(playlistId, track.id, addedAt = baseTime + index))
+        }
+        if (missing.isNotEmpty()) dao.insertMissingTracks(missing)
+        for (track in repeated) {
+            existing[track.id] = updateStubTrackIfNeeded(dao, existing.getValue(track.id), track)
+        }
+        if (refs.isNotEmpty()) dao.insertMissingRefs(refs)
+    }
+
     fun addTracksToPlaylistBulk(playlistId: Long, tracks: List<Track>) {
         // Only SoundCloud tracks go to SoundCloud, and only they count against its 500.
         val soundCloudIds = tracks.filter { it.isSoundCloudCatalogTrack }.map { it.id }.distinct()
@@ -1947,33 +1964,11 @@ object DownloadManager {
         scope.launch {
             val hydratedTracks = hydrateTracksIfNeeded(tracks)
             val dao = database.downloadDao()
-            val alreadyLocal = dao.getTracksForPlaylistSync(playlistId).mapTo(HashSet()) { it.id }
-
-            hydratedTracks.forEach { track ->
-                val existingTrack = dao.getTrack(track.id)
-                if (existingTrack == null) {
-                    val localTrack = LocalTrack(
-                        id = track.id,
-                        title = track.title ?: context.getString(R.string.untitled_track),
-                        artist = track.displayArtist.ifBlank { track.user?.username ?: context.getString(R.string.unknown_artist) },
-                        artworkUrl = track.fullResArtwork,
-                        duration = track.actualDurationMs,
-                        localAudioPath = "",
-                        localArtworkPath = "",
-                        source = track.source ?: "soundcloud",
-                        permalinkUrl = track.permalinkUrl,
-                        ownerId = track.user?.id ?: 0L,
-                        secretToken = track.secretToken
-                    )
-                    dao.insertTrack(localTrack)
-                } else {
-                    updateStubTrackIfNeeded(dao, existingTrack, track)
-                }
-                dao.insertPlaylistTrackRef(PlaylistTrackCrossRef(playlistId, track.id))
-            }
+            val alreadyLocal = dao.memberIds(playlistId).toHashSet()
+            insertPlaylistMembers(dao, playlistId, hydratedTracks)
 
             var playlist = dao.getPlaylist(playlistId)
-            val finalTrackCount = dao.getTracksForPlaylistSync(playlistId).size
+            val finalTrackCount = dao.memberCount(playlistId)
             if (playlist != null) {
                 dao.updatePlaylist(playlist.copy(trackCount = finalTrackCount))
             } else {
