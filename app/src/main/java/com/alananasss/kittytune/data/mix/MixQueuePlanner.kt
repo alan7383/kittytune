@@ -95,7 +95,9 @@ object MixPlaylistAnalyzer {
         withContext(Dispatchers.IO) {
             val db = AppDatabase.getDatabase(context)
             val ids = tracks.map { it.id.toString() }
-            val infos = runCatching { db.beatInfoDao().getBeatInfoForSongs(ids) }.getOrDefault(emptyList())
+            val infos = ids.distinct().chunked(900).flatMap { batch ->
+                runCatching { db.beatInfoDao().getBeatInfoForSongs(batch) }.getOrDefault(emptyList())
+            }
             val byId = infos.associateBy { it.songId }
             tracks.associate { track ->
                 val info = byId[track.id.toString()]
@@ -148,6 +150,11 @@ object MixQueuePlanner {
         if (a == null || b == null) return UNKNOWN_HARMONY_COST
         val pa = parseCamelot(a) ?: return UNKNOWN_HARMONY_COST
         val pb = parseCamelot(b) ?: return UNKNOWN_HARMONY_COST
+        return wheelDistance(pa, pb)
+    }
+
+    private fun wheelDistance(pa: Pair<Int, Char>?, pb: Pair<Int, Char>?): Float {
+        if (pa == null || pb == null) return UNKNOWN_HARMONY_COST
         val diff = abs(pa.first - pb.first)
         val wheel = minOf(diff, 12 - diff)
         val sameLetter = pa.second == pb.second
@@ -197,9 +204,16 @@ object MixQueuePlanner {
 
     // Euclidean mix distance between two profiles, either possibly null (unknown costs).
     fun mixDistance(from: MixPlaylistAnalyzer.MixTrackProfile?, to: MixPlaylistAnalyzer.MixTrackProfile?): Float {
+        return distance(from, to, camelotStepDistance(from?.camelot, to?.camelot))
+    }
+
+    private fun distance(
+        from: MixPlaylistAnalyzer.MixTrackProfile?,
+        to: MixPlaylistAnalyzer.MixTrackProfile?,
+        harmony: Float,
+    ): Float {
         if (from === to && from != null) return 0f
         val tempo = if (from != null && to != null) tempoDistance(from.bpm, to.bpm) else UNKNOWN_TEMPO_COST
-        val harmony = if (from != null && to != null) camelotStepDistance(from.camelot, to.camelot) else UNKNOWN_HARMONY_COST
         val energy = if (from != null && to != null && from.energy == null && to.energy == null) 0f else energyDistance(from?.energy, to?.energy)
         return sqrt(WEIGHT_TEMPO * WEIGHT_TEMPO * tempo * tempo +
             WEIGHT_HARMONY * WEIGHT_HARMONY * harmony * harmony +
@@ -241,26 +255,38 @@ object MixQueuePlanner {
         profileOf: (T) -> MixPlaylistAnalyzer.MixTrackProfile?,
     ): List<T> {
         if (items.size <= 2) return items
-        val remaining = items.drop(1).toMutableList()
+        val profiles = items.map(profileOf)
+        if (profiles.all { it == null }) return items
+        val keys = profiles.map { it?.camelot?.let(::parseCamelot) }
+        // All missing profiles have the same cost. Only the earliest is a
+        // candidate. Preserve the original index as tie-breaker across groups.
+        val unknown = ArrayDeque<Int>()
+        val known = ArrayList<Int>()
+        for (i in 1 until items.size) {
+            if (profiles[i] == null) unknown.addLast(i) else known.add(i)
+        }
         val ordered = ArrayList<T>(items.size)
-        ordered.add(items.first())
-        var currentProfile = profileOf(items.first())
-        while (remaining.isNotEmpty()) {
-            var bestIndex = 0
-            var bestCost = Float.MAX_VALUE
-            var bestProfile: MixPlaylistAnalyzer.MixTrackProfile? = null
-            for (i in remaining.indices) {
-                val candidateProfile = profileOf(remaining[i])
-                val cost = mixDistance(currentProfile, candidateProfile)
-                if (cost < bestCost) {
-                    bestCost = cost
-                    bestIndex = i
-                    bestProfile = candidateProfile
+        var current = 0
+        ordered.add(items[current])
+        while (known.isNotEmpty() || unknown.isNotEmpty()) {
+            var next = unknown.firstOrNull() ?: -1
+            var best = if (next >= 0) mixDistance(profiles[current], null) else Float.MAX_VALUE
+            var slot = -1
+            for (i in known.indices) {
+                val candidate = known[i]
+                val cost = distance(profiles[current], profiles[candidate], wheelDistance(keys[current], keys[candidate]))
+                if (cost < best || (cost == best && candidate < next)) {
+                    next = candidate
+                    best = cost
+                    slot = i
+                    if (best == 0f) break
                 }
             }
-            val chosen = remaining.removeAt(bestIndex)
-            ordered.add(chosen)
-            currentProfile = bestProfile
+            if (slot >= 0) known.removeAt(slot)
+            else if (next >= 0) unknown.removeFirst()
+            else next = known.removeAt(0)
+            current = next
+            ordered.add(items[next])
         }
         return ordered
     }
