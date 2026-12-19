@@ -17,9 +17,36 @@
 
     data class ArtworkRefs(val localArtworkPath: String, val artworkUrl: String)
 
+    data class DownloadedPlaylistSummary(
+        val id: Long,
+        val title: String,
+        val artist: String,
+        val artworkUrl: String,
+        val localCoverPath: String?,
+        val downloadedCount: Int,
+        val firstArt: String?,
+    )
+
     @Dao
     interface DownloadDao {
         // tracks
+        // A playlist may use a non-downloaded member's artwork as its fallback.
+        @Query("""
+            SELECT P.id, P.title, P.artist, P.artworkUrl, P.localCoverPath,
+                   COUNT(*) AS downloadedCount,
+                   (SELECT COALESCE(NULLIF(A.localArtworkPath, ''), A.artworkUrl)
+                    FROM playlist_track_cross_ref C
+                    JOIN downloaded_tracks A ON A.id = C.trackId
+                    WHERE C.playlistId = P.id AND (A.localArtworkPath != '' OR A.artworkUrl != '')
+                    ORDER BY C.addedAt ASC LIMIT 1) AS firstArt
+            FROM downloaded_playlists P
+            JOIN playlist_track_cross_ref R ON R.playlistId = P.id
+            JOIN downloaded_tracks T ON T.id = R.trackId AND T.localAudioPath != ''
+            GROUP BY P.id
+            ORDER BY P.addedAt DESC
+        """)
+        suspend fun downloadedPlaylistSummaries(): List<DownloadedPlaylistSummary>
+
         @Query("SELECT * FROM downloaded_tracks WHERE id > 0 AND artworkUrl NOT GLOB 'http*'")
         suspend fun artworkRepairCandidates(): List<LocalTrack>
 
