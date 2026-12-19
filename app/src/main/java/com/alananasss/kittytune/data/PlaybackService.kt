@@ -100,7 +100,7 @@ class PlaybackService : MediaLibraryService() {
         super.onCreate()
         prefs = PlayerPreferences(this)
         MusicManager.init(this)
-        LikeRepository.init(this)
+        LikeRepository.preload(this)
         SocialProofRepository.init(this)
         HistoryRepository.init(this)
         com.alananasss.kittytune.data.RecognitionHistoryRepository.init(this)
@@ -399,8 +399,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun handleLikeToggle() {
         val track = MusicManager.currentTrack ?: return
-        if (LikeRepository.isTrackLiked(track.id)) LikeRepository.removeLike(track.id)
-        else LikeRepository.addLike(track)
+        serviceScope.launch { LikeRepository.toggleFromService(this@PlaybackService, track) }
     }
 
     private fun requestUpdate(delayed: Boolean = true) {
