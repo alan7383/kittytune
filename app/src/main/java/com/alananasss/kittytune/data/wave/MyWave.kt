@@ -100,7 +100,7 @@ object MyWave {
         // What this listener is likely to want comes forward (their artists, genres and versions, and the mood of
         // the session); Popular alone goes by how much a song is played.
         return if (mode == WaveMode.POPULAR) welcome.sortedByDescending { it.playbackCount }
-        else welcome.withIndex().sortedByDescending { (i, t) -> WaveTaste.score(t, null) - i * 0.02f }.map { it.value }
+        else rankWave(welcome, 0.02f) { WaveTaste.score(it, null) }.first
     }
 
     /** The liked side of a batch: the recent hundred twice as often as the rest. */
@@ -233,11 +233,11 @@ object WaveFeedback {
     private fun artistKey(track: Track): String =
         (track.displayArtist.ifBlank { track.user?.username.orEmpty() }).trim().lowercase()
 
-    private fun loadScores(): Map<String, Float> = runCatching {
-        prefs()?.getString(KEY_ARTIST_SCORES, null)?.let {
-            gson.fromJson<Map<String, Float>>(it, object : TypeToken<Map<String, Float>>() {}.type)
-        }
-    }.getOrNull().orEmpty()
+    private val scoresCache = ParsedPreference<Map<String, Float>>(emptyMap()) {
+        gson.fromJson<Map<String, Float>>(it, object : TypeToken<Map<String, Float>>() {}.type).orEmpty()
+    }
+
+    private fun loadScores() = scoresCache.read(runCatching { prefs()?.getString(KEY_ARTIST_SCORES, null) }.getOrNull())
 
     private fun saveScores(scores: Map<String, Float>) {
         // The most recent artists are the ones the wave still plays; the stale tail is cut first.
@@ -245,10 +245,9 @@ object WaveFeedback {
         prefs()?.edit()?.putString(KEY_ARTIST_SCORES, gson.toJson(trimmed))?.apply()
     }
 
-    private fun loadBlocked(): Set<Long> = runCatching {
-        prefs()?.getString(KEY_BLOCKED_TRACKS, null)
-            ?.split(",")
-            ?.mapNotNull { it.toLongOrNull() }
-            ?.toSet()
-    }.getOrNull().orEmpty()
+    private val blockedCache = ParsedPreference<Set<Long>>(emptySet()) { raw ->
+        raw.split(",").mapNotNull { it.toLongOrNull() }.toSet()
+    }
+
+    private fun loadBlocked() = blockedCache.read(runCatching { prefs()?.getString(KEY_BLOCKED_TRACKS, null) }.getOrNull())
 }
