@@ -7,6 +7,7 @@
 package com.alananasss.kittytune.data.local
 
 import com.alananasss.kittytune.data.sameQueueEntries
+import com.alananasss.kittytune.data.writeQueueAtomically
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
@@ -23,7 +24,6 @@ import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import com.google.gson.reflect.TypeToken
 import java.io.File
-import android.util.AtomicFile
 import com.alananasss.kittytune.data.discord.DiscordPresenceOption
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -379,7 +379,6 @@ class PlayerPreferences(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("player_state", Context.MODE_PRIVATE)
     private val gson = com.alananasss.kittytune.utils.AppUtils.gson
     private val queueFile = File(context.filesDir, "queue_cache.json")
-    private val queueStorage = AtomicFile(queueFile)
     private var lastWrittenQueue: List<Track>? = null
     private var writtenVersion = -1L
 
@@ -2705,7 +2704,7 @@ class PlayerPreferences(context: Context) {
                 remove(KEY_TRACK_JSON)
                 remove("last_queue_index")
                 synchronized(queueLock) {
-                    queueStorage.delete()
+                    if (queueFile.exists()) queueFile.delete()
                     lastWrittenQueue = null
                     queueVersion++
                 }
@@ -2723,21 +2722,14 @@ class PlayerPreferences(context: Context) {
             ) {
                 val safeQueue = (queue as List<*>).filterIsInstance<Track>()
                 if (safeQueue.isEmpty()) {
-                    queueStorage.delete()
+                    if (queueFile.exists()) queueFile.delete()
                     lastWrittenQueue = null
                     queueVersion++
                     prefs.edit { remove("last_queue_full_json") }
                 } else {
                     try {
-                        val stream = queueStorage.startWrite()
-                        try {
-                            val writer = stream.bufferedWriter()
+                        writeQueueAtomically(queueFile) { writer ->
                             gson.toJson(safeQueue, writer)
-                            writer.flush()
-                            queueStorage.finishWrite(stream)
-                        } catch (failure: Throwable) {
-                            queueStorage.failWrite(stream)
-                            throw failure
                         }
                         lastWrittenQueue = safeQueue
                         queueVersion++
@@ -2930,8 +2922,10 @@ class PlayerPreferences(context: Context) {
         // depend on reflective generic signatures surviving R8.
         if (queueFile.exists()) {
             return try {
-                synchronized(queueLock) { queueStorage.openRead() }.bufferedReader().use { reader ->
-                    gson.fromJson<Array<Track>>(reader, Array<Track>::class.java)?.filterNotNull() ?: emptyList()
+                synchronized(queueLock) {
+                    queueFile.bufferedReader(Charsets.UTF_8).use { reader ->
+                        gson.fromJson<Array<Track>>(reader, Array<Track>::class.java)?.filterNotNull() ?: emptyList()
+                    }
                 }
             } catch (_: Exception) {
                 emptyList()
