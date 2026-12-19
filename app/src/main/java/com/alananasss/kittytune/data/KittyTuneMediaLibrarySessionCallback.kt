@@ -162,14 +162,10 @@ import androidx.media3.common.MediaItem
             when (customCommand.customAction) {
                 PlaybackService.CUSTOM_ACTION_LIKE -> {
                     val currentTrack = MusicManager.currentTrack
-                    if (currentTrack != null) {
-                        if (likeRepository.isTrackLiked(currentTrack.id)) {
-                            likeRepository.removeLike(currentTrack.id)
-                        } else {
-                            likeRepository.addLike(currentTrack)
-                        }
+                    return serviceScope.future {
+                        if (currentTrack != null) likeRepository.toggleFromService(context, currentTrack)
+                        SessionResult(SessionResult.RESULT_SUCCESS)
                     }
-                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
                 PlaybackService.CUSTOM_ACTION_REPEAT -> {
                     val player = MusicManager.player
@@ -349,7 +345,7 @@ import androidx.media3.common.MediaItem
                                 val tracks: List<Track>
 
                                 if (playlistId == -1L) {
-                                    tracks = likeRepository.likedTracks.value
+                                    tracks = likeRepository.awaitTracks(context)
                                     val ctx = PlaybackContext(
                                         displayText = context.getString(R.string.lib_liked_tracks),
                                         navigationId = "likes",
@@ -423,7 +419,7 @@ import androidx.media3.common.MediaItem
                         }
 
                         id == LIKES_ID -> {
-                            val liked = likeRepository.likedTracks.value
+                            val liked = likeRepository.awaitTracks(context)
                             val ctx = PlaybackContext(
                                 displayText = context.getString(R.string.lib_liked_tracks),
                                 navigationId = "likes",
@@ -597,16 +593,18 @@ import androidx.media3.common.MediaItem
         }
 
         private fun getLikedTracks(page: Int, pageSize: Int): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-            val likedTracks = likeRepository.likedTracks.value
-            val pagedTracks = paginate(likedTracks, page, pageSize)
-            val mediaItems = pagedTracks.map { trackToMediaItem(it, -1L) }
-            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(mediaItems), null))
+            return serviceScope.future {
+                val likedTracks = likeRepository.awaitTracks(context)
+                val pagedTracks = paginate(likedTracks, page, pageSize)
+                val mediaItems = pagedTracks.map { trackToMediaItem(it, -1L) }
+                LibraryResult.ofItemList(ImmutableList.copyOf(mediaItems), null)
+            }
         }
 
         private fun getRecommendations(page: Int, pageSize: Int): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
             return serviceScope.future {
                 try {
-                    val likedTracks = likeRepository.likedTracks.value
+                    val likedTracks = likeRepository.awaitTracks(context)
                     val historyItems = HistoryRepository.getHistory().first()
 
                     val seedTracks = mutableListOf<Track>()
