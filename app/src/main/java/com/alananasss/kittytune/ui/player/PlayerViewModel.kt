@@ -569,8 +569,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var captchaUrl by mutableStateOf<String?>(null)
 
     var replyingToComment by mutableStateOf<Comment?>(null)
-    private var pendingCommentBody: String? = null
-    private var pendingCommentTimestamp: Long? = null
+    private var commentsComposerTrackId: Long? = null
+    private var pendingComment: CommentPostRequest? = null
 
     private var _showAddToPlaylistSheet by mutableStateOf(false)
     var showAddToPlaylistSheet: Boolean
@@ -5252,36 +5252,66 @@ query CommentsWithReactions(
         replyingToComment = null
     }
 
-    fun postComment(body: String, timestamp: Long?) {
-        val t = selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
-        if (body.isBlank()) return
-        pendingCommentBody = body
-        pendingCommentTimestamp = timestamp
+    fun bindCommentsComposer(trackId: Long) {
+        if (commentsComposerTrackId == trackId) return
+        commentsComposerTrackId = trackId
+        cancelReplying()
+    }
+
+    fun postComment(body: String, timestamp: Long?, targetTrack: Track): Boolean {
+        if (body.isBlank() || isPostingComment || commentsComposerTrackId != targetTrack.id) return false
+        val reply = replyingToComment
+        val request = commentPostRequest(
+            trackId = targetTrack.id,
+            permalink = targetTrack.permalinkUrl,
+            body = body,
+            explicitTimestamp = timestamp,
+            playingTrackId = currentTrack?.id,
+            playingPosition = currentPosition,
+            parentId = reply?.id,
+            parentTimestamp = reply?.trackTimestamp,
+        )
+        submitComment(request)
+        return true
+    }
+
+    private fun submitComment(request: CommentPostRequest) {
+        if (isPostingComment) return
+        pendingComment = request
+        isPostingComment = true
         viewModelScope.launch {
-            isPostingComment = true
             try {
-                val finalTimestamp = replyingToComment?.trackTimestamp ?: timestamp ?: currentPosition
-                val parentId = replyingToComment?.id
-                var newComment = api.postComment(t.id, body, finalTimestamp, parentId)
+                var newComment = api.postComment(request.trackId, request.body, request.timestamp, request.parentId)
                 if (newComment.user == null || newComment.user.username.isNullOrEmpty()) {
                     if (currentUser != null) newComment = newComment.copy(user = currentUser)
                 }
-                if (parentId != null) {
-                    val parentIndex = commentsList.indexOfFirst { it.id == parentId }
-                    if (parentIndex != -1) {
-                        val parent = commentsList[parentIndex]
-                        val updatedReplies = (parent.replies ?: emptyList()) + newComment
-                        commentsList[parentIndex] = parent.copy(replies = updatedReplies)
+                // The user may have opened another composer while the request was in flight.
+                if (commentsComposerTrackId == request.trackId) {
+                    val parentId = request.parentId
+                    if (parentId != null) {
+                        val parentIndex = commentsList.indexOfFirst { it.id == parentId }
+                        if (parentIndex != -1) {
+                            val parent = commentsList[parentIndex]
+                            val updatedReplies = (parent.replies ?: emptyList()) + newComment
+                            commentsList[parentIndex] = parent.copy(replies = updatedReplies)
+                        }
                     } else commentsList.add(0, newComment)
-                } else commentsList.add(0, newComment)
+                    if (replyingToComment?.id == parentId) cancelReplying()
+                }
                 emitUiEvent(getString(R.string.success_generic))
-                pendingCommentBody = null; pendingCommentTimestamp = null; replyingToComment = null
+                pendingComment = null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                pendingComment = null
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
                 if (e.toString().contains("403") || e.toString().contains("401")) {
-                    captchaUrl = t.permalinkUrl ?: "https://soundcloud.com/tracks/${t.id}"
+                    captchaUrl = request.permalink ?: "https://soundcloud.com/tracks/${request.trackId}"
                     emitUiEvent(getString(R.string.error_security_check))
-                } else emitUiEvent(getString(R.string.error_generic))
+                } else {
+                    pendingComment = null
+                    emitUiEvent(getString(R.string.error_generic))
+                }
             } finally {
                 isPostingComment = false
             }
@@ -5394,8 +5424,9 @@ query CommentsWithReactions(
 
     fun onCaptchaSolved() {
         captchaUrl = null; SessionManager.reloadSession()
-        if (pendingCommentBody != null) {
-            emitUiEvent(getString(R.string.msg_retrying)); postComment(pendingCommentBody!!, pendingCommentTimestamp)
+        pendingComment?.let { request ->
+            emitUiEvent(getString(R.string.msg_retrying))
+            submitComment(request)
         }
     }
 

@@ -400,7 +400,7 @@ private fun DesktopTrackInfoTabContent(
     )
 
     var commentToDelete by remember { mutableStateOf<Comment?>(null) }
-    var newCommentText by remember { mutableStateOf("") }
+    var newCommentText by remember(track.id) { mutableStateOf("") }
 
     LaunchedEffect(replyingTo) {
         if (replyingTo != null) {
@@ -411,6 +411,7 @@ private fun DesktopTrackInfoTabContent(
 
     LaunchedEffect(track.id) {
         if (track.id > 0L) {
+            viewModel.bindCommentsComposer(track.id)
             viewModel.loadComments(refresh = true, specificTrack = track)
         }
     }
@@ -860,8 +861,7 @@ private fun DesktopTrackInfoTabContent(
                         )
                         IconButton(
                             onClick = hapticAction(HapticKind.UI) {
-                                if (newCommentText.isNotBlank()) {
-                                    viewModel.postComment(newCommentText, null)
+                                if (viewModel.postComment(newCommentText, null, track)) {
                                     newCommentText = ""
                                 }
                             },

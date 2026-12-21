@@ -9584,13 +9584,12 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
     val myId = viewModel.currentUserId
     val isGuest = myId == 0L
     val replyingTo = viewModel.replyingToComment
-    var commentText by remember { mutableStateOf("") }
+    val targetTrack = viewModel.selectedTrackForSheet ?: viewModel.uiCurrentTrack
+    var commentText by remember(targetTrack?.id) { mutableStateOf("") }
     var commentToDelete by remember { mutableStateOf<Comment?>(null) }
     val commentSort = viewModel.commentSort
     val tabs = remember { CommentSort.values() }
     var isSortMenuExpanded by remember { mutableStateOf(false) }
-
-    val targetTrack = viewModel.selectedTrackForSheet ?: viewModel.uiCurrentTrack
 
     var isViewingReactions by remember { mutableStateOf(false) }
     var selectedReactionTabIndex by remember { mutableIntStateOf(0) }
@@ -9598,6 +9597,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
 
     LaunchedEffect(targetTrack?.id) {
         targetTrack?.let {
+            viewModel.bindCommentsComposer(it.id)
             viewModel.loadTrackReactions(it.id)
             viewModel.loadComments(refresh = true, specificTrack = it)
         }
@@ -9965,16 +9965,18 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                                 enabled = !isPosting,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                                 keyboardActions = KeyboardActions(onSend = {
-                                    if (commentText.isNotBlank()) {
-                                        viewModel.postComment(commentText, null); commentText = ""
+                                    val target = targetTrack
+                                    if (target != null && viewModel.postComment(commentText, null, target)) {
+                                        commentText = ""
                                     }
                                 })
                             )
                             Spacer(Modifier.width(8.dp))
                             IconButton(
                                 onClick = hapticAction(HapticKind.UI) {
-                                    if (commentText.isNotBlank()) {
-                                        viewModel.postComment(commentText, null); commentText = ""
+                                    val target = targetTrack
+                                    if (target != null && viewModel.postComment(commentText, null, target)) {
+                                        commentText = ""
                                     }
                                 },
                                 enabled = !isPosting && commentText.isNotBlank(),
