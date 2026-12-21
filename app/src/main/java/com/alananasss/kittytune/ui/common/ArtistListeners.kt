@@ -31,6 +31,31 @@ fun rememberArtistBanner(artistName: String?): String? =
         value = ArtistReach.bannerOf(artistName)
     }.value
 
+/**
+ * The streaming profile of the SoundCloud account [user] on its own page: only when it is that account's artist,
+ * checked against [trackTitles] (see [ArtistReach.profileFor]), not any artist who shares the name.
+ */
+@Composable
+fun rememberArtistProfileFor(
+    user: com.alananasss.kittytune.domain.User,
+    trackTitles: List<String>,
+    trusted: Boolean,
+): ArtistReach.Profile? =
+    produceState<ArtistReach.Profile?>(initialValue = null, user.id, user.username, trackTitles, trusted) {
+        value = ArtistReach.profileFor(user, trackTitles, trusted)
+    }.value
+
+/** [rememberArtistBanner] for the SoundCloud account [user], checked the same way as [rememberArtistProfileFor]. */
+@Composable
+fun rememberArtistBannerFor(
+    user: com.alananasss.kittytune.domain.User,
+    trackTitles: List<String>,
+    trusted: Boolean,
+): String? =
+    produceState<String?>(initialValue = null, user.id, user.username, trackTitles, trusted) {
+        value = ArtistReach.bannerFor(user, trackTitles, trusted)
+    }.value
+
 @Composable
 fun MonthlyListenersText(
     artistName: String?,
@@ -38,7 +63,17 @@ fun MonthlyListenersText(
     style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium,
     color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
-    val profile = rememberArtistProfile(artistName)
+    MonthlyListenersText(rememberArtistProfile(artistName), modifier, style, color)
+}
+
+/** [MonthlyListenersText] for a profile already looked up, as an artist's page does with its checked one. */
+@Composable
+fun MonthlyListenersText(
+    profile: ArtistReach.Profile?,
+    modifier: Modifier = Modifier,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium,
+    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
     val listeners = profile?.monthlyListeners
     AnimatedVisibility(visible = listeners != null, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
         if (listeners != null) {

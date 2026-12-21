@@ -645,6 +645,7 @@ fun SearchArtistGridCard(
     modifier: Modifier = Modifier,
 ) {
     val profile = com.alananasss.kittytune.ui.common.rememberArtistProfile(user.username)
+        ?.takeIf { com.alananasss.kittytune.data.artist.ArtistReach.plausibleFor(user) }
     val isVerified = user.verified || profile?.isVerified == true
     val followersCount = user.followersCount
     val subtitleText = listOfNotNull(

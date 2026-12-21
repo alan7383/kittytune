@@ -95,6 +95,11 @@ class KittyTuneApp : Application(), ImageLoaderFactory {
         return ImageLoader.Builder(this)
             .okHttpClient { com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient(this) }
             .components {
+                // A track with no cover is given a picsum address by the models, which drew a random photo from
+                // the web. It shows the app's own picture for a missing cover instead.
+                add(Mapper<String, Int> { data, _ ->
+                    if (data.startsWith("https://picsum.photos")) R.drawable.missing_artwork else null
+                })
                 add(Mapper<String, File> { data, _ ->
                     if (data.startsWith("/") && !data.startsWith("http")) File(data) else null
                 })

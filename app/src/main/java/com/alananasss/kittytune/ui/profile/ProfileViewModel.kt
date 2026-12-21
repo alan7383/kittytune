@@ -72,6 +72,10 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
     var selectedTab by mutableStateOf(ProfileTab.POPULAR)
 
     val popularTracks = mutableStateListOf<Track>()
+
+    /** Titles of the account's own tracks, to tell its streaming profile from a homonym's (see ArtistReach.profileFor). */
+    val ownTrackTitles: List<String>
+        get() = (popularTracks + allTracks).mapNotNull { it.title?.takeIf(String::isNotBlank) }.distinct().take(80)
     val allTracks = mutableStateListOf<Track>()
     val repostedTracks = mutableStateListOf<Track>()
     val popularReleases = mutableStateListOf<Playlist>()

@@ -233,6 +233,26 @@ object ArtistClips {
         return picked.sortedByDescending { isMarkedAsVideo(it.title) }.take(limit)
     }
 
+    /**
+     * The clips among [clips] of a song in [trackTitles], for an account whose name may be a homonym's: the clips
+     * are found by name, and "ginius", an account of Russian rap uploads, showed the British singer's videos. Only
+     * a video of one of the account's own songs says it is theirs.
+     */
+    internal fun ofOwnSongs(clips: List<Clip>, trackTitles: Collection<String>): List<Clip> {
+        val songs = trackTitles.map(::songOf).filter { it.length >= MIN_SONG_KEY }.toSet()
+        if (songs.isEmpty()) return emptyList()
+        return clips.filter { clip ->
+            val song = songOf(clip.title)
+            song.length >= MIN_SONG_KEY && songs.any { own ->
+                own == song || (own.length >= MIN_CONTAINED_SONG && song.contains(own)) ||
+                    (song.length >= MIN_CONTAINED_SONG && own.contains(song))
+            }
+        }
+    }
+
+    private const val MIN_SONG_KEY = 2
+    private const val MIN_CONTAINED_SONG = 5
+
     private fun isMarkedAsVideo(title: String): Boolean = VIDEO_MARKS.any { it in title.lowercase() }
 
     /** The artists named in the part of a title before the dash: "A ft. B", "A & B", "A, B". */

@@ -129,10 +129,26 @@ import java.util.Locale
  * tap one to watch, pausing the background music, with easy dismiss, fullscreen, and video controls.
  */
 @Composable
-fun ArtistClipsSection(artistName: String, playerViewModel: PlayerViewModel) {
-    val clips by produceState(initialValue = emptyList<Clip>(), artistName) {
+fun ArtistClipsSection(
+    artistName: String,
+    playerViewModel: PlayerViewModel,
+    owner: com.alananasss.kittytune.domain.User? = null,
+    profileViewModel: ProfileViewModel? = null,
+) {
+    val found by produceState(initialValue = emptyList<Clip>(), artistName) {
         value = ArtistClips.clipsFor(artistName)
     }
+    // The videos are found by name. On the page of a SoundCloud account that may only share its name with the
+    // artist (not verified, and no streaming profile confirmed by its songs, see ArtistReach.profileFor), only
+    // videos of its own songs are kept.
+    val ownTitles = remember(profileViewModel?.popularTracks?.size, profileViewModel?.allTracks?.size, owner?.id) {
+        profileViewModel?.ownTrackTitles.orEmpty()
+    }
+    val trusted = owner == null || profileViewModel == null || profileViewModel.isSpotifyProfile || owner.verified
+    val confirmed = owner != null && !trusted &&
+        com.alananasss.kittytune.ui.common.rememberArtistProfileFor(owner, ownTitles, trusted = false) != null
+    val open = trusted || confirmed
+    val clips = remember(found, ownTitles, open) { if (open) found else ArtistClips.ofOwnSongs(found, ownTitles) }
     if (clips.isEmpty()) return
     var watching by remember { mutableStateOf<Clip?>(null) }
 

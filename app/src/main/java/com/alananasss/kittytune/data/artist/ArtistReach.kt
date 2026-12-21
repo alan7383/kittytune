@@ -3,6 +3,7 @@ package com.alananasss.kittytune.data.artist
 import com.alananasss.kittytune.data.LyricsMatcher
 import com.alananasss.kittytune.data.spotify.SpotifyArtist
 import com.alananasss.kittytune.data.spotify.SpotifyRepository
+import com.alananasss.kittytune.domain.User
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -59,6 +60,63 @@ object ArtistReach {
         }
         return null
     }
+
+    /**
+     * The profile for the SoundCloud account [user], only when it is that account's artist and not a homonym's. A
+     * name alone is not enough: "ginius", an unverified account of Russian rap uploads, showed the banner, portrait,
+     * biography and listeners of the British singer of that name. The account must be verified on SoundCloud, or one
+     * of its [trackTitles] must be among the streaming artist's songs and releases. [trusted] is for a page that
+     * already is the streaming artist's.
+     */
+    suspend fun profileFor(user: User, trackTitles: Collection<String>, trusted: Boolean): Profile? {
+        val profile = profileOf(user.username) ?: return null
+        return profile.takeIf { trusted || belongsTo(it, user, trackTitles) }
+    }
+
+    /** [bannerOf] for the SoundCloud account [user], each profile it could come from checked as in [profileFor]. */
+    suspend fun bannerFor(user: User, trackTitles: Collection<String>, trusted: Boolean): String? {
+        val name = user.username?.trim().orEmpty()
+        if (name.isEmpty()) return null
+        profileFor(user, trackTitles, trusted)?.headerImageUrl?.let { return it }
+        val members = com.alananasss.kittytune.data.lyrics.GeniusVoices.splitNames(name.replace('/', '&')).filter { it.isNotBlank() }
+        if (members.size < 2) return null
+        return members.firstNotNullOfOrNull { member ->
+            profileOf(member)?.takeIf { trusted || sharesCatalog(it, trackTitles) }?.headerImageUrl
+        }
+    }
+
+    /**
+     * Whether a profile found by name can stand for [user] where there are no tracks to compare, as in a search
+     * result: not for an account that never chose its address ("user-782294461"), which no artist keeps.
+     */
+    fun plausibleFor(user: User): Boolean = user.verified || !isDefaultPermalink(user.permalink)
+
+    internal fun belongsTo(profile: Profile, user: User, trackTitles: Collection<String>): Boolean =
+        user.verified || sharesCatalog(profile, trackTitles)
+
+    private fun sharesCatalog(profile: Profile, trackTitles: Collection<String>): Boolean {
+        val details = profile.details
+        val catalog = (details.topTracks.map { it.name } +
+            (details.popularReleases + details.albums + details.singles + details.compilations).map { it.name })
+            .map(::keyOf)
+            .filter { it.length >= MIN_TITLE_KEY }
+            .toSet()
+        if (catalog.isEmpty()) return false
+        return trackTitles.any { raw ->
+            // An upload is often titled "Artist - Song (Remix)": the song is the part after the last dash.
+            val keys = listOf(raw, raw.substringAfterLast(" - ")).map(::keyOf).filter { it.length >= MIN_TITLE_KEY }
+            keys.any { key -> key in catalog || catalog.any { it.length >= MIN_CONTAINED_KEY && key.contains(it) } }
+        }
+    }
+
+    private fun keyOf(name: String): String = LyricsMatcher.normalize(name).replace(" ", "")
+
+    private fun isDefaultPermalink(permalink: String?): Boolean =
+        permalink != null && DEFAULT_PERMALINK.matches(permalink)
+
+    private val DEFAULT_PERMALINK = Regex("user-?\\d+")
+    private const val MIN_TITLE_KEY = 2
+    private const val MIN_CONTAINED_KEY = 5
 
     private suspend fun fetchProfile(name: String): Profile? {
         val found = runCatching { SpotifyRepository.search(name, limit = 8).artists }.getOrDefault(emptyList())

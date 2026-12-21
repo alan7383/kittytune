@@ -283,6 +283,8 @@ fun ProfileScreen(
                             com.alananasss.kittytune.ui.profile.ArtistClipsSection(
                                 artistName = user.username.orEmpty(),
                                 playerViewModel = playerViewModel,
+                                owner = user,
+                                profileViewModel = profileViewModel,
                             )
                         }
                     }
@@ -1122,9 +1124,10 @@ fun ModernProfileHeader(
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { com.alananasss.kittytune.data.local.PlayerPreferences(context) }
-    val streamingBanner = com.alananasss.kittytune.ui.common.rememberArtistBanner(user.username)
+    val ownTitles = remember(profileViewModel.popularTracks.size, profileViewModel.allTracks.size, user.id) { profileViewModel.ownTrackTitles }
+    val streamingBanner = com.alananasss.kittytune.ui.common.rememberArtistBannerFor(user, ownTitles, profileViewModel.isSpotifyProfile)
     val banner = user.bannerUrl ?: streamingBanner ?: profileViewModel.spotifyArtist?.headerImageUrl
-    val profile = com.alananasss.kittytune.ui.common.rememberArtistProfile(user.username)
+    val profile = com.alananasss.kittytune.ui.common.rememberArtistProfileFor(user, ownTitles, profileViewModel.isSpotifyProfile)
     val portrait = user.avatarUrl.takeIf { !it.isDefaultAvatar() }?.getHighResAvatarUrl() ?: profile?.avatarUrl ?: user.avatarUrl
     val heroCovers = remember(profileViewModel.popularTracks.size) {
         profileViewModel.popularTracks.mapNotNull { it.fullResArtwork.takeIf { url -> url.isNotBlank() } }.distinct().take(4)
@@ -1422,9 +1425,7 @@ fun ModernProfileHeader(
                     // Monthly listeners, the one number every artist page is judged by (PR #77), from
                     // Spotify's public pages when the artist is known there.
                     if (user.isArtist) {
-                        com.alananasss.kittytune.ui.common.MonthlyListenersText(
-                            artistName = user.username.orEmpty(),
-                        )
+                        com.alananasss.kittytune.ui.common.MonthlyListenersText(profile = profile)
                         if (user.followersCount > 0) {
                             Text(
                                 text = " • ",
