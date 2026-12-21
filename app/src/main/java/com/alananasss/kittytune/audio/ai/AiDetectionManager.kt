@@ -120,7 +120,7 @@ object AiDetectionManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     /** Single-worker lane for model inference so it cannot saturate the shared Default pool. */
     private val inferenceDispatcher = Dispatchers.Default.limitedParallelism(1)
-    private var interpreter: Interpreter? = null
+    @Volatile private var interpreter: Interpreter? = null
     @Volatile private var interpreterLoading = false
     private val engineLock = Any()
 
@@ -173,12 +173,6 @@ object AiDetectionManager {
     }
 
     fun isModelLoaded(): Boolean = interpreter != null
-
-    fun ensureLoaded() {
-        if (interpreter != null || interpreterLoading) return
-        val ctx = runCatching { com.alananasss.kittytune.KittyTuneApp.instance }.getOrNull() ?: return
-        init(ctx)
-    }
 
     /**
      * Check if model file is on disk and load the interpreter if so.
