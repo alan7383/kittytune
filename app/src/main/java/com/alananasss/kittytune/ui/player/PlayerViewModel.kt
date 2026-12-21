@@ -565,6 +565,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var isCommentsLoading by mutableStateOf(false)
     var commentNextHref: String? = null
     private var commentNextCursor: String? = null
+    private val commentPageRequests = CommentPageRequests()
+    private var commentPageTrack: Track? = null
     var isPostingComment by mutableStateOf(false)
     var captchaUrl by mutableStateOf<String?>(null)
 
@@ -4421,7 +4423,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun onCommentSortChanged(sort: CommentSort) {
         if (commentSort == sort) return
         commentSort = sort
-        loadComments(refresh = true)
+        loadComments(refresh = true, specificTrack = commentPageTrack)
     }
 
     fun navigateToExpandedQueue() {
@@ -4893,17 +4895,24 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun loadComments(refresh: Boolean = false, specificTrack: Track? = null) {
-        val t = specificTrack ?: selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
+        val t = specificTrack ?: (if (refresh) null else commentPageTrack)
+            ?: selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
+        val nextHref = commentNextHref
+        if (!refresh && (nextHref == null || commentPageTrack?.id != t.id)) return
+
+        val requestId = commentPageRequests.start(refresh) ?: return
+        val cursor = if (refresh) null else commentNextCursor
+        val sort = commentSort
+        isCommentsLoading = true
         if (refresh) {
+            commentPageTrack = t
             commentsList.clear()
             commentNextHref = null
             commentNextCursor = null
             loadTrackReactions(t.id)
         }
-        if (!refresh && commentNextHref == null && commentsList.isNotEmpty()) return
 
         viewModelScope.launch {
-            if (refresh) isCommentsLoading = true
             try {
                 android.util.Log.d("PlayerViewModel", "loadComments: trackId=${t.id}, refresh=$refresh")
                 val trackUrn = "soundcloud:tracks:${t.id}"
@@ -4912,14 +4921,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val creatorArtwork = t.user?.avatarUrl ?: t.artworkUrl
                 val creatorName = t.displayArtist.ifBlank { t.user?.username ?: "" }
 
-                val gqlSort = when (commentSort) {
+                val gqlSort = when (sort) {
                     CommentSort.NEWEST -> "NEWEST"
                     CommentSort.OLDEST -> "OLDEST"
                     CommentSort.TIMESTAMP -> "TIMESTAMP"
                 }
 
-                val cursor = if (refresh) null else commentNextCursor
-                val canUseGraphQl = refresh || (cursor != null && commentNextHref?.startsWith("graphql_cursor:") == true)
+                val canUseGraphQl = refresh || (cursor != null && nextHref?.startsWith("graphql_cursor:") == true)
 
                 var loadedViaGraphQl = false
                 if (canUseGraphQl) {
@@ -5002,6 +5010,7 @@ query CommentsWithReactions(
                         )
                         val request = GraphQlRequest("CommentsWithReactions", query, variables)
                         val responseJson = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
+                        if (!commentPageRequests.isCurrent(requestId)) return@launch
                         val data = gson.fromJson(responseJson, GraphQlCommentsResponse::class.java)
                         val trackComments = data.data?.trackComments
                         val rawComments = trackComments?.comments
@@ -5027,32 +5036,33 @@ query CommentsWithReactions(
                     }
                 }
 
-                if (!loadedViaGraphQl) {
+                if (!loadedViaGraphQl && commentPageRequests.isCurrent(requestId)) {
                     android.util.Log.d("PlayerViewModel", "loadComments: falling back to REST")
                     val response = if (refresh) {
-                        api.getTrackComments(trackId = t.id, threaded = 1, filterReplies = 1, sort = commentSort.value)
-                    } else if (commentNextHref != null && !commentNextHref!!.startsWith("graphql_cursor:")) {
-                        api.getCommentsNextPage(commentNextHref!!)
+                        api.getTrackComments(trackId = t.id, threaded = 1, filterReplies = 1, sort = sort.value)
+                    } else if (nextHref != null && !nextHref.startsWith("graphql_cursor:")) {
+                        api.getCommentsNextPage(nextHref)
                     } else {
                         null
                     }
+                    if (!commentPageRequests.isCurrent(requestId)) return@launch
                     if (response != null) {
                         commentNextHref = response.next_href
                         commentNextCursor = null
                         val newComments = response.collection.filter { c -> commentsList.none { it.id == c.id } }
                         commentsList.addAll(newComments)
-                        checkCommentLikesStatus(t.id, newComments)
+                        checkCommentLikesStatus(t.id, newComments, requestId)
                     }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
-                isCommentsLoading = false
+                if (commentPageRequests.finish(requestId)) isCommentsLoading = false
             }
         }
     }
 
-    private suspend fun checkCommentLikesStatus(trackId: Long, comments: List<Comment>) {
+    private suspend fun checkCommentLikesStatus(trackId: Long, comments: List<Comment>, requestId: Long) {
         if (comments.isEmpty()) return
         val targetUrns = mutableListOf<String>()
         comments.forEach { c ->
@@ -5061,6 +5071,7 @@ query CommentsWithReactions(
         }
 
         targetUrns.chunked(100).forEach { batchUrns ->
+            if (!commentPageRequests.isCurrent(requestId)) return
             val parentUrn = "soundcloud:tracks:$trackId"
             val query =
                 "query UserInteractions(" + '$' + "parentUrn: String!, " + '$' + "interactionTypeUrn: String!, " + '$' + "targetUrns: [String!]!) { user: userInteractions(parentUrn: " + '$' + "parentUrn, interactionTypeUrn: " + '$' + "interactionTypeUrn, targetUrns: " + '$' + "targetUrns) { targetUrn, userInteraction, interactionCounts { count, interactionTypeValueUrn } } }"
@@ -5068,6 +5079,7 @@ query CommentsWithReactions(
             val request = GraphQlRequest("UserInteractions", query, variables)
             try {
                 val responseJson = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
+                if (!commentPageRequests.isCurrent(requestId)) return
                 val data = gson.fromJson(responseJson, GraphQlResponseUserInteractions::class.java)
                 data.data?.user?.forEach { interaction ->
                     val idStr = interaction.targetUrn.substringAfterLast(":")
