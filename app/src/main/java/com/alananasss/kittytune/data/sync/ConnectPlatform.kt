@@ -83,10 +83,24 @@ internal object ConnectPlatform {
             if (networkCallback == null) {
                 val callback = object : ConnectivityManager.NetworkCallback() {
                     private var current = connectivity?.activeNetwork
+                    private var catchUpNetwork: Network? = null
                     override fun onAvailable(network: Network) {
                         if (network != current) { current = network; ConnectManager.networkChanged() }
                     }
+                    override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                        // onAvailable can precede usable capabilities. Run only on a LAN transition,
+                        // not each bandwidth/capability update while still on the same connection.
+                        val isLan = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                        if (network == current && isLan && catchUpNetwork != network) {
+                            catchUpNetwork = network
+                            SyncScheduler.requestCatchUp("network available")
+                        } else if (!isLan && catchUpNetwork == network) {
+                            catchUpNetwork = null
+                        }
+                    }
                     override fun onLost(network: Network) {
+                        if (catchUpNetwork == network) catchUpNetwork = null
                         if (network == current) { current = null; ConnectManager.networkChanged() }
                     }
                 }

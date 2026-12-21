@@ -125,6 +125,7 @@ object ConnectManager {
     private const val BACKGROUND_GRACE_MS = 120_000L
 
     fun setForeground(value: Boolean) {
+        val cameToForeground = value && !foreground
         graceJob?.cancel(); graceJob = null
         backgroundGrace = !value && ConnectPlatform.mobile && foreground
         if (backgroundGrace) graceJob = scope.launch {
@@ -132,7 +133,11 @@ object ConnectManager {
             backgroundGrace = false
             refresh()
         }
-        foreground = value; _visible.value = value; scope.launch { refresh() }
+        foreground = value; _visible.value = value
+        scope.launch {
+            refresh()
+            if (cameToForeground && foreground) SyncScheduler.requestCatchUp("foreground")
+        }
         if (!value) { automaticJob?.cancel() } else if (headphonesConnected) scheduleHeadphoneTransfer()
     }
     fun networkChanged() { if (active()) restart() }
