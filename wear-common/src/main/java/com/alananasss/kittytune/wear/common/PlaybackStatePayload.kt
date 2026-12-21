@@ -28,6 +28,7 @@ data class WearPlaybackState(
     val repeatMode: String = WearConstants.REPEAT_MODE_NONE,
     val availableTargets: List<TargetDeviceInfo> = emptyList(),
     val timestamp: Long = 0L,
+    val frameOrder: Long = 0L,
 ) {
     /**
      * Calculates the estimated current playhead position on the watch without network roundtrips.
