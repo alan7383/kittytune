@@ -1,8 +1,11 @@
 package com.alananasss.kittytune.data
 
 import android.content.Context
+import android.content.ContentResolver
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document as DocumentColumns
 import androidx.documentfile.provider.DocumentFile
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.data.local.AppDatabase
@@ -25,6 +28,14 @@ object LocalMediaRepository {
     // observable states for the ui
     private val _isScanning = MutableStateFlow(false)
     val isScanning = _isScanning.asStateFlow()
+
+    private data class ScanFile(val uri: Uri, val name: String?)
+
+    private val childProjection = arrayOf(
+        DocumentColumns.COLUMN_DOCUMENT_ID,
+        DocumentColumns.COLUMN_DISPLAY_NAME,
+        DocumentColumns.COLUMN_MIME_TYPE,
+    )
 
     private val _scanProgress = MutableStateFlow("")
     val scanProgress = _scanProgress.asStateFlow()
@@ -56,20 +67,36 @@ object LocalMediaRepository {
                     if (track.isUserLocalMedia) localFiles.putIfAbsent(key, track) else downloadedFiles.add(key)
                 }
                 val seen = hashSetOf<String>()
-                val foundFiles = mutableListOf<DocumentFile>()
+                val foundFiles = mutableListOf<ScanFile>()
 
                 _scanProgress.value = context.getString(R.string.pref_local_scan_status_searching)
 
-                // dig through the folders recursively
-                uriSet.forEach { uriStr ->
-                    try {
-                        val treeUri = Uri.parse(uriStr)
-                        val rootDir = DocumentFile.fromTreeUri(context, treeUri)
-                        if (rootDir != null && rootDir.exists()) {
-                            collectAudioFiles(rootDir, foundFiles)
+                val resolver = context.contentResolver
+                for (uriString in uriSet) {
+                    currentCoroutineContext().ensureActive()
+                    val treeUri = Uri.parse(uriString)
+                    val projected = try {
+                        collectProjectedAudio(resolver, treeUri)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (projected != null) {
+                        foundFiles.addAll(projected)
+                    } else {
+                        // Some providers do not implement projected children queries fully.
+                        // Retry that whole tree through its existing per-document API.
+                        try {
+                            val rootDir = DocumentFile.fromTreeUri(context, treeUri)
+                            if (rootDir != null && rootDir.exists()) {
+                                collectLegacyAudio(rootDir, foundFiles)
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // One unavailable grant must not prevent scanning the other selected folders.
                         }
-                    } catch (e: Exception) {
-                        e.printStackTrace()
                     }
                 }
 
@@ -126,37 +153,48 @@ object LocalMediaRepository {
         }
     }
 
-    // recursive helper to find audio files
-    private fun collectAudioFiles(dir: DocumentFile, list: MutableList<DocumentFile>) {
-        dir.listFiles()?.forEach { file ->
-            if (file.isDirectory) {
-                collectAudioFiles(file, list)
-            } else {
-                val type = file.type ?: ""
-                val name = file.name?.lowercase() ?: ""
-
-                val isAudioMime = type.startsWith("audio/")
-
-                // check extensions manually just in case
-                val isAudioExtension = name.endsWith(".mp3") ||
-                        name.endsWith(".flac") ||
-                        name.endsWith(".wav") ||
-                        name.endsWith(".m4a") ||
-                        name.endsWith(".aac") ||
-                        name.endsWith(".ogg") ||
-                        name.endsWith(".wma") ||
-                        name.endsWith(".opus") ||
-                        name.endsWith(".amr") ||
-                        name.endsWith(".mp4")
-
-                if (isAudioMime || isAudioExtension) {
-                    list.add(file)
+    private suspend fun collectProjectedAudio(resolver: ContentResolver, treeUri: Uri): List<ScanFile>? {
+        val root = DocumentsContract.getTreeDocumentId(treeUri)
+        val scope = currentCoroutineContext()
+        val entries = collectLocalMediaTree(root) { parent ->
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parent)
+            resolver.query(childrenUri, childProjection, null, null, null)?.use { cursor ->
+                if (cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING, false)) return@use null
+                val idColumn = cursor.getColumnIndex(DocumentColumns.COLUMN_DOCUMENT_ID)
+                val nameColumn = cursor.getColumnIndex(DocumentColumns.COLUMN_DISPLAY_NAME)
+                val typeColumn = cursor.getColumnIndex(DocumentColumns.COLUMN_MIME_TYPE)
+                if (idColumn < 0 || nameColumn < 0 || typeColumn < 0) return@use null
+                val result = ArrayList<LocalMediaTreeEntry>()
+                while (cursor.moveToNext()) {
+                    scope.ensureActive()
+                    val id = cursor.getString(idColumn)?.takeIf { it.isNotBlank() } ?: return@use null
+                    val mime = cursor.getString(typeColumn)?.takeIf { it.isNotBlank() } ?: return@use null
+                    val name = cursor.getString(nameColumn)?.takeIf { it.isNotBlank() } ?: return@use null
+                    result.add(LocalMediaTreeEntry(id, name, mime))
                 }
+                result
+            }
+        } ?: return null
+        return entries.map { entry ->
+            scope.ensureActive()
+            ScanFile(DocumentsContract.buildDocumentUriUsingTree(treeUri, entry.id), entry.name)
+        }
+    }
+
+    private suspend fun collectLegacyAudio(dir: DocumentFile, list: MutableList<ScanFile>) {
+        val scope = currentCoroutineContext()
+        for (file in dir.listFiles()) {
+            scope.ensureActive()
+            if (file.isDirectory) {
+                collectLegacyAudio(file, list)
+            } else {
+                val name = file.name
+                if (isLocalAudioDocument(name, file.type)) list.add(ScanFile(file.uri, name))
             }
         }
     }
 
-    private fun processFile(context: Context, file: DocumentFile): LocalTrack? {
+    private fun processFile(context: Context, file: ScanFile): LocalTrack? {
         val uri = file.uri
         val retriever = MediaMetadataRetriever()
 
