@@ -2,27 +2,18 @@ package com.alananasss.kittytune.data
 
 import com.alananasss.kittytune.data.local.HistoryItem
 import com.alananasss.kittytune.data.local.HistoryPlaylistArtwork
+import com.alananasss.kittytune.domain.HistoryRoute
+
+/** Match exactly the same non-track internal IDs as the startup DAO cleanup. */
+internal fun HistoryItem.isGeneratedMixHistory(): Boolean = type != "TRACK" &&
+    (HistoryRoute.isGeneratedMixId(id) || HistoryRoute.isGeneratedMixId(originalUrl))
 
 /** Keep history order and filtering, resolving local covers once per bounded batch. */
 internal suspend fun prepareHistoryArtwork(
     items: List<HistoryItem>,
     lookup: suspend (List<Long>) -> List<HistoryPlaylistArtwork>,
 ): List<HistoryItem> {
-    val visible = items.filterNot { item ->
-        item.originalUrl == "your_mix" ||
-            item.originalUrl?.contains("your_mix") == true ||
-            item.id == "your_mix" || item.id.contains("your_mix") ||
-            item.title.equals("your mix", ignoreCase = true) ||
-            item.title.equals("ton mix", ignoreCase = true) ||
-            item.title.equals("dein mix", ignoreCase = true) ||
-            item.title.equals("твой микс", ignoreCase = true) ||
-            item.originalUrl == "my_wave" || item.originalUrl?.contains("my_wave") == true ||
-            item.originalUrl?.contains("wave") == true ||
-            item.id == "my_wave" || item.id.contains("my_wave") || item.id.contains("wave") ||
-            item.title.equals("mywave", ignoreCase = true) ||
-            item.title.contains("mywave", ignoreCase = true) ||
-            item.title.equals("my wave", ignoreCase = true)
-    }
+    val visible = items.filterNot(HistoryItem::isGeneratedMixHistory)
     val ids = visible.asSequence().filter { it.type == "PLAYLIST" && it.numericId < 0 }
         .map { it.numericId }.distinct().toList()
     val covers = HashMap<Long, HistoryPlaylistArtwork>(ids.size)

@@ -24,15 +24,22 @@ class HistoryArtworkTest {
         assertEquals(items.size, actual.size)
     }
 
-    @Test fun `filtered mix wave rows do not trigger queries and rules are unchanged`() = runBlocking {
-        val items = listOf("your mix", "TON MIX", "dein mix", "ТВОЙ МИКС", "mywave", "My Wave", "ordinary").mapIndexed { i, title ->
-            item(-(i + 1L)).copy(title = title)
-        } + listOf(item(-10).copy(originalUrl = "https://x/wave/123"), item(-11).copy(id = "your_mix"))
-        val expected = legacyHistoryArtwork(items) { null }
+    @Test fun `only exact generated mix context IDs are filtered`() = runBlocking {
+        val real = listOf(
+            item(-1, "TRACK", "cover").copy(title = "MyWave"),
+            item(-2, "TRACK", "cover").copy(originalUrl = "my_wave"),
+            item(-3, image = "cover").copy(title = "Your Mix"),
+            item(-4, image = "cover").copy(originalUrl = "https://x/artists/my-wave"),
+            item(-5, image = "cover").copy(id = "spotify:playlist:headwave42"),
+        )
+        val generated = listOf(
+            item(-10).copy(originalUrl = "my_wave"),
+            item(-11).copy(id = "your_mix", originalUrl = null),
+        )
         val requests = mutableListOf<Long>()
-        val actual = prepareHistoryArtwork(items) { requests.addAll(it); emptyList() }
-        assertEquals(expected, actual)
-        assertEquals(listOf(-7L), requests)
+        val visible = prepareHistoryArtwork(real + generated) { requests.addAll(it); emptyList() }
+        assertEquals(real, visible)
+        assertEquals(listOf(-3L, -4L, -5L), requests)
     }
 
     @Test fun `one thousand rows use two bounded queries and duplicate ids only fetched once`() = runBlocking {

@@ -27,8 +27,7 @@ object HistoryRepository {
             database.downloadDao().deleteHistoryItem("playlist:0")
             database.downloadDao().deleteHistoryItem("playlist:history")
             database.downloadDao().deleteHistoryItem("history")
-            database.downloadDao().deleteMixHistory()
-            database.downloadDao().deleteWaveHistory()
+            database.downloadDao().deleteGeneratedMixHistory(HistoryRoute.generatedMixIds)
             repairTrailerHistoryRows()
         }
     }
@@ -113,18 +112,8 @@ object HistoryRepository {
         if ((playlist.id == 0L && playlist.permalinkUrl.isNullOrBlank() && playlist.urn.isNullOrBlank()) ||
             playlist.title.equals("history", ignoreCase = true) ||
             playlist.permalinkUrl == "history" ||
-            playlist.permalinkUrl == "your_mix" ||
-            playlist.urn == "your_mix" ||
-            playlist.permalinkUrl?.contains("your_mix") == true ||
-            playlist.urn?.contains("your_mix") == true ||
-            playlist.title.equals("MyWave", ignoreCase = true) ||
-            playlist.title?.contains("MyWave", ignoreCase = true) == true ||
-            playlist.permalinkUrl == "my_wave" ||
-            playlist.urn == "my_wave" ||
-            playlist.permalinkUrl?.contains("my_wave") == true ||
-            playlist.urn?.contains("my_wave") == true ||
-            playlist.permalinkUrl?.contains("wave") == true ||
-            playlist.urn?.contains("wave") == true
+            HistoryRoute.isGeneratedMixId(playlist.permalinkUrl?.let(HistoryRoute::unwrap)) ||
+            HistoryRoute.isGeneratedMixId(playlist.urn?.let(HistoryRoute::unwrap))
         ) {
             return
         }

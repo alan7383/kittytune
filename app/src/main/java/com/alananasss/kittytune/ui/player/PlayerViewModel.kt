@@ -5652,13 +5652,13 @@ query CommentsWithReactions(
         updateQueueState(); saveStateAsync(saveQueue = true)
         prefetchWaveformsForQueue(effectiveStartIndex)
 
-        if (context != null && !isHistoryContext && context.navigationId != "your_mix" && !context.navigationId.contains("your_mix") &&
-            context.navigationId != MY_WAVE_NAV_ID && !context.navigationId.contains("wave") &&
-            !context.displayText.equals("MyWave", ignoreCase = true) && !context.displayText.contains("MyWave", ignoreCase = true)
+        val contextHistoryRoute = context?.navigationId?.let(com.alananasss.kittytune.domain.HistoryRoute::unwrap)
+        if (context != null && contextHistoryRoute != null && !isHistoryContext &&
+            !com.alananasss.kittytune.domain.HistoryRoute.isGeneratedMixId(contextHistoryRoute)
         ) {
             // A trailer is the page it was started from, not a page of its own: the row
             // has to name the artist, or it names nobody and opens someone else.
-            val historyRoute = com.alananasss.kittytune.domain.HistoryRoute.unwrap(context.navigationId)
+            val historyRoute = contextHistoryRoute
             val isStation =
                 historyRoute.contains("station") || historyRoute.contains("yt_radio") || historyRoute.contains("spotify_radio")
             val isProfile = historyRoute.contains("profile") || historyRoute.contains("spotify_artist")
