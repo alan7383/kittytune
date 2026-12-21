@@ -37,7 +37,15 @@ class LiveBeatAudioProcessor(val tracker: LiveBeatTracker) : BaseAudioProcessor(
         // Bit-Perfect on a USB DAC: live beat tracking is suspended along with the
         // other analyzers. This processor is watch-only (never alters samples), but
         // its CPU cost belongs to the suspended effect set.
-        if (com.alananasss.kittytune.audio.AudioRoutingMatrix.isRouted(com.alananasss.kittytune.audio.AudioStage.LIVE_BEAT)) {
+        val routed = com.alananasss.kittytune.audio.AudioRoutingMatrix.isRouted(
+            com.alananasss.kittytune.audio.AudioStage.LIVE_BEAT
+        )
+        val bytesPerFrame = inputAudioFormat.bytesPerFrame
+        if (bytesPerFrame > 0 && tracker.beginPcmBuffer(
+                remaining / bytesPerFrame,
+                if (routed) LiveBeatDemand.shared.epoch else 0L,
+            )
+        ) {
             analyze(inputBuffer)
         }
         val out = replaceOutputBuffer(remaining)

@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.alananasss.kittytune.audio.beat.LiveBeatDemand
 import com.alananasss.kittytune.ui.widget.pet.PetActivity
 import com.alananasss.kittytune.ui.widget.pet.PetBrain
 import com.alananasss.kittytune.ui.widget.pet.PetFrames
@@ -79,6 +81,12 @@ fun PetSprite(
 
     val frameList = remember(shown) { PetBrain.framesFor(shown) }
     var frame by remember(shown) { mutableIntStateOf(0) }
+    if (animate && shown.isDance) {
+        DisposableEffect(Unit) {
+            val beatDemand = LiveBeatDemand.shared.acquire()
+            onDispose { beatDemand.close() }
+        }
+    }
     if (animate) {
         LaunchedEffect(shown, settings.speed) {
             while (true) {
