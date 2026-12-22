@@ -89,6 +89,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.alananasss.kittytune.ui.common.viewableCover
 import com.alananasss.kittytune.R
+import com.alananasss.kittytune.ui.theme.meltsIntoPage
+import com.alananasss.kittytune.ui.theme.solidBackground
 import com.alananasss.kittytune.data.DownloadManager
 import com.alananasss.kittytune.data.LikeRepository
 import com.alananasss.kittytune.data.SessionManager
@@ -2065,18 +2067,18 @@ fun PlaylistDetailScreen(
         }
     }
 
-    val backgroundColor = MaterialTheme.colorScheme.background
+    val backgroundColor = MaterialTheme.colorScheme.solidBackground
 
     val windowSizeInfo = com.alananasss.kittytune.ui.common.rememberWindowSizeInfo()
 
-    Box(modifier = Modifier.fillMaxSize().background(backgroundColor)) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Scaffold(containerColor = Color.Transparent) { innerPadding ->
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     if (playlistId == "likes") {
                         // The colour of the liked songs, from the top of their page: the covers' colours mixed and
                         // drawn toward the theme, drifting and shimmering while the likes are playing, fading out
                         // when they are not (desktop PR #77, mobile UI — the flat gradient stood here before).
-                        Box(modifier = Modifier.fillMaxWidth().height(500.dp)) {
+                        Box(modifier = Modifier.fillMaxWidth().height(500.dp).meltsIntoPage()) {
                             LikesAura(
                                 likes = rawTracks,
                                 playerViewModel = playerViewModel,
@@ -2096,7 +2098,7 @@ fun PlaylistDetailScreen(
                             )
                         }
                     } else if (!playlistCover.isNullOrEmpty()) {
-                        Box(modifier = Modifier.fillMaxWidth().height(500.dp)) {
+                        Box(modifier = Modifier.fillMaxWidth().height(500.dp).meltsIntoPage()) {
                             AsyncImage(
                                 model = effectiveCoverModel,
                                 contentDescription = null,
@@ -2122,7 +2124,7 @@ fun PlaylistDetailScreen(
                                 Brush.verticalGradient(
                                     listOf(
                                         MaterialTheme.colorScheme.surfaceVariant,
-                                        backgroundColor
+                                        MaterialTheme.colorScheme.background
                                     )
                                 )
                             )

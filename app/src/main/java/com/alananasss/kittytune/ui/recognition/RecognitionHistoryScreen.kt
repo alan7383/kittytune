@@ -115,6 +115,7 @@ fun RecognitionHistoryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 title = { Text(stringResource(R.string.recognition_history_title)) },
                 navigationIcon = {
                     FilledTonalIconButton(

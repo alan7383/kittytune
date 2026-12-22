@@ -26,7 +26,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.alananasss.kittytune.data.local.AppThemeMode
+import com.alananasss.kittytune.data.theme.SlotColors
+import com.alananasss.kittytune.data.theme.ThemePalette
+import com.alananasss.kittytune.data.theme.ThemePalettes
+import com.alananasss.kittytune.data.theme.madeReadable
+import com.alananasss.kittytune.data.theme.withSlots
 import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
 import com.materialkolor.scheme.DynamicScheme
@@ -36,6 +42,9 @@ import androidx.compose.runtime.setValue
 
 object ThemeState {
     var previewKeyColor by mutableStateOf<Int?>(null)
+
+    /** The hand-set colours while one of them is being dragged, shown before they are saved. */
+    var previewSlots by mutableStateOf<SlotColors?>(null)
 
     /**
      * The dominant colour of the cover that is playing, or null when there is none (issue #33).
@@ -119,6 +128,8 @@ internal fun rememberSoundTuneColorScheme(
     keyColor: Int,
     colorStyle: String,
     colorSpec: String,
+    palette: String? = null,
+    slots: SlotColors = emptyMap(),
 ): ColorScheme {
     val context = LocalContext.current
 
@@ -130,7 +141,14 @@ internal fun rememberSoundTuneColorScheme(
 
     // Use the native system generated scheme if dynamicColor is active — but only while
     // there is no cover colour to prefer and no active key colour override/preview.
-    val target = if (coverSeed == null && !isPreview && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val followsSystem = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    // The cover and the key colour being dragged both win over a ready-made palette and the hand-set colours.
+    val ownColors = coverSeed == null && !isPreview
+    val chosenPalette = if (ownColors && !followsSystem) ThemePalettes.byId(palette) else null
+
+    val base = if (chosenPalette != null) {
+        remember(chosenPalette, useDarkTheme, pureBlack) { paletteScheme(chosenPalette, useDarkTheme, pureBlack) }
+    } else if (coverSeed == null && !isPreview && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val platformScheme = if (useDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         if (pureBlack && useDarkTheme) platformScheme.withAmoledSurfaces() else platformScheme
     } else {
@@ -163,9 +181,45 @@ internal fun rememberSoundTuneColorScheme(
         )
     }
 
-    // Snapped rather than eased while the colour picker is being dragged: there the whole point is that the
-    // app follows your finger, and a tween would only lag behind it.
-    return target.easedInto(instant = ThemeState.previewKeyColor != null)
+    val shownSlots = ThemeState.previewSlots ?: slots
+    val target = if (ownColors && shownSlots.isNotEmpty()) remember(base, shownSlots) { base.withSlots(shownSlots) } else base
+
+    // Only a new cover eases in: every step of that composes the whole app again, which is far too slow to follow a
+    // finger in the colour picker and would make every tap on a colour or a style stutter.
+    return target.easedInto(instant = coverSeed == null || isPreview)
+}
+
+/** [palette] on the asked side; a palette without one gets a scheme generated from its main colour. */
+internal fun paletteScheme(palette: ThemePalette, isDark: Boolean, pureBlack: Boolean): ColorScheme {
+    val generated = dynamicColorScheme(
+        seedColor = palette.seed(),
+        isDark = isDark,
+        isAmoled = pureBlack,
+        style = PaletteStyle.TonalSpot,
+    )
+    val scheme = palette.applyTo(generated, isDark).madeReadable()
+    return if (pureBlack && isDark) scheme.withAmoledSurfaces() else scheme
+}
+
+/** The scheme these settings give, worked out in one go: for thumbnails, which show looks that are not in use. */
+internal fun previewScheme(
+    isDark: Boolean,
+    pureBlack: Boolean,
+    keyColor: Int,
+    colorStyle: String,
+    palette: String?,
+    slots: SlotColors,
+    colorSpec: String = "SPEC_2025",
+): ColorScheme {
+    val base = ThemePalettes.byId(palette)?.let { paletteScheme(it, isDark, pureBlack) } ?: dynamicColorScheme(
+        seedColor = if (keyColor != 0) Color(keyColor) else KittyTuneDefaultSeedColor,
+        isDark = isDark,
+        isAmoled = pureBlack,
+        style = parseMaterialKolorPaletteStyle(colorStyle),
+        specVersion = parseMaterialKolorColorSpec(colorSpec),
+        platform = DynamicScheme.Platform.PHONE,
+    ).let { if (pureBlack && isDark) it.withAmoledSurfaces() else it }
+    return base.withSlots(slots)
 }
 
 /**
@@ -304,6 +358,9 @@ fun SoundTuneTheme(
     keyColor: Int = 0,
     colorStyle: String = "System",
     colorSpec: String = "SPEC_2025",
+    palette: String? = null,
+    darkSlots: SlotColors = emptyMap(),
+    lightSlots: SlotColors = emptyMap(),
     typography: androidx.compose.material3.Typography = Typography,
     content: @Composable () -> Unit,
 ) {
@@ -323,6 +380,8 @@ fun SoundTuneTheme(
         keyColor = keyColor,
         colorStyle = colorStyle,
         colorSpec = colorSpec,
+        palette = palette,
+        slots = if (useDarkTheme) darkSlots else lightSlots,
     )
 
     val view = LocalView.current

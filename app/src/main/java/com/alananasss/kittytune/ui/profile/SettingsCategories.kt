@@ -29,6 +29,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Wallpaper
 
 /**
  * The settings categories, in the order they are worth opening.
@@ -57,6 +60,9 @@ internal enum class SettingsSubPage(
 ) {
     // Interface
     THEMES(R.string.settings_page_themes, R.string.settings_page_themes_sub, Icons.Rounded.ColorLens),
+    WALLPAPER(R.string.wallpaper_title, R.string.settings_page_wallpaper_sub, Icons.Rounded.Wallpaper),
+    MY_THEMES(R.string.my_themes_title, R.string.my_themes_sub, Icons.Rounded.Style),
+    DISPLAY(R.string.settings_page_display, R.string.settings_page_display_sub, Icons.Rounded.TextFields),
     PLAYER(R.string.settings_page_player, R.string.settings_page_player_sub, Icons.Rounded.PlayCircle),
     BOTTOM_BAR(R.string.pref_bottom_menu_title, R.string.pref_bottom_menu_subtitle, Icons.Rounded.Home),
     LYRICS(R.string.pref_lyrics_title, R.string.settings_page_lyrics_sub, Icons.Rounded.Lyrics),
@@ -91,7 +97,7 @@ internal enum class SettingsSubPage(
     ;
 
     companion object {
-        val interfacePages: List<SettingsSubPage> = listOf(THEMES, PLAYER, BOTTOM_BAR, LYRICS, PET)
+        val interfacePages: List<SettingsSubPage> = listOf(THEMES, WALLPAPER, MY_THEMES, DISPLAY, PLAYER, BOTTOM_BAR, LYRICS, PET)
         val audioPages: List<SettingsSubPage> = listOf(AUDIO_PLAYBACK, AUDIO_QUALITY, AUDIO_TRANSITIONS, AUDIO_SLEEP_TIMER, AUDIO_HAPTICS)
         val sourcesPages: List<SettingsSubPage> = listOf(SOURCES_SERVICES, SOURCES_IMPORT)
         val storagePages: List<SettingsSubPage> = listOf(STORAGE_CACHE, STORAGE_LOCAL_FILES, STORAGE_BACKUP)
@@ -246,7 +252,10 @@ internal fun SettingsCategory.entriesFor(): List<SettingsEntry> = when (this) {
 /** Where a sub-page lives in the navigation graph. */
 internal val SettingsSubPage.route: String
     get() = when (this) {
-        SettingsSubPage.THEMES -> "appearance_settings"
+        SettingsSubPage.THEMES -> "color_palette"
+        SettingsSubPage.WALLPAPER -> "wallpaper_settings"
+        SettingsSubPage.MY_THEMES -> "my_themes"
+        SettingsSubPage.DISPLAY -> "appearance_settings"
         SettingsSubPage.PLAYER -> "player_design_settings"
         SettingsSubPage.BOTTOM_BAR -> "bottom_bar_settings"
         SettingsSubPage.LYRICS -> "lyrics_settings"

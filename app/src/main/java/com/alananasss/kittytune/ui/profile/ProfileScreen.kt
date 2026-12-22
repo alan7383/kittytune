@@ -82,6 +82,8 @@ import com.alananasss.kittytune.ui.common.hapticClickable
 import com.alananasss.kittytune.ui.common.rememberAppHaptics
 import com.alananasss.kittytune.ui.common.viewableCover
 import com.alananasss.kittytune.R
+import com.alananasss.kittytune.ui.theme.meltsIntoPage
+import com.alananasss.kittytune.ui.theme.solidBackground
 import com.alananasss.kittytune.data.DownloadManager
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
@@ -1000,8 +1002,8 @@ fun ProfileScreenShimmer(onBackClick: () -> Unit) {
                                     colors = listOf(
                                         Color.Transparent,
                                         MaterialTheme.colorScheme.background.copy(alpha = 0.5f),
-                                        MaterialTheme.colorScheme.background,
-                                        MaterialTheme.colorScheme.background
+                                        MaterialTheme.colorScheme.solidBackground,
+                                        MaterialTheme.colorScheme.solidBackground
                                     ), startY = 0f
                                 )
                             )
@@ -1149,7 +1151,7 @@ fun ModernProfileHeader(
         contentAlignment = Alignment.BottomCenter
     ) {
         if (banner != null || portrait != null || heroCovers.isNotEmpty() || showVideo) {
-            Box(modifier = Modifier.matchParentSize()) {
+            Box(modifier = Modifier.matchParentSize().meltsIntoPage()) {
                 if (showVideo && !artistVideoUrl.isNullOrBlank()) {
                     com.alananasss.kittytune.ui.player.cover.CanvasVideo(
                         canvasUrl = artistVideoUrl,
@@ -1191,7 +1193,7 @@ fun ModernProfileHeader(
                                     Color.Transparent,
                                     if (showVideo) Color.Transparent else MaterialTheme.colorScheme.background.copy(alpha = 0.5f),
                                     MaterialTheme.colorScheme.background.copy(alpha = if (showVideo) 0.7f else 1f),
-                                    MaterialTheme.colorScheme.background
+                                    MaterialTheme.colorScheme.solidBackground
                                 ),
                                 startY = 0f
                             )

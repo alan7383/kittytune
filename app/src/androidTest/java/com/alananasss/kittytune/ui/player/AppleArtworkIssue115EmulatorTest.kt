@@ -108,7 +108,6 @@ class AppleArtworkIssue115EmulatorTest {
                 activity.setContent {
                     MaterialTheme {
                         AppearanceSettingsScreen(
-                            onNavigateToColors = {},
                             onNavigateToBottomBarSettings = {},
                             onNavigateToAppIconSettings = {},
                             onNavigateToPlayerCustomization = {},

@@ -42,6 +42,7 @@ import com.alananasss.kittytune.ui.common.hapticClickable
         Scaffold(
             topBar = {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                     title = { Text(stringResource(R.string.menu_details), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     navigationIcon = {
                         FilledTonalIconButton(
@@ -59,7 +60,7 @@ import com.alananasss.kittytune.ui.common.hapticClickable
             }
         ) { innerPadding ->
             Column(modifier = Modifier.padding(innerPadding)) {
-                TabRow(selectedTabIndex = pagerState.currentPage) {
+                TabRow(selectedTabIndex = pagerState.currentPage, containerColor = MaterialTheme.colorScheme.background) {
                     tabs.forEachIndexed { index, title ->
                         Tab(
                             selected = pagerState.currentPage == index,

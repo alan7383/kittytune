@@ -628,6 +628,13 @@ class PlayerPreferences(context: Context) {
         private const val KEY_CACHED_USERNAME = "cached_username"
         private const val KEY_CACHED_AVATAR_URL = "cached_avatar_url"
         const val KEY_KEY_COLOR = "key_color"
+        const val KEY_THEME_PALETTE = "theme_palette"
+        const val KEY_THEME_COLORS_DARK = "theme_colors_dark"
+        const val KEY_THEME_COLORS_LIGHT = "theme_colors_light"
+        const val KEY_WALLPAPER_FILE = "wallpaper_file"
+        const val KEY_WALLPAPER_BLUR = "wallpaper_blur"
+        const val KEY_WALLPAPER_DIM = "wallpaper_dim"
+        const val KEY_WALLPAPER_PANELS = "wallpaper_panels"
         const val KEY_COLOR_STYLE = "color_style"
         const val KEY_COLOR_SPEC = "color_spec"
         private const val KEY_SYNC_LIKES = "sync_likes_enabled"
@@ -2235,10 +2242,62 @@ class PlayerPreferences(context: Context) {
     }
 
     fun getKeyColor(): Int = prefs.getInt(KEY_KEY_COLOR, 0)
-    fun setKeyColor(color: Int) = prefs.edit { putInt(KEY_KEY_COLOR, color) }
+
+    /** A key colour replaces whatever ready-made palette or hand-set colours were on. */
+    fun setKeyColor(color: Int) = prefs.edit {
+        clearOwnColors()
+        putInt(KEY_KEY_COLOR, color)
+    }
+
+    private fun SharedPreferences.Editor.clearOwnColors() {
+        remove(KEY_THEME_PALETTE)
+        remove(KEY_THEME_COLORS_DARK)
+        remove(KEY_THEME_COLORS_LIGHT)
+    }
+
+    /** Follows the system's colours, letting go of the palette and the hand-set ones. */
+    fun useSystemColors() = prefs.edit {
+        clearOwnColors()
+        putBoolean(KEY_DYNAMIC_THEME, true)
+        putBoolean(KEY_TRACK_DYNAMIC_THEME, false)
+    }
+
+    /** The id of the ready-made palette in use, or null when the colours are generated. */
+    fun getThemePalette(): String? = prefs.getString(KEY_THEME_PALETTE, null)?.takeIf { it.isNotBlank() }
+
+    /** Also stores [seed], so a version or an app that does not know the palette still lands close to it. */
+    fun setThemePalette(id: String, seed: Int) = prefs.edit {
+        clearOwnColors()
+        putInt(KEY_KEY_COLOR, seed)
+        putString(KEY_COLOR_STYLE, "TonalSpot")
+        putString(KEY_THEME_PALETTE, id)
+    }
+
+    /** The colours set one by one, as `ThemeColors.encode` writes them; each brightness has its own. */
+    fun getThemeColors(isDark: Boolean): String =
+        prefs.getString(if (isDark) KEY_THEME_COLORS_DARK else KEY_THEME_COLORS_LIGHT, null).orEmpty()
+    fun setThemeColors(isDark: Boolean, encoded: String) = prefs.edit {
+        putString(if (isDark) KEY_THEME_COLORS_DARK else KEY_THEME_COLORS_LIGHT, encoded.ifBlank { null })
+    }
+
+    /** The wallpaper's file name inside the app's wallpapers folder, or null for none. */
+    fun getWallpaperFile(): String? = prefs.getString(KEY_WALLPAPER_FILE, null)?.takeIf { it.isNotBlank() }
+    fun setWallpaperFile(name: String?) = prefs.edit { putString(KEY_WALLPAPER_FILE, name) }
+
+    /** All three in percent. */
+    fun getWallpaperBlur(): Int = prefs.getInt(KEY_WALLPAPER_BLUR, 15).coerceIn(0, 100)
+    fun setWallpaperBlur(value: Int) = prefs.edit { putInt(KEY_WALLPAPER_BLUR, value) }
+    fun getWallpaperDim(): Int = prefs.getInt(KEY_WALLPAPER_DIM, 25).coerceIn(0, 90)
+    fun setWallpaperDim(value: Int) = prefs.edit { putInt(KEY_WALLPAPER_DIM, value) }
+    fun getWallpaperPanels(): Int = prefs.getInt(KEY_WALLPAPER_PANELS, 70).coerceIn(20, 100)
+    fun setWallpaperPanels(value: Int) = prefs.edit { putInt(KEY_WALLPAPER_PANELS, value) }
 
     fun getColorStyle(): String = prefs.getString(KEY_COLOR_STYLE, "System") ?: "System"
-    fun setColorStyle(style: String) = prefs.edit { putString(KEY_COLOR_STYLE, style) }
+    /** Only means something for generated colours, so it lets go of a ready-made palette. */
+    fun setColorStyle(style: String) = prefs.edit {
+        remove(KEY_THEME_PALETTE)
+        putString(KEY_COLOR_STYLE, style)
+    }
 
     fun getColorSpec(): String = prefs.getString(KEY_COLOR_SPEC, "SPEC_2025") ?: "SPEC_2025"
     fun setColorSpec(spec: String) = prefs.edit { putString(KEY_COLOR_SPEC, spec) }

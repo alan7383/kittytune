@@ -133,7 +133,7 @@ fun PetCoatEditor(
     // accessories off so every coat pixel can be reached
     val look = settings.copy(pattern = PetPattern.CUSTOM, coat = coat, roomDecor = false, hat = PetHat.NONE, neck = PetNeck.NONE, seasonal = false, holidays = false)
 
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()

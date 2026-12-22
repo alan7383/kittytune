@@ -294,7 +294,7 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(if (homeViewModel.isSearching) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background)
                     .statusBarsPadding()
                     .padding(top = 8.dp)
             ) {
@@ -361,7 +361,7 @@ fun HomeScreen(
 
                     val searchContainerColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
                         selected = isSearching,
-                        selectedColor = MaterialTheme.colorScheme.background,
+                        selectedColor = MaterialTheme.colorScheme.surface,
                         unselectedColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     )
 

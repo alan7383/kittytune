@@ -93,9 +93,39 @@ internal fun rememberSettingsSearchCatalog(
                 subtitleRes = R.string.settings_page_themes_sub,
                 categoryName = catInterface,
                 icon = Icons.Rounded.ColorLens,
-                route = "appearance_settings",
+                route = "color_palette",
                 keywordsRes = R.string.keywords_themes,
-                keywords = listOf("amoled", "oled", "palette")
+                keywords = listOf("amoled", "oled", "palette", "accent", "tint", "material you", "expressive", "dracula", "nord", "catppuccin")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.wallpaper_title,
+                subtitleRes = R.string.settings_page_wallpaper_sub,
+                categoryName = catInterface,
+                icon = Icons.Rounded.Wallpaper,
+                route = "wallpaper_settings",
+                keywords = listOf("background", "image", "photo", "blur")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.my_themes_title,
+                subtitleRes = R.string.my_themes_sub,
+                categoryName = catInterface,
+                icon = Icons.Rounded.Style,
+                route = "my_themes",
+                keywords = listOf("kittytheme", "import", "export", "share", "preset")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.settings_page_display,
+                subtitleRes = R.string.settings_page_display_sub,
+                categoryName = catInterface,
+                icon = Icons.Rounded.TextFields,
+                route = "appearance_settings",
+                keywords = listOf("appearance", "font")
             ),
             createSearchEntry(
                 context = context,
@@ -231,16 +261,6 @@ internal fun rememberSettingsSearchCatalog(
             createSearchEntry(
                 context = context,
                 englishContext = englishContext,
-                titleRes = R.string.pref_color_palette_title,
-                subtitleRes = R.string.pref_color_palette_subtitle,
-                categoryName = catInterface,
-                icon = Icons.Rounded.Palette,
-                route = "color_palette",
-                keywordsRes = R.string.keywords_color_palette
-            ),
-            createSearchEntry(
-                context = context,
-                englishContext = englishContext,
                 titleRes = R.string.pref_app_icon_title,
                 subtitleRes = R.string.pref_app_icon_subtitle,
                 categoryName = catInterface,
@@ -255,8 +275,8 @@ internal fun rememberSettingsSearchCatalog(
                 subtitleRes = R.string.pref_theme_dynamic_sub,
                 categoryName = catInterface,
                 icon = Icons.Rounded.AutoAwesome,
-                route = "appearance_settings",
-                highlightKey = "pref_theme_dynamic",
+                route = "color_palette",
+                highlightKey = "theme_source_title",
                 keywordsRes = R.string.keywords_dynamic_colors,
                 keywords = listOf("monet", "material you"),
                 hasSwitch = true,
@@ -271,7 +291,6 @@ internal fun rememberSettingsSearchCatalog(
                         }
                     } else if (prefs.getKeyColor() == 0) {
                         prefs.setKeyColor(0xFF1565C0.toInt())
-                        prefs.setColorStyle("Vibrant")
                     }
                     onPreferenceChange()
                 }
@@ -283,8 +302,8 @@ internal fun rememberSettingsSearchCatalog(
                 subtitleRes = R.string.pref_theme_track_dynamic_sub,
                 categoryName = catInterface,
                 icon = Icons.Rounded.Album,
-                route = "appearance_settings",
-                highlightKey = "pref_theme_track_dynamic",
+                route = "color_palette",
+                highlightKey = "theme_source_title",
                 keywordsRes = R.string.keywords_track_dynamic,
                 hasSwitch = true,
                 switchState = trackDynamicTheme,
@@ -301,8 +320,8 @@ internal fun rememberSettingsSearchCatalog(
                 subtitleRes = R.string.pref_theme_pure_black_sub,
                 categoryName = catInterface,
                 icon = Icons.Rounded.Contrast,
-                route = "appearance_settings",
-                highlightKey = "settings_page_themes",
+                route = "color_palette",
+                highlightKey = "theme_mode_title",
                 keywordsRes = R.string.keywords_pure_black,
                 keywords = listOf("amoled", "oled"),
                 hasSwitch = true,

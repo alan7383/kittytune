@@ -555,7 +555,7 @@ fun ConnectPanel(onClose: (() -> Unit)? = null) {
         ) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colorScheme.background
+                color = MaterialTheme.colorScheme.surface
             ) {
                 SyncDevicesScreen(onBackClick = { showSyncScreen = false })
             }

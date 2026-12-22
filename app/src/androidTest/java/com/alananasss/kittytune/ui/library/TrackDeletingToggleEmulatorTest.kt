@@ -148,7 +148,6 @@ class TrackDeletingToggleEmulatorTest {
                 context.setContent {
                     MaterialTheme {
                         AppearanceSettingsScreen(
-                            onNavigateToColors = {},
                             onNavigateToBottomBarSettings = {},
                             onNavigateToAppIconSettings = {},
                             onNavigateToPlayerCustomization = {},

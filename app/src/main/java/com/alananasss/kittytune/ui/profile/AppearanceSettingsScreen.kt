@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.content.SharedPreferences
 import androidx.annotation.StringRes
 import androidx.compose.animation.*
 import androidx.compose.animation.animateColorAsState
@@ -43,7 +42,6 @@ import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.hapticClickable
 import com.alananasss.kittytune.data.local.AppLanguage
-import com.alananasss.kittytune.data.local.AppThemeMode
 import com.alananasss.kittytune.data.local.LibraryCategoryLayout
 import com.alananasss.kittytune.data.local.PlayerActionButtonSlot
 import com.alananasss.kittytune.data.local.PlayerBackgroundStyle
@@ -51,7 +49,6 @@ import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.local.StartDestination
 import com.alananasss.kittytune.data.local.TrackRemovalMethod
 import com.alananasss.kittytune.ui.common.AutoScrollToHighlightedItem
-import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import com.alananasss.kittytune.ui.common.SettingsGroup
 import com.alananasss.kittytune.ui.common.SettingsGroupTitle
 import com.alananasss.kittytune.ui.common.SettingsItem
@@ -61,41 +58,9 @@ import com.alananasss.kittytune.ui.common.SplitSettingsItem
 import com.alananasss.kittytune.ui.common.TrackRemovalMethodDialog
 import com.alananasss.kittytune.ui.common.getSettingsShape
 import com.alananasss.kittytune.ui.common.trackRemovalMethodIcon
-import com.alananasss.kittytune.ui.theme.KittyTuneDefaultSeedColor
-import com.materialkolor.PaletteStyle
-import com.materialkolor.rememberDynamicColorScheme
-
-private enum class ThemeLook(
-    val mode: AppThemeMode,
-    @StringRes val labelRes: Int,
-    val icon: ImageVector
-) {
-    SYSTEM(AppThemeMode.SYSTEM, R.string.theme_system, Icons.Rounded.BrightnessAuto),
-    LIGHT(AppThemeMode.LIGHT, R.string.theme_light, Icons.Rounded.LightMode),
-    DARK(AppThemeMode.DARK, R.string.theme_dark, Icons.Rounded.DarkMode),
-    AMOLED(AppThemeMode.DARK, R.string.theme_amoled, Icons.Rounded.Contrast),
-}
-
-private class ThemePreset(
-    @StringRes val labelRes: Int,
-    val seed: Int,
-    val style: PaletteStyle
-) {
-    val styleName: String get() = if (seed == 0) "System" else style.name
-}
-
-private val themePresets = listOf(
-    ThemePreset(R.string.theme_preset_ocean, 0xFF1565C0.toInt(), PaletteStyle.Vibrant),
-    ThemePreset(R.string.theme_preset_forest, 0xFF2E7D32.toInt(), PaletteStyle.Vibrant),
-    ThemePreset(R.string.theme_preset_sunset, 0xFFE64A19.toInt(), PaletteStyle.Vibrant),
-    ThemePreset(R.string.theme_preset_rose, 0xFFD81B60.toInt(), PaletteStyle.Vibrant),
-    ThemePreset(R.string.theme_preset_lavender, 0xFF7E57C2.toInt(), PaletteStyle.Vibrant),
-    ThemePreset(R.string.theme_preset_mint, 0xFF00A884.toInt(), PaletteStyle.Vibrant),
-)
 
 @Composable
 fun AppearanceSettingsScreen(
-    onNavigateToColors: () -> Unit,
     onNavigateToBottomBarSettings: () -> Unit,
     onNavigateToAppIconSettings: () -> Unit,
     onNavigateToPlayerCustomization: () -> Unit,
@@ -103,13 +68,7 @@ fun AppearanceSettingsScreen(
 ) {
     val context = LocalContext.current
     val prefs = remember { PlayerPreferences(context) }
-    val isSystemDark = isSystemInDarkTheme()
 
-    var dynamicTheme by remember { mutableStateOf(prefs.getDynamicTheme()) }
-    var trackDynamicTheme by remember { mutableStateOf(prefs.getTrackDynamicTheme()) }
-    var themeMode by remember { mutableStateOf(prefs.getThemeMode()) }
-    var pureBlack by remember { mutableStateOf(prefs.getPureBlack()) }
-    var keyColor by remember { mutableIntStateOf(prefs.getKeyColor()) }
 
     var customFontEnabled by remember { mutableStateOf(prefs.getCustomFontEnabled()) }
     var appIcon by remember { mutableStateOf(prefs.getAppIconId()) }
@@ -140,40 +99,6 @@ fun AppearanceSettingsScreen(
         trackRemovalMethod = trackRemovalMethodPref
     }
     var showTrackRemovalDialog by remember { mutableStateOf(false) }
-
-    DisposableEffect(Unit) {
-        val sp = context.getSharedPreferences("player_state", Context.MODE_PRIVATE)
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == PlayerPreferences.KEY_DYNAMIC_THEME) {
-                dynamicTheme = prefs.getDynamicTheme()
-            } else if (key == PlayerPreferences.KEY_TRACK_DYNAMIC_THEME) {
-                trackDynamicTheme = prefs.getTrackDynamicTheme()
-            } else if (key == PlayerPreferences.KEY_KEY_COLOR) {
-                keyColor = prefs.getKeyColor()
-            } else if (key == PlayerPreferences.KEY_THEME_MODE) {
-                themeMode = prefs.getThemeMode()
-            } else if (key == PlayerPreferences.KEY_PURE_BLACK) {
-                pureBlack = prefs.getPureBlack()
-            }
-        }
-        sp.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { sp.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-
-    val look = remember(themeMode, pureBlack) {
-        when {
-            themeMode == AppThemeMode.DARK && pureBlack -> ThemeLook.AMOLED
-            themeMode == AppThemeMode.DARK -> ThemeLook.DARK
-            themeMode == AppThemeMode.LIGHT -> ThemeLook.LIGHT
-            else -> ThemeLook.SYSTEM
-        }
-    }
-
-    val isDark = when (themeMode) {
-        AppThemeMode.SYSTEM -> isSystemDark
-        AppThemeMode.DARK -> true
-        AppThemeMode.LIGHT -> false
-    }
 
     if (showFontConfigDialog) {
         var wght by remember { mutableFloatStateOf(prefs.getFontWght().toFloat()) }
@@ -358,32 +283,29 @@ fun AppearanceSettingsScreen(
     AutoScrollToHighlightedItem(
         listState = listState,
         keyToIndex = mapOf(
-            "pref_theme_dynamic" to 0,
-            "pref_theme_track_dynamic" to 0,
-            "settings_page_themes" to 1,
-            "pref_font_custom" to 2,
-            "pref_font_variations" to 2,
-            "pref_app_icon" to 2,
-            "pref_animated_covers" to 3,
-            "pref_animated_covers_fade_ui" to 3,
-            "pref_gyroscope_covers" to 3,
-            "pref_gyro_flat_cover" to 3,
-            "pref_animated_artist_profiles" to 3,
-            "pref_lyrics_under_cover" to 3,
-            "pref_feed_official_only" to 4,
-            "pref_feed_video_samples" to 4,
-            "pref_library_category_layout" to 5,
-            "pref_track_removal" to 5,
-            "pref_achievement_popups" to 5,
-            "pref_home_listening_stats" to 6,
-            "pref_home_your_mix" to 6,
-            "pref_home_my_wave" to 6,
-            "pref_home_charts" to 6
+            "pref_font_custom" to 0,
+            "pref_font_variations" to 0,
+            "pref_app_icon" to 0,
+            "pref_animated_covers" to 1,
+            "pref_animated_covers_fade_ui" to 1,
+            "pref_gyroscope_covers" to 1,
+            "pref_gyro_flat_cover" to 1,
+            "pref_animated_artist_profiles" to 1,
+            "pref_lyrics_under_cover" to 1,
+            "pref_feed_official_only" to 2,
+            "pref_feed_video_samples" to 2,
+            "pref_library_category_layout" to 3,
+            "pref_track_removal" to 3,
+            "pref_achievement_popups" to 3,
+            "pref_home_listening_stats" to 4,
+            "pref_home_your_mix" to 4,
+            "pref_home_my_wave" to 4,
+            "pref_home_charts" to 4
         )
     )
 
     SettingsScaffold(
-        title = stringResource(R.string.pref_appearance_title),
+        title = stringResource(R.string.settings_page_display),
         onBackClick = onBackClick
     ) { innerPadding ->
         LazyColumn(
@@ -393,145 +315,6 @@ fun AppearanceSettingsScreen(
                 .fillMaxSize(),
             contentPadding = PaddingValues(bottom = 180.dp)
         ) {
-            // Section: Dynamic Colors
-            item {
-                SettingsGroup(
-                    title = stringResource(R.string.settings_cat_appearance),
-                    items = listOf(
-                        { shape ->
-                            SettingsItem(
-                                shape = shape,
-                                title = stringResource(R.string.pref_theme_dynamic),
-                                subtitle = stringResource(R.string.pref_theme_dynamic_sub),
-                                icon = Icons.Rounded.AutoAwesome,
-                                hasSwitch = true,
-                                switchState = dynamicTheme,
-                                onSwitchChange = { on ->
-                                    dynamicTheme = on
-                                    prefs.setDynamicTheme(on)
-                                    // Both dynamic themes may be on at once: while a track is
-                                    // loaded the artwork seed wins, and Material You takes over
-                                    // once the mini player is emptied. (See Theme.kt.)
-                                    if (!on && keyColor == 0) {
-                                        val defaultPreset = themePresets.first()
-                                        keyColor = defaultPreset.seed
-                                        prefs.setKeyColor(defaultPreset.seed)
-                                        prefs.setColorStyle(defaultPreset.styleName)
-                                    }
-                                },
-                                highlightKey = "pref_theme_dynamic"
-                            )
-                        },
-                        { shape ->
-                            SettingsItem(
-                                shape = shape,
-                                title = stringResource(R.string.pref_theme_track_dynamic),
-                                subtitle = stringResource(R.string.pref_theme_track_dynamic_sub),
-                                icon = Icons.Rounded.Album,
-                                hasSwitch = true,
-                                switchState = trackDynamicTheme,
-                                onSwitchChange = { on ->
-                                    trackDynamicTheme = on
-                                    prefs.setTrackDynamicTheme(on)
-                                    // Coexists with Dynamic Theme (Material You): the track seed
-                                    // wins while there is a track, Material You takes over when
-                                    // the player is emptied. (See Theme.kt.)
-                                },
-                                highlightKey = "pref_theme_track_dynamic"
-                            )
-                        }
-                    )
-                )
-            }
-
-            // Section: Thèmes prêts (Ready-made themes) - Desktop screenshot 1
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    SettingsGroupTitle(stringResource(R.string.theme_presets_title))
-
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 16.dp, bottom = 4.dp)
-                        ) {
-                            // Compact row for mode selection + AMOLED
-                            ExpressiveConnectedButtonGroup(
-                                options = ThemeLook.entries,
-                                selectedOption = look,
-                                onOptionSelected = { chosen ->
-                                    themeMode = chosen.mode
-                                    pureBlack = chosen == ThemeLook.AMOLED
-                                    prefs.setThemeMode(chosen.mode)
-                                    prefs.setPureBlack(pureBlack)
-                                },
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
-                                iconSpacing = 2.dp,
-                                iconProvider = {
-                                    Icon(it.icon, contentDescription = null, modifier = Modifier.size(15.dp))
-                                },
-                                labelProvider = {
-                                    Text(
-                                        text = stringResource(it.labelRes),
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 11.5.sp,
-                                            letterSpacing = (-0.3).sp
-                                        ),
-                                        autoSize = TextAutoSize.StepBased(
-                                            minFontSize = 7.5.sp,
-                                            maxFontSize = 11.5.sp,
-                                            stepSize = 0.5.sp
-                                        ),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            )
-
-                            // Preset Cards Carousel
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                            ) {
-                                themePresets.forEach { preset ->
-                                    ThemePresetCard(
-                                        label = stringResource(preset.labelRes),
-                                        seed = preset.seed,
-                                        style = preset.style,
-                                        isSelected = !dynamicTheme && !trackDynamicTheme && (keyColor == preset.seed),
-                                        isDark = isDark,
-                                        pureBlack = pureBlack && isDark,
-                                        onClick = hapticAction(HapticKind.UI) {
-                                            keyColor = preset.seed
-                                            prefs.setKeyColor(preset.seed)
-                                            prefs.setColorStyle(preset.styleName)
-                                            dynamicTheme = false
-                                            prefs.setDynamicTheme(false)
-                                            trackDynamicTheme = false
-                                            prefs.setTrackDynamicTheme(false)
-                                        }
-                                    )
-                                }
-                                CustomThemeCard(onClick = onNavigateToColors)
-                            }
-                        }
-                    }
-                }
-            }
-
             // Section: Fenêtre et texte (Window & Text / Typography)
             item {
                 SettingsGroup(
@@ -835,126 +618,6 @@ fun AppearanceSettingsScreen(
         }
     }
 
-}
-
-@Composable
-private fun ThemePresetCard(
-    label: String,
-    seed: Int,
-    style: PaletteStyle,
-    isSelected: Boolean,
-    isDark: Boolean,
-    pureBlack: Boolean,
-    onClick: () -> Unit,
-) {
-    val scheme = rememberDynamicColorScheme(
-        seedColor = if (seed == 0) KittyTuneDefaultSeedColor else Color(seed),
-        isDark = isDark,
-        isAmoled = pureBlack,
-        style = style,
-    )
-    val interaction = remember { MutableInteractionSource() }
-    val ring = com.alananasss.kittytune.ui.theme.animatePaletteColor(
-        selected = isSelected,
-        selectedColor = MaterialTheme.colorScheme.primary,
-        unselectedColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-        label = "presetRing",
-    )
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Surface(
-            onClick = onClick,
-            interactionSource = interaction,
-            shape = RoundedCornerShape(18.dp),
-            color = scheme.surfaceContainer,
-            border = BorderStroke(if (isSelected) 2.dp else 1.dp, ring),
-            modifier = Modifier.size(width = 96.dp, height = 72.dp)
-        ) {
-            Box(Modifier.fillMaxSize().padding(10.dp)) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val radius = size.height * 0.28f
-                    drawCircle(scheme.primary, radius, Offset(radius, radius))
-                    val barHeight = size.height * 0.16f
-                    val barLeft = radius * 2 + 8.dp.toPx()
-                    drawRoundRect(
-                        scheme.secondaryContainer,
-                        topLeft = Offset(barLeft, radius - barHeight),
-                        size = Size(size.width - barLeft, barHeight),
-                        cornerRadius = CornerRadius(barHeight / 2),
-                    )
-                    drawRoundRect(
-                        scheme.tertiary,
-                        topLeft = Offset(barLeft, radius + 2.dp.toPx()),
-                        size = Size((size.width - barLeft) * 0.6f, barHeight),
-                        cornerRadius = CornerRadius(barHeight / 2),
-                    )
-                    drawRoundRect(
-                        scheme.primaryContainer,
-                        topLeft = Offset(0f, size.height - barHeight * 1.4f),
-                        size = Size(size.width, barHeight * 1.4f),
-                        cornerRadius = CornerRadius(barHeight),
-                    )
-                }
-                if (isSelected) {
-                    Icon(
-                        Icons.Rounded.CheckCircle,
-                        contentDescription = null,
-                        tint = scheme.primary,
-                        modifier = Modifier.align(Alignment.TopEnd).size(18.dp),
-                    )
-                }
-            }
-        }
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-        )
-    }
-}
-
-@Composable
-private fun CustomThemeCard(onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Surface(
-            onClick = onClick,
-            interactionSource = interaction,
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-            modifier = Modifier.size(width = 96.dp, height = 72.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Rounded.Palette,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-        }
-        Text(
-            stringResource(R.string.theme_custom_short),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
 }
 
 fun restartApp(context: Context) {

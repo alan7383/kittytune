@@ -93,6 +93,7 @@ fun EditPlaylistScreen(
         Scaffold(
             topBar = {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                     title = { Text(stringResource(R.string.edit_playlist_title)) },
                     navigationIcon = {
                         IconButton(onClick = onDismissRequest) {

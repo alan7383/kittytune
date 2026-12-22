@@ -230,7 +230,7 @@ fun AnimatedVisibilityScope.ClippedScreen(
                     }
                 }
         ) {
-            content()
+            com.alananasss.kittytune.ui.theme.WallpaperPage(content)
 
             // Scrim overlay: drawn OVER content() so opaque surfaces are actually dimmed,
             // exactly like AyuGram's scrimPaint drawn over getBackgroundView().

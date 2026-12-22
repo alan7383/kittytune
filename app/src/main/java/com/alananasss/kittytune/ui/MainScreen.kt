@@ -1978,7 +1978,6 @@ fun MainScreen(
 
                         clippedComposable("appearance_settings") {
                             AppearanceSettingsScreen(
-                                onNavigateToColors = { navController.navigate("color_palette") },
                                 onNavigateToBottomBarSettings = { navController.navigate("bottom_bar_settings") },
                                 onNavigateToAppIconSettings = { navController.navigate("app_icon_settings") },
                                 onNavigateToPlayerCustomization = { navController.navigate("player_design_settings") },
@@ -2016,7 +2015,15 @@ fun MainScreen(
                         }
 
                         clippedComposable("color_palette") {
-                            ColorPaletteScreen(onBackClick = { navController.popBackStack() })
+                            com.alananasss.kittytune.ui.customize.ThemeColorsScreen(onBackClick = { navController.popBackStack() })
+                        }
+
+                        clippedComposable("wallpaper_settings") {
+                            com.alananasss.kittytune.ui.customize.WallpaperScreen(onBackClick = { navController.popBackStack() })
+                        }
+
+                        clippedComposable("my_themes") {
+                            com.alananasss.kittytune.ui.customize.MyThemesScreen(onBackClick = { navController.popBackStack() })
                         }
 
                         clippedComposable("about") {
