@@ -400,12 +400,12 @@ private fun DesktopTrackInfoTabContent(
     )
 
     var commentToDelete by remember { mutableStateOf<Comment?>(null) }
-    var newCommentText by remember(track.id) { mutableStateOf("") }
+    var newCommentText by remember(track.id) { viewModel.commentDraft(track.id) }
 
     LaunchedEffect(replyingTo) {
         if (replyingTo != null) {
             val username = replyingTo.user?.username ?: ""
-            newCommentText = "@$username: "
+            if (!newCommentText.startsWith("@$username")) newCommentText = "@$username: "
         }
     }
 
@@ -417,39 +417,7 @@ private fun DesktopTrackInfoTabContent(
     }
 
     val organizedComments = remember(viewModel.commentsList.toList()) {
-        val list = mutableListOf<Comment>()
-        val alreadyNestedIds = mutableSetOf<Long>()
-        for (c in viewModel.commentsList) {
-            c.replies?.forEach { r -> if (r.id > 0) alreadyNestedIds.add(r.id) }
-        }
-        val mentionRegex = Regex("""^@([^:\n]+?)(?::\s*|\s+|$)""")
-        for (comment in viewModel.commentsList) {
-            if (alreadyNestedIds.contains(comment.id)) {
-                continue
-            }
-            if (comment.body.trim().startsWith("@") && list.isNotEmpty()) {
-                val match = mentionRegex.find(comment.body.trim())
-                val targetUser = match?.groupValues?.getOrNull(1)
-                val parentIndex = list.indexOfLast {
-                    it.trackTimestamp == comment.trackTimestamp && (targetUser == null || it.user?.username.equals(targetUser, ignoreCase = true))
-                }.takeIf { it != -1 } ?: list.indexOfLast {
-                    it.trackTimestamp != null && it.trackTimestamp == comment.trackTimestamp
-                }.takeIf { it != -1 } ?: list.indexOfLast {
-                    targetUser != null && it.user?.username.equals(targetUser, ignoreCase = true)
-                }
-
-                if (parentIndex != -1) {
-                    val parent = list[parentIndex]
-                    val existingReplies = parent.replies ?: emptyList()
-                    if (existingReplies.none { it.id == comment.id }) {
-                        list[parentIndex] = parent.copy(replies = existingReplies + comment)
-                    }
-                    continue
-                }
-            }
-            list.add(comment)
-        }
-        list
+        commentRoots(viewModel.commentsList)
     }
 
     if (commentToDelete != null) {
@@ -861,9 +829,7 @@ private fun DesktopTrackInfoTabContent(
                         )
                         IconButton(
                             onClick = hapticAction(HapticKind.UI) {
-                                if (viewModel.postComment(newCommentText, null, track)) {
-                                    newCommentText = ""
-                                }
+                                viewModel.postComment(newCommentText, null, track)
                             },
                             shapes = IconButtonDefaults.shapes(),
                             enabled = !viewModel.isPostingComment && newCommentText.isNotBlank(),

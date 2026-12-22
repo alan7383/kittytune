@@ -566,7 +566,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var commentNextHref: String? = null
     private var commentNextCursor: String? = null
     private val commentPageRequests = CommentPageRequests()
-    private var commentPageTrack: Track? = null
+    internal var commentPageTrack by mutableStateOf<Track?>(null)
+        private set
+    private val drafts = mutableMapOf<Long, androidx.compose.runtime.MutableState<String>>()
+    internal fun commentDraft(id: Long) = drafts.getOrPut(id) { mutableStateOf("") }
+    private val commentWrites = mutableSetOf<Long>()
+    private val postsDuringLoad = mutableListOf<Pair<Comment, Long?>>()
+    private val deletedComments = mutableSetOf<Long>()
+    private val confirmedLikes = mutableMapOf<Long, Pair<Boolean, Int>>()
     var isPostingComment by mutableStateOf(false)
     var captchaUrl by mutableStateOf<String?>(null)
 
@@ -4894,6 +4901,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         navigateToPlaylistId = null
     }
 
+    private fun unseenComments(page: List<Comment>): List<Comment> {
+        fun confirmed(row: Comment): Comment = confirmedLikes[row.id]?.let { (liked, count) ->
+            row.copy(isLiked = liked, likesCount = count)
+        } ?: row
+        val seen = commentsList.mapTo(HashSet()) { it.id }
+        return page.filter { it.id !in deletedComments && seen.add(it.id) }.map { row ->
+            val replies = row.replies?.filterNot { it.id in deletedComments }?.distinctBy { it.id }?.map(::confirmed)
+            confirmed(if (replies == row.replies) row else row.copy(replies = replies))
+        }
+    }
+
     fun loadComments(refresh: Boolean = false, specificTrack: Track? = null) {
         val t = specificTrack ?: (if (refresh) null else commentPageTrack)
             ?: selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
@@ -4905,7 +4923,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val sort = commentSort
         isCommentsLoading = true
         if (refresh) {
+            if (commentPageTrack?.id != t.id) postsDuringLoad.clear()
             commentPageTrack = t
+            deletedComments.clear()
+            confirmedLikes.clear()
             commentsList.clear()
             commentNextHref = null
             commentNextCursor = null
@@ -5018,7 +5039,7 @@ query CommentsWithReactions(
                         if (rawComments != null) {
                             android.util.Log.d("PlayerViewModel", "loadComments: GraphQL returned ${rawComments.size} comments")
                             val mappedComments = rawComments.map { it.toComment(creatorArtwork, creatorName) }
-                            val newComments = mappedComments.filter { c -> commentsList.none { it.id == c.id } }
+                            val newComments = unseenComments(mappedComments)
                             commentsList.addAll(newComments)
 
                             val pageInfo = trackComments.pageInfo
@@ -5049,7 +5070,7 @@ query CommentsWithReactions(
                     if (response != null) {
                         commentNextHref = response.next_href
                         commentNextCursor = null
-                        val newComments = response.collection.filter { c -> commentsList.none { it.id == c.id } }
+                        val newComments = unseenComments(response.collection)
                         commentsList.addAll(newComments)
                         checkCommentLikesStatus(t.id, newComments, requestId)
                     }
@@ -5057,7 +5078,16 @@ query CommentsWithReactions(
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
-                if (commentPageRequests.finish(requestId)) isCommentsLoading = false
+                if (commentPageRequests.finish(requestId)) {
+                    isCommentsLoading = false
+                    // The page cursor determines whether a new root belongs in the loaded range.
+                    for ((posted, parent) in postsDuringLoad) {
+                        if (posted.id !in deletedComments && (parent == null || parent !in deletedComments)) {
+                            commentsList.acceptPost(posted, parent, sort, commentNextHref != null)
+                        }
+                    }
+                    postsDuringLoad.clear()
+                }
             }
         }
     }
@@ -5087,7 +5117,7 @@ query CommentsWithReactions(
                     val isLikedByMe = interaction.userInteraction != null
                     val totalLikes =
                         interaction.interactionCounts?.find { it.type == "sc:interactiontypevalue:like" }?.count
-                    updateCommentInList(commentId, isLikedByMe, totalLikes)
+                    if (commentId !in confirmedLikes) updateCommentInList(commentId, isLikedByMe, totalLikes)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -5278,9 +5308,11 @@ query CommentsWithReactions(
             permalink = targetTrack.permalinkUrl,
             body = body,
             explicitTimestamp = timestamp,
-            playingTrackId = currentTrack?.id,
-            playingPosition = currentPosition,
-            parentId = reply?.id,
+            playingTrackId = uiCurrentTrack?.id,
+            playingPosition = uiCurrentPosition,
+            parentId = reply?.let { child ->
+                commentsList.firstOrNull { root -> root.replies.orEmpty().any { it.id == child.id } }?.id ?: child.id
+            },
             parentTimestamp = reply?.trackTimestamp,
         )
         submitComment(request)
@@ -5288,6 +5320,7 @@ query CommentsWithReactions(
     }
 
     private fun submitComment(request: CommentPostRequest) {
+        val submittedReply = replyingToComment
         if (isPostingComment) return
         pendingComment = request
         isPostingComment = true
@@ -5297,19 +5330,17 @@ query CommentsWithReactions(
                 if (newComment.user == null || newComment.user.username.isNullOrEmpty()) {
                     if (currentUser != null) newComment = newComment.copy(user = currentUser)
                 }
-                // The user may have opened another composer while the request was in flight.
-                if (commentsComposerTrackId == request.trackId) {
-                    val parentId = request.parentId
-                    if (parentId != null) {
-                        val parentIndex = commentsList.indexOfFirst { it.id == parentId }
-                        if (parentIndex != -1) {
-                            val parent = commentsList[parentIndex]
-                            val updatedReplies = (parent.replies ?: emptyList()) + newComment
-                            commentsList[parentIndex] = parent.copy(replies = updatedReplies)
-                        }
-                    } else commentsList.add(0, newComment)
-                    if (replyingToComment?.id == parentId) cancelReplying()
+                val draft = drafts[request.trackId]
+                val unchanged = draft?.value == request.body
+                if (unchanged) draft?.value = ""
+                if (commentPageTrack?.id == request.trackId) {
+                    if (isCommentsLoading) {
+                        postsDuringLoad.add(newComment to request.parentId)
+                    } else if (!commentsList.acceptPost(newComment, request.parentId, commentSort, commentNextHref != null)) {
+                        loadComments(refresh = true, specificTrack = commentPageTrack)
+                    }
                 }
+                if (unchanged && commentsComposerTrackId == request.trackId && replyingToComment === submittedReply) cancelReplying()
                 emitUiEvent(getString(R.string.success_generic))
                 pendingComment = null
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -5443,33 +5474,16 @@ query CommentsWithReactions(
     }
 
     fun toggleCommentLike(comment: Comment) {
-        val foundIndex = commentsList.indexOfFirst { it.id == comment.id }
-        var parentIndex = -1
-        if (foundIndex == -1) {
-            for (i in commentsList.indices) {
-                if (commentsList[i].replies?.any { it.id == comment.id } == true) {
-                    parentIndex = i; break
-                }
-            }
-        }
-        if (foundIndex == -1 && parentIndex == -1) return
-        val isCurrentlyLiked = comment.isLiked
-        val newLikedState = !isCurrentlyLiked
+        val trackId = commentPageTrack?.id ?: return
+        if (!commentWrites.add(comment.id)) return
+        val newLikedState = !comment.isLiked
         val newCount = if (newLikedState) comment.likesCount + 1 else (comment.likesCount - 1).coerceAtLeast(0)
-        if (foundIndex != -1) commentsList[foundIndex] = comment.copy(isLiked = newLikedState, likesCount = newCount)
-        else {
-            val parent = commentsList[parentIndex]
-            val replies = parent.replies!!.toMutableList()
-            val rIndex = replies.indexOfFirst { it.id == comment.id }
-            replies[rIndex] = replies[rIndex].copy(isLiked = newLikedState, likesCount = newCount)
-            commentsList[parentIndex] = parent.copy(replies = replies)
-        }
         viewModelScope.launch {
             try {
-                val parentUrn = "soundcloud:tracks:${selectedTrackForSheet?.id ?: currentTrack?.id}"
+                val parentUrn = "soundcloud:tracks:$trackId"
                 val targetUrn = "soundcloud:comments:${comment.id}"
                 val input = InteractionInput(parentUrn, targetUrn)
-                if (newLikedState) {
+                val result = if (newLikedState) {
                     val query =
                         "mutation UpsertInteraction(" + '$' + "input: InteractionInput!) { upsertInteraction(input: " + '$' + "input) { interactionTypeUrn } }"
                     val request = GraphQlRequest("UpsertInteraction", query, GraphQlVariablesInteraction(input))
@@ -5480,31 +5494,46 @@ query CommentsWithReactions(
                     val request = GraphQlRequest("RemoveInteraction", query, GraphQlVariablesInteraction(input))
                     api.postGraphQl("https://graph.soundcloud.com/graphql", request)
                 }
+                check(result.commentLikeAccepted(newLikedState))
+                if (commentPageTrack?.id == trackId) {
+                    confirmedLikes[comment.id] = newLikedState to newCount
+                    updateCommentInList(comment.id, newLikedState, newCount)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.printStackTrace(); emitUiEvent(getString(R.string.error_generic))
+                emitUiEvent(getString(R.string.error_generic))
+            } finally {
+                commentWrites.remove(comment.id)
             }
         }
     }
 
     fun deleteComment(comment: Comment) {
-        val index = commentsList.indexOfFirst { it.id == comment.id }
-        if (index != -1) commentsList.removeAt(index)
-        else {
-            for (i in commentsList.indices) {
-                if (commentsList[i].replies?.any { it.id == comment.id } == true) {
-                    val parent = commentsList[i]
-                    val newReplies = parent.replies!!.filter { it.id != comment.id }
-                    commentsList[i] = parent.copy(replies = newReplies)
-                    break
-                }
-            }
-        }
+        val trackId = commentPageTrack?.id ?: return
+        if (!commentWrites.add(comment.id)) return
         viewModelScope.launch {
             try {
-                val response = api.deleteComment(comment.id)
-                if (response.isSuccessful) emitUiEvent(getString(R.string.success_generic)) else emitUiEvent(getString(R.string.error_generic))
+                check(api.deleteComment(comment.id).isSuccessful)
+                if (commentPageTrack?.id == trackId) {
+                    deletedComments.add(comment.id)
+                    commentsList.removeAll { it.id == comment.id }
+                    for (i in commentsList.indices) {
+                        val row = commentsList[i]
+                        val replies = row.replies ?: continue
+                        if (replies.any { it.id == comment.id }) {
+                            commentsList[i] = row.copy(replies = replies.filterNot { it.id == comment.id })
+                        }
+                    }
+                    if (replyingToComment?.id == comment.id) cancelReplying()
+                }
+                emitUiEvent(getString(R.string.success_generic))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.printStackTrace(); emitUiEvent(getString(R.string.error_generic))
+                emitUiEvent(getString(R.string.error_generic))
+            } finally {
+                commentWrites.remove(comment.id)
             }
         }
     }
