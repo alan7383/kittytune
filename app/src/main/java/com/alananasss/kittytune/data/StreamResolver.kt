@@ -295,20 +295,16 @@
                 val resolved: ResolvedStream? = run {
                     try {
                         val localTrack = DownloadManager.getLocalTrack(track.id)?.takeIf { it.matchesPlayback(track) }
-                        if (localTrack != null && localTrack.localAudioPath.isNotEmpty()) {
-                            if (localTrack.localAudioPath.startsWith(HlsDownload.SCHEME)) {
-                                OfflineDrmLicenses.resolve(context, localTrack.localAudioPath)?.let { download ->
+                        val savedAudio = localTrack?.let { DownloadHealth.playablePath(context, it) }
+                        if (savedAudio != null) {
+                            if (savedAudio.startsWith(HlsDownload.SCHEME)) {
+                                OfflineDrmLicenses.resolve(context, savedAudio)?.let { download ->
                                     Log.d(TAG, "Offline mode: Playing from ExoCache -> ${download.url}")
                                     return@run ResolvedStream(download.url, licenseAuthToken = download.license, source = "local")
                                 }
                             } else {
-                                val isContentUri = localTrack.localAudioPath.startsWith("content://")
-                                val fileExists = if (isContentUri) true else java.io.File(localTrack.localAudioPath).exists()
-
-                                if (fileExists) {
-                                    Log.d(TAG, "Offline mode: Playing from local storage -> ${localTrack.localAudioPath}")
-                                    return@run ResolvedStream(localTrack.localAudioPath, source = "local")
-                                }
+                                Log.d(TAG, "Offline mode: Playing from local storage -> $savedAudio")
+                                return@run ResolvedStream(savedAudio, source = "local")
                             }
                         }
                     } catch (e: Exception) {

@@ -1127,7 +1127,6 @@ object DownloadManager {
                     deleteFileByPath(track.localAudioPath)
                     deleteFileByPath(track.localArtworkPath)
                     dao.deleteTrack(track.id)
-                    MusicManager.notifyTrackDeleted(track.id)
                 } else if (remainingDownloadedRefCount == 0 && track.id != 0L) {
                     val local = dao.getTrack(track.id)
                     if (local != null) {
@@ -1199,7 +1198,6 @@ object DownloadManager {
                                 deleteFileByPath(local.localArtworkPath)
                                 dao.deleteTrack(trackId)
                             }
-                            MusicManager.notifyTrackDeleted(trackId)
                         }
                     }
                 }
@@ -1235,7 +1233,6 @@ object DownloadManager {
                                 deleteFileByPath(local.localArtworkPath)
                                 dao.deleteTrack(track.id)
                             }
-                            MusicManager.notifyTrackDeleted(track.id)
                         }
                     }
                 }
@@ -1508,16 +1505,32 @@ object DownloadManager {
         }
     }
 
+    /**
+     * Downloads [track] again because its file cannot be played, once per session and without saying anything: the
+     * song is being streamed meanwhile. The damaged file stays until there is something to replace it.
+     */
+    internal fun repairDownload(track: Track) {
+        if (!com.alananasss.kittytune.utils.NetworkUtils.isInternetAvailable(context) || isTrackDownloading(track.id)) return
+        scope.launch {
+            val saved = database.downloadDao().getTrack(track.id) ?: return@launch
+            if (saved.localAudioPath.isEmpty() || saved.isUserLocalMedia || !DownloadHealth.claimRepair(track.id)) return@launch
+            Log.w("DownloadManager", "Download of ${track.id} cannot be played; fetching it again")
+            val trackToDownload = hydrateTracksIfNeeded(listOf(track)).firstOrNull() ?: track
+            startDownloadJob(trackToDownload, repair = true)
+        }
+    }
+
     private fun startDownloadJob(
         track: Track,
         subFolderName: String? = null,
-        parentScope: CoroutineScope? = null
+        parentScope: CoroutineScope? = null,
+        repair: Boolean = false,
     ): Job {
         val launchScope = parentScope ?: scope
         val job = launchScope.launch {
             if (!hasEnoughFreeStorage()) {
                 Log.e("DownloadManager", "Not enough storage space to download track: ${track.title}")
-                withContext(Dispatchers.Main) {
+                if (!repair) withContext(Dispatchers.Main) {
                     android.widget.Toast.makeText(
                         context,
                         context.getString(R.string.error_not_enough_space),
@@ -1575,6 +1588,13 @@ object DownloadManager {
                         )
                     }
 
+                    // The new audio is stored under the same folder of the cache as the old, so the old goes first.
+                    // Everything that can be refused has been granted by now.
+                    if (repair) {
+                        database.downloadDao().getTrack(track.id)?.localAudioPath
+                            ?.takeIf { it.startsWith(HlsDownload.SCHEME) }?.let(::deleteFileByPath)
+                    }
+
                     val downloader = androidx.media3.exoplayer.hls.offline.HlsDownloader(
                         androidx.media3.common.MediaItem.fromUri(streamUrl),
                         cacheDataSourceFactory,
@@ -1622,10 +1642,14 @@ object DownloadManager {
                     }
 
                     OfflineDrmLicenses.onDownloaded(track.id)
+                    DownloadHealth.onDownloaded(track.id)
+                    existingTrack?.localAudioPath?.takeIf {
+                        !it.startsWith(HlsDownload.SCHEME) && !existingTrack.isUserLocalMedia
+                    }?.let(::deleteFileByPath)
 
                     _storageTrigger.update { it + 1 }
                     AudioScannerManager.scanDownloadedTracks(context)
-                    withContext(Dispatchers.Main) {
+                    if (!repair) withContext(Dispatchers.Main) {
                         AchievementManager.increment("download_100")
                         AchievementManager.increment("download_1000")
                     }
@@ -1676,6 +1700,9 @@ object DownloadManager {
                             }
                         }
                     }
+                }
+                if (!DownloadHealth.canPlay(context, tempAudioFile.absolutePath)) {
+                    throw java.io.IOException("The downloaded audio of ${track.id} cannot be played")
                 }
                 val resolvedArtUrl = saveArtworkForTrack(track, tempImageFile, internalArtFile)
 
@@ -1749,11 +1776,15 @@ object DownloadManager {
                 } else {
                     dao.updateTrack(localTrack)
                 }
+                OfflineDrmLicenses.onDownloaded(track.id)
+                DownloadHealth.onDownloaded(track.id)
+                existingTrack?.localAudioPath?.takeIf { it != audioPath && !existingTrack.isUserLocalMedia }
+                    ?.let(::deleteFileByPath)
 
                 _storageTrigger.update { it + 1 }
                 AudioScannerManager.scanDownloadedTracks(context)
 
-                withContext(Dispatchers.Main) {
+                if (!repair) withContext(Dispatchers.Main) {
                     AchievementManager.increment("download_100")
                     AchievementManager.increment("download_1000")
                 }
@@ -1858,7 +1889,19 @@ object DownloadManager {
         }
     }
 
+    suspend fun isTrackInPlaylist(playlistId: Long, trackId: Long): Boolean =
+        database.downloadDao().getRef(playlistId, trackId) != null
+
+    /** The playlists this device knows [trackId] is in. */
+    suspend fun playlistsHolding(trackId: Long): Set<Long> = database.downloadDao().playlistsWithTrack(trackId).toSet()
+
+    /**
+     * Deletes the download of [trackId]. The song itself is still there, so the queue keeps it and streams it from
+     * now on; only a file of the user's own, which plays from nowhere else, leaves the queue with its row.
+     */
     fun deleteTrack(trackId: Long) {
+        // A download still running, a repair for one, would bring back what is being deleted.
+        if (isTrackDownloading(trackId)) cancelDownload(trackId)
         _trackRemovedFromPlaylist.tryEmit(-2L to trackId)
         scope.launch {
             if (trackId == 0L) return@launch
@@ -1876,7 +1919,7 @@ object DownloadManager {
                 } else {
                     dao.deleteTrack(trackId)
                 }
-                MusicManager.notifyTrackDeleted(trackId)
+                if (track.isUserLocalMedia) MusicManager.notifyTrackDeleted(trackId)
             }
             dao.cleanUnreferencedEmptyTracks()
             _storageTrigger.update { it + 1 }

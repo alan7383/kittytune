@@ -2095,6 +2095,8 @@
     <string name="proxy_profile_active">Aktív</string>
     <string name="proxy_profile_saved_toast">Profil sikeresen elmentve!</string>
     <string name="track_playback_unavailable">Ez a szám nem játszható le. Az újrapróbálkozáshoz koppints a Lejátszás gombra.</string>
+    <string name="track_playback_skipped">A(z) „%1$s” nem játszható le. Ugrás a következő számra.</string>
+    <string name="playlist_already_added">Már benne van ebben a lejátszási listában</string>
     <string name="restricted_playback_error">Ez a szám csak SoundCloud Go+ előfizetéssel játszható le, és nem található alternatív forrás</string>
     <string name="spotify_verified">A Spotify által ellenőrizve</string>
     <string name="spotify_monthly_listeners">%1$s havi hallgató</string>

@@ -2219,6 +2219,8 @@
     <string name="proxy_profile_active">Actif</string>
     <string name="proxy_profile_saved_toast">Profil enregistré avec succès !</string>
     <string name="track_playback_unavailable">Impossible de lire ce morceau. Appuyez sur Lecture pour réessayer.</string>
+    <string name="track_playback_skipped">Impossible de lire « %1$s ». Passage au morceau suivant.</string>
+    <string name="playlist_already_added">Déjà dans cette playlist</string>
     <string name="restricted_playback_error">Ce titre est uniquement disponible avec un abonnement SoundCloud Go+, et aucune source alternative n\'a été trouvée</string>
     <string name="spotify_verified">Vérifié par Spotify</string>
     <string name="spotify_monthly_listeners">%1$s auditeurs par mois</string>

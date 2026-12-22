@@ -2110,6 +2110,8 @@
     <string name="proxy_profile_active">Активен</string>
     <string name="proxy_profile_saved_toast">Профиль успешно сохранён!</string>
     <string name="track_playback_unavailable">Не удалось воспроизвести трек. Нажмите «Воспроизвести», чтобы повторить попытку.</string>
+    <string name="track_playback_skipped">Не удалось воспроизвести «%1$s». Переход к следующему треку.</string>
+    <string name="playlist_already_added">Уже в этом плейлисте</string>
     <string name="restricted_playback_error">Этот трек доступен только с подпиской SoundCloud Go+, и альтернативный источник не найден</string>
     <string name="spotify_verified">Подтверждено Spotify</string>
     <string name="spotify_monthly_listeners">%1$s слушателей за месяц</string>

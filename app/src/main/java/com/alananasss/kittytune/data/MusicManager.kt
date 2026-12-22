@@ -498,7 +498,7 @@ object MusicManager {
     private val _trackUpdatedFlow = MutableSharedFlow<Track>(extraBufferCapacity = 1)
     val trackUpdatedFlow = _trackUpdatedFlow.asSharedFlow()
 
-    private val _trackDeletedFlow = MutableSharedFlow<Long>(extraBufferCapacity = 1)
+    private val _trackDeletedFlow = MutableSharedFlow<Long>(extraBufferCapacity = 64)
     val trackDeletedFlow = _trackDeletedFlow.asSharedFlow()
 
     private val _playlistDeletedFlow = MutableSharedFlow<Long>(extraBufferCapacity = 1)
@@ -753,16 +753,11 @@ object MusicManager {
                                     val localTrack = selected?.let { track ->
                                         db.getTrack(trackId)?.takeIf { it.matchesPlayback(track) }
                                     }
-                                    if (localTrack != null && localTrack.localAudioPath.isNotEmpty()) {
-                                        if (localTrack.localAudioPath.startsWith("exo_cache://")) {
-                                            streamUrl = OfflineDrmLicenses.resolve(context, localTrack.localAudioPath)?.url
-                                        } else {
-                                            val isContentUri = localTrack.localAudioPath.startsWith("content://")
-                                            val fileExists = if (isContentUri) true else java.io.File(localTrack.localAudioPath).exists()
-                                            if (fileExists) {
-                                                streamUrl = localTrack.localAudioPath
-                                            }
-                                        }
+                                    val savedAudio = localTrack?.let { DownloadHealth.playablePath(context, it) }
+                                    if (savedAudio != null) {
+                                        streamUrl = if (savedAudio.startsWith(HlsDownload.SCHEME)) {
+                                            OfflineDrmLicenses.resolve(context, savedAudio)?.url
+                                        } else savedAudio
                                     }
                                 } catch (e: Exception) {
                                     e.printStackTrace()

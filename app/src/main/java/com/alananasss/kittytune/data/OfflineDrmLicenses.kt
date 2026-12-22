@@ -146,14 +146,23 @@ internal object OfflineDrmLicenses {
         }
     }
 
-    /** Remembers that the player failed on this track, so that the next attempt does something else. */
+    /**
+     * Remembers that the player failed on this track, so that the next attempt does something else. True when the
+     * download itself is given up: the track is streamed, and has to be downloaded again.
+     */
     suspend fun onPlaybackError(context: Context, trackId: Long, isDrmError: Boolean) = withContext(Dispatchers.IO) {
         val path = AppDatabase.getDatabase(context).downloadDao().getTrack(trackId)?.localAudioPath
-        val download = HlsDownload.parse(path) ?: return@withContext
+        val download = HlsDownload.parse(path) ?: return@withContext false
         val license = download.license
         // One renewal per license is worth trying. If the new one fails too, the license was not the problem.
         val alreadyRenewed = trackId in renewedTracks
-        if (isDrmError && license != null && !alreadyRenewed) refusedLicenses.add(license) else unplayable.add(trackId)
+        if (isDrmError && license != null && !alreadyRenewed) {
+            refusedLicenses.add(license)
+            false
+        } else {
+            unplayable.add(trackId)
+            true
+        }
     }
 
     fun onDownloaded(trackId: Long) {

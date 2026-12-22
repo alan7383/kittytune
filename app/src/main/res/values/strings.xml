@@ -2343,6 +2343,8 @@
 <string name="proxy_profile_active">Active</string>
 <string name="proxy_profile_saved_toast">Profile saved successfully!</string>
     <string name="track_playback_unavailable">This track could not be played. Press Play to try again.</string>
+    <string name="track_playback_skipped">“%1$s” could not be played. Skipping to the next track.</string>
+    <string name="playlist_already_added">Already in this playlist</string>
 <string name="restricted_playback_error">This track is only streamable with a SoundCloud Go+ subscription, and no alternative source was found</string>
 <string name="spotify_verified">Verified by Spotify</string>
 <string name="spotify_monthly_listeners">%1$s monthly listeners</string>

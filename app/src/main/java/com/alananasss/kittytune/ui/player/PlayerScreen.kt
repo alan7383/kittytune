@@ -3020,6 +3020,10 @@ fun ChoosePlaylistContent(
     val context = LocalContext.current
     var showCreateInput by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
+    var holding by remember(singleTrack?.id) { mutableStateOf(emptySet<Long>()) }
+    LaunchedEffect(singleTrack?.id, bulkTracks == null) {
+        if (singleTrack != null && bulkTracks == null) holding = DownloadManager.playlistsHolding(singleTrack.id)
+    }
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         Text(
             if (bulkTracks != null) pluralStringResource(
@@ -3134,6 +3138,17 @@ fun ChoosePlaylistContent(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                    if (bulkTracks == null && singleTrack != null && playlist.id in holding) {
+                        Icon(
+                            Icons.Rounded.Check,
+                            contentDescription = stringResource(R.string.playlist_already_added),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        TextButton(onClick = hapticAction(HapticKind.UI) {
+                            viewModel.removeFromPlaylist(playlist.id, singleTrack)
+                            holding = holding - playlist.id
+                        }) { Text(stringResource(R.string.menu_remove)) }
                     }
                     if (isBulkTransfer) {
                         Icon(

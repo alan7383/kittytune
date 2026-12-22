@@ -2337,6 +2337,8 @@
     <string name="proxy_profile_active">Etkin</string>
     <string name="proxy_profile_saved_toast">Profil başarıyla kaydedildi!</string>
     <string name="track_playback_unavailable">Bu parça çalınamadı. Yeniden denemek için Oynat düğmesine dokunun.</string>
+    <string name="track_playback_skipped">“%1$s” çalınamadı. Sonraki parçaya geçiliyor.</string>
+    <string name="playlist_already_added">Zaten bu çalma listesinde</string>
     <string name="restricted_playback_error">Bu parça yalnızca SoundCloud Go+ aboneliğiyle dinlenebilir ve alternatif bir kaynak bulunamadı</string>
     <string name="spotify_verified">Spotify tarafından doğrulandı</string>
     <string name="spotify_monthly_listeners">Aylık %1$s dinleyici</string>

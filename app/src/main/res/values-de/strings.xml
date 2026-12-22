@@ -2178,6 +2178,8 @@
     <string name="proxy_profile_active">Aktiv</string>
     <string name="proxy_profile_saved_toast">Profil erfolgreich gespeichert!</string>
     <string name="track_playback_unavailable">Dieser Titel konnte nicht abgespielt werden. Tippe auf Wiedergabe, um es erneut zu versuchen.</string>
+    <string name="track_playback_skipped">„%1$s“ konnte nicht abgespielt werden. Weiter mit dem nächsten Titel.</string>
+    <string name="playlist_already_added">Bereits in dieser Playlist</string>
     <string name="restricted_playback_error">Dieser Titel ist nur mit einem SoundCloud-Go+-Abo abspielbar, und es wurde keine alternative Quelle gefunden</string>
     <string name="spotify_verified">Von Spotify verifiziert</string>
     <string name="spotify_monthly_listeners">%1$s monatliche Hörer</string>

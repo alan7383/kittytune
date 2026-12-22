@@ -144,6 +144,9 @@
         @Update
         suspend fun updatePlaylistTrackRef(ref: PlaylistTrackCrossRef)
 
+        @Query("SELECT playlistId FROM playlist_track_cross_ref WHERE trackId = :trackId")
+        suspend fun playlistsWithTrack(trackId: Long): List<Long>
+
         @Query("SELECT * FROM playlist_track_cross_ref WHERE playlistId = :playlistId AND trackId = :trackId")
         suspend fun getRef(playlistId: Long, trackId: Long): PlaylistTrackCrossRef?
 

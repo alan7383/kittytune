@@ -2158,6 +2158,8 @@
     <string name="proxy_profile_active">Đang dùng</string>
     <string name="proxy_profile_saved_toast">Lưu cấu hình thành công!</string>
     <string name="track_playback_unavailable">Không thể phát bài hát này. Nhấn Phát để thử lại.</string>
+    <string name="track_playback_skipped">Không thể phát “%1$s”. Đang chuyển sang bài tiếp theo.</string>
+    <string name="playlist_already_added">Đã có trong danh sách phát này</string>
     <string name="restricted_playback_error">Bài hát này chỉ có thể phát với gói đăng ký SoundCloud Go+, và không tìm thấy nguồn thay thế nào</string>
     <string name="spotify_verified">Xác minh bởi Spotify</string>
     <string name="spotify_monthly_listeners">%1$s người nghe hàng tháng</string>

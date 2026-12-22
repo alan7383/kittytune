@@ -2343,6 +2343,8 @@
     <string name="proxy_profile_active">Ativo</string>
     <string name="proxy_profile_saved_toast">Perfil salvo!</string>
     <string name="track_playback_unavailable">Não foi possível reproduzir esta faixa. Toque em Reproduzir para tentar novamente.</string>
+    <string name="track_playback_skipped">Não foi possível reproduzir “%1$s”. Pulando para a próxima faixa.</string>
+    <string name="playlist_already_added">Já está nesta playlist</string>
     <string name="restricted_playback_error">Esta faixa requer SoundCloud Go+ e nenhuma fonte alternativa foi encontrada</string>
     <string name="spotify_verified">Verificado pelo Spotify</string>
     <string name="spotify_monthly_listeners">%1$s ouvintes mensais</string>
