@@ -31,10 +31,19 @@ internal object PlaylistDetailCache {
         val playlistDurationMs: Long?,
         val tracks: List<Track>,
         val fetchedAtMs: Long = System.currentTimeMillis(),
+        /** Its id in the library, for [songsChanged]. */
+        val stableId: Long = 0L,
     )
 
     private const val FRESH_MS = 5 * 60_000L
     private val cache = BoundedCache<String, Snapshot>(32)
+    private val changedAt = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+
+    /**
+     * Songs were added to, removed from or moved in the playlist [stableId]: what was read before still shows at once
+     * but is read again. A song just added used to be missing for five minutes.
+     */
+    fun songsChanged(stableId: Long) { changedAt[stableId] = System.currentTimeMillis() }
 
     fun isCacheableId(playlistId: String): Boolean =
         playlistId !in setOf("likes", "downloads", "local_files") && !playlistId.startsWith("yt_radio:")
@@ -43,7 +52,7 @@ internal object PlaylistDetailCache {
         if (isCacheableId(playlistId)) cache[playlistId] else null
 
     fun isFresh(snapshot: Snapshot, nowMs: Long = System.currentTimeMillis()): Boolean =
-        nowMs - snapshot.fetchedAtMs < FRESH_MS
+        nowMs - snapshot.fetchedAtMs < FRESH_MS && snapshot.fetchedAtMs > (changedAt[snapshot.stableId] ?: 0L)
 
     fun put(playlistId: String, snapshot: Snapshot) {
         if (!isCacheableId(playlistId) || snapshot.tracks.isEmpty()) return

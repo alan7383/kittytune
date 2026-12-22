@@ -122,6 +122,14 @@ class Lot1AndroidRegressionTest {
         assertEquals("My Playlist", hit.playlistTitle)
         assertFalse(hit.tracks.isEmpty())
 
+        // A song added to it: what was read before is no longer good enough, what is read after is.
+        val listed = hit.copy(stableId = 987_654L, fetchedAtMs = System.currentTimeMillis() - 1_000L)
+        assertTrue(PlaylistDetailCache.isFresh(listed))
+        PlaylistDetailCache.songsChanged(987_654L)
+        assertFalse(PlaylistDetailCache.isFresh(listed))
+        assertTrue(PlaylistDetailCache.isFresh(listed.copy(fetchedAtMs = System.currentTimeMillis() + 1L)))
+        assertTrue("another playlist is untouched", PlaylistDetailCache.isFresh(hit))
+
         PlaylistDetailCache.invalidate(key)
         assertNull(PlaylistDetailCache.get(key))
     }

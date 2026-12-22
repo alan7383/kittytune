@@ -15,11 +15,16 @@ import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import java.io.IOException
+import java.io.OutputStream
 import java.net.URI
 import java.util.concurrent.TimeUnit
 
 internal object YoutubeAudioResolver {
     private val idPattern = Regex("[A-Za-z0-9_-]{11}")
+    private const val PIECE_BYTES = 1024L * 1024
+    private const val EXTRACT_ATTEMPTS = 4
+    private val lengthInUrl = Regex("[?&]clen=(\\d+)")
 
     fun isYoutubeUrl(reference: String?): Boolean {
         val uri = runCatching { URI(reference?.trim().orEmpty()) }.getOrNull() ?: return false
@@ -114,6 +119,12 @@ internal object YoutubeAudioResolver {
      * before handing one to the player, and never replace the video with another search result here.
      */
     suspend fun extract(videoUrl: String, client: OkHttpClient, preferSmallest: Boolean = false): String? {
+        // About one page in seven has links that stop after the first megabyte; only a new page has others.
+        repeat(EXTRACT_ATTEMPTS) { extractOnce(videoUrl, client, preferSmallest)?.let { return it } }
+        return null
+    }
+
+    private suspend fun extractOnce(videoUrl: String, client: OkHttpClient, preferSmallest: Boolean): String? {
         currentCoroutineContext().ensureActive()
         val extractor = ServiceList.YouTube.getStreamExtractor(videoUrl)
         extractor.fetchPage()
@@ -143,7 +154,53 @@ internal object YoutubeAudioResolver {
         return null
     }
 
-    /** The probe and both playback engines must use the same headers for the extracted URL. */
+    private fun isMediaUrl(url: String): Boolean {
+        val host = runCatching { URI(url).host?.lowercase() }.getOrNull() ?: return false
+        return host == "googlevideo.com" || host.endsWith(".googlevideo.com")
+    }
+
+    /**
+     * Downloads [url] piece by piece, or returns false when it is not YouTube audio. YouTube sends a file asked for
+     * whole at about playback speed, minutes for one song, and refuses headers other than the player's.
+     */
+    suspend fun download(url: String, client: OkHttpClient, output: OutputStream, onProgress: (Int) -> Unit): Boolean {
+        if (!isMediaUrl(url)) return false
+        val buffer = ByteArray(64 * 1024)
+        var copied = 0L
+        var total = -1L
+        var reported = -1
+        while (total < 0 || copied < total) {
+            currentCoroutineContext().ensureActive()
+            val request = Request.Builder().url(url).header("Range", "bytes=$copied-${copied + PIECE_BYTES - 1}")
+            requestHeaders(url).forEach { (name, value) -> request.header(name, value) }
+            client.newCall(request.build()).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP Error ${response.code}")
+                val whole = response.code != 206
+                if (whole && copied > 0) throw IOException("YouTube stopped sending pieces")
+                val length = response.body.contentLength()
+                total = if (whole) length else response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+                    ?: throw IOException("YouTube did not say how long the audio is")
+                val before = copied
+                response.body.byteStream().use { input ->
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        copied += read
+                        val progress = if (total > 0) ((copied * 100) / total).toInt() else -1
+                        if (progress > reported) onProgress(progress.also { reported = it })
+                    }
+                }
+                if (whole && length < 0) total = copied
+                if (copied == before && copied < total) throw IOException("YouTube sent an empty piece")
+            }
+        }
+        output.flush()
+        return true
+    }
+
+    /** The probe, downloads and both playback engines must use the same headers for the extracted URL. */
     fun requestHeaders(url: String): Map<String, String> {
         val host = runCatching { URI(url).host?.lowercase() }.getOrNull() ?: return emptyMap()
         if (host != "googlevideo.com" && !host.endsWith(".googlevideo.com") && !isYoutubeUrl(url)) return emptyMap()
@@ -160,10 +217,19 @@ internal object YoutubeAudioResolver {
         )
     }
 
+    /** Asks for a byte after the first megabyte, or the last one of a shorter file: refused links give the start. */
+    internal fun probedByte(url: String): Long {
+        val length = lengthInUrl.find(url)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it > 0 }
+        return minOf(PIECE_BYTES + PIECE_BYTES / 2, (length ?: Long.MAX_VALUE) - 1)
+    }
+
     private fun isPlayable(url: String, client: OkHttpClient): Boolean = try {
-        val request = Request.Builder().url(url).header("Range", "bytes=0-0")
+        val probed = probedByte(url)
+        val request = Request.Builder().url(url).header("Range", "bytes=$probed-$probed")
         requestHeaders(url).forEach { (name, value) -> request.header(name, value) }
         client.newCall(request.build()).execute().use { response ->
+            // Past the end of a short file whose length the link does not give.
+            if (response.code == 416) return@use true
             if (!response.isSuccessful) return@use false
             val type = response.body.contentType()
             type == null || type.type == "audio" || type.type == "video" || type.subtype == "octet-stream"

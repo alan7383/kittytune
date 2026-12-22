@@ -937,6 +937,7 @@ fun PlaylistDetailScreen(
             isLoading = true
         }
 
+        val loadStartedAt = System.currentTimeMillis()
         val newTracks = mutableListOf<Track>()
         val newDownloadedPlaylists = mutableListOf<Playlist>()
         // The whole track list SoundCloud holds for a playlist this account owns, when it was read in full.
@@ -1798,6 +1799,8 @@ fun PlaylistDetailScreen(
                             playlistUrn = playlistUrn,
                             playlistDurationMs = playlistDurationMs,
                             tracks = newTracks.toList(),
+                            fetchedAtMs = loadStartedAt,
+                            stableId = stableId,
                         )
                     )
                 }

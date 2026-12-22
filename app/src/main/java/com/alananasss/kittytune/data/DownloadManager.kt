@@ -123,6 +123,7 @@ object DownloadManager {
             outcome.onSuccess { (onlinePlaylist, plan) ->
                 if (plan.rejected.isNotEmpty()) {
                     plan.rejected.forEach { dao.removeTrackFromPlaylist(playlistId, it) }
+                    com.alananasss.kittytune.ui.library.PlaylistDetailCache.songsChanged(playlistId)
                     Log.i("DownloadManager", "playlist $playlistId is full: ${plan.rejected.size} tracks not added")
                     _playlistEditEvents.tryEmit(PlaylistEditEvent.Full(playlistId, plan.rejected.size))
                 }
@@ -143,6 +144,7 @@ object DownloadManager {
             }.onFailure { e ->
                 Log.e("DownloadManager", "could not add ${trackIds.size} tracks to playlist $playlistId", e)
                 addedLocally.forEach { dao.removeTrackFromPlaylist(playlistId, it) }
+                com.alananasss.kittytune.ui.library.PlaylistDetailCache.songsChanged(playlistId)
                 dao.getPlaylist(playlistId)?.let { current ->
                     dao.updatePlaylist(current.copy(trackCount = dao.memberCount(playlistId)))
                 }
@@ -691,6 +693,7 @@ object DownloadManager {
             }
             val addedLocally = if (dao.getRef(playlistId, track.id) == null) listOf(track.id) else emptyList()
             dao.insertPlaylistTrackRef(PlaylistTrackCrossRef(playlistId, track.id))
+            com.alananasss.kittytune.ui.library.PlaylistDetailCache.songsChanged(playlistId)
             val updatedCount = dao.memberCount(playlistId)
             dao.updatePlaylist(playlist.copy(trackCount = updatedCount))
             _libraryUpdated.tryEmit(Unit)
@@ -706,6 +709,7 @@ object DownloadManager {
         scope.launch {
             val dao = database.downloadDao()
             dao.removeTrackFromPlaylist(playlistId, trackId)
+            com.alananasss.kittytune.ui.library.PlaylistDetailCache.songsChanged(playlistId)
             val playlist = dao.getPlaylist(playlistId)
             if (playlist != null) dao.updatePlaylist(
                 playlist.copy(
@@ -759,6 +763,7 @@ object DownloadManager {
                     dao.updatePlaylistTrackRef(ref.copy(addedAt = baseTime + index))
                 }
             }
+            com.alananasss.kittytune.ui.library.PlaylistDetailCache.songsChanged(playlistId)
         }
     }
 
@@ -1858,6 +1863,7 @@ object DownloadManager {
     }
 
     private suspend fun downloadFileToStream(url: String, outputStream: OutputStream, onProgress: (Int) -> Unit) {
+        if (YoutubeAudioResolver.download(url, client, outputStream, onProgress)) return
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", com.alananasss.kittytune.utils.Config.USER_AGENT)
@@ -1986,7 +1992,10 @@ object DownloadManager {
         for (track in repeated) {
             existing[track.id] = updateStubTrackIfNeeded(dao, existing.getValue(track.id), track)
         }
-        if (refs.isNotEmpty()) dao.insertMissingRefs(refs)
+        if (refs.isNotEmpty()) {
+            dao.insertMissingRefs(refs)
+            com.alananasss.kittytune.ui.library.PlaylistDetailCache.songsChanged(playlistId)
+        }
     }
 
     fun addTracksToPlaylistBulk(playlistId: Long, tracks: List<Track>) {
