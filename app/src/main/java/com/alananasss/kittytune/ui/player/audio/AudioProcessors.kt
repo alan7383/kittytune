@@ -185,7 +185,6 @@ class FxAudioProcessor : BypassableAudioProcessor() {
 
     private var lowPass = emptyArray<History>()
     private var shelf = emptyArray<History>()
-    private var frame = FloatArray(0)
     private var currentGain = 10f
     private var currentCutoff = 800f
     private var rate = 44100
@@ -207,9 +206,9 @@ class FxAudioProcessor : BypassableAudioProcessor() {
     }
 
     fun setBassBoostGain(normalizedIntensity: Float) {
-        // Preserve the previous curve from 25% upwards, with a true flat minimum.
+        // The classic curve, with a true flat minimum.
         val level = normalizedIntensity.coerceIn(0f, 5f)
-        bassBoostGain = if (level < 0.25f) level * 28f else 4f + level * 12f
+        bassBoostGain = if (level == 0f) 0f else 4f + level * 12f
         rampFrames = rate / 50
     }
 
@@ -220,7 +219,6 @@ class FxAudioProcessor : BypassableAudioProcessor() {
 
     override fun onConfigureEffect(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         rate = inputAudioFormat.sampleRate
-        frame = FloatArray(inputAudioFormat.channelCount)
         lowPass = Array(inputAudioFormat.channelCount) { History() }
         shelf = Array(inputAudioFormat.channelCount) { History() }
         return inputAudioFormat
@@ -268,7 +266,9 @@ class FxAudioProcessor : BypassableAudioProcessor() {
         }
 
         if (isBassBoost) {
-            val f0 = 100f
+            // 200 Hz, not 100: the filter used to run over interleaved stereo, which doubled its corner. That fuller
+            // bass is the sound of this effect, so it is kept now that each channel has its own filter.
+            val f0 = 200f
             val gain = currentGain
             val S = 1f
             val A = Math.pow(10.0, gain / 40.0).toFloat()
@@ -326,21 +326,19 @@ class FxAudioProcessor : BypassableAudioProcessor() {
                         l = shelf[0].filter(l, b0_b, b1_b, b2_b, a1_b, a2_b)
                         r = shelf[1].filter(r, b0_b, b1_b, b2_b, a1_b, a2_b)
                     }
-                    buffer.writePair(l, r)
+                    // Clipped on purpose: peak reduction turned the whole song down on every bass hit.
+                    buffer.writePcm(l)
+                    buffer.writePcm(r)
                 }
                 continue
             }
             repeat(frames) {
-                var peak = 0f
                 for (ch in 0 until channels) {
                     var x = inputBuffer.readPcm()
                     if (muffled) x = lowPass[ch].filter(x, b0_m, b1_m, b2_m, a1_m, a2_m)
                     if (bassBoost && currentGain > 0f) x = shelf[ch].filter(x, b0_b, b1_b, b2_b, a1_b, a2_b)
-                    frame[ch] = x
-                    peak = maxOf(peak, kotlin.math.abs(x))
+                    buffer.writePcm(x)
                 }
-                val gain = headroom.gain(peak)
-                for (ch in 0 until channels) buffer.writePcm(frame[ch] * gain)
             }
         }
         buffer.put(inputBuffer)
