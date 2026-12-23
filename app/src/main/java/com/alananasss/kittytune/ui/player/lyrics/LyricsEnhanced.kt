@@ -99,7 +99,8 @@ fun LyricsEnhancedView(
     val revealWords = viewModel.revealWordsFor(isFullScreen, isSidebar) && !sweepSelected
     val syncedLyrics = remember(
         viewModel.lyricsRevision,
-        rawLines.size,
+        // The lines themselves: translations arrive later, and must not count as new lyrics.
+        rawLines.toList(),
         isWordSyncedFormat,
         isDuetEnabled,
         userAlignment,

@@ -18,10 +18,10 @@ import java.util.concurrent.ConcurrentHashMap
  * (issue #33). A hit here is a single small file read, so the lyrics are on screen in the same
  * frame the track starts.
  *
- * An entry records the settings it was resolved under — provider preference, translation target,
- * romanisation — because those change the *content*, not just the presentation. Changing any of
- * them misses the cache and re-resolves, which is the correct behaviour rather than a wasted
- * lookup.
+ * An entry records the provider preference it was resolved under, because that changes the *content*, not just the
+ * presentation. The words are kept as the provider sent them: machine translation and romanisation have a cache of their
+ * own (see [com.alananasss.kittytune.data.translation.TranslationCache]). They used to be written in here, so one refused
+ * request left the song "translated" with nothing for ninety days (issue #215).
  *
  * Misses are cached too, with a much shorter life: a track with no lyrics anywhere should not pay
  * for the full search on every play, but lyrics do get uploaded, so the answer has to expire.
@@ -36,6 +36,7 @@ object LyricsCache {
         /** Which provider the content came from, for the "wrong lyrics" affordance. */
         val provider: String? = null,
         val providerPreference: String? = null,
+        /** Only set in entries written before translations had their own cache; those are resolved again. */
         val translationLang: String? = null,
         val romanized: Boolean = false,
         val savedAtMs: Long = System.currentTimeMillis(),
@@ -69,20 +70,14 @@ object LyricsCache {
     private val memoryOrder = ArrayDeque<Long>()
 
     /**
-     * @return the cached lookup for [trackId] if it was resolved under these same settings and
+     * @return the cached lookup for [trackId] if it was resolved under the same preference and
      *   has not expired, otherwise null.
      */
-    fun get(
-        trackId: Long,
-        providerPreference: String?,
-        translationLang: String?,
-        romanized: Boolean,
-    ): Entry? {
+    fun get(trackId: Long, providerPreference: String?): Entry? {
         val entry = memory[trackId] ?: readFromDisk(trackId)?.also { remember(trackId, it) } ?: return null
         if (entry.selectionVersion != 1) return null
         if (entry.providerPreference != providerPreference) return null
-        if (entry.translationLang != translationLang) return null
-        if (entry.romanized != romanized) return null
+        if (entry.translationLang != null || entry.romanized) return null
         // Older entries could store an unparsed TTML document as "plain": treat them as a miss
         // so the track is resolved again instead of displaying raw <tt> tags.
         if (entry.lines.isEmpty() && entry.plain?.let(LyricsUtils::looksLikeTtml) == true) return null

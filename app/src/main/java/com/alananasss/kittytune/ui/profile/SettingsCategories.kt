@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -79,6 +80,7 @@ internal enum class SettingsSubPage(
     // Sources
     SOURCES_SERVICES(R.string.pref_accounts_title, R.string.sources_services_sub, Icons.Rounded.Cloud),
     SOURCES_IMPORT(R.string.music_import_title, R.string.music_import_settings_subtitle, Icons.Rounded.ImportExport),
+    SOURCES_TRANSLATION(R.string.translation_settings_title, R.string.translation_settings_sub, Icons.Rounded.Translate),
 
     // Storage
     STORAGE_CACHE(R.string.pref_storage_title, R.string.storage_cache_sub, Icons.Rounded.Storage),
@@ -100,7 +102,7 @@ internal enum class SettingsSubPage(
     companion object {
         val interfacePages: List<SettingsSubPage> = listOf(THEMES, WALLPAPER, MY_THEMES, DISPLAY, PLAYER, BOTTOM_BAR, LYRICS, PET)
         val audioPages: List<SettingsSubPage> = listOf(AUDIO_PLAYBACK, AUDIO_QUALITY, AUDIO_TRANSITIONS, AUDIO_SLEEP_TIMER, AUDIO_HAPTICS)
-        val sourcesPages: List<SettingsSubPage> = listOf(SOURCES_SERVICES, SOURCES_IMPORT)
+        val sourcesPages: List<SettingsSubPage> = listOf(SOURCES_SERVICES, SOURCES_IMPORT, SOURCES_TRANSLATION)
         val storagePages: List<SettingsSubPage> = listOf(STORAGE_CACHE, STORAGE_LOCAL_FILES, STORAGE_BACKUP)
         val syncPages: List<SettingsSubPage> = listOf(SYNC_DEVICES, SYNC_OPTIONS, SYNC_ADVANCED)
         val miscPages: List<SettingsSubPage> = listOf(MISC_GENERAL, MISC_CONTENT_FILTER, MISC_ABOUT, MISC_DEVELOPER)
@@ -277,6 +279,7 @@ internal val SettingsSubPage.route: String
 
         SettingsSubPage.SOURCES_SERVICES -> "accounts_settings"
         SettingsSubPage.SOURCES_IMPORT -> "music_import"
+        SettingsSubPage.SOURCES_TRANSLATION -> "translation_settings"
 
         SettingsSubPage.STORAGE_CACHE -> "storage"
         SettingsSubPage.STORAGE_LOCAL_FILES -> "local_media_settings"

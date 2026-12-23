@@ -783,18 +783,21 @@ fun PlainLyricsView(
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             items(items = lines) { line ->
-                Text(
-                    text = line,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = fontSize.sp,
-                        lineHeight = (fontSize * 1.4).sp,
-                        fontFamily = lyricsFontFamily
-                    ),
-                    color = Color.White.copy(alpha = 0.9f),
-                    textAlign = alignment,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = fontSize.sp,
+                            lineHeight = (fontSize * 1.4).sp,
+                            fontFamily = lyricsFontFamily
+                        ),
+                        color = Color.White.copy(alpha = 0.9f),
+                        textAlign = alignment,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    com.alananasss.kittytune.ui.player.lyrics.PlainLineTranslation(viewModel, line, isFullScreen, isSidebar, fontSize, lyricsFontFamily, alignment, Color.White.copy(alpha = 0.7f))
+                }
             }
         }
 
@@ -10384,102 +10387,21 @@ private fun CommentHeader(comment: Comment, viewModel: PlayerViewModel) {
 /** The words, the foreign words glossed under them, and the translate link when the comment is in another language. */
 @Composable
 private fun CommentContent(comment: Comment, viewModel: PlayerViewModel) {
-    var translatedText by remember { mutableStateOf<String?>(null) }
-    var showTranslation by remember { mutableStateOf(false) }
-    var isTranslating by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val haptics = rememberAppHaptics()
-
-    if (showTranslation && !translatedText.isNullOrEmpty()) {
-        CommentBodyText(body = translatedText!!, onMentionClick = {
-            haptics.perform(HapticKind.LIGHT)
-            viewModel.resolveAndNavigateToArtist(it)
-        })
-    } else {
-        CommentBodyText(body = comment.body, onMentionClick = {
-            haptics.perform(HapticKind.LIGHT)
-            viewModel.resolveAndNavigateToArtist(it)
-        })
-    }
-
-    val currentLocale = java.util.Locale.getDefault()
-    val langCode = currentLocale.language
-    val langName = remember(currentLocale) {
-        currentLocale.getDisplayLanguage(currentLocale)
-            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(currentLocale) else it.toString() }
-    }
-
+    val translation = com.alananasss.kittytune.ui.common.rememberCommentTranslation(comment.body)
+    CommentBodyText(body = translation.text, onMentionClick = {
+        haptics.perform(HapticKind.LIGHT)
+        viewModel.resolveAndNavigateToArtist(it)
+    })
     // A comment that mixes the reader's language with another one: the foreign words, each with its meaning, under it.
-    val glosses by produceState(emptyList<Pair<String, String>>(), comment.body, langCode) {
-        value = if (!com.alananasss.kittytune.util.WordGloss.isMixed(comment.body, langCode)) emptyList()
-        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.alananasss.kittytune.util.WordGloss.glossFor(comment.body, langCode)
-        }
+    translation.gloss?.let {
+        Text(text = it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (glosses.isNotEmpty()) {
-        Text(
-            text = com.alananasss.kittytune.util.WordGloss.line(glosses),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-
-    // Hidden until the detector has answered, so it never flashes up on a comment already in the reader's language.
-    val needsTranslation by produceState(false, comment.body, langCode) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.alananasss.kittytune.util.LanguageDetection.needsTranslation(comment.body, langCode)
-        }
-    }
-    if (translatedText == null && !isTranslating && needsTranslation) {
-        Text(
-            text = stringResource(R.string.comment_translate, langName),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .clip(RoundedCornerShape(4.dp))
-                .hapticClickable {
-                    isTranslating = true
-                    scope.launch(Dispatchers.IO) {
-                        val res = com.alananasss.kittytune.data.network.FreeTranslator.translateMissing(
-                            listOf(comment.body),
-                            langCode
-                        )
-                        val t = res[comment.body.trim()]
-                        withContext(Dispatchers.Main) {
-                            if (t != null && t.lowercase() != comment.body.trim().lowercase()) {
-                                translatedText = t
-                                showTranslation = true
-                            } else {
-                                translatedText = ""
-                            }
-                            isTranslating = false
-                        }
-                    }
-                }
-                .padding(vertical = 2.dp)
-        )
-    } else if (isTranslating) {
-        Text(
-            text = stringResource(R.string.comment_translating),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.padding(vertical = 2.dp)
-        )
-    } else if (!translatedText.isNullOrEmpty()) {
-        Text(
-            text = if (showTranslation) stringResource(R.string.comment_see_original) else stringResource(
-                R.string.comment_translate,
-                langName
-            ),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .clip(RoundedCornerShape(4.dp))
-                .hapticClickable { showTranslation = !showTranslation }
-                .padding(vertical = 2.dp)
-        )
-    }
+    com.alananasss.kittytune.ui.common.CommentTranslationLink(
+        translation,
+        modifier = Modifier.padding(vertical = 2.dp),
+        style = MaterialTheme.typography.labelSmall,
+    )
 }
 
 /** Like and reply, as quiet pills under the words. */

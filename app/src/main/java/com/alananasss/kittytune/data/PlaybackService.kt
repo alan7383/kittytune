@@ -682,7 +682,7 @@ class PlaybackService : MediaLibraryService() {
 
                 var lines = MusicManager.currentLyricsFlow.value
                 if (lines.isEmpty()) {
-                    val cached = LyricsCache.get(currentTrack.id, null, null, false)
+                    val cached = LyricsCache.get(currentTrack.id, null)
                     if (cached != null && cached.found && cached.lines.isNotEmpty()) {
                         MusicManager.currentLyricsFlow.value = cached.lines
                         lines = cached.lines

@@ -2503,15 +2503,12 @@ fun UserCommentItem(
                     }
                 }
 
-                var translatedText by remember { mutableStateOf<String?>(null) }
-                var showTranslation by remember { mutableStateOf(false) }
-                var isTranslating by remember { mutableStateOf(false) }
-                val scope = rememberCoroutineScope()
+                val translation = com.alananasss.kittytune.ui.common.rememberCommentTranslation(comment.body)
 
                 Spacer(Modifier.height(12.dp))
 
                 Text(
-                    text = if (showTranslation && !translatedText.isNullOrEmpty()) translatedText!! else comment.body,
+                    text = translation.text,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         lineHeight = 20.sp
                     ),
@@ -2520,79 +2517,14 @@ fun UserCommentItem(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                val currentLocale = java.util.Locale.getDefault()
-                val langName = remember(currentLocale) {
-                    currentLocale.getDisplayLanguage(currentLocale)
-                        .replaceFirstChar { if (it.isLowerCase()) it.titlecase(currentLocale) else it.toString() }
+                translation.gloss?.let {
+                    Text(text = it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                val langCode = currentLocale.language
-                val context = LocalContext.current
-
-                var isTargetLanguage by remember(comment.body, langCode) { mutableStateOf(false) }
-                LaunchedEffect(comment.body, langCode) {
-                    val cleanText = comment.body.replace(Regex("[^\\p{L}\\p{Nd}\\s]"), "").trim()
-                    if (cleanText.isBlank()) {
-                        isTargetLanguage = true
-                    } else {
-                        val languageIdentifier = com.google.mlkit.nl.languageid.LanguageIdentification.getClient()
-                        languageIdentifier.identifyLanguage(cleanText)
-                            .addOnSuccessListener { language ->
-                                if (language == langCode || language == "und") {
-                                    isTargetLanguage = true
-                                }
-                            }
-                    }
-                }
-
-                if (translatedText == null && !isTranslating && !isTargetLanguage) {
-                    Text(
-                        text = stringResource(R.string.comment_translate, langName),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .hapticClickable {
-                                isTranslating = true
-                                scope.launch(Dispatchers.IO) {
-                                    val res = com.alananasss.kittytune.data.network.FreeTranslator.translateMissing(
-                                        listOf(comment.body), langCode
-                                    )
-                                    val t = res[comment.body.trim()]
-                                    withContext(Dispatchers.Main) {
-                                        if (t != null && t.lowercase() != comment.body.trim().lowercase()) {
-                                            translatedText = t
-                                            showTranslation = true
-                                        } else {
-                                            translatedText = ""
-                                        }
-                                        isTranslating = false
-                                    }
-                                }
-                            }
-                            .padding(vertical = 2.dp)
-                    )
-                } else if (isTranslating) {
-                    Text(
-                        text = stringResource(R.string.comment_translating),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.padding(vertical = 2.dp)
-                    )
-                } else if (!translatedText.isNullOrEmpty()) {
-                    Text(
-                        text = if (showTranslation) stringResource(R.string.comment_see_original) else stringResource(
-                            R.string.comment_translate,
-                            langName
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .hapticClickable { showTranslation = !showTranslation }
-                            .padding(vertical = 2.dp)
-                    )
-                }
+                com.alananasss.kittytune.ui.common.CommentTranslationLink(
+                    translation,
+                    modifier = Modifier.padding(vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                )
 
                 Text(
                     text = com.alananasss.kittytune.ui.library.getRelativeTime(comment.createdAt, LocalContext.current),

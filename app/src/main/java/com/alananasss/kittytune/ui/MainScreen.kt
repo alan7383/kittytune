@@ -2242,7 +2242,11 @@ fun MainScreen(
                         }
 
                         clippedComposable("lyrics_settings") {
-                            LyricsSettingsScreen({ navController.popBackStack() }, playerViewModel)
+                            LyricsSettingsScreen({ navController.popBackStack() }, playerViewModel, onOpenTranslation = { navController.navigate("translation_settings") })
+                        }
+
+                        clippedComposable("translation_settings") {
+                            com.alananasss.kittytune.ui.profile.TranslationSettingsScreen({ navController.popBackStack() }, playerViewModel)
                         }
 
                         clippedComposable("local_media_settings") {

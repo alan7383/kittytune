@@ -61,7 +61,8 @@
     @Composable
     fun LyricsSettingsScreen(
         onBackClick: () -> Unit,
-        playerViewModel: PlayerViewModel
+        playerViewModel: PlayerViewModel,
+        onOpenTranslation: () -> Unit = {},
     ) {
         val context = LocalContext.current
         val prefs = remember { PlayerPreferences(context) }
@@ -83,7 +84,6 @@
     var showVerticalOffsetDialog by remember { mutableStateOf(false) }
 
     var provider by remember { mutableStateOf(playerViewModel.lyricsProvider) }
-    var targetLang by remember { mutableStateOf(playerViewModel.lyricsTranslationLang) }
 
     var showProviderDialog by remember { mutableStateOf(false) }
     var showLangDialog by remember { mutableStateOf(false) }
@@ -135,50 +135,7 @@
         }
 
         if (showLangDialog) {
-            val systemLangCode = java.util.Locale.getDefault().language
-            val systemLabel = stringResource(R.string.theme_system)
-            val allLanguages = remember {
-                val locales = java.util.Locale.getISOLanguages()
-                    .map { code ->
-                        val loc = java.util.Locale.forLanguageTag(code)
-                        code to loc.getDisplayLanguage(loc).replaceFirstChar { if (it.isLowerCase()) it.titlecase(loc) else it.toString() }
-                    }
-                    .filter { it.second.isNotBlank() && it.first.length == 2 }
-                    .distinctBy { it.first }
-                    .sortedBy { it.second }
-
-                val list = mutableListOf<Pair<String, String>>()
-                val systemLoc = locales.find { it.first == systemLangCode }
-                if (systemLoc != null) {
-                    list.add(systemLoc.first to "${systemLoc.second} ($systemLabel)")
-                }
-                list.addAll(locales.filter { it.first != systemLangCode })
-                list
-            }
-
-            AlertDialog(
-                onDismissRequest = { showLangDialog = false },
-                title = { Text(stringResource(R.string.pref_lyrics_translation_lang)) },
-                text = {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
-                        items(allLanguages) { (code, name) ->
-                            Row(
-                                Modifier.fillMaxWidth().clickable {
-                                    targetLang = code
-                                    showLangDialog = false
-                                    playerViewModel.updateLyricsTranslationLang(code)
-                                }.padding(vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(selected = (targetLang == code), onClick = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(name)
-                            }
-                        }
-                    }
-                },
-                confirmButton = { TextButton(onClick = hapticAction(HapticKind.UI) { showLangDialog = false }) { Text(stringResource(R.string.btn_cancel)) } }
-            )
+            TranslationLanguagePicker(playerViewModel) { showLangDialog = false }
         }
 
         if (showPlacementDialog) {
@@ -1168,8 +1125,17 @@
                                 SettingsItem(
                                     shape = shape,
                                     title = stringResource(R.string.pref_lyrics_translation_lang),
-                                    subtitle = targetLang.uppercase(),
+                                    subtitle = com.alananasss.kittytune.data.translation.TranslationLanguages.nameOf(playerViewModel.lyricsTranslationLang),
                                     onClick = hapticAction(HapticKind.UI) { showLangDialog = true }
+                                )
+                            }
+                            if (modeTranslation) add { shape ->
+                                val translation by com.alananasss.kittytune.data.translation.TranslationSettings.config.collectAsState()
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.translation_provider),
+                                    subtitle = translation.provider.label,
+                                    onClick = hapticAction(HapticKind.UI, onOpenTranslation)
                                 )
                             }
                             add { shape ->

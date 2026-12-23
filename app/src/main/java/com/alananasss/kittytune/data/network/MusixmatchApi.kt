@@ -265,7 +265,30 @@ object MusixmatchClient {
         return token ?: "invalid_token"
     }
 
-    suspend fun getLyricsData(context: Context, trackId: Long, durationMs: Long, targetLang: String? = null, wantsRomanization: Boolean = false): Pair<List<LyricLine>, String?> = withContext(Dispatchers.IO) {
+    private val translationsCache = java.util.concurrent.ConcurrentHashMap<String, Map<String, String>>()
+
+    /** What Musixmatch's community wrote under each line in [lang], or nothing. People's work, so preferred to a machine's. */
+    suspend fun communityTranslations(context: Context, trackId: Long, lang: String): Map<String, String> = withContext(Dispatchers.IO) {
+        translationsCache["$trackId|$lang"]?.let { return@withContext it }
+        try {
+            val response = api.getTranslations(trackId = trackId, lang = lang, token = getValidToken(context))
+            val found = response.message.body?.translationsList.orEmpty().mapNotNull { it.translation }
+                .associate { it.matchedLine.trim() to it.description.trim() }
+                .filterValues { it.isNotBlank() }
+            // Kept only when it answered: a refused request says nothing about the song.
+            if (response.message.header.statusCode in listOf(200, 404)) {
+                if (translationsCache.size > 100) translationsCache.clear()
+                translationsCache["$trackId|$lang"] = found
+            }
+            found
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    suspend fun getLyricsData(context: Context, trackId: Long, durationMs: Long): Pair<List<LyricLine>, String?> = withContext(Dispatchers.IO) {
         var token = getValidToken(context)
         val prefs = getPrefs(context)
 
@@ -281,7 +304,6 @@ object MusixmatchClient {
         val plainRes = try { api.getLyrics(trackId, token) } catch (e: Exception) { null }
 
         val plainText = plainRes?.message?.body?.lyrics?.lyricsBody?.replace("******* This Lyrics is NOT for Commercial use *******", "")?.trim()
-        val lyricsLang = plainRes?.message?.body?.lyrics?.lyricsLanguage
         val subtitleJson = subtitleRes?.message?.body?.subtitle?.subtitleBody
         val richSyncJson = richSyncRes?.message?.body?.richsync?.richsyncBody
 
@@ -298,53 +320,6 @@ object MusixmatchClient {
                 gson.fromJson(richSyncJson, object : TypeToken<List<MxmRichSyncLine>>() {}.type) ?: emptyList()
             } else emptyList()
         } catch (e: Exception) { emptyList() }
-
-        val translationMap = mutableMapOf<String, String>()
-        val romanizationMap = mutableMapOf<String, String>()
-
-        val originalLines = mutableListOf<String>()
-        if (mxmRichLines.isNotEmpty()) {
-            originalLines.addAll(mxmRichLines.mapNotNull { it.x }.filter { it.isNotBlank() })
-        } else if (mxmLines.isNotEmpty()) {
-            originalLines.addAll(mxmLines.mapNotNull { it.text }.filter { it.isNotBlank() })
-        }
-        val uniqueOriginalLines = originalLines.distinct()
-
-        // Check if the source language matches the target language, skip the translation
-        val isSameLanguage = when {
-            lyricsLang == null -> false
-            targetLang == null -> false
-            targetLang.equals(lyricsLang, ignoreCase = true) -> true
-            targetLang.length >= 2 && lyricsLang.length >= 2 &&
-                targetLang.take(2).equals(lyricsLang.take(2), ignoreCase = true) -> true
-            else -> false
-        }
-
-        if (targetLang != null && !isSameLanguage) {
-            try {
-                val translationsRes = api.getTranslations(trackId = trackId, lang = targetLang, token = token)
-                translationsRes.message.body?.translationsList?.forEach { wrapper ->
-                    wrapper.translation?.let { t ->
-                        val orig = t.matchedLine.trim()
-                        val trans = t.description.trim()
-                        if (orig.isNotEmpty() && trans.isNotEmpty() && !orig.equals(trans, ignoreCase = true)) {
-                            translationMap[orig] = trans
-                        }
-                    }
-                }
-            } catch (e: Exception) { }
-
-            val missingLines = uniqueOriginalLines.filter { !translationMap.containsKey(it.trim()) }
-            if (missingLines.isNotEmpty()) {
-                val machineTranslations = FreeTranslator.translateMissing(missingLines, targetLang)
-                translationMap.putAll(machineTranslations)
-            }
-        }
-
-        if (wantsRomanization && uniqueOriginalLines.isNotEmpty()) {
-            val rom = FreeTranslator.getRomanization(uniqueOriginalLines)
-            romanizationMap.putAll(rom)
-        }
 
         // Fetch performer tagging to enable duet singer attribution
         val trackRes = try { api.getTrack(trackId = trackId, part = "track_performer_tagging", token = token) } catch (e: Exception) { null }
@@ -409,10 +384,8 @@ object MusixmatchClient {
                     LyricWord(formattedText, wordStartMs, wordEndMs)
                 } ?: emptyList()
 
-                val translationText = translationMap[lineText.trim()]
-                val romanizationText = romanizationMap[lineText.trim()]
                 val singer = findSingerForLine(lineText)
-                lines.add(LyricLine(lineText, startMs, endMs, words, translationText, romanizationText, singer))
+                lines.add(LyricLine(lineText, startMs, endMs, words, singer = singer))
             }
         } else if (mxmLines.isNotEmpty()) {
             for (i in mxmLines.indices) {
@@ -423,10 +396,8 @@ object MusixmatchClient {
                 val startMs = ((sub.time?.total ?: 0f) * 1000).toLong()
                 val endMs = if (i < mxmLines.size - 1) ((mxmLines[i + 1].time?.total ?: 0f) * 1000).toLong() else durationMs
 
-                val translationText = translationMap[lineText.trim()]
-                val romanizationText = romanizationMap[lineText.trim()]
                 val singer = findSingerForLine(lineText)
-                lines.add(LyricLine(lineText, startMs, endMs, emptyList(), translationText, romanizationText, singer))
+                lines.add(LyricLine(lineText, startMs, endMs, emptyList(), singer = singer))
             }
         }
 

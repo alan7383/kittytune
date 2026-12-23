@@ -261,6 +261,71 @@ internal fun rememberSettingsSearchCatalog(
             createSearchEntry(
                 context = context,
                 englishContext = englishContext,
+                titleRes = R.string.translation_settings_title,
+                subtitleRes = R.string.translation_settings_sub,
+                categoryName = catSources,
+                icon = Icons.Rounded.Translate,
+                route = "translation_settings",
+                keywords = listOf("translation", "translate", "traduction", "deepl", "google", "openrouter", "ai", "api key")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.translation_provider,
+                subtitleRes = null,
+                categoryName = catSources,
+                icon = Icons.Rounded.Translate,
+                route = "translation_settings",
+                highlightKey = "translation_provider",
+                keywords = listOf("deepl", "google", "openai", "claude", "gemini", "mistral", "openrouter", "provider")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.translation_test,
+                subtitleRes = R.string.translation_test_sub,
+                categoryName = catSources,
+                icon = Icons.Rounded.Translate,
+                route = "translation_settings",
+                highlightKey = "translation_test",
+                keywords = listOf("translation", "test")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.translation_language,
+                subtitleRes = null,
+                categoryName = catSources,
+                icon = Icons.Rounded.Translate,
+                route = "translation_settings",
+                highlightKey = "translation_language",
+                keywords = listOf("translation", "language", "langue")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.translation_auto,
+                subtitleRes = R.string.translation_auto_sub,
+                categoryName = catSources,
+                icon = Icons.Rounded.Translate,
+                route = "translation_settings",
+                highlightKey = "translation_auto",
+                keywords = listOf("translation", "automatic", "manual")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.translation_prefer_source,
+                subtitleRes = R.string.translation_prefer_source_sub,
+                categoryName = catSources,
+                icon = Icons.Rounded.Translate,
+                route = "translation_settings",
+                highlightKey = "translation_prefer_source",
+                keywords = listOf("translation", "musixmatch", "source")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
                 titleRes = R.string.pref_lyrics_title,
                 subtitleRes = R.string.settings_page_lyrics_sub,
                 categoryName = catInterface,

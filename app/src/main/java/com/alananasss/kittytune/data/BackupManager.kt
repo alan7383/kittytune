@@ -159,6 +159,7 @@ object BackupManager {
             // 4. Restoration of Preferences
             restorePrefs(context, "achievements_prefs", achievements)
             restorePrefs(context, "player_state", playerPrefs)
+            com.alananasss.kittytune.data.translation.TranslationSettings.reload()
 
             // 5. Re-initializing managers to take changes into account. The library
             // is notified too: without it the restored playlists kept showing the

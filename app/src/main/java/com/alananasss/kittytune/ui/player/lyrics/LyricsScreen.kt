@@ -925,6 +925,29 @@ private fun centralLyricsWidth(available: androidx.compose.ui.unit.Dp): androidx
 private fun centralLyricsFontGrowth(available: androidx.compose.ui.unit.Dp): Float =
     1f + ((available.value - 900f) / 2400f).coerceIn(0f, 0.25f)
 
+/** The translation under a line of untimed lyrics, when this view shows translations and the line has one. */
+@Composable
+internal fun PlainLineTranslation(
+    viewModel: PlayerViewModel,
+    line: String,
+    isFullScreen: Boolean,
+    isSidebar: Boolean,
+    fontSize: Float,
+    fontFamily: androidx.compose.ui.text.font.FontFamily?,
+    textAlign: TextAlign,
+    color: Color,
+) {
+    if (!viewModel.translationEnabledFor(isFullScreen, isSidebar)) return
+    val translation = viewModel.lyricTranslations[line.trim()] ?: return
+    Text(
+        text = translation,
+        style = MaterialTheme.typography.bodyLarge.copy(fontFamily = fontFamily, fontSize = (fontSize * 0.62f).sp, lineHeight = (fontSize * 0.86f).sp),
+        color = color,
+        textAlign = textAlign,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
 @Composable
 fun PlainLyricsView(
     viewModel: PlayerViewModel,
@@ -991,18 +1014,21 @@ fun PlainLyricsView(
             verticalArrangement = Arrangement.spacedBy(if (isSidebar) 12.dp else 24.dp)
         ) {
             items(lines) { line ->
-                Text(
-                    text = line,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = fontSize.sp,
-                        lineHeight = (fontSize * 1.4).sp,
-                        fontFamily = lyricsFontFamily,
-                    ),
-                    color = if (isThemeBg) MaterialTheme.colorScheme.onSurface else Color.White,
-                    textAlign = alignment,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = fontSize.sp,
+                            lineHeight = (fontSize * 1.4).sp,
+                            fontFamily = lyricsFontFamily,
+                        ),
+                        color = if (isThemeBg) MaterialTheme.colorScheme.onSurface else Color.White,
+                        textAlign = alignment,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    com.alananasss.kittytune.ui.player.lyrics.PlainLineTranslation(viewModel, line, isFullScreen, isSidebar, fontSize, lyricsFontFamily, alignment, (if (isThemeBg) MaterialTheme.colorScheme.onSurface else Color.White).copy(alpha = 0.7f))
+                }
             }
         }
 

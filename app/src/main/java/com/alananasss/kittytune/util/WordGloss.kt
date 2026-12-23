@@ -1,6 +1,7 @@
 package com.alananasss.kittytune.util
 
-import com.alananasss.kittytune.data.network.FreeTranslator
+import com.alananasss.kittytune.data.translation.TranslationKind
+import com.alananasss.kittytune.data.translation.Translator
 import java.util.Locale
 
 /**
@@ -43,7 +44,7 @@ object WordGloss {
     suspend fun glossFor(text: String, readerLanguage: String): List<Pair<String, String>> {
         val words = foreignWords(text, readerLanguage)
         if (words.isEmpty()) return emptyList()
-        val translated = FreeTranslator.translateMissing(words, readerLanguage.substringBefore('-').substringBefore('_').lowercase())
+        val translated = Translator.translate(words, readerLanguage, TranslationKind.TEXT).lines
         return words.mapNotNull { word ->
             val translation = translated[word] ?: return@mapNotNull null
             // A translation that is the word itself, or differs only by case, says nothing.
