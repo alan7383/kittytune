@@ -1,11 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KittyTune</string>
-    <string name="msg_retrying">Yeniden deneniyor…</string>
     <string name="success_generic">Başarılı</string>
     <string name="error_generic">Bir sorun oluştu</string>
-    <string name="error_security_check">Güvenlik kontrolü gerekli</string>
-    <string name="security_check">Güvenlik Kontrolü</string>
+    <string name="error_comment_not_allowed">Yorum yapmak için e-postanızı doğrulayın veya yorumlar kısıtlanmış</string>
+    <string name="error_comments_disabled">Bu parça için yorumlar devre dışı</string>
+    <string name="error_comment_rate_limited">Çok hızlı yorum yapıyorsunuz. Lütfen biraz bekleyin.</string>
+    <string name="error_comment_too_long">Yorum çok uzun (en fazla 1000 karakter)</string>
+    <string name="error_comment_network">İnternet bağlantısı yok. Bağlanıp tekrar deneyin.</string>
+    <string name="error_comment_auth">Oturum süresi doldu. Lütfen tekrar giriş yapın.</string>
+    <string name="comments_disabled">Yorumlar devre dışı</string>
+    <string name="comments_disabled_sub">Ne yazık ki kullanıcı bu parça için yorumları devre dışı bıraktı.</string>
+    <string name="comments_private">Yorumlar yalnızca sanatçıya görünür</string>
+    <string name="confirm_primary_email_title">E-posta adresinizi doğrulayın</string>
+    <string name="confirm_primary_email_body">Kayıt olduğunuz adrese hesap doğrulama e-postası gönderildi. Yorum yapabilmek için bu e-postadaki bağlantıya tıklayın.</string>
+    <string name="btn_resend_email_confirmation">E-postayı yeniden gönder</string>
+    <string name="confirm_primary_email_sent">Doğrulama e-postası gönderildi.</string>
+    <string name="confirm_primary_email_error">E-posta gönderilemedi. Daha sonra tekrar deneyin.</string>
     <string name="no_results">Sonuç bulunamadı</string>
     <string name="unknown">Bilinmiyor</string>
     <string name="btn_ok">Tamam</string>
