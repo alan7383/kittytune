@@ -411,21 +411,32 @@ fun LyricsScreen(
                                         else ({ viewModel.isSearchingLyrics = true }),
                                     )
                                 }
-                            } else if (snap.lines.isNotEmpty()) {
-                                LyricsEnhancedView(
-                                    viewModel = viewModel,
-                                    isFullScreen = true,
-                                    textColorOverride = if (isThemeBg) MaterialTheme.colorScheme.onSurface else Color.White,
-                                    linesOverride = snap.lines,
-                                    trackKeyOverride = snap.trackKey,
-                                )
                             } else {
-                                PlainLyricsView(
-                                    viewModel = viewModel,
-                                    isThemeBg = isThemeBg,
-                                    isFullScreen = true,
-                                    plainTextOverride = snap.plainText,
-                                )
+                                val readableWidth = centralLyricsWidth(this@BoxWithConstraints.maxWidth)
+                                val baseFont = viewModel.fontSizeFor(isFullScreen = true, isSidebar = false)
+                                val fontGrowth = centralLyricsFontGrowth(this@BoxWithConstraints.maxWidth)
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                                    Box(Modifier.width(readableWidth).fillMaxHeight()) {
+                                        if (snap.lines.isNotEmpty()) {
+                                            LyricsEnhancedView(
+                                                viewModel = viewModel,
+                                                isFullScreen = true,
+                                                textColorOverride = if (isThemeBg) MaterialTheme.colorScheme.onSurface else Color.White,
+                                                fontSizeOverride = baseFont * fontGrowth,
+                                                linesOverride = snap.lines,
+                                                trackKeyOverride = snap.trackKey,
+                                            )
+                                        } else {
+                                            PlainLyricsView(
+                                                viewModel = viewModel,
+                                                isThemeBg = isThemeBg,
+                                                isFullScreen = true,
+                                                fontSizeOverride = baseFont * fontGrowth,
+                                                plainTextOverride = snap.plainText,
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -908,12 +919,19 @@ private const val OFFSET_STEP_MS = 100L
 private const val REPEAT_START_DELAY_MS = 400L
 private const val REPEAT_INTERVAL_MS = 100L
 
+private fun centralLyricsWidth(available: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
+    (available * 0.68f).coerceIn(640.dp, 1040.dp).coerceAtMost(available)
+
+private fun centralLyricsFontGrowth(available: androidx.compose.ui.unit.Dp): Float =
+    1f + ((available.value - 900f) / 2400f).coerceIn(0f, 0.25f)
+
 @Composable
 fun PlainLyricsView(
     viewModel: PlayerViewModel,
     isThemeBg: Boolean = false,
     isFullScreen: Boolean = false,
     isSidebar: Boolean = false,
+    fontSizeOverride: Float? = null,
     plainTextOverride: String? = viewModel.rawPlainLyrics,
 ) {
     val rawText = plainTextOverride
@@ -924,7 +942,7 @@ fun PlainLyricsView(
     }.ifEmpty { stringResource(R.string.lyrics_no_data) }
     val clipboardManager = LocalClipboardManager.current
 
-    val fontSize = viewModel.fontSizeFor(isFullScreen, isSidebar)
+    val fontSize = fontSizeOverride ?: viewModel.fontSizeFor(isFullScreen, isSidebar)
     val lyricsFontFamily = com.alananasss.kittytune.ui.theme.rememberLyricsFontFamily(viewModel.lyricsFontFor(isFullScreen, isSidebar))
     val alignment = when (viewModel.alignmentFor(isFullScreen, isSidebar)) {
         LyricsAlignment.LEFT -> TextAlign.Left

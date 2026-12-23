@@ -69,9 +69,10 @@ class InstrumentalNoteRenderTest {
 
         assertEquals(0, brightPixelsAt(0L))
         val halfway = brightPixelsAt(5_500L)
-        val full = brightPixelsAt(10_800L)
+        // Before GapEnvelope's 450ms fade-out (9_550L) and 1000ms vocal lead (gone at 10_000L)
+        val full = brightPixelsAt(9_400L)
         assertTrue(halfway in 1 until full)
-        assertEquals(0, brightPixelsAt(11_300L))
+        assertEquals(0, brightPixelsAt(10_100L))
         assertEquals(halfway, brightPixelsAt(5_500L))
     }
 }

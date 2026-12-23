@@ -88,6 +88,9 @@ import com.alananasss.kittytune.data.lyrics.providers.PreferredLyricsProvider
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.ShimmerBox
 import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.player.ManualLyricsSearch
 import com.alananasss.kittytune.ui.player.PlayerViewModel
@@ -651,8 +654,8 @@ private fun SearchResults(
         }
 
         if (searching) {
-            items(PLACEHOLDER_ROWS, key = { "placeholder-$it" }) {
-                ResultPlaceholder(isThemeBg = isThemeBg, modifier = Modifier.animateItem())
+            items(PLACEHOLDER_ROWS, key = { "placeholder-$it" }) { idx ->
+                ResultPlaceholder(index = idx, isThemeBg = isThemeBg, modifier = Modifier.animateItem())
             }
         }
 
@@ -1092,7 +1095,7 @@ private fun UploadOwnLyricsButton(onClick: () -> Unit, isThemeBg: Boolean) {
 private const val PLACEHOLDER_ROWS = 2
 
 @Composable
-private fun ResultPlaceholder(isThemeBg: Boolean, modifier: Modifier = Modifier) {
+private fun ResultPlaceholder(index: Int, isThemeBg: Boolean, modifier: Modifier = Modifier) {
     val cardShape = RoundedCornerShape(20.dp)
     val cardBg = if (isThemeBg) {
         MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)
@@ -1105,22 +1108,23 @@ private fun ResultPlaceholder(isThemeBg: Boolean, modifier: Modifier = Modifier)
         Color.White.copy(alpha = 0.10f)
     }
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
             .background(cardBg)
             .border(1.dp, borderColor, cardShape)
-            .padding(14.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
             ShimmerBox(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                modifier = Modifier.size(46.dp),
+                shape = RoundedCornerShape(14.dp),
+                tone = ShimmerTone.OnContainer,
             )
 
             Spacer(Modifier.width(12.dp))
@@ -1129,19 +1133,40 @@ private fun ResultPlaceholder(isThemeBg: Boolean, modifier: Modifier = Modifier)
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                ShimmerLine(Modifier.fillMaxWidth(0.6f))
-                ShimmerLine(Modifier.fillMaxWidth(0.4f).height(12.dp))
+                ShimmerLine(
+                    Modifier.fillMaxWidth(shimmerTitleFraction(index)).height(14.dp),
+                    tone = ShimmerTone.OnContainer,
+                )
+                ShimmerLine(
+                    Modifier.fillMaxWidth(shimmerSubtitleFraction(index)).height(12.dp),
+                    tone = ShimmerTone.OnContainer,
+                )
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(8.dp))
 
             Column(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                ShimmerBox(Modifier.width(54.dp).height(18.dp).clip(RoundedCornerShape(7.dp)))
-                ShimmerBox(Modifier.width(68.dp).height(18.dp).clip(RoundedCornerShape(7.dp)))
+                ShimmerBox(
+                    Modifier.width(54.dp).height(18.dp),
+                    shape = RoundedCornerShape(7.dp),
+                    tone = ShimmerTone.OnContainer,
+                )
+                ShimmerBox(
+                    Modifier.width(68.dp).height(18.dp),
+                    shape = RoundedCornerShape(7.dp),
+                    tone = ShimmerTone.OnContainer,
+                )
             }
+        }
+        if (index == 0) {
+            ShimmerBox(
+                modifier = Modifier.fillMaxWidth().height(24.dp),
+                shape = RoundedCornerShape(10.dp),
+                tone = ShimmerTone.Container,
+            )
         }
     }
 }

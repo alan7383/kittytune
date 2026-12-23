@@ -1,9 +1,6 @@
 package com.alananasss.kittytune.ui.player.lyrics
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -14,21 +11,18 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.stringResource
 import com.alananasss.kittytune.R
@@ -38,8 +32,67 @@ import androidx.compose.ui.unit.dp
 
 object InstrumentalIndicators {
 
-    // The last 650 ms of the gap are trimmed so the indicator is gone before the vocal.
-    const val EARLY_CUT_MS = 650L
+    /** How long after the line ends the indicator starts to show: the last word rings out first. */
+    const val APPEAR_DELAY_MS = 350L
+
+    /** How long it takes to fade in. */
+    const val FADE_IN_MS = 500L
+
+    /** How long it takes to swell and fade out. */
+    const val FADE_OUT_MS = 450L
+
+    /**
+     * How long before the next line it is gone so the singer's entry is not crowded by a shape still on screen.
+     */
+    const val LEAD_MS = 1000L
+
+    /** Kept for callers that trim a gap by hand: the indicator is gone this long before the vocal. */
+    const val EARLY_CUT_MS = LEAD_MS
+}
+
+/**
+ * Where an instrumental indicator is in its life over one gap: it fades in shortly after the line ends, fills at an
+ * even speed, swells a touch and fades out, and is gone about a second before the next line.
+ */
+internal class GapEnvelope(private val startMs: Long, private val endMs: Long) {
+    private val span = (endMs - startMs).coerceAtLeast(1L)
+    private val nominal = InstrumentalIndicators.APPEAR_DELAY_MS + InstrumentalIndicators.FADE_IN_MS +
+        InstrumentalIndicators.FADE_OUT_MS + InstrumentalIndicators.LEAD_MS + MIN_FILL_MS
+    private val factor = if (span < nominal) span.toFloat() / nominal else 1f
+    private val appearAt = startMs + (InstrumentalIndicators.APPEAR_DELAY_MS * factor).toLong()
+    private val fadeInMs = (InstrumentalIndicators.FADE_IN_MS * factor).coerceAtLeast(1f)
+    private val fadeOutMs = (InstrumentalIndicators.FADE_OUT_MS * factor).coerceAtLeast(1f)
+
+    /** When it is fully gone. */
+    val goneAtMs: Long = endMs - (InstrumentalIndicators.LEAD_MS * factor).toLong()
+    private val fadeOutAt = goneAtMs - fadeOutMs.toLong()
+
+    /** How visible it is, 0 to 1, eased both ways. */
+    fun alpha(t: Long): Float = when {
+        t < appearAt || t >= goneAtMs -> 0f
+        t < appearAt + fadeInMs -> FastOutSlowInEasing.transform((t - appearAt) / fadeInMs)
+        t >= fadeOutAt -> 1f - FastOutSlowInEasing.transform((t - fadeOutAt) / fadeOutMs)
+        else -> 1f
+    }
+
+    /** How full it is, 0 to 1, rising at an even speed from when it appears to when it starts to leave. */
+    fun fill(t: Long): Float = ((t - appearAt).toFloat() / (fadeOutAt - appearAt).coerceAtLeast(1L)).coerceIn(0f, 1f)
+
+    /** Its size: grows in, then a small swell before it shrinks away. */
+    fun scale(t: Long): Float = when {
+        t < appearAt || t >= goneAtMs -> 0f
+        t < appearAt + fadeInMs -> 0.6f + 0.4f * FastOutSlowInEasing.transform((t - appearAt) / fadeInMs)
+        t >= fadeOutAt -> {
+            val p = ((t - fadeOutAt) / fadeOutMs).coerceIn(0f, 1f)
+            if (p < 0.33f) 1f + 0.12f * FastOutSlowInEasing.transform(p / 0.33f)
+            else 1.12f - 0.62f * FastOutSlowInEasing.transform((p - 0.33f) / 0.67f)
+        }
+        else -> 1f
+    }
+
+    private companion object {
+        const val MIN_FILL_MS = 1500L
+    }
 }
 
 // The classic interval indicator: a wavy circular ring whose sweep follows the gap's progress.
@@ -52,59 +105,32 @@ fun IntervalIndicatorCircle(
     color: Color,
     modifier: Modifier = Modifier
 ) {
-    val visibleState = remember(gapStartMs, gapEndMs) {
-        derivedStateOf { positionProvider() in gapStartMs..(gapEndMs - InstrumentalIndicators.EARLY_CUT_MS) }
-    }
-    val progressState = remember(gapStartMs, gapEndMs) {
-        derivedStateOf {
-            val span = (gapEndMs - InstrumentalIndicators.EARLY_CUT_MS - gapStartMs).coerceAtLeast(1L)
-            ((positionProvider() - gapStartMs).toFloat() / span).coerceIn(0f, 1f)
-        }
-    }
-
-    val alpha = remember { Animatable(0f) }
-    val rowHeight = remember { Animatable(0f) }
-
-    LaunchedEffect(visibleState.value) {
-        if (visibleState.value) {
-            rowHeight.animateTo(1f, tween(200))
-            alpha.animateTo(1f, tween(200))
-        } else {
-            alpha.animateTo(0f, tween(200))
-            rowHeight.animateTo(0f, tween(200))
-        }
-    }
-
-    val targetHeight = 72.dp
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = progressState.value,
-        animationSpec = tween(durationMillis = 100, easing = LinearEasing),
-        label = "intervalProgress"
-    )
+    val envelope = remember(gapStartMs, gapEndMs) { GapEnvelope(gapStartMs, gapEndMs) }
+    val position by rememberUpdatedState(positionProvider)
+    val time by remember { derivedStateOf { position() } }
 
     Box(
         modifier = modifier
-            .height(targetHeight * rowHeight.value)
-            .padding(top = 16.dp * rowHeight.value)
+            .height(72.dp)
+            .padding(top = 16.dp)
             .graphicsLayer {
-                this.alpha = alpha.value
-                clip = true
+                alpha = envelope.alpha(time)
+                val s = envelope.scale(time)
+                scaleX = s
+                scaleY = s
             },
         contentAlignment = Alignment.Center
     ) {
         CircularWavyProgressIndicator(
-            progress = { animatedProgress },
-            modifier = Modifier
-                .size(36.dp)
-                .alpha(alpha.value),
+            progress = { envelope.fill(position()) },
+            modifier = Modifier.size(36.dp),
             color = color,
             trackColor = color.copy(alpha = 0.2f),
         )
     }
 }
 
-/** A rounded note whose fill follows the playhead through the instrumental gap. */
+/** A rounded note whose fill follows the playhead through the instrumental gap; see [GapEnvelope]. */
 @Composable
 private fun InterludeNote(
     startMs: Long,
@@ -114,15 +140,8 @@ private fun InterludeNote(
     inactiveColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    val durationMs = (endMs - startMs).coerceAtLeast(1L)
-    val fillDurationMs = (durationMs - InstrumentalIndicators.EARLY_CUT_MS).coerceAtLeast(1L)
-    val fadeOutMs = 250L
+    val envelope = remember(startMs, endMs) { GapEnvelope(startMs, endMs) }
     val position by rememberUpdatedState(positionProvider)
-    val elapsedMs by remember(startMs, durationMs) {
-        derivedStateOf(structuralEqualityPolicy()) {
-            (position() - startMs).coerceIn(0L, durationMs + fadeOutMs)
-        }
-    }
     val note = rememberVectorPainter(Icons.Rounded.MusicNote)
     val label = stringResource(R.string.lyrics_result_instrumental)
 
@@ -133,21 +152,24 @@ private fun InterludeNote(
             .semantics { contentDescription = label }
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
     ) {
-        val progress = (elapsedMs.toFloat() / fillDurationMs).coerceAtMost(1f)
-        val fadeOut = ((elapsedMs - durationMs).toFloat() / fadeOutMs).coerceAtLeast(0f)
-        val fillColor = lerp(activeColor, inactiveColor, fadeOut)
+        val t = position()
+        val alpha = envelope.alpha(t)
+        if (alpha <= 0f) return@Canvas
+        val progress = envelope.fill(t)
         val halfBand = size.height * 0.08f
         val edge = (size.height + 2f * halfBand) * (1f - progress) - halfBand
 
-        with(note) { draw(size) }
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(inactiveColor, fillColor),
-                startY = edge - halfBand,
-                endY = edge + halfBand,
-            ),
-            blendMode = BlendMode.SrcIn,
-        )
+        scale(envelope.scale(t)) {
+            with(note) { draw(size, alpha = alpha) }
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(inactiveColor, activeColor),
+                    startY = edge - halfBand,
+                    endY = edge + halfBand,
+                ),
+                blendMode = BlendMode.SrcIn,
+            )
+        }
     }
 }
 

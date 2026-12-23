@@ -1,6 +1,5 @@
 package com.alananasss.kittytune.ui.player.lyrics.accompanist
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -54,25 +53,9 @@ fun KaraokeBreathingDots(
     val marginPx = remember(density, defaults.margin) { with(density) { defaults.margin.toPx() } }
     val totalWidthPx = sizePx * defaults.number + marginPx * (defaults.number - 1)
 
-    val timeline = remember(startTimeMs, endTimeMs, defaults) {
-        val totalAvailable = (endTimeMs - startTimeMs).toFloat()
-        val defaultTotal = (defaults.enterDurationMs + defaults.preExitDipAndRiseDuration +
-                defaults.preExitStillDuration + defaults.exitDurationMs).toFloat()
-
-        val factor = if (totalAvailable < defaultTotal) totalAvailable / defaultTotal else 1f
-
-        val enter = defaults.enterDurationMs * factor
-        val dip = defaults.preExitDipAndRiseDuration * factor
-        val still = defaults.preExitStillDuration * factor
-        val exit = defaults.exitDurationMs * factor
-
-        object {
-            val enterEnd = startTimeMs + enter
-            val dipStart = endTimeMs - exit - still - dip
-            val stillStart = endTimeMs - exit - still
-            val exitStart = endTimeMs - exit
-            val breathingDuration = dipStart - enterEnd
-        }
+    // The same life as the note and the circle: in shortly after the line, an even fill, out a second before the next one.
+    val envelope = remember(startTimeMs, endTimeMs) {
+        com.alananasss.kittytune.ui.player.lyrics.GapEnvelope(startTimeMs.toLong(), endTimeMs.toLong())
     }
 
     Box(modifier) {
@@ -93,49 +76,12 @@ fun KaraokeBreathingDots(
         ) {
             if (totalWidthPx <= 0f) return@Canvas
 
-            val currentTime = currentTimeProvider().toFloat()
-            var scale: Float
-            var alpha: Float
-            var revealProgress: Float
-
-            when {
-                // Stage 1: Intro
-                currentTime < timeline.enterEnd -> {
-                    val progress = ((currentTime - startTimeMs) / (timeline.enterEnd - startTimeMs)).coerceIn(0f, 1f)
-                    alpha = FastOutSlowInEasing.transform(progress)
-                    scale = alpha * 0.8f
-                    revealProgress = alpha
-                }
-                // Stage 2: Breathe
-                currentTime < timeline.dipStart -> {
-                    alpha = 1f
-                    revealProgress = 1f
-                    val timeInPhase = currentTime - timeline.enterEnd
-                    val angle = (timeInPhase / 3000f) * 2 * PI
-                    scale = 0.9f - 0.1f * cos(angle.toFloat())
-                }
-                // Stage 3: Pre-exit
-                currentTime < timeline.stillStart -> {
-                    alpha = 1f
-                    revealProgress = 1f
-                    val progress = (currentTime - timeline.dipStart) / (timeline.stillStart - timeline.dipStart)
-                    scale = 0.8f + 0.2f * cos(progress * 2 * PI).toFloat()
-                }
-                // Stage 4: Still
-                currentTime < timeline.exitStart -> {
-                    alpha = 1f
-                    revealProgress = 1f
-                    scale = 1.0f
-                }
-                // Stage 5: Outro
-                else -> {
-                    val progress = ((endTimeMs - currentTime) / (endTimeMs - timeline.exitStart)).coerceIn(0f, 1f)
-                    val eased = FastOutSlowInEasing.transform(progress)
-                    alpha = eased
-                    scale = eased
-                    revealProgress = 1f
-                }
-            }
+            val now = currentTimeProvider().toLong()
+            val alpha = envelope.alpha(now)
+            if (alpha <= 0f) return@Canvas
+            val fill = envelope.fill(now)
+            val breath = 1f - 0.06f * (0.5f - 0.5f * cos((now - startTimeMs) / 3000f * 2f * PI.toFloat()))
+            val scale = envelope.scale(now) * breath
 
             drawIntoCanvas { canvas ->
                 canvas.saveLayer(Rect(Offset.Zero, Size(totalWidthPx, sizePx)), layerPaint)
@@ -144,33 +90,16 @@ fun KaraokeBreathingDots(
                     this.scale(scale = scale, pivot = Offset(totalWidthPx / 2f, sizePx / 2f))
                 }) {
                     repeat(defaults.number) { index ->
-                        val dotAlpha = if (timeline.breathingDuration > 0 && currentTime >= timeline.enterEnd) {
-                            val dotDuration = timeline.breathingDuration / defaults.number
-                            val dotStart = timeline.enterEnd + (index * dotDuration)
-                            ((currentTime - dotStart) / dotDuration).coerceIn(0f, 1f) * 0.6f + 0.4f
-                        } else {
-                            0.4f
-                        }
+                        val dotFill = (fill * defaults.number - index).coerceIn(0f, 1f)
+                        val dotAlpha = 0.35f + 0.65f * dotFill
 
                         drawCircle(
-                            color = defaults.breathingDotsColor.copy(alpha = dotAlpha * alpha),
+                            color = defaults.breathingDotsColor.copy(alpha = defaults.breathingDotsColor.alpha * dotAlpha * alpha),
                             radius = sizePx / 2,
                             center = Offset(sizePx / 2 + (sizePx + marginPx) * index, sizePx / 2)
                         )
                     }
                 }
-
-                val softEdgeWidth = 0.5f
-                val revealPos = revealProgress * (1f + softEdgeWidth)
-                val brush = Brush.horizontalGradient(
-                    colorStops = arrayOf(
-                        0f to Color.Black,
-                        (revealPos - softEdgeWidth).coerceIn(0f, 1f) to Color.Black,
-                        revealPos.coerceIn(0f, 1f) to Color.Transparent,
-                        1f to Color.Transparent
-                    )
-                )
-                drawRect(brush = brush, blendMode = BlendMode.DstIn)
 
                 canvas.restore()
             }
