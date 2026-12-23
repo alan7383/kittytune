@@ -697,19 +697,13 @@
     <string name="time_months_ago">%1$d tháng trước</string>
     <string name="time_years_ago">%1$d năm trước</string>
     <string name="time_one_year_ago">1 năm trước</string>
-    <string name="settings_cat_interface_sub">Chủ đề, trình phát và lời bài hát</string>
-    <string name="settings_cat_interface">Giao diện</string>
     <string name="settings_cat_network">Mạng</string>
-    <string name="settings_cat_misc">Khác</string>
-    <string name="settings_page_player">Trình phát</string>
     <string name="settings_page_player_sub">Bố cục và điều khiển</string>
     <string name="settings_page_lyrics_sub">Cách hiển thị lời bài hát</string>
     <string name="settings_title">Cài đặt</string>
     <string name="settings_cat_general">Chung</string>
-    <string name="settings_cat_general_sub">Ngôn ngữ, màn hình khởi đầu và cập nhật</string>
     <string name="settings_cat_appearance">Giao diện</string>
     <string name="settings_cat_playback">Phát lại</string>
-    <string name="settings_cat_audio">Âm thanh</string>
     <string name="settings_cat_source">Thư viện</string>
     <string name="pref_privacy_title">Quyền riêng tư &amp; Theo dõi</string>
     <string name="pref_privacy_subtitle">Quản lý lịch sử và số liệu thống kê nghe nhạc</string>
@@ -846,7 +840,6 @@
     <string name="font_preset_rounded">Bo tròn</string>
     <string name="font_preset_chunky">Nét đậm</string>
     <string name="font_preset_elegant">Thanh lịch</string>
-    <string name="pref_audio_title">Âm thanh &amp; Phát lại</string>
     <string name="pref_audio_subtitle">Bộ cân bằng, phát lại, chuyển tiếp và phản hồi xúc giác</string>
     <string name="pref_autoplay">Tự động phát</string>
     <string name="pref_autoplay_sub">Phát các bài hát tương tự khi hết danh sách chờ</string>
@@ -2364,7 +2357,6 @@
     <string name="user_type_verified_artist">Nghệ sĩ đã xác minh</string>
     <string name="filter_artists">Nghệ sĩ</string>
     <string name="filter_profiles">Hồ sơ</string>
-    <string name="settings_cat_accounts">Tài khoản</string>
     <string name="pref_accounts_title">Quản lý tài khoản</string>
     <string name="pref_accounts_subtitle">Dịch vụ phát trực tuyến, thứ tự nguồn và nhập dữ liệu</string>
     <string name="pref_account_soundcloud_title">SoundCloud</string>
@@ -2877,7 +2869,6 @@
     <string name="menu_tiles_reset">Đặt lại thứ tự</string>
     <string name="menu_tiles_track">Menu bài hát</string>
     <string name="menu_tiles_reorder_desc">Kéo để sắp xếp lại. Menu bài hát sẽ theo thứ tự này.</string>
-    <string name="settings_group_window">Cửa sổ và văn bản</string>
     <string name="settings_group_covers">Ảnh bìa &amp; Hình ảnh</string>
     <string name="player_advanced_title">Điều khiển &amp; Độ nhạy</string>
     <string name="screensaver_tap_to_wake">Chạm vào bất cứ đâu để đánh thức</string>
@@ -3129,10 +3120,9 @@
     <string name="pref_track_source_badge_hidden">Tắt</string>
     <string name="pref_full_player_source_title">Chỉ báo nguồn âm thanh</string>
     <string name="pref_full_player_source_desc">Hiển thị biểu tượng nguồn (YouTube, SoundCloud, v.v.) cho bài hát đang phát</string>
-    <string name="settings_cat_misc_sub">Chung, bộ lọc nội dung, Discord và giới thiệu</string>
     <string name="settings_audio_playback_sub">Tự động phát, hàng đợi, tiếp tục và tốc độ</string>
     <string name="settings_audio_quality_title">Âm thanh &amp; Đầu ra</string>
-    <string name="settings_audio_quality_sub">Bộ cân bằng, DAC USB, âm thanh bit-perfect và âm thanh mono</string>
+    <string name="settings_audio_quality_sub">Chất lượng phát, tiết kiệm dữ liệu, bộ chỉnh âm và USB DAC</string>
     <string name="settings_audio_transitions_title">Chuyển tiếp &amp; Trộn</string>
     <string name="settings_audio_transitions_sub">Chuyển bài mượt mà và DJ automix</string>
     <string name="settings_audio_sleep_sub">Thời gian mờ dần và tùy chọn hẹn giờ ngủ</string>
@@ -3175,7 +3165,6 @@
     <string name="zapret_copy_list">Sao chép danh sách cho zapret PC</string>
     <string name="zapret_copied">Đã sao chép danh sách. Dán vào list-general-user.txt của zapret trên PC</string>
     <string name="keywords_zapret">zapret, dpi, vượt chặn, kiểm duyệt, chặn, youtube, discord</string>
-    <string name="misc_general_sub">Ngôn ngữ, màn hình khởi động và cập nhật</string>
     <string name="together_title">Cùng nhau</string>
     <string name="together_create">Tạo danh sách phát chung</string>
     <string name="together_join">Tham gia</string>
@@ -3679,7 +3668,7 @@
     <string name="pref_tablet_nav_placement">Vị trí điều hướng trên máy tính bảng</string>
     <string name="pref_tablet_nav_bottom">Dưới cùng</string>
     <string name="pref_tablet_interface">Giao diện máy tính bảng</string>
-    <string name="pref_tablet_interface_sub">Chọn kiểu điều hướng, bảng phát nhạc và nhãn trên máy tính bảng</string>
+    <string name="pref_tablet_interface_sub">Chọn điều hướng và bảng trình phát trên máy tính bảng</string>
     <string name="pref_tablet_nav_classic_dock">Thanh dock máy tính bảng gốc</string>
     <string name="pref_tablet_side_player">Bảng phát nhạc bên phải</string>
     <string name="pref_tablet_side_player_sub">Chạm vào trình phát thu nhỏ để mở bảng bên thay cho trình phát toàn màn hình</string>
@@ -4133,7 +4122,6 @@
     <string name="pet_settings_home_icon_sub">Đặt %1$s làm biểu tượng ứng dụng</string>
     <string name="release_kind_album">Album</string>
     <string name="release_kind_track">Bài hát</string>
-    <string name="settings_cat_privacy">Quyền riêng tư</string>
     <string name="sc_telemetry_title">Dữ liệu đo lường SoundCloud</string>
     <string name="sc_telemetry_entry_sub">Chọn những gì gửi tới SoundCloud: lượt nghe, số phút, Wrapped</string>
     <string name="sc_telemetry_intro">SoundCloud tạo lịch sử, thống kê nghe nhạc và Wrapped cuối năm của bạn từ các báo cáo nghe mà ứng dụng của họ gửi. KittyTune gửi đúng các báo cáo đó, cùng định dạng, để những gì bạn nghe ở đây cũng được tính ở đó. Ứng dụng chính thức còn báo cáo các lần chạm, màn hình bạn mở, tìm kiếm và quảng cáo bạn xem: KittyTune bỏ qua tất cả, vì không thứ nào trong đó được tính vào thống kê của bạn. Không có thông tin nào khác về bạn được gửi, và mỗi phần bên dưới đều có thể tắt.</string>
@@ -4286,7 +4274,7 @@
     <string name="my_themes_sub">Lưu giao diện, thay đổi, chia sẻ dưới dạng tệp</string>
     <string name="my_themes_title">Chủ đề của tôi</string>
     <string name="settings_page_display">Hiển thị</string>
-    <string name="settings_page_display_sub">Phông chữ, biểu tượng, ảnh bìa, thư viện và trang chủ</string>
+    <string name="settings_page_display_sub">Phông chữ và biểu tượng ứng dụng</string>
     <string name="settings_page_themes">Chủ đề và màu sắc</string>
     <string name="settings_page_themes_sub">Sáng hoặc tối, kiểu Material 3, màu của riêng bạn</string>
     <string name="settings_page_wallpaper_sub">Ảnh của bạn phía sau ứng dụng</string>
@@ -4778,4 +4766,22 @@
     <string name="translation_error_response">%1$s gửi câu trả lời không đọc được. Hãy thử lại.</string>
     <string name="translation_error_incomplete">%1$s đã bỏ sót vài dòng. Hãy thử lại để lấy phần còn lại.</string>
     <string name="translation_error_failed">%1$s không thực hiện được. Hãy thử lại.</string>
+    <string name="settings_cat_home">Trang chủ và điều hướng</string>
+    <string name="settings_cat_player">Trình phát và lời bài hát</string>
+    <string name="settings_cat_sound">Phát nhạc và âm thanh</string>
+    <string name="settings_cat_sources">Tài khoản và nguồn</string>
+    <string name="settings_cat_content">Nội dung và quyền riêng tư</string>
+    <string name="settings_page_covers">Ảnh bìa và hiệu ứng động</string>
+    <string name="settings_page_home">Màn hình chính</string>
+    <string name="settings_page_results">Kết quả tìm kiếm</string>
+    <string name="settings_page_results_sub">Ẩn bản đăng lại, video và Shorts</string>
+    <string name="settings_page_history">Lịch sử</string>
+    <string name="settings_page_history_sub">Tạm dừng lịch sử nghe và tìm kiếm</string>
+    <string name="settings_page_covers_sub">Ảnh bìa động, hiệu ứng nghiêng và video nghệ sĩ</string>
+    <string name="settings_page_home_sub">Bố cục, màn hình khởi động và bảng tin</string>
+    <string name="settings_page_library_sub">Danh mục, xóa bài hát, danh sách phát và album</string>
+    <string name="settings_page_mini_player_sub">Kiểu, cử chỉ, nút và nền</string>
+    <string name="settings_page_general">Ngôn ngữ và cập nhật</string>
+    <string name="settings_page_general_sub">Ngôn ngữ ứng dụng, cập nhật, thành tích và thử nghiệm</string>
+    <string name="settings_group_interruptions">Gián đoạn và tai nghe</string>
 </resources>
