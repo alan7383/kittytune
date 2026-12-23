@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -264,18 +265,18 @@ internal fun WrappedAnnouncementBannerCard(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(end = 36.dp),
+                                modifier = Modifier.fillMaxWidth().padding(end = 34.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 WrappedScallopedBadge(
                                     spec = WrappedWaveSpec.Cookie12,
                                     containerColor = scheme.secondary,
-                                    modifier = Modifier.size(48.dp),
+                                    modifier = Modifier.size(44.dp),
                                 ) {
                                     Text(
                                         text = "'${year.toString().takeLast(2)}",
@@ -285,23 +286,23 @@ internal fun WrappedAnnouncementBannerCard(
                                     )
                                 }
 
-                                Text(
-                                    text = stringResource(R.string.yearly_playback_in_prep_title, year.toString()),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.yearly_playback_in_prep_title, year.toString()),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.yearly_playback_ready_desc, year.toString()),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = scheme.onSecondaryContainer.copy(alpha = 0.85f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
-
-                            Text(
-                                text = stringResource(R.string.yearly_playback_ready_desc, year.toString()),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSecondaryContainer.copy(alpha = 0.85f),
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis,
-                            )
 
                             Button(
                                 onClick = onOpenWrapped,
@@ -310,11 +311,12 @@ internal fun WrappedAnnouncementBannerCard(
                                     containerColor = scheme.secondary,
                                     contentColor = scheme.onSecondary,
                                 ),
-                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 36.dp).pointerHoverIcon(PointerIcon.Hand),
                             ) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(stringResource(R.string.yearly_playback_home_cta), fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(stringResource(R.string.yearly_playback_home_cta), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
 
@@ -323,14 +325,14 @@ internal fun WrappedAnnouncementBannerCard(
                             shapes = IconButtonDefaults.shapes(),
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(top = 10.dp, end = 10.dp)
-                                .size(34.dp)
+                                .padding(top = 8.dp, end = 8.dp)
+                                .size(32.dp)
                                 .pointerHoverIcon(PointerIcon.Hand),
                         ) {
                             Icon(
                                 Icons.Rounded.Close,
                                 contentDescription = stringResource(R.string.yearly_playback_home_dismiss),
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     }

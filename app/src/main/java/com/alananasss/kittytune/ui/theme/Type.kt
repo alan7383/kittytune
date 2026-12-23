@@ -211,3 +211,53 @@ fun rememberLyricsFontFamily(lyricsFont: LyricsFont): FontFamily {
     }
 }
 
+/** Lazy variable-font presets derived from the bundled Google Sans Flex typeface for expressive headers. */
+@OptIn(ExperimentalTextApi::class)
+object ExpressiveFlexFonts {
+    val condensedDigits: FontFamily by lazy {
+        FontFamily(
+            Font(
+                resId = WearResources.font.kittytune_flex,
+                weight = androidx.compose.ui.text.font.FontWeight.Black,
+                variationSettings = FontVariation.Settings(
+                    FontVariation.weight(860),
+                    FontVariation.width(52f),
+                    FontVariation.Setting("ROND", 100f),
+                    FontVariation.Setting("opsz", 144f),
+                ),
+            )
+        )
+    }
+
+    val editorialItalic: FontFamily by lazy {
+        FontFamily(
+            Font(
+                resId = WearResources.font.kittytune_flex,
+                weight = androidx.compose.ui.text.font.FontWeight.Black,
+                variationSettings = FontVariation.Settings(
+                    FontVariation.weight(900),
+                    FontVariation.width(78f),
+                    FontVariation.slant(-10f),
+                    FontVariation.Setting("ROND", 0f),
+                    FontVariation.Setting("opsz", 144f),
+                ),
+            )
+        )
+    }
+
+    val roundedDisplay: FontFamily by lazy {
+        FontFamily(
+            Font(
+                resId = WearResources.font.kittytune_flex,
+                weight = androidx.compose.ui.text.font.FontWeight.Black,
+                variationSettings = FontVariation.Settings(
+                    FontVariation.weight(880),
+                    FontVariation.width(108f),
+                    FontVariation.Setting("ROND", 100f),
+                    FontVariation.Setting("opsz", 144f),
+                ),
+            )
+        )
+    }
+}
+

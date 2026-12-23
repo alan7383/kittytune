@@ -4531,6 +4531,7 @@
     <string name="sc_update_new_album">Yeni albüm</string>
     <string name="sc_update_new_playlist">Yeni çalma listesi</string>
     <string name="sc_update_new_track">Yeni parça</string>
+    <string name="share_card_save_image">Resmi kaydet…</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
     <string name="profile_section_identity">Kimlik</string>

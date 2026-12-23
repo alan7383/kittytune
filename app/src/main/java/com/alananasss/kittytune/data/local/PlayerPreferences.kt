@@ -433,7 +433,30 @@ class PlayerPreferences(context: Context) {
         const val KEY_SHOW_DEVICES_BUTTON_MINI_PLAYER = "show_devices_button_mini_player"
         const val KEY_SHOW_DEVICES_BUTTON_BOTTOM_BAR = "show_devices_button_bottom_bar"
         const val KEY_SHOW_HOME_MY_WAVE = "show_home_my_wave"
+        private const val KEY_HOME_MY_WAVE_FORCE_DISABLED = "home_my_wave_force_disabled"
         const val KEY_SHOW_HOME_CHARTS = "show_home_charts"
+        private const val KEY_HOME_CHARTS_FORCE_DISABLED = "home_charts_force_disabled"
+
+        const val KEY_HOME_HERO_STYLE = "home_hero_style"
+        const val KEY_HOME_HERO_AVATAR_SHAPE = "home_hero_avatar_shape"
+        const val KEY_HOME_HERO_ACCENT = "home_hero_accent"
+        const val KEY_HOME_HERO_SHORTCUT_STYLE = "home_hero_shortcut_style"
+        const val KEY_HOME_HERO_SHOW_AVATAR = "home_hero_show_avatar"
+        const val KEY_HOME_HERO_SHOW_DATE = "home_hero_show_date"
+        const val KEY_HOME_HERO_SHOW_CLOCK = "home_hero_show_clock"
+        const val KEY_HOME_HERO_SHOW_GREETING = "home_hero_show_greeting"
+        const val KEY_HOME_HERO_SHOW_WEEK_STRIP = "home_hero_show_week_strip"
+        const val KEY_HOME_HERO_SHOW_ORNAMENT = "home_hero_show_ornament"
+        const val KEY_HOME_HERO_CUSTOM_GREETING = "home_hero_custom_greeting"
+
+        const val KEY_HOME_LAYOUT_ORDER = "home_layout_order"
+        const val KEY_HOME_LAYOUT_HIDDEN = "home_layout_hidden"
+        const val KEY_HOME_LAYOUT_LABELS = "home_layout_labels"
+        const val KEY_HOME_LAYOUT_SHOW_SUBTITLES = "home_layout_show_subtitles"
+        const val KEY_HOME_LAYOUT_SHOW_BADGES = "home_layout_show_badges"
+        const val KEY_HOME_LAYOUT_DENSITY = "home_layout_density"
+        const val KEY_HOME_LAYOUT_NEW_PLACEMENT = "home_layout_new_placement"
+        const val KEY_HOME_LAYOUT_SHOW_SC_SHELVES = "home_layout_show_sc_shelves"
 
         const val PLAYER_BAR_BUTTON_LIKE = "like"
         const val PLAYER_BAR_BUTTON_LYRICS = "lyrics"
@@ -640,6 +663,12 @@ class PlayerPreferences(context: Context) {
         private const val KEY_SYNC_LIKES = "sync_likes_enabled"
         private const val KEY_BETA_UPDATES_ENABLED = "beta_updates_enabled"
         private const val KEY_SLEEP_TIMER_FADE_DURATION = "sleep_timer_fade_duration"
+        private const val KEY_ACTIVITIES_SEEN_CURSOR = "activities_seen_cursor"
+        private const val KEY_ACTIVITIES_SEEN_AT = "activities_seen_at"
+        private const val KEY_ACTIVITY_NOTIFICATIONS = "activity_notifications"
+        private const val KEY_ACTIVITY_NOTIFICATION_KINDS = "activity_notification_kinds"
+        private const val KEY_MESSAGE_NOTIFICATIONS = "message_notifications"
+        private const val KEY_MESSAGE_NOTIFICATION_PREVIEW = "message_notification_preview"
         private const val KEY_SLEEP_TIMER_FADE_ENABLED = "sleep_timer_fade_enabled"
         const val KEY_EQUALIZER_STATE = "equalizer_state_json"
         private const val KEY_EQ_AUTO_APPLY = "eq_auto_apply"
@@ -734,6 +763,8 @@ class PlayerPreferences(context: Context) {
         const val SETTINGS_RECENT_SEARCHES_MAX = 10
 
         const val KEY_SHOW_PLAYLIST_TOTAL_DURATION = "show_playlist_total_duration"
+        /** Experimental (issue #128): past SoundCloud's 500, an add goes to a linked part playlist. */
+        const val KEY_PLAYLIST_OVERFLOW_PARTS = "experimental_playlist_overflow_parts"
         const val KEY_FULL_PLAYER_SOURCE_INDICATOR_ENABLED = "full_player_source_indicator_enabled"
         const val KEY_TRACK_SOURCE_BADGE_STYLE = "track_source_badge_style"
 
@@ -3828,8 +3859,25 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    fun getShowHomeMyWave(): Boolean = prefs.getBoolean(KEY_SHOW_HOME_MY_WAVE, true)
-    fun setShowHomeMyWave(enabled: Boolean) = prefs.edit { putBoolean(KEY_SHOW_HOME_MY_WAVE, enabled) }
+    private fun migrateMyWaveDefaultOff() = synchronized(prefs) {
+        if (prefs.getBoolean(KEY_HOME_MY_WAVE_FORCE_DISABLED, false)) return@synchronized
+        prefs.edit {
+            putBoolean(KEY_SHOW_HOME_MY_WAVE, false)
+            putBoolean(KEY_HOME_MY_WAVE_FORCE_DISABLED, true)
+        }
+    }
+
+    fun getShowHomeMyWave(): Boolean {
+        migrateMyWaveDefaultOff()
+        return prefs.getBoolean(KEY_SHOW_HOME_MY_WAVE, false)
+    }
+
+    fun setShowHomeMyWave(enabled: Boolean) = synchronized(prefs) {
+        prefs.edit {
+            putBoolean(KEY_HOME_MY_WAVE_FORCE_DISABLED, true)
+            putBoolean(KEY_SHOW_HOME_MY_WAVE, enabled)
+        }
+    }
 
     fun getShowHomeMyWaveFlow(): kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.callbackFlow {
         trySend(getShowHomeMyWave())
@@ -3842,8 +3890,26 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    fun getShowHomeCharts(): Boolean = prefs.getBoolean(KEY_SHOW_HOME_CHARTS, true)
-    fun setShowHomeCharts(enabled: Boolean) = prefs.edit { putBoolean(KEY_SHOW_HOME_CHARTS, enabled) }
+    private fun migrateChartsDefaultOff() = synchronized(prefs) {
+        if (prefs.getBoolean(KEY_HOME_CHARTS_FORCE_DISABLED, false)) return@synchronized
+        prefs.edit {
+            putBoolean(KEY_SHOW_HOME_CHARTS, false)
+            putBoolean(KEY_HOME_CHARTS_FORCE_DISABLED, true)
+        }
+    }
+
+    // Off by default; resets legacy enabled values once on upgrade while leaving the toggle usable in Settings.
+    fun getShowHomeCharts(): Boolean {
+        migrateChartsDefaultOff()
+        return prefs.getBoolean(KEY_SHOW_HOME_CHARTS, false)
+    }
+
+    fun setShowHomeCharts(enabled: Boolean) = synchronized(prefs) {
+        prefs.edit {
+            putBoolean(KEY_HOME_CHARTS_FORCE_DISABLED, true)
+            putBoolean(KEY_SHOW_HOME_CHARTS, enabled)
+        }
+    }
 
     fun getShowHomeChartsFlow(): kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.callbackFlow {
         trySend(getShowHomeCharts())
@@ -3856,8 +3922,102 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
+    fun getHomeHeroConfig(): HomeHeroConfig = HomeHeroConfig(
+        style = HomeHeroStyle.fromName(prefs.getString(KEY_HOME_HERO_STYLE, null)),
+        avatarShape = HomeHeroShape.fromName(prefs.getString(KEY_HOME_HERO_AVATAR_SHAPE, null)),
+        accent = HomeHeroAccent.fromName(prefs.getString(KEY_HOME_HERO_ACCENT, null)),
+        shortcutStyle = HomeHeroShortcutStyle.fromName(
+            prefs.getString(KEY_HOME_HERO_SHORTCUT_STYLE, null),
+            HomeHeroConfig.DEFAULT.shortcutStyle,
+        ),
+        showAvatar = prefs.getBoolean(KEY_HOME_HERO_SHOW_AVATAR, true),
+        showDate = prefs.getBoolean(KEY_HOME_HERO_SHOW_DATE, true),
+        showClock = prefs.getBoolean(KEY_HOME_HERO_SHOW_CLOCK, false),
+        showGreeting = prefs.getBoolean(KEY_HOME_HERO_SHOW_GREETING, true),
+        showWeekStrip = prefs.getBoolean(KEY_HOME_HERO_SHOW_WEEK_STRIP, true),
+        showOrnament = prefs.getBoolean(KEY_HOME_HERO_SHOW_ORNAMENT, true),
+        customGreeting = prefs.getString(KEY_HOME_HERO_CUSTOM_GREETING, "").orEmpty()
+            .take(HomeHeroConfig.MAX_CUSTOM_GREETING_LENGTH),
+    )
+
+    fun setHomeHeroConfig(config: HomeHeroConfig) {
+        val sanitizedGreeting = config.customGreeting.replace('\n', ' ').trim()
+            .take(HomeHeroConfig.MAX_CUSTOM_GREETING_LENGTH)
+        prefs.edit {
+            putString(KEY_HOME_HERO_STYLE, config.style.name)
+            putString(KEY_HOME_HERO_AVATAR_SHAPE, config.avatarShape.name)
+            putString(KEY_HOME_HERO_ACCENT, config.accent.name)
+            putString(KEY_HOME_HERO_SHORTCUT_STYLE, config.shortcutStyle.name)
+            putBoolean(KEY_HOME_HERO_SHOW_AVATAR, config.showAvatar)
+            putBoolean(KEY_HOME_HERO_SHOW_DATE, config.showDate)
+            putBoolean(KEY_HOME_HERO_SHOW_CLOCK, config.showClock)
+            putBoolean(KEY_HOME_HERO_SHOW_GREETING, config.showGreeting)
+            putBoolean(KEY_HOME_HERO_SHOW_WEEK_STRIP, config.showWeekStrip)
+            putBoolean(KEY_HOME_HERO_SHOW_ORNAMENT, config.showOrnament)
+            putString(KEY_HOME_HERO_CUSTOM_GREETING, sanitizedGreeting)
+        }
+    }
+
+    fun getHomeHeroConfigFlow(): kotlinx.coroutines.flow.Flow<HomeHeroConfig> = kotlinx.coroutines.flow.callbackFlow {
+        trySend(getHomeHeroConfig())
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key in HomeHeroConfig.ALL_KEYS) {
+                trySend(getHomeHeroConfig())
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    fun getHomeLayoutConfig(): HomeLayoutConfig = HomeLayoutConfig(
+        order = HomeLayoutResolver.decodeStringList(prefs.getString(KEY_HOME_LAYOUT_ORDER, null)),
+        hidden = HomeLayoutResolver.decodeStringList(prefs.getString(KEY_HOME_LAYOUT_HIDDEN, null)).toSet(),
+        knownLabels = HomeLayoutResolver.decodeStringMap(prefs.getString(KEY_HOME_LAYOUT_LABELS, null)),
+        showSubtitles = prefs.getBoolean(KEY_HOME_LAYOUT_SHOW_SUBTITLES, true),
+        showSectionBadges = prefs.getBoolean(KEY_HOME_LAYOUT_SHOW_BADGES, true),
+        density = HomeFeedDensity.fromName(prefs.getString(KEY_HOME_LAYOUT_DENSITY, null)),
+        newSectionsPlacement = HomeNewSectionsPlacement.fromName(prefs.getString(KEY_HOME_LAYOUT_NEW_PLACEMENT, null)),
+        showSoundCloudShelves = prefs.getBoolean(KEY_HOME_LAYOUT_SHOW_SC_SHELVES, true),
+    )
+
+    fun setHomeLayoutConfig(config: HomeLayoutConfig) {
+        prefs.edit {
+            putString(KEY_HOME_LAYOUT_ORDER, HomeLayoutResolver.encodeStringList(config.order.distinct()))
+            putString(KEY_HOME_LAYOUT_HIDDEN, HomeLayoutResolver.encodeStringList(config.hidden))
+            putString(KEY_HOME_LAYOUT_LABELS, HomeLayoutResolver.encodeStringMap(config.knownLabels))
+            putBoolean(KEY_HOME_LAYOUT_SHOW_SUBTITLES, config.showSubtitles)
+            putBoolean(KEY_HOME_LAYOUT_SHOW_BADGES, config.showSectionBadges)
+            putString(KEY_HOME_LAYOUT_DENSITY, config.density.name)
+            putString(KEY_HOME_LAYOUT_NEW_PLACEMENT, config.newSectionsPlacement.name)
+            putBoolean(KEY_HOME_LAYOUT_SHOW_SC_SHELVES, config.showSoundCloudShelves)
+        }
+    }
+
+    fun getHomeLayoutConfigFlow(): kotlinx.coroutines.flow.Flow<HomeLayoutConfig> = kotlinx.coroutines.flow.callbackFlow {
+        trySend(getHomeLayoutConfig())
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key in HomeLayoutConfig.ALL_KEYS) {
+                trySend(getHomeLayoutConfig())
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    fun resetHomeCustomization() {
+        setHomeHeroConfig(HomeHeroConfig.DEFAULT)
+        setHomeLayoutConfig(HomeLayoutConfig.DEFAULT)
+        setShowHomeMyWave(HomeBuiltInSection.MY_WAVE.defaultVisible)
+        setShowHomeCharts(HomeBuiltInSection.CHARTS.defaultVisible)
+        setShowHomeListeningStats(HomeBuiltInSection.LISTENING_STATS.defaultVisible)
+        setShowHomeYourMix(HomeBuiltInSection.YOUR_MIX.defaultVisible)
+    }
+
     fun getShowPlaylistTotalDuration(): Boolean = prefs.getBoolean(KEY_SHOW_PLAYLIST_TOTAL_DURATION, true)
     fun setShowPlaylistTotalDuration(enabled: Boolean) = prefs.edit { putBoolean(KEY_SHOW_PLAYLIST_TOTAL_DURATION, enabled) }
+
+    fun getPlaylistOverflowPartsEnabled(): Boolean = prefs.getBoolean(KEY_PLAYLIST_OVERFLOW_PARTS, false)
+    fun setPlaylistOverflowPartsEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_PLAYLIST_OVERFLOW_PARTS, enabled) }
 
     fun getShowPlaylistTotalDurationFlow(): kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.callbackFlow {
         trySend(getShowPlaylistTotalDuration())
@@ -3894,6 +4054,65 @@ class PlayerPreferences(context: Context) {
             if (key == KEY_TRACK_SOURCE_BADGE_STYLE) {
                 trySend(getTrackSourceBadgeStyle())
             }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    /** Where the notifications feed was when last looked at (its startCursor), for SoundCloud's own new-count. */
+    fun getActivitiesSeenCursor(): String? = prefs.getString(KEY_ACTIVITIES_SEEN_CURSOR, null)
+    fun setActivitiesSeenCursor(cursor: String) = prefs.edit { putString(KEY_ACTIVITIES_SEEN_CURSOR, cursor) }
+
+    /** The newest activity seen, so the feed can mark what came after it and notifications skip the rest. */
+    fun getActivitiesSeenAt(): Long = prefs.getLong(KEY_ACTIVITIES_SEEN_AT, 0L)
+    fun setActivitiesSeenAt(ms: Long) = prefs.edit { putLong(KEY_ACTIVITIES_SEEN_AT, ms) }
+
+    /** A device notification for each new like, repost, follow, comment or reaction while active. */
+    fun getActivityNotificationsEnabled(): Boolean = prefs.getBoolean(KEY_ACTIVITY_NOTIFICATIONS, true)
+    fun setActivityNotificationsEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_ACTIVITY_NOTIFICATIONS, enabled) }
+    fun activityNotificationsFlow(): kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.callbackFlow {
+        trySend(getActivityNotificationsEnabled())
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_ACTIVITY_NOTIFICATIONS) trySend(getActivityNotificationsEnabled())
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    /** The kinds of activity that trigger device notifications (ActivityFilter names); all by default. */
+    fun getActivityNotificationKinds(): Set<String> =
+        prefs.getString(KEY_ACTIVITY_NOTIFICATION_KINDS, null)?.split(',')?.filter { it.isNotBlank() }?.toSet()
+            ?: setOf("LIKE", "REPOST", "FOLLOW", "COMMENT", "REACTION")
+    fun setActivityNotificationKinds(kinds: Set<String>) =
+        prefs.edit { putString(KEY_ACTIVITY_NOTIFICATION_KINDS, kinds.joinToString(",")) }
+    fun activityNotificationKindsFlow(): kotlinx.coroutines.flow.Flow<Set<String>> = kotlinx.coroutines.flow.callbackFlow {
+        trySend(getActivityNotificationKinds())
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_ACTIVITY_NOTIFICATION_KINDS) trySend(getActivityNotificationKinds())
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    /** A device notification for each new direct message. */
+    fun getMessageNotificationsEnabled(): Boolean = prefs.getBoolean(KEY_MESSAGE_NOTIFICATIONS, true)
+    fun setMessageNotificationsEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_MESSAGE_NOTIFICATIONS, enabled) }
+    fun messageNotificationsFlow(): kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.callbackFlow {
+        trySend(getMessageNotificationsEnabled())
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_MESSAGE_NOTIFICATIONS) trySend(getMessageNotificationsEnabled())
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    /** Whether a message notification shows what was written, or only who wrote. */
+    fun getMessageNotificationPreview(): Boolean = prefs.getBoolean(KEY_MESSAGE_NOTIFICATION_PREVIEW, true)
+    fun setMessageNotificationPreview(enabled: Boolean) = prefs.edit { putBoolean(KEY_MESSAGE_NOTIFICATION_PREVIEW, enabled) }
+    fun messageNotificationPreviewFlow(): kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.callbackFlow {
+        trySend(getMessageNotificationPreview())
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_MESSAGE_NOTIFICATION_PREVIEW) trySend(getMessageNotificationPreview())
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }

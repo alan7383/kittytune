@@ -572,6 +572,8 @@ internal class AyuBackState(
      */
     private var closingHiddenWhenIdle = false
 
+    internal var gestureSuppressCount by mutableIntStateOf(0)
+
     private val hasSize: Boolean get() = width > 0 && height > 0
 
     /**
@@ -1086,6 +1088,27 @@ internal class AyuBackState(
 internal val LocalAyuBackState = androidx.compose.runtime.compositionLocalOf { AyuBackState(1f) }
 
 /**
+ * Temporarily suppresses [AyuBackGestureBridge] while a destination owns its own active
+ * [androidx.activity.compose.BackHandler] (e.g. an unsaved-changes discard guard). Without this,
+ * the bridge would animate the current screen over an empty background because the child
+ * BackHandler prevented `NavHost` from composing the previous destination underneath.
+ */
+@Composable
+internal fun SuppressAyuBackGestures(enabled: Boolean) {
+    val state = LocalAyuBackState.current
+    DisposableEffect(state, enabled) {
+        if (enabled) {
+            state.gestureSuppressCount++
+        }
+        onDispose {
+            if (enabled) {
+                state.gestureSuppressCount = max(0, state.gestureSuppressCount - 1)
+            }
+        }
+    }
+}
+
+/**
  * Feeds [AyuBackState] from the system back gesture and from every `NavController` pop.
  *
  * `NavHost` registers the only `NavigationEventHandler`, and the dispatcher delivers a back event to
@@ -1105,8 +1128,9 @@ internal fun AyuBackGestureBridge(
     gesturesEnabled: Boolean = true
 ) {
     val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
+    val effectiveGesturesEnabled = gesturesEnabled && state.gestureSuppressCount == 0
 
-    LaunchedEffect(dispatcher, gesturesEnabled) {
+    LaunchedEffect(dispatcher, effectiveGesturesEnabled) {
         // A gesture rejected below keeps emitting progress until the finger lifts. AyuGram keeps
         // ignoring its remainder (`predictiveInput` stays false for the whole gesture), so latch
         // it instead of jumping onto the finger mid-flight once the transition ends.
@@ -1130,9 +1154,9 @@ internal fun AyuBackGestureBridge(
             }
             cancelJob?.cancel()
             cancelJob = null
-            if (!gesturesEnabled) {
-                // The gesture belongs to the overlay, not to NavHost: drop it. Recover a
-                // half-started gesture gracefully instead of leaving it stuck.
+            if (!effectiveGesturesEnabled) {
+                // The gesture belongs to the overlay or a child BackHandler, not to NavHost: drop it.
+                // Recover a half-started gesture gracefully instead of leaving it stuck.
                 if (state.phase == AyuBackPhase.Gesture) state.onCancel()
                 return@collect
             }

@@ -47,6 +47,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.ui.graphics.luminance
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerCircle
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerTone
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -151,7 +159,10 @@ fun FeedScreen(playerViewModel: PlayerViewModel) {
         Spacer(Modifier.height(8.dp))
         FeedModeTabs(
             active = activeTab,
-            onSelect = { activeTab = it },
+            onSelect = {
+                if (it == FeedViewModel.FeedTab.FOLLOWING) feedViewModel.ensureFollowingLoaded()
+                activeTab = it
+            },
         )
         Spacer(Modifier.height(6.dp))
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -254,7 +265,7 @@ private fun FeedPager(
     onPageSettled: (Int) -> Unit,
 ) {
     if (isLoading) {
-        FeedMessage(text = stringResource(R.string.feed_loading), icon = { FeedSpinner() })
+        FeedCardShimmer()
         return
     }
     if (posts.isEmpty()) {
@@ -476,7 +487,7 @@ private fun FeedCard(
                 tint = Color.White,
                 onClick = {
                     HapticUtil.performUIHaptic(context)
-                    playerViewModel.prepareBulkAdd(listOf(post.track))
+                    playerViewModel.startAddToPlaylist(post.track)
                 },
             )
         }
@@ -736,4 +747,81 @@ private fun formatFeedCount(count: Int): String = when {
 private fun formatCompact(value: Float): String {
     val rounded = String.format(Locale.US, "%.1f", value)
     return if (rounded.endsWith(".0")) rounded.dropLast(2) else rounded
+}
+
+
+@Composable
+private fun FeedCardShimmer() {
+    val current = MaterialTheme.colorScheme
+    val feedScheme = if (current.surface.luminance() > 0.5f) {
+        darkColorScheme(
+            primary = current.primary,
+            primaryContainer = current.primary.copy(alpha = 0.28f),
+            surface = FeedBackground,
+            background = FeedBackground,
+        )
+    } else {
+        current
+    }
+    val bottomClearance = feedBottomClearance()
+    MaterialTheme(colorScheme = feedScheme) {
+        ShimmerHost(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(FeedBackground),
+            ) {
+                ShimmerBox(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(0.dp),
+                    tone = ShimmerTone.Container,
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    repeat(4) { idx ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            ShimmerCircle(size = 48.dp, tone = ShimmerTone.OnContainer)
+                            if (idx == 0 || idx == 2) {
+                                Spacer(Modifier.height(4.dp))
+                                ShimmerLine(Modifier.width(26.dp).height(10.dp), tone = ShimmerTone.OnContainer)
+                            }
+                        }
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth(0.76f)
+                        .padding(start = 16.dp, bottom = bottomClearance),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ShimmerLine(Modifier.fillMaxWidth(0.84f).height(22.dp), tone = ShimmerTone.OnContainer)
+                    ShimmerLine(Modifier.fillMaxWidth(0.48f).height(14.dp), tone = ShimmerTone.OnContainer)
+                    Spacer(Modifier.height(2.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ShimmerCircle(size = 34.dp, tone = ShimmerTone.OnContainer)
+                        Spacer(Modifier.width(9.dp))
+                        ShimmerLine(Modifier.width(96.dp).height(13.dp), tone = ShimmerTone.OnContainer)
+                        Spacer(Modifier.width(10.dp))
+                        ShimmerPill(width = 74.dp, height = 32.dp, tone = ShimmerTone.Accent)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = bottomClearance)
+                        .size(64.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ShimmerCircle(size = 64.dp, tone = ShimmerTone.Surface)
+                    ShimmerCircle(size = 48.dp, tone = ShimmerTone.Accent)
+                }
+            }
+        }
+    }
 }

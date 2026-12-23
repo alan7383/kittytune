@@ -119,7 +119,9 @@ fun SettingsItem(
     trailingContent: (@Composable () -> Unit)? = null,
     highlightKey: String? = null,
     /** False greys the row out and ignores clicks, keeping the switch showing its stored state. */
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    /** Smaller vertical padding and icon badge for compact menus (e.g. bottom sheets). */
+    compact: Boolean = false
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val haptics = rememberAppHaptics()
@@ -192,41 +194,45 @@ fun SettingsItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 76.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .heightIn(min = if (compact) 54.dp else 76.dp)
+                .padding(
+                    horizontal = if (compact) 14.dp else 16.dp,
+                    vertical = if (compact) 9.dp else 12.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (icon != null || iconRes != null) {
                 Surface(
-                    modifier = Modifier.size(42.dp),
+                    modifier = Modifier.size(if (compact) 34.dp else 42.dp),
                     shape = iconShape,
                     color = iconContainerColor ?: MaterialTheme.colorScheme.secondaryContainer
                 ) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        val iconSize = if (compact) 19.dp else 24.dp
                         if (iconRes != null) {
                             Icon(
                                 painter = androidx.compose.ui.res.painterResource(iconRes),
                                 contentDescription = null,
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier.size(iconSize),
                                 tint = iconTint ?: MaterialTheme.colorScheme.onSecondaryContainer
                             )
                         } else if (icon != null) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier.size(iconSize),
                                 tint = iconTint ?: MaterialTheme.colorScheme.onSecondaryContainer
                             )
                         }
                     }
                 }
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(if (compact) 14.dp else 16.dp))
             }
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = if (compact) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium,
                     color = titleColor
                 )
@@ -277,10 +283,13 @@ fun SettingsItem(
                     interactionSource = interactionSource
                 )
             } else if (onClick != null) {
+                if (trailingContent != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(if (compact) 14.dp else 16.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 )
             }

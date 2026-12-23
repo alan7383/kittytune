@@ -23,6 +23,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.alananasss.kittytune.domain.User
+import com.alananasss.kittytune.domain.getHighResAvatarUrl
+import com.alananasss.kittytune.domain.isDefaultAvatar
+import com.alananasss.kittytune.ui.home.HomeHeroData
+import com.alananasss.kittytune.ui.home.sampleHeroShortcuts
+import com.alananasss.kittytune.ui.home.titleRes
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,7 +70,9 @@ fun AppearanceSettingsScreen(
     onNavigateToBottomBarSettings: () -> Unit,
     onNavigateToAppIconSettings: () -> Unit,
     onNavigateToPlayerCustomization: () -> Unit,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    previewUser: User? = null,
+    onNavigateToHomeCustomization: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val prefs = remember { PlayerPreferences(context) }
@@ -82,10 +90,17 @@ fun AppearanceSettingsScreen(
     var animatedArtistProfiles by remember { mutableStateOf(prefs.getAnimatedArtistProfilesEnabled()) }
     var libraryCategoryLayout by remember { mutableStateOf(prefs.getLibraryCategoryLayout()) }
     var achievementPopupsEnabled by remember { mutableStateOf(prefs.getAchievementPopupsEnabled()) }
-    var showHomeListeningStats by remember { mutableStateOf(prefs.getShowHomeListeningStats()) }
-    var showHomeYourMix by remember { mutableStateOf(prefs.getShowHomeYourMix()) }
-    var showHomeMyWave by remember { mutableStateOf(prefs.getShowHomeMyWave()) }
-    var showHomeCharts by remember { mutableStateOf(prefs.getShowHomeCharts()) }
+    val showHomeListeningStats by remember(prefs) { prefs.getShowHomeListeningStatsFlow() }
+        .collectAsState(initial = prefs.getShowHomeListeningStats())
+    val showHomeYourMix by remember(prefs) { prefs.getShowHomeYourMixFlow() }
+        .collectAsState(initial = prefs.getShowHomeYourMix())
+    val showHomeMyWave by remember(prefs) { prefs.getShowHomeMyWaveFlow() }
+        .collectAsState(initial = prefs.getShowHomeMyWave())
+    val showHomeCharts by remember(prefs) { prefs.getShowHomeChartsFlow() }
+        .collectAsState(initial = prefs.getShowHomeCharts())
+    val heroConfig by remember(prefs) { prefs.getHomeHeroConfigFlow() }
+        .collectAsState(initial = prefs.getHomeHeroConfig())
+    val likedTracks by com.alananasss.kittytune.data.LikeRepository.likedTracks.collectAsState()
 
     var feedVideoSamples by remember { mutableStateOf(prefs.getFeedVideoSamplesEnabled()) }
     var feedOfficialOnly by remember { mutableStateOf(prefs.getFeedOfficialOnlyEnabled()) }
@@ -555,15 +570,23 @@ fun AppearanceSettingsScreen(
                         { shape ->
                             SettingsItem(
                                 shape = shape,
+                                title = stringResource(R.string.home_customizer_title),
+                                subtitle = stringResource(R.string.home_customizer_settings_desc),
+                                trailingText = stringResource(heroConfig.style.titleRes()),
+                                icon = Icons.Rounded.DashboardCustomize,
+                                onClick = { onNavigateToHomeCustomization?.invoke() },
+                                highlightKey = "pref_home_header",
+                            )
+                        },
+                        { shape ->
+                            SettingsItem(
+                                shape = shape,
                                 title = stringResource(R.string.listening_stats_title),
                                 subtitle = stringResource(R.string.pref_home_listening_stats_desc),
                                 icon = Icons.Rounded.BarChart,
                                 hasSwitch = true,
                                 switchState = showHomeListeningStats,
-                                onSwitchChange = {
-                                    showHomeListeningStats = it
-                                    prefs.setShowHomeListeningStats(it)
-                                },
+                                onSwitchChange = { prefs.setShowHomeListeningStats(it) },
                                 highlightKey = "pref_home_listening_stats"
                             )
                         },
@@ -575,10 +598,7 @@ fun AppearanceSettingsScreen(
                                 icon = Icons.Rounded.AutoAwesome,
                                 hasSwitch = true,
                                 switchState = showHomeYourMix,
-                                onSwitchChange = {
-                                    showHomeYourMix = it
-                                    prefs.setShowHomeYourMix(it)
-                                },
+                                onSwitchChange = { prefs.setShowHomeYourMix(it) },
                                 highlightKey = "pref_home_your_mix"
                             )
                         },
@@ -590,10 +610,7 @@ fun AppearanceSettingsScreen(
                                 icon = Icons.Rounded.Waves,
                                 hasSwitch = true,
                                 switchState = showHomeMyWave,
-                                onSwitchChange = {
-                                    showHomeMyWave = it
-                                    prefs.setShowHomeMyWave(it)
-                                },
+                                onSwitchChange = { prefs.setShowHomeMyWave(it) },
                                 highlightKey = "pref_home_my_wave"
                             )
                         },
@@ -605,10 +622,7 @@ fun AppearanceSettingsScreen(
                                 icon = Icons.Rounded.TrendingUp,
                                 hasSwitch = true,
                                 switchState = showHomeCharts,
-                                onSwitchChange = {
-                                    showHomeCharts = it
-                                    prefs.setShowHomeCharts(it)
-                                },
+                                onSwitchChange = { prefs.setShowHomeCharts(it) },
                                 highlightKey = "pref_home_charts"
                             )
                         }

@@ -67,7 +67,10 @@ import com.alananasss.kittytune.data.ListeningStatsRepository
 import com.alananasss.kittytune.data.network.LrcLibResponse
 import com.alananasss.kittytune.data.network.MusixmatchClient
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
+import com.alananasss.kittytune.data.network.fetchTracksByIdStringMobile
 import com.alananasss.kittytune.domain.*
 import com.alananasss.kittytune.data.sync.ConnectAiVerdict
 import com.alananasss.kittytune.ui.player.lyrics.LyricLine
@@ -222,12 +225,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
         viewModelScope.launch {
             DownloadManager.playlistEditEvents.collect { event ->
-                _uiEvent.emit(
-                    when (event) {
-                        is DownloadManager.PlaylistEditEvent.Full -> getQuantityString(R.plurals.playlist_full_tracks_not_added, event.rejected, event.rejected)
-                        is DownloadManager.PlaylistEditEvent.SyncFailed -> getString(R.string.playlist_sync_failed)
-                    }
-                )
+                // Full, or not ours to edit: the next track must not be sent there too.
+                if (event !is DownloadManager.PlaylistEditEvent.SpilledToPart) stopQuickAdding(event.playlistId)
+                when {
+                    // Full with the 500+ option off: say so, with a way to the toggle (issue #128).
+                    event is DownloadManager.PlaylistEditEvent.Full && !playerPrefs.getPlaylistOverflowPartsEnabled() ->
+                        _playlistFullNotice.emit(
+                            getQuantityString(R.plurals.playlist_full_enable_parts, event.rejected, event.rejected)
+                        )
+                    event is DownloadManager.PlaylistEditEvent.Full ->
+                        _uiEvent.emit(getQuantityString(R.plurals.playlist_full_tracks_not_added, event.rejected, event.rejected))
+                    event is DownloadManager.PlaylistEditEvent.SpilledToPart ->
+                        _uiEvent.emit(getString(R.string.playlist_spilled_to_part, event.partTitle))
+                    else -> _uiEvent.emit(getString(R.string.playlist_sync_failed))
+                }
             }
         }
         viewModelScope.launch {
@@ -240,7 +251,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 remotePeer = peer
                 peer?.snapshot?.let { remote ->
                     viewModelScope.launch(Dispatchers.IO) {
-                        com.alananasss.kittytune.data.sync.RemoteQueueArtwork.fill(remote.queue, remote.currentIndex) { ids -> api.getTracksByIds(ids) }
+                        com.alananasss.kittytune.data.sync.RemoteQueueArtwork.fill(remote.queue, remote.currentIndex) { ids -> api.fetchTracksByIdStringMobile(ids) }
                     }
                 }
                 remotePosition = peer?.position() ?: 0L
@@ -309,6 +320,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private val _uiEvent = MutableSharedFlow<String>()
     val uiEvent = _uiEvent.asSharedFlow()
 
+    /**
+     * A playlist was full and the experimental 500+ option is off. Shown with a button that opens the
+     * option in Settings, scrolled to and highlighted like a settings search result.
+     */
+    private val _playlistFullNotice = MutableSharedFlow<String>()
+    val playlistFullNotice = _playlistFullNotice.asSharedFlow()
+
     var currentUserId by mutableLongStateOf(playerPrefs.getCachedUserId())
     var currentUser by mutableStateOf<User?>(
         if (playerPrefs.getCachedUserId() != 0L) {
@@ -362,6 +380,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     @Volatile
     private var isRestoringSession = true
+    @Volatile
+    private var sessionSuperseded = false
     private var syncPlaybackReady = false
     private var lastAppliedRemotePlaybackAtMs = 0L
 
@@ -541,6 +561,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
     var navigateToPlaylistId by mutableStateOf<String?>(null)
     var trackForMenu by mutableStateOf<Track?>(null)
+    var playlistForMenu by mutableStateOf<Playlist?>(null)
+    var showPlaylistOptionsSheet by mutableStateOf(false)
     var trackToEdit by mutableStateOf<Track?>(null)
     var menuContextPlaylistId by mutableStateOf<Long?>(null)
     var menuContextQueueIndex by mutableStateOf<Int?>(null)
@@ -582,8 +604,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             } else {
                 targetPlaylistForBulkAdd = null
                 tracksToAddInBulk = null
+                noticeToMove = null
             }
         }
+
+    private val quickAddPlaylist = QuickAddPlaylist()
+    var playlistAddNotice by mutableStateOf<PlaylistAddNotice?>(null)
+        private set
+    private var playlistAddCount = 0
+
+    /** The add being corrected from its notice, while the sheet asks where the track should go instead. */
+    private var noticeToMove: PlaylistAddNotice? = null
     var tracksToAddInBulk by mutableStateOf<List<Track>?>(null)
     var targetPlaylistForBulkAdd by mutableStateOf<LocalPlaylist?>(null)
     val userPlaylists = mutableStateListOf<LocalPlaylist>()
@@ -596,8 +627,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         viewModelScope.launch {
             try {
                 val api = RetrofitClient.create(context)
-                val me = api.getMe()
-                val online = api.getUserCreatedPlaylists(me.id).collection
+                val online = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                    .fetchMyPlaylistsAndReposts(api)
+                    .created
+                    .map { it.playlist }
                 val onlineMap = online.associateBy { it.id }
 
                 for (i in userPlaylists.indices) {
@@ -2219,6 +2252,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
         viewModelScope.launch {
             MusicManager.playlistDeletedFlow.collect { deletedPlaylistId ->
+                stopQuickAdding(deletedPlaylistId)
                 val navId = currentContext?.navigationId
                 val cleanNav = navId?.removePrefix("playlist:")
                     ?.removePrefix("downloaded_section:")
@@ -2293,8 +2327,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     (finalTrack.permalinkUrl.isNullOrEmpty() || finalTrack.user?.avatarUrl.isNullOrEmpty() || finalTrack.playbackCount == 0)
                 ) {
                     try {
-                        val fullTracks = api.getTracksByIds(finalTrack.id.toString())
-                        val fullTrack = fullTracks.firstOrNull()
+                        val fullTrack = api.fetchTrackByIdMobile(finalTrack.id, finalTrack.secretToken)
 
                         if (fullTrack != null && currentTrack?.playbackKey() == finalTrack.playbackKey() &&
                             currentTrack?.localArtworkUri == null
@@ -2515,10 +2548,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val response = api.repostTrack(track.id)
-                if (response.isSuccessful && !caption.isNullOrBlank()) {
-                    delay(100.milliseconds)
-                    api.addRepostCaption(track.id, RepostCaptionRequest(caption))
+                val trimmedCaption = caption?.trim()?.takeIf { it.isNotEmpty() }
+                val body = if (trimmedCaption != null) mapOf("caption" to trimmedCaption) else emptyMap()
+                val response = api.repostTrack(track.id, body)
+                if (!response.isSuccessful) {
+                    RepostRepository.syncLocalState(track.id, false)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -3121,6 +3155,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private fun fetchTranslationsForCurrentLines(targetLang: String = lyricsTranslationLang) {
         translationJob?.cancel()
         if (lyricsLines.isEmpty()) return
+        val targetTrackKey = uiCurrentTrack?.playbackKey()
         val trackId = lastFetchedMxmTrackId
         val originalLines = lyricsLines.map { it.text }.filter { it.isNotBlank() }.distinct()
 
@@ -3145,11 +3180,21 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             // language's lines word by word, and nothing at all under lines in their own language.
             val smart = com.alananasss.kittytune.util.SmartTranslation.forLines(originalLines, targetLang, known = known)
             withContext(Dispatchers.Main) {
+                if (targetTrackKey != null && uiCurrentTrack?.playbackKey() != targetTrackKey) {
+                    isTranslatingLyrics = false
+                    return@withContext
+                }
+                for (i in rawLyricsLines.indices) {
+                    val oldLine = rawLyricsLines[i]
+                    val newTranslation = smart[oldLine.text.trim()]
+                    rawLyricsLines[i] = oldLine.copy(translation = newTranslation)
+                }
                 for (i in lyricsLines.indices) {
                     val oldLine = lyricsLines[i]
                     val newTranslation = smart[oldLine.text.trim()]
                     lyricsLines[i] = oldLine.copy(translation = newTranslation)
                 }
+                MusicManager.currentLyricsFlow.value = lyricsLines.toList()
                 isTranslatingLyrics = false
                 lyricsRevision++
             }
@@ -4388,16 +4433,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun shareTrack(track: Track) {
         val appContext = getApplication<Application>().applicationContext
-        val urlToShare = track.permalinkUrl ?: "https://soundcloud.com/tracks/${track.id}"
-        val sendIntent = Intent().apply {
-            action = Intent.ACTION_SEND
-            putExtra(Intent.EXTRA_TEXT, urlToShare)
-            type = "text/plain"
-        }
-        val shareIntent = Intent.createChooser(sendIntent, getString(R.string.share_via)).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        appContext.startActivity(shareIntent)
+        // SoundCloud tracks get the share dialog (short link, "show it's me"); anything else goes to the share sheet.
+        com.alananasss.kittytune.ui.share.ShareLink.track(appContext, track)
         showMenuSheet = false
         AchievementManager.increment("social_star")
     }
@@ -4427,7 +4464,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 (target.user?.id == 0L || target.playbackCount == 0)
             ) {
                 try {
-                    val fullTrack = api.getTracksByIds(target.id.toString()).firstOrNull()
+                    val fullTrack = api.fetchTrackByIdMobile(target.id, target.secretToken)
                     if (fullTrack != null && selectedTrackForSheet === target) {
                         selectedTrackForSheet = fullTrack
                     }
@@ -4800,7 +4837,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         showCommentsSheet = false
         isPlayerExpanded = false
         val currentU = currentTrack?.user
-        if (currentTrack?.source == "vk" || currentU?.urn?.startsWith("vk:") == true) {
+        if (targetsCurrentTrackArtist && (currentTrack?.source == "vk" || currentU?.urn?.startsWith("vk:") == true)) {
             val artistName = currentTrack?.displayArtist?.ifBlank { currentU?.username ?: "" }?.trim() ?: ""
             val navId = when {
                 currentU?.urn?.startsWith("vk:") == true -> "profile:${currentU.urn}"
@@ -4830,7 +4867,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 }
             }
         }
-        if (currentTrack?.source in listOf("deezer", "tidal", "qobuz")) {
+        if (targetsCurrentTrackArtist && currentTrack?.source in listOf("deezer", "tidal", "qobuz")) {
             currentTrack?.let {
                 navigateToTrackArtist(it)
                 return
@@ -5504,7 +5541,7 @@ query CommentsWithReactions(
 
         viewModelScope.launch {
             try {
-                val me = api.getMe()
+                val me = api.getMePreferMobile()
                 currentUserId = me.id
                 currentUser = me
                 playerPrefs.setCachedUserId(me.id)
@@ -5608,6 +5645,7 @@ query CommentsWithReactions(
         }
 
         SyncPlayback.claimLocal()
+        sessionSuperseded = true
         val cleanTracks = BlockManager.filterBlocked(tracks)
         if (cleanTracks.isEmpty()) return
         if (!maintainPlayerState) {
@@ -5705,6 +5743,8 @@ query CommentsWithReactions(
         if (!applyingConnectCommand && ConnectManager.selectedDevice.value != null) return false
         val index = _queue.indexOfFirst { it.id == trackId }
         if (index < 0 || BlockManager.isBlocked(_queue[index])) return false
+        SyncPlayback.claimLocal()
+        sessionSuperseded = true
         com.alananasss.kittytune.audio.haptics.HapticUtil.performUIHaptic(context)
         playTrackAtIndex(index, addToHistory = false, autoPlay = true, startAtPositionMs = startAtPositionMs)
         return true
@@ -5806,6 +5846,8 @@ query CommentsWithReactions(
 
     fun skipToQueueItem(index: Int, autoPlay: Boolean = true) {
         if (routeRemote("queue", index.toLong())) return
+        SyncPlayback.claimLocal()
+        sessionSuperseded = true
         pendingSeekPosition = null
         if (isQueuePreserveUpcomingEnabled && index > currentQueueIndex && currentQueueIndex >= 0 && index < _queue.size) {
             val targetIndex = currentQueueIndex + 1
@@ -5883,11 +5925,16 @@ query CommentsWithReactions(
             try {
                 MusicManager.player.pause()
                 MusicManager.player.stop()
+                val title = trackToPlay.title ?: getString(R.string.untitled_track)
                 val artist = trackToPlay.displayArtist.ifBlank { getString(R.string.unknown_artist) }
+                val albumTitle = trackToPlay.publisherMetadata?.albumTitle?.takeIf { it.isNotBlank() }
+                    ?: trackToPlay.publisherMetadata?.releaseTitle?.takeIf { it.isNotBlank() }
                 val tempMetadata = MediaMetadata.Builder()
-                    .setTitle(trackToPlay.title ?: getString(R.string.untitled_track))
+                    .setTitle(title)
+                    .setDisplayTitle(title)
                     .setArtist(artist)
                     .setSubtitle(artist)
+                    .apply { if (albumTitle != null) setAlbumTitle(albumTitle) }
                     .setIsPlayable(true)
                     .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                     .setArtworkUri(trackToPlay.fullResArtwork.toUri())
@@ -5935,8 +5982,7 @@ query CommentsWithReactions(
 
             if (!isLocalOrDownloaded && finalTrack.isSoundCloudCatalogTrack && trackToPlay.isSoundCloudCatalogTrack && needsHydration) {
                 try {
-                    val fullTrackList = api.getTracksByIds(trackToPlay.id.toString())
-                    val fetched = fullTrackList.firstOrNull { it.id == trackToPlay.id }
+                    val fetched = api.fetchTrackByIdMobile(trackToPlay.id, trackToPlay.secretToken)
                     if (fetched != null) {
                         finalTrack = fetched
                         if (_queue.getOrNull(index)?.playbackKey() == trackToPlay.playbackKey()) {
@@ -6188,6 +6234,10 @@ query CommentsWithReactions(
         }
         if (manual && routeRemote("next")) return
         if (isAutoplayRadioLoading) return
+        if (manual) {
+            SyncPlayback.claimLocal()
+            sessionSuperseded = true
+        }
         SoundCloudTelemetryTracker.setNextTrigger(manual)
         val interruptedMix = manual && isMixPendingOrPlaying()
         val blend = isCrossfade && !interruptedMix
@@ -6357,18 +6407,21 @@ query CommentsWithReactions(
         if (!RadioEligibility.canStartRadio(lastTrack)) return
         isAutoplayRadioLoading = true
         try {
-            val station = api.getTrackStation(lastTrack.id)
+            val station = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.trackStationUrn(lastTrack.id))
+                .playlist
             val partialTracks = station.tracks
             if (!partialTracks.isNullOrEmpty()) {
                 val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
-                val newTrackIds = partialTracks.map { it.id }.filter { trackId -> trackId !in queuedIds }
-                if (newTrackIds.isNotEmpty()) {
-                    val trackMap = com.alananasss.kittytune.data.fetchTrackBatches<Track>(
-                        newTrackIds, { it.id }
-                    ) { api.getTracksByIds(it) }
+                val newTracks = partialTracks.filter { it.id !in queuedIds }
+                if (newTracks.isNotEmpty()) {
+                    val missingIds = newTracks.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }
+                    val hydratedMap = com.alananasss.kittytune.data.fetchTrackBatches<Track>(
+                        missingIds, { it.id }
+                    ) { api.fetchTracksByIdStringMobile(it) }
                     // Manual queue edits can arrive while the requests are suspended.
                     val currentIds = _queue.mapTo(hashSetOf()) { it.id }
-                    val orderedFullTracks = newTrackIds.mapNotNull { trackMap[it] }
+                    val orderedFullTracks = newTracks.mapNotNull { hydratedMap[it.id] ?: it.takeIf { t -> !t.title.isNullOrBlank() } }
                         .filter { it.id !in currentIds && !BlockManager.isBlocked(it) }
                     val existingSignatures = _queue.map { "${normalizeStationTitle(it.title)}|${it.displayArtist.lowercase().trim()}" }.toMutableSet()
                     val dedupedTracks = orderedFullTracks.filter { track ->
@@ -6600,6 +6653,8 @@ query CommentsWithReactions(
 
     fun smartPrevious() {
         if (routeRemote("previous")) return
+        SyncPlayback.claimLocal()
+        sessionSuperseded = true
         if (!applyingTogether && com.alananasss.kittytune.data.together.Together.active.value != null) {
             com.alananasss.kittytune.data.together.Together.control(
                 com.alananasss.kittytune.data.together.TogetherMessage.CONTROL_PREVIOUS, currentPosition
@@ -6882,6 +6937,9 @@ query CommentsWithReactions(
             )
         }
         SyncPlayback.claimLocal()
+        sessionSuperseded = true
+        // A computer that lost this phone takes it back now rather than after the dialing backoff.
+        ConnectManager.reconnectNow(probe = false)
         com.alananasss.kittytune.audio.haptics.PlayerHapticManager.triggerInteractionHaptic(
             context,
             com.alananasss.kittytune.data.local.PlayerPreferences.KEY_HAPTICS_PLAY_PAUSE
@@ -6979,6 +7037,7 @@ query CommentsWithReactions(
             )
         }
         SyncPlayback.claimLocal()
+        sessionSuperseded = true
         MusicManager.releasePrebuffered()
         if (!fromTogetherSync) {
             com.alananasss.kittytune.audio.haptics.PlayerHapticManager.triggerInteractionHaptic(
@@ -7424,7 +7483,7 @@ query CommentsWithReactions(
     /** Fetches the waveform_url for a track using the single-track endpoint (includes waveform_url). */
     suspend fun fetchWaveformUrl(trackId: Long): String? {
         return try {
-            api.getTrackById(trackId).waveformUrl
+            api.fetchTrackByIdMobile(trackId)?.waveformUrl
         } catch (e: Exception) {
             android.util.Log.w("WaveformPlayer", "fetchWaveformUrl failed for $trackId: ${e.message}")
             null
@@ -8387,7 +8446,7 @@ query CommentsWithReactions(
                 )
                 val response = api.getRelatedLikersGraphQL(request)
                 val myId = try {
-                    api.getMe().id
+                    api.getMePreferMobile().id
                 } catch (e: Exception) {
                     0L
                 }
@@ -8435,6 +8494,15 @@ query CommentsWithReactions(
         showMenuSheet = true
     }
 
+    fun showPlaylistOptions(playlist: Playlist) {
+        playlistForMenu = playlist
+        showPlaylistOptionsSheet = true
+    }
+
+    fun dismissPlaylistOptions() {
+        showPlaylistOptionsSheet = false
+    }
+
     fun prepareBulkAdd(tracks: List<Track>) {
         tracksToAddInBulk = tracks
         trackForMenu = null
@@ -8480,20 +8548,75 @@ query CommentsWithReactions(
         val title = playlistTitle?.takeIf { it.isNotBlank() }
             ?: userPlaylists.firstOrNull { it.id == playlistId }?.title
         playerPrefs.setLastUsedPlaylist(playlistId, title)
+        if (title != null) quickAddPlaylist.remember(playlistId, title, accountForQuickAdd)
     }
 
-    fun addToPlaylist(playlistId: Long, track: Track, playlistTitle: String? = null) {
-        rememberLastUsedPlaylist(playlistId, playlistTitle)
-        showAddToPlaylistSheet = false
-        targetPlaylistForBulkAdd = null
-        viewModelScope.launch {
-            if (withContext(Dispatchers.IO) { DownloadManager.isTrackInPlaylist(playlistId, track.id) }) {
-                emitUiEvent(getString(R.string.playlist_already_added))
-                return@launch
-            }
-            DownloadManager.addTrackToPlaylist(playlistId, track)
-            emitUiEvent(getString(R.string.success_generic))
+    private val accountForQuickAdd: Long
+        get() = if (TokenManager(context).isGuestMode()) 0L else currentUserId
+
+    /** Adds [track] to the playlist the last one went to, or asks which one when there is none to reuse. */
+    fun startAddToPlaylist(track: Track) {
+        showMenuSheet = false
+        val target = quickAddPlaylist.current(accountForQuickAdd)
+            ?.takeIf { it.id !in DownloadManager.deletedPlaylistIds.value }
+        if (target != null) {
+            // The playlist may have been renamed since.
+            val title = userPlaylists.firstOrNull { it.id == target.id }?.title ?: target.title
+            addToPlaylist(target.id, track, title)
+        } else {
+            askPlaylistFor(track)
         }
+    }
+
+    private fun askPlaylistFor(track: Track) {
+        tracksToAddInBulk = null
+        targetPlaylistForBulkAdd = null
+        trackForMenu = track
+        showAddToPlaylistSheet = true
+    }
+
+    fun addToPlaylist(playlistId: Long, track: Track, playlistTitle: String) {
+        val moved = noticeToMove?.takeIf { it.track.id == track.id }
+        showAddToPlaylistSheet = false
+        rememberLastUsedPlaylist(playlistId, playlistTitle)
+        viewModelScope.launch {
+            if (moved?.playlistId == playlistId) return@launch
+            val alreadyThere = DownloadManager.isTrackInPlaylist(playlistId, track.id)
+            val added = DownloadManager.addTrackToPlaylist(playlistId, track)
+            val notice = PlaylistAddNotice(track, playlistId, playlistTitle, alreadyThere, ++playlistAddCount, added)
+            playlistAddNotice = notice
+            launch {
+                kotlinx.coroutines.delay(PLAYLIST_ADD_NOTICE_MS)
+                hidePlaylistAddNotice(notice)
+            }
+            if (moved != null) launch { undoPlaylistAdd(moved) }
+            if (track.id !in added.await() && playlistAddNotice == notice) {
+                playlistAddNotice = notice.copy(alreadyThere = true)
+            }
+        }
+    }
+
+    /** Only what that add put there: a track that was already in the playlist stays. */
+    private suspend fun undoPlaylistAdd(notice: PlaylistAddNotice) {
+        if (notice.track.id in notice.added.await()) {
+            DownloadManager.removeTrackFromPlaylist(notice.playlistId, notice.track.id)
+        }
+    }
+
+    fun changePlaylistOfNotice() {
+        val notice = playlistAddNotice ?: return
+        playlistAddNotice = null
+        askPlaylistFor(notice.track)
+        noticeToMove = notice
+    }
+
+    fun hidePlaylistAddNotice(notice: PlaylistAddNotice) {
+        if (playlistAddNotice?.number == notice.number) playlistAddNotice = null
+    }
+
+    private fun stopQuickAdding(playlistId: Long) {
+        quickAddPlaylist.forget(playlistId)
+        if (playlistAddNotice?.playlistId == playlistId) playlistAddNotice = null
     }
 
     /** From the add-to-playlist sheet, for a song that is already in [playlistId] (desktop issue #208). */
@@ -8518,16 +8641,10 @@ query CommentsWithReactions(
     }
 
     fun createAndAddToPlaylist(name: String, track: Track) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val id = DownloadManager.createUserPlaylist(name)
-            DownloadManager.addTrackToPlaylist(id, track)
-            rememberLastUsedPlaylist(id, name)
-            withContext(Dispatchers.Main) {
-                showAddToPlaylistSheet = false
-                targetPlaylistForBulkAdd = null
-                emitUiEvent(getString(R.string.success_generic))
-                AchievementManager.increment("playlist_creator")
-            }
+        viewModelScope.launch {
+            val id = withContext(Dispatchers.IO) { DownloadManager.createUserPlaylist(name) }
+            addToPlaylist(id, track, name)
+            AchievementManager.increment("playlist_creator")
         }
     }
 
@@ -8749,6 +8866,7 @@ query CommentsWithReactions(
                 require(index >= 0)
                 shuffleEnabled = false
                 pendingSeekPosition = remote.positionMs
+                sessionSuperseded = true
                 playPlaylist(portable, index, maintainPlayerState = true, autoPlay = remote.isPlaying)
                 currentPosition = remote.positionMs
                 shuffleEnabled = remote.shuffleEnabled
@@ -9240,40 +9358,42 @@ query CommentsWithReactions(
                 val lastShuffle = playerPrefs.getLastShuffleEnabled()
                 val lastRepeat = playerPrefs.getLastRepeatMode()
                 withContext(Dispatchers.Main) {
-                    if (cleanQueue.isNotEmpty()) {
-                        _queue.clear(); _queue.addAll(cleanQueue); _originalQueue.clear(); _originalQueue.addAll(
-                            cleanQueue
-                        ); updateQueueState()
-                    }
-                    if (cleanTrack != null) {
-                        shuffleEnabled = lastShuffle; repeatMode = lastRepeat; currentContext = lastContext
-                        MusicManager.updateContext(lastContext)
-
-                        currentTrack = cleanTrack
-                        MusicManager.currentTrack = cleanTrack; isLiked =
-                            LikeRepository.isTrackLiked(cleanTrack.id); loadLyrics(cleanTrack)
-                        currentQueueIndex = resolveQueueIndex(cleanQueue, cleanTrack.id,
-                            filteredQueueIndex(lastQueue, playerPrefs.getLastQueueIndex()) { !BlockManager.isBlocked(it) })
-                        if (currentQueueIndex == -1) {
-                            _queue.add(0, cleanTrack); _originalQueue.add(
-                                0,
-                                cleanTrack
-                            ); updateQueueState(); currentQueueIndex = 0
+                    if (!sessionSuperseded) {
+                        if (cleanQueue.isNotEmpty()) {
+                            _queue.clear(); _queue.addAll(cleanQueue); _originalQueue.clear(); _originalQueue.addAll(
+                                cleanQueue
+                            ); updateQueueState()
                         }
-                        if (cleanTrack.localArtworkUri != null) updateQueueArtwork(currentQueueIndex, cleanTrack)
-                        val currentPlayerMediaId = MusicManager.player.currentMediaItem?.mediaId
-                        if (currentPlayerMediaId == cleanTrack.id.toString()) {
-                            isPlaying = MusicManager.player.isPlaying; duration =
-                                MusicManager.player.duration.coerceAtLeast(
-                                    cleanTrack.actualDurationMs
-                                ); currentPosition = MusicManager.player.currentPosition; MusicManager.applyEffects(
-                                effectsState
-                            )
-                        } else {
-                            currentPosition = lastPosition
-                            duration = cleanTrack.actualDurationMs
-                            if (currentQueueIndex >= 0) {
-                                playRobustly(currentQueueIndex, autoPlay = false, startPosition = lastPosition)
+                        if (cleanTrack != null) {
+                            shuffleEnabled = lastShuffle; repeatMode = lastRepeat; currentContext = lastContext
+                            MusicManager.updateContext(lastContext)
+
+                            currentTrack = cleanTrack
+                            MusicManager.currentTrack = cleanTrack; isLiked =
+                                LikeRepository.isTrackLiked(cleanTrack.id); loadLyrics(cleanTrack)
+                            currentQueueIndex = resolveQueueIndex(cleanQueue, cleanTrack.id,
+                                filteredQueueIndex(lastQueue, playerPrefs.getLastQueueIndex()) { !BlockManager.isBlocked(it) })
+                            if (currentQueueIndex == -1) {
+                                _queue.add(0, cleanTrack); _originalQueue.add(
+                                    0,
+                                    cleanTrack
+                                ); updateQueueState(); currentQueueIndex = 0
+                            }
+                            if (cleanTrack.localArtworkUri != null) updateQueueArtwork(currentQueueIndex, cleanTrack)
+                            val currentPlayerMediaId = MusicManager.player.currentMediaItem?.mediaId
+                            if (currentPlayerMediaId == cleanTrack.id.toString()) {
+                                isPlaying = MusicManager.player.isPlaying; duration =
+                                    MusicManager.player.duration.coerceAtLeast(
+                                        cleanTrack.actualDurationMs
+                                    ); currentPosition = MusicManager.player.currentPosition; MusicManager.applyEffects(
+                                    effectsState
+                                )
+                            } else {
+                                currentPosition = lastPosition
+                                duration = cleanTrack.actualDurationMs
+                                if (currentQueueIndex >= 0) {
+                                    playRobustly(currentQueueIndex, autoPlay = false, startPosition = lastPosition)
+                                }
                             }
                         }
                     }
@@ -9307,11 +9427,12 @@ query CommentsWithReactions(
         }
         withContext(Dispatchers.Main) {
             val wasReady = syncPlaybackReady
+            val skipInitialRemote = !wasReady && sessionSuperseded
             var appliedRemote = false
             val remote = SyncPlayback.current()?.takeIf {
                 it.deviceId != SyncLog.deviceId && it.updatedAtMs > lastAppliedRemotePlaybackAtMs
             }
-            if (!isPlaying && remote != null && ConnectManager.selectedDevice.value == null && !ConnectManager.hasLivePeer()) {
+            if (!skipInitialRemote && !isPlaying && remote != null && ConnectManager.selectedDevice.value == null && !ConnectManager.hasLivePeer()) {
                 val safeQueue = (remote.queue as? List<*>)?.filterIsInstance<Track>() ?: emptyList()
                 val track = safeQueue.getOrNull(remote.currentIndex)
                 if (track != null && track.source != "local" && !BlockManager.isBlocked(track)) {
@@ -9323,7 +9444,8 @@ query CommentsWithReactions(
                             else remote.positionMs
                         shuffleEnabled = false // preserve the sender's exact queue order
                         pendingSeekPosition = position
-                        playPlaylist(portable, index, autoPlay = shouldPlay)
+                        // Loaded, not taken over: see SyncPlayback.adopt.
+                        SyncPlayback.adopt { playPlaylist(portable, index, autoPlay = shouldPlay) }
                         currentPosition = position
                         appliedRemote = true
                         lastAppliedRemotePlaybackAtMs = remote.updatedAtMs
@@ -9358,7 +9480,7 @@ query CommentsWithReactions(
                 val savedContext = playerPrefs.getLastContext()
 
                 withContext(Dispatchers.Main) {
-                    if (_queue.isNotEmpty()) return@withContext
+                    if (_queue.isNotEmpty() || sessionSuperseded) return@withContext
                     if (cleanQueue.isNotEmpty()) {
                         _queue.clear()
                         _queue.addAll(cleanQueue)
@@ -9462,7 +9584,7 @@ query CommentsWithReactions(
 
                 if (localTrack?.localAudioPath.isNullOrEmpty() && hydratedNext.isSoundCloudCatalogTrack && nextNeedsHydration) {
                     try {
-                        val fullTrackList = api.getTracksByIds(hydratedNext.id.toString())
+                        val fullTrackList = listOfNotNull(api.fetchTrackByIdMobile(hydratedNext.id, hydratedNext.secretToken))
                         if (fullTrackList.isNotEmpty()) {
                             hydratedNext = fullTrackList.firstOrNull { it.id == hydratedNext.id } ?: hydratedNext
                             val idx = _queue.indexOfFirst { it.playbackKey() == hydratedNext.playbackKey() }
@@ -10024,7 +10146,7 @@ query CommentsWithReactions(
 
                 if (nextTrack.isSoundCloudCatalogTrack && nextNeedsHydration) {
                     try {
-                        val fullTrackList = api.getTracksByIds(nextTrack.id.toString())
+                        val fullTrackList = listOfNotNull(api.fetchTrackByIdMobile(nextTrack.id, nextTrack.secretToken))
                         if (fullTrackList.isNotEmpty()) {
                             nextTrack = fullTrackList.firstOrNull { it.id == nextTrack.id } ?: nextTrack
                             withContext(Dispatchers.Main) {
@@ -10118,9 +10240,11 @@ query CommentsWithReactions(
             else -> Uri.fromFile(File(urlOverride))
         }
 
+        val title = track.title ?: getString(R.string.untitled_track)
         val artist = track.displayArtist.ifBlank { getString(R.string.unknown_artist) }
         val metadataBuilder = MediaMetadata.Builder()
-            .setTitle(track.title ?: getString(R.string.untitled_track))
+            .setTitle(title)
+            .setDisplayTitle(title)
             .setArtist(artist)
             .setSubtitle(artist)
             .setIsPlayable(true)

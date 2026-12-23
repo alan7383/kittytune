@@ -98,4 +98,22 @@ class PlayerPreferencesDefaultsTest {
         assertTrue(prefs.getLyricsSweepEnabled())
         assertEquals(LyricsLineAnimation.SWEEP, prefs.getLyricsLineAnimation())
     }
+
+    @Test
+    fun `my wave defaults to disabled`() {
+        val (prefs, _) = createPreferences()
+        assertFalse(prefs.getShowHomeMyWave())
+    }
+
+    @Test
+    fun `my wave is force disabled even if user had enabled it`() {
+        val (prefs, values) = createPreferences(
+            mapOf(PlayerPreferences.KEY_SHOW_HOME_MY_WAVE to true)
+        )
+        assertFalse(prefs.getShowHomeMyWave())
+        assertTrue(values["home_my_wave_force_disabled"] as Boolean)
+
+        prefs.setShowHomeMyWave(true)
+        assertTrue(prefs.getShowHomeMyWave())
+    }
 }

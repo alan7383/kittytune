@@ -2,6 +2,7 @@ package com.alananasss.kittytune.ui.profile
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Block
@@ -174,6 +175,13 @@ internal fun rootGroups(): List<SettingsRootGroup> = listOf(
                 R.string.sc_telemetry_entry_sub,
                 Icons.Rounded.Shield,
                 "telemetry_settings"
+            ),
+            // Next to telemetry: both decide what goes to SoundCloud under the user's name.
+            SettingsEntry(
+                R.string.settings_sharing_links,
+                R.string.settings_sharing_links_sub,
+                Icons.Rounded.Link,
+                "sharing_settings"
             )
         )
     ),

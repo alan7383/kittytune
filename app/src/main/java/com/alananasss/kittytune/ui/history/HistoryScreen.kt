@@ -40,6 +40,14 @@ import coil.compose.AsyncImage
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.audio.haptics.HapticUtil
 import com.alananasss.kittytune.ui.common.HapticKind
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerCircle
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.ui.navigation.Screen
@@ -289,9 +297,7 @@ fun HistoryScreen(
                 when (tab) {
                     HistoryTab.TRACKS -> {
                         if (historyViewModel.isLoadingTracks && displayedTracks.isEmpty()) {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator()
-                            }
+                            HistoryListShimmer(isContext = false, bottomPadding = miniPlayerPadding)
                         } else if (displayedTracks.isEmpty()) {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 if (historyViewModel.isGuest) {
@@ -378,9 +384,7 @@ fun HistoryScreen(
 
                     HistoryTab.CONTEXTS -> {
                         if (historyViewModel.isLoadingContexts && displayedContexts.isEmpty()) {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator()
-                            }
+                            HistoryListShimmer(isContext = true, bottomPadding = miniPlayerPadding)
                         } else if (displayedContexts.isEmpty()) {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 if (historyViewModel.isGuest) {
@@ -880,6 +884,79 @@ private fun GuestHistoryBanner(onNavigate: (String) -> Unit) {
                     stringResource(R.string.login_soundcloud),
                     style = MaterialTheme.typography.labelLarge
                 )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun HistoryListShimmer(
+    isContext: Boolean,
+    bottomPadding: androidx.compose.ui.unit.Dp,
+) {
+    ShimmerHost(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 8.dp, bottom = bottomPadding)
+        ) {
+            val groups = listOf(86.dp to 4, 118.dp to 5)
+            var running = 0
+            groups.forEach { (headerWidth, count) ->
+                ShimmerLine(
+                    modifier = Modifier
+                        .padding(start = 16.dp, top = 16.dp, bottom = 6.dp)
+                        .width(headerWidth)
+                        .height(14.dp),
+                    tone = ShimmerTone.Accent,
+                )
+                repeat(count) {
+                    val idx = running++
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (isContext) {
+                            ShimmerBox(
+                                modifier = Modifier.size(54.dp),
+                                shape = if (idx % 3 == 1) CircleShape else RoundedCornerShape(10.dp),
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(idx)).height(15.dp))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    ShimmerPill(width = 64.dp, height = 22.dp, tone = ShimmerTone.Surface)
+                                    ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(idx) * 0.7f).height(11.dp))
+                                }
+                            }
+                            ShimmerCircle(size = 20.dp)
+                        } else {
+                            ShimmerBox(
+                                modifier = Modifier.size(52.dp),
+                                shape = RoundedCornerShape(8.dp),
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(idx)).height(15.dp))
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(idx)).height(12.dp))
+                            }
+                            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                                ShimmerCircle(size = 20.dp)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

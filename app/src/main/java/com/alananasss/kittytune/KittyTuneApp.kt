@@ -24,10 +24,30 @@ class KittyTuneApp : Application(), ImageLoaderFactory {
 
     // The playback service and Connect session outlive the activity's task.
     private val playbackViewModels = ViewModelStore()
+    private val playerDependencies = com.alananasss.kittytune.core.ProcessInitializer()
     internal val playerViewModel: PlayerViewModel
         get() = ViewModelProvider.create(playbackViewModels, ViewModelProvider.AndroidViewModelFactory.getInstance(this))[PlayerViewModel::class]
 
     internal fun clearPlaybackViewModels() = playbackViewModels.clear()
+
+    /**
+     * Initializes the persistence stores required by [PlayerViewModel] once per process.
+     * Safe to invoke from [MainActivity] or off the main thread before Connect spins up the renderer.
+     */
+    internal fun ensurePlayerDependencies() {
+        playerDependencies.initialize {
+            com.alananasss.kittytune.data.LikeRepository.init(this)
+            com.alananasss.kittytune.data.SocialProofRepository.init(this)
+            com.alananasss.kittytune.data.VibesRepository.init(this)
+            com.alananasss.kittytune.data.DownloadManager.init(this)
+            com.alananasss.kittytune.data.HistoryRepository.init(this)
+            com.alananasss.kittytune.data.RecognitionHistoryRepository.init(this)
+            com.alananasss.kittytune.data.QueueHistoryRepository.init(this)
+            com.alananasss.kittytune.data.ListeningStatsRepository.init(this)
+            com.alananasss.kittytune.data.AchievementManager.init(this)
+            com.alananasss.kittytune.data.RepostRepository.init(this)
+        }
+    }
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(LocaleUtils.updateBaseContextLocale(base))

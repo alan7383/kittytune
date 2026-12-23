@@ -250,6 +250,17 @@ internal fun rememberSettingsSearchCatalog(
             createSearchEntry(
                 context = context,
                 englishContext = englishContext,
+                titleRes = R.string.pref_playlist_overflow_parts,
+                subtitleRes = R.string.settings_experimental_title,
+                categoryName = catMisc,
+                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                route = PLAYLIST_OVERFLOW_SETTINGS_ROUTE,
+                highlightKey = PLAYLIST_OVERFLOW_HIGHLIGHT_KEY,
+                keywords = listOf("playlist", "500", "limit", "full", "overflow", "experimental", "parts")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
                 titleRes = R.string.pref_lyrics_title,
                 subtitleRes = R.string.settings_page_lyrics_sub,
                 categoryName = catInterface,
@@ -664,6 +675,21 @@ internal fun rememberSettingsSearchCatalog(
                     prefs.setShowHomeYourMix(it)
                     onPreferenceChange()
                 }
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.home_customizer_title,
+                subtitleRes = R.string.home_customizer_settings_desc,
+                categoryName = catInterface,
+                icon = Icons.Rounded.DashboardCustomize,
+                route = "home_design_settings",
+                highlightKey = "pref_home_header",
+                keywords = listOf(
+                    "home", "header", "hero", "greeting", "banner", "bento", "shapes", "editorial", "avatar", "customize",
+                    "layout", "order", "reorder", "hide", "sections", "shelves", "density",
+                    "accueil", "en-tête", "bannière", "bonjour", "personnaliser", "formes", "style", "disposition", "ordre", "masquer",
+                ),
             ),
             createSearchEntry(
                 context = context,
@@ -1416,6 +1442,63 @@ internal fun rememberSettingsSearchCatalog(
                 route = "misc_general_settings",
                 highlightKey = "pref_start_screen",
                 keywordsRes = R.string.keywords_start_screen
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.pref_open_soundcloud_links,
+                subtitleRes = R.string.pref_open_soundcloud_links_sub,
+                categoryName = context.getString(R.string.settings_cat_privacy),
+                icon = Icons.Rounded.Link,
+                route = "sharing_settings",
+                highlightKey = "pref_open_soundcloud_links",
+                keywordsRes = null
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.share_link_shorten,
+                subtitleRes = R.string.share_link_shorten_desc,
+                categoryName = context.getString(R.string.settings_cat_privacy),
+                icon = Icons.Rounded.Link,
+                route = "sharing_settings",
+                highlightKey = "share_link_shorten",
+                keywords = listOf("on.soundcloud.com", "short link", "lien court"),
+                hasSwitch = true,
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.share_link_attach_name,
+                subtitleRes = null,
+                categoryName = context.getString(R.string.settings_cat_privacy),
+                icon = Icons.Rounded.Badge,
+                route = "sharing_settings",
+                highlightKey = "share_link_attach_name",
+                keywords = listOf("shared by", "partagé par", "username", "pseudo"),
+                hasSwitch = true,
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.share_link_with_text,
+                subtitleRes = R.string.share_link_with_text_desc,
+                categoryName = context.getString(R.string.settings_cat_privacy),
+                icon = Icons.Rounded.TouchApp,
+                route = "sharing_settings",
+                highlightKey = "share_link_with_text",
+                hasSwitch = true,
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.share_link_ask,
+                subtitleRes = R.string.share_link_ask_desc,
+                categoryName = context.getString(R.string.settings_cat_privacy),
+                icon = Icons.Rounded.TouchApp,
+                route = "sharing_settings",
+                highlightKey = "share_link_ask",
+                hasSwitch = true,
             ),
             createSearchEntry(
                 context = context,

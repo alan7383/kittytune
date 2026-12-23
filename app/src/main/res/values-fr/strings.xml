@@ -4544,6 +4544,7 @@
     <string name="sc_update_new_album">Nouvel album</string>
     <string name="sc_update_new_playlist">Nouvelle playlist</string>
     <string name="sc_update_new_track">Nouveau titre</string>
+    <string name="share_card_save_image">Enregistrer l’image…</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
     <string name="profile_section_identity">Identité</string>

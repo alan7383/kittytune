@@ -2638,7 +2638,7 @@ fun MenuSheetContent(viewModel: PlayerViewModel) {
             }
         )
         add(DockOptionItem(Icons.Default.Add, stringResource(R.string.menu_add_playlist), id = "add_playlist") {
-            viewModel.showMenuSheet = false; viewModel.showAddToPlaylistSheet = true
+            viewModel.startAddToPlaylist(track)
         })
 
         val albumId = track.publisherMetadata?.albumId ?: track.publisherMetadata?.releaseTitle
@@ -2692,6 +2692,27 @@ fun MenuSheetContent(viewModel: PlayerViewModel) {
                     stringResource(R.string.share_card_title),
                     id = "share_card"
                 ) { viewModel.openShareCard(track) })
+            val trackLink = track.permalinkUrl?.takeIf { it.contains("soundcloud.com") }
+            if (trackLink != null && com.alananasss.kittytune.data.messages.messagingAvailable(viewModel.currentUserId)) {
+                add(
+                    DockOptionItem(
+                        Icons.AutoMirrored.Rounded.Send,
+                        stringResource(R.string.messages_send_in_message),
+                        id = "send_message",
+                    ) {
+                        viewModel.showMenuSheet = false
+                        com.alananasss.kittytune.ui.messages.MessageShare.open(
+                            com.alananasss.kittytune.ui.messages.ShareInMessage(
+                                title = track.title.orEmpty(),
+                                subtitle = track.user?.username,
+                                artworkUrl = track.fullResArtwork,
+                                link = trackLink,
+                                shareable = com.alananasss.kittytune.ui.share.ShareLink.shareableOf(track),
+                            )
+                        )
+                    }
+                )
+            }
         }
         if (viewModel.menuContextPlaylistId != null && trackRemovalMethod.isRemovalAllowed) {
             add(
@@ -11490,32 +11511,8 @@ fun formatNumber(count: Int): String {
     }
 }
 
-fun getRelativeTime(dateStr: String, context: Context): String {
-    try {
-        val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
-        val date = format.parse(dateStr) ?: return ""
-        val diff = System.currentTimeMillis() - date.time;
-        val seconds = diff / 1000;
-        val minutes = seconds / 60;
-        val hours = minutes / 60;
-        val days = hours / 24;
-        val weeks = days / 7;
-        val months = days / 30;
-        val years = days / 365
-        return when {
-            seconds < 60 -> context.getString(R.string.time_now)
-            minutes < 60 -> context.getString(R.string.time_minutes_ago, minutes)
-            hours < 24 -> context.getString(R.string.time_hours_ago, hours)
-            days < 7 -> context.getString(R.string.time_days_ago, days)
-            weeks < 5 -> context.getString(R.string.time_weeks_ago, weeks)
-            months < 12 -> context.getString(R.string.time_months_ago, months)
-            years == 1L -> context.getString(R.string.time_one_year_ago)
-            else -> context.getString(R.string.time_years_ago, years)
-        }
-    } catch (e: Exception) {
-        return ""
-    }
-}
+fun getRelativeTime(dateStr: String, context: Context): String =
+    com.alananasss.kittytune.ui.library.getRelativeTime(dateStr, context)
 
 fun parseSoundCloudTags(tagList: String?): List<String> {
     if (tagList.isNullOrBlank()) return emptyList()

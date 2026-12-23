@@ -11,6 +11,7 @@ import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.mix.MixRanking
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.parseSoundCloudUrnId
 import com.alananasss.kittytune.data.wave.DiscoverFeed
 import com.alananasss.kittytune.data.wave.soundCloudFeedCursor
 import com.alananasss.kittytune.domain.Track
@@ -218,13 +219,34 @@ class FeedViewModel(application: Application) : AndroidViewModel(application) {
         loadFollowingPage(reset = true)
     }
 
+    private var mobileFollowedIds: Set<Long>? = null
+    private var mobileFollowingsLoading = false
+
     /** Follow state is checked lazily, one call per author, only for cards actually shown. */
     fun checkFollowState(userId: Long) {
         if (!isLoggedIn || userId <= 0L) return
         if (followState.containsKey(userId) || userId in followChecksInFlight) return
+        mobileFollowedIds?.let { followed ->
+            followState = followState + (userId to (userId in followed))
+            return
+        }
         followChecksInFlight += userId
         viewModelScope.launch {
             val isFollowing = try {
+                if (mobileFollowedIds == null && !mobileFollowingsLoading) {
+                    mobileFollowingsLoading = true
+                    val fetched = runCatching {
+                        api.getMyFollowingUrnsMobile().collection
+                            .mapNotNull { parseSoundCloudUrnId(it.targetUrn).takeIf { uid -> uid > 0L } }
+                            .toSet()
+                    }.getOrNull()
+                    mobileFollowingsLoading = false
+                    if (fetched != null) {
+                        mobileFollowedIds = fetched
+                        followState = followState + (userId to (userId in fetched))
+                        return@launch
+                    }
+                }
                 val response = api.checkFollowState(userId)
                 when {
                     response.isSuccessful -> true
@@ -248,6 +270,7 @@ class FeedViewModel(application: Application) : AndroidViewModel(application) {
         val isFollowing = followState[userId] ?: return
         if (!followChangesInFlight.add(userId)) return
         followState = followState + (userId to !isFollowing)
+        mobileFollowedIds = mobileFollowedIds?.let { if (isFollowing) it - userId else it + userId }
         viewModelScope.launch {
             val ok = try {
                 val response = if (isFollowing) api.unfollowUser(userId) else api.followUser(userId)
@@ -259,6 +282,7 @@ class FeedViewModel(application: Application) : AndroidViewModel(application) {
             followChangesInFlight -= userId
             if (!ok) {
                 followState = followState + (userId to isFollowing)
+                mobileFollowedIds = mobileFollowedIds?.let { if (isFollowing) it + userId else it - userId }
             } else {
                 com.alananasss.kittytune.data.DownloadManager.refreshFollowings()
             }

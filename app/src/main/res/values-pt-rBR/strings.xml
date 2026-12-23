@@ -4540,6 +4540,7 @@
     <string name="sc_update_new_album">Novo álbum</string>
     <string name="sc_update_new_playlist">Nova playlist</string>
     <string name="sc_update_new_track">Nova faixa</string>
+    <string name="share_card_save_image">Salvar imagem…</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
     <string name="profile_section_identity">Identidade</string>

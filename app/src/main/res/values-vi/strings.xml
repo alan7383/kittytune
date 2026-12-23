@@ -4533,6 +4533,7 @@
     <string name="sc_update_new_album">Album mới</string>
     <string name="sc_update_new_playlist">Danh sách phát mới</string>
     <string name="sc_update_new_track">Bài mới</string>
+    <string name="share_card_save_image">Lưu hình ảnh…</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
     <string name="profile_section_identity">Danh tính</string>

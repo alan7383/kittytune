@@ -4538,6 +4538,7 @@
     <string name="sc_update_new_album">Új album</string>
     <string name="sc_update_new_playlist">Új lejátszási lista</string>
     <string name="sc_update_new_track">Új szám</string>
+    <string name="share_card_save_image">Kép mentése…</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
     <string name="profile_section_identity">Azonosító</string>

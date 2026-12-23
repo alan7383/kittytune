@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -36,6 +37,7 @@ object MenuTiles {
         Tile("track_radio", R.string.menu_track_radio),
         Tile("share", R.string.btn_share),
         Tile("share_card", R.string.share_card_title),
+        Tile("send_message", R.string.messages_send_in_message),
         Tile("remove_from_playlist", R.string.menu_remove),
         Tile("sleep_timer", R.string.sleep_timer_title),
         Tile("trim", R.string.trim_title),
@@ -56,6 +58,7 @@ object MenuTiles {
         Tile("details", R.string.menu_playlist_details),
         Tile("go_artist", R.string.menu_go_artist),
         Tile("share", R.string.btn_share),
+        Tile("send_message", R.string.messages_send_in_message),
         Tile("download", R.string.btn_download),
         Tile("track_removal", R.string.menu_track_removal),
     )
@@ -103,6 +106,7 @@ object MenuTiles {
         "edit_track" -> Icons.Rounded.Edit
         "track_radio" -> Icons.Rounded.Radio
         "share" -> Icons.Rounded.Share
+        "send_message" -> Icons.AutoMirrored.Rounded.Send
         "remove_from_playlist" -> Icons.Rounded.DeleteOutline
         "sleep_timer" -> Icons.Rounded.Bedtime
         "trim" -> Icons.Rounded.ContentCut

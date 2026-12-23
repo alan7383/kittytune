@@ -4590,6 +4590,7 @@
     <string name="sc_update_new_album">Новый альбом</string>
     <string name="sc_update_new_playlist">Новый плейлист</string>
     <string name="sc_update_new_track">Новый трек</string>
+    <string name="share_card_save_image">Сохранить изображение…</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
     <string name="profile_section_identity">Профиль</string>
