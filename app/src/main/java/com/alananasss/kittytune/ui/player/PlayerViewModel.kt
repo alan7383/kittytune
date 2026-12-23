@@ -2318,6 +2318,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         MusicManager.onNextClick = { requestSkipNext() }
         MusicManager.onPreviousClick = { smartPrevious() }
         MusicManager.onShuffleClick = { toggleShuffle() }
+        MusicManager.onRepeatClick = { toggleRepeatMode() }
+        MusicManager.shuffleState = { shuffleEnabled }
+        MusicManager.repeatState = { repeatMode.name }
 
         MusicManager.onTrackChange = trackChangeHandler@{ newTrack ->
             if (sleepTimerEndOfTrack) {

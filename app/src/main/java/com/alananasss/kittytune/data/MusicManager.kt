@@ -662,6 +662,11 @@ object MusicManager {
     var onNextClick: (() -> Unit)? = null
     var onPreviousClick: (() -> Unit)? = null
     var onShuffleClick: (() -> Unit)? = null
+    var onRepeatClick: (() -> Unit)? = null
+
+    /** Shuffle and repeat as the queue's owner knows them now; the saved preferences are written a moment later. */
+    var shuffleState: (() -> Boolean)? = null
+    var repeatState: (() -> String)? = null
     private var rainPlayer: RainPlayer? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 

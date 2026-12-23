@@ -265,7 +265,9 @@ class WearableMessageReceiverService : WearableListenerService() {
                     val shuffled = ConnectManager.peers.value[requireActiveDesktopPeerId()]?.snapshot?.shuffleEnabled == true
                     forwardDesktopControl("shuffle", if (shuffled) 0L else 1L)
                 } else {
-                    MusicManager.onShuffleClick?.invoke()
+                    // Only the queue's owner can shuffle; without it the watch must hear that nothing happened.
+                    val shuffle = checkNotNull(MusicManager.onShuffleClick) { "Queue is not loaded" }
+                    shuffle()
                 }
             }
 
@@ -279,11 +281,12 @@ class WearableMessageReceiverService : WearableListenerService() {
                     }
                     forwardDesktopControl("repeat", nextRepeat)
                 } else {
-                    val player = MusicManager.player
-                    player.repeatMode = when (player.repeatMode) {
-                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                        else -> Player.REPEAT_MODE_OFF
+                    MusicManager.onRepeatClick?.invoke() ?: MusicManager.player.let { player ->
+                        player.repeatMode = when (player.repeatMode) {
+                            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                            else -> Player.REPEAT_MODE_OFF
+                        }
                     }
                 }
             }

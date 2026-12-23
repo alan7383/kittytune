@@ -95,13 +95,13 @@ object WearableStatePublisher {
      *
      * Every peer change republishes, not only while a desktop is the active target: the watch needs
      * the target list itself to change when a computer comes online or drops, otherwise its picker
-     * keeps offering a device that is gone.
+     * keeps offering a device that is gone. A like made on the phone republishes too, for the watch's heart.
      */
     fun startDesktopObserver(context: Context) {
         if (desktopObserverJob?.isActive == true) return
         val appContext = context.applicationContext
         desktopObserverJob = scope.launch {
-            combine(ConnectManager.peers, ConnectManager.selectedDevice) { peers, selected -> peers to selected }
+            combine(ConnectManager.peers, ConnectManager.selectedDevice, LikeRepository.likedTrackIds, ::Triple)
                 .collect { publishCurrentState(appContext, immediate = false) }
         }
     }
@@ -265,8 +265,8 @@ object WearableStatePublisher {
         } else false
 
         val prefs = appContext?.let { runCatching { PlayerPreferences(it) }.getOrNull() }
-        val shuffleEnabled = prefs?.getLastShuffleEnabled() ?: false
-        val repeatMode = when (player?.repeatMode) {
+        val shuffleEnabled = MusicManager.shuffleState?.invoke() ?: prefs?.getLastShuffleEnabled() ?: false
+        val repeatMode = MusicManager.repeatState?.invoke() ?: when (player?.repeatMode) {
             Player.REPEAT_MODE_ONE -> WearConstants.REPEAT_MODE_ONE
             Player.REPEAT_MODE_ALL -> WearConstants.REPEAT_MODE_ALL
             else -> WearConstants.REPEAT_MODE_NONE
