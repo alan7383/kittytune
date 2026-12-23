@@ -495,7 +495,7 @@
     <string name="login_to_comment">Войти в комментарий</string>
     <string name="dialog_delete_comment_title">Удалить комментарий?</string>
     <string name="dialog_delete_comment_msg">Удалить этот комментарий?</string>
-    <string name="messages_title">Беседы</string>
+    <string name="messages_title">Сообщения</string>
     <string name="chat_hint">Написать сообщение…</string>
     <string name="chat_send">Отправить</string>
     <string name="notifications_title">Активность</string>
@@ -4353,4 +4353,8 @@
 <string name="wallpaper_rejected">Этот файл нельзя использовать как изображение</string>
 <string name="wallpaper_remove">Убрать</string>
 <string name="wallpaper_title">Обои</string>
+
+    <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+
+    <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

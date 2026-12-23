@@ -13,6 +13,8 @@ import com.alananasss.kittytune.data.HistoryRepository
 import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.local.HistoryItem
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTracksByIdsMobile
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
 import kotlinx.coroutines.Dispatchers
@@ -32,8 +34,8 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     val tracksHistory = mutableStateListOf<HistoryTrackItem>()
     val contextsHistory = mutableStateListOf<HistoryContextItem>()
 
-    var isLoadingTracks by mutableStateOf(false)
-    var isLoadingContexts by mutableStateOf(false)
+    var isLoadingTracks by mutableStateOf(true)
+    var isLoadingContexts by mutableStateOf(true)
     var isLoadingMoreTracks by mutableStateOf(false)
     var isLoadingMoreContexts by mutableStateOf(false)
     var canLoadMoreTracks by mutableStateOf(true)
@@ -84,7 +86,10 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     suspend fun loadTracksHistory(forceRefresh: Boolean = false) = withContext(Dispatchers.IO) {
-        if (tracksHistory.isNotEmpty() && !forceRefresh) return@withContext
+        if (tracksHistory.isNotEmpty() && !forceRefresh) {
+            isLoadingTracks = false
+            return@withContext
+        }
         isLoadingTracks = true
         errorMessage = null
         tracksNextUrl = null
@@ -135,7 +140,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                         val fetchedTracksMap = mutableMapOf<Long, Track>()
                         for (chunk in chunkedIds) {
                             try {
-                                val tracks = api.getTracksByIds(chunk.joinToString(","))
+                                val tracks = api.fetchTracksByIdsMobile(chunk)
                                 tracks.forEach { fetchedTracksMap[it.id] = it }
                             } catch (e: Exception) {
                                 Log.e("HistoryViewModel", "Failed to fetch tracks chunk", e)
@@ -255,7 +260,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                         val fetchedTracksMap = mutableMapOf<Long, Track>()
                         for (chunk in chunkedIds) {
                             try {
-                                val tracks = api.getTracksByIds(chunk.joinToString(","))
+                                val tracks = api.fetchTracksByIdsMobile(chunk)
                                 tracks.forEach { fetchedTracksMap[it.id] = it }
                             } catch (e: Exception) {
                                 Log.e("HistoryViewModel", "Failed to fetch tracks chunk", e)
@@ -317,7 +322,10 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     suspend fun loadContextsHistory(forceRefresh: Boolean = false) = withContext(Dispatchers.IO) {
-        if (contextsHistory.isNotEmpty() && !forceRefresh) return@withContext
+        if (contextsHistory.isNotEmpty() && !forceRefresh) {
+            isLoadingContexts = false
+            return@withContext
+        }
         isLoadingContexts = true
         contextsNextUrl = null
         canLoadMoreContexts = true
@@ -512,7 +520,10 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                 urn.startsWith("soundcloud:playlists:") -> {
                     val id = urn.removePrefix("soundcloud:playlists:").toLongOrNull() ?: return null
                     val playlist = try {
-                        api.getPlaylist(id)
+                        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                            .fetchPlaylistsMetadata(api, listOf(urn))[urn]
+                            ?: com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                .fetchPlaylistResult(api, urn).playlist
                     } catch (_: Exception) {
                         null
                     }
@@ -555,7 +566,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                     val id =
                         urn.removePrefix("soundcloud:system-playlists:track-stations:").toLongOrNull() ?: return null
                     val track = try {
-                        api.getTracksByIds(id.toString()).firstOrNull()
+                        api.fetchTrackByIdMobile(id)
                     } catch (_: Exception) {
                         null
                     }
@@ -608,7 +619,10 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
 
                 urn.startsWith("soundcloud:system-playlists:your-playback:") || urn.startsWith("soundcloud:system-playlists:") -> {
                     val sysPl = try {
-                        api.getSystemPlaylist(urn)
+                        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                            .fetchPlaylistsMetadata(api, listOf(urn))[urn]
+                            ?: com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                .fetchPlaylistResult(api, urn).playlist
                     } catch (_: Exception) {
                         null
                     }

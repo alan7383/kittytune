@@ -650,7 +650,7 @@
     <string name="login_to_comment">Connectez-vous pour commenter</string>
     <string name="dialog_delete_comment_title">Supprimer le commentaire ?</string>
     <string name="dialog_delete_comment_msg">Voulez-vous vraiment supprimer ce commentaire ?</string>
-    <string name="messages_title">Discussions</string>
+    <string name="messages_title">Messages</string>
     <string name="chat_hint">Écrire un message…</string>
     <string name="chat_send">Envoyer</string>
     <string name="notifications_title">Activité</string>
@@ -4323,4 +4323,8 @@
 <string name="wallpaper_rejected">Ce fichier n\'a pas pu être utilisé comme image</string>
 <string name="wallpaper_remove">Retirer</string>
 <string name="wallpaper_title">Fond d\'écran</string>
+
+    <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+
+    <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

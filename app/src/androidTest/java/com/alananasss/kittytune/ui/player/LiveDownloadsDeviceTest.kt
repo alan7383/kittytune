@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.alananasss.kittytune.data.network.getPlaylistMobile
+import com.alananasss.kittytune.data.network.searchPlaylistsPageMobile
 import com.alananasss.kittytune.KittyTuneApp
 import com.alananasss.kittytune.MainActivity
 import com.alananasss.kittytune.R
@@ -171,7 +173,7 @@ class LiveDownloadsDeviceTest {
 
     @Test
     fun aYoutubeSongShowsInASoundCloudPlaylistAndCanBeRemovedFromIt() = live {
-        val playlist = runBlocking { RetrofitClient.create(context).searchPlaylists("my favourite songs", 50) }.collection
+        val playlist = runBlocking { RetrofitClient.create(context).searchPlaylistsPageMobile("my favourite songs", 50) }.collection
             .first { (it.trackCount ?: 0) in 3..40 }
         val song = youtube("daft punk around the world").first()
         val row = LocalPlaylist(playlist.id, playlist.title ?: "p", "x", "", playlist.trackCount ?: 0, isUserCreated = true)
@@ -179,7 +181,7 @@ class LiveDownloadsDeviceTest {
         until("a clean start") { runBlocking { !DownloadManager.isTrackInPlaylist(row.id, song.id) } }
         runBlocking { dao.insertPlaylist(row) }
         open(playlist.id)
-        val last = runBlocking { RetrofitClient.create(context).getPlaylist(playlist.id) }.tracks!!.last { !it.title.isNullOrBlank() }
+        val last = runBlocking { RetrofitClient.create(context).getPlaylistMobile(playlist.id) }.tracks!!.last { !it.title.isNullOrBlank() }
         assertTrue("the check sees the playlist's own songs", shows(last.title!!))
         assertFalse(shows(song.title!!))
 

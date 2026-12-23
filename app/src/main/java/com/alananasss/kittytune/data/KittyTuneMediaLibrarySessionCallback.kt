@@ -19,6 +19,7 @@ import androidx.media3.common.MediaItem
     import androidx.media3.session.SessionResult
     import com.alananasss.kittytune.R
     import com.alananasss.kittytune.data.network.SoundCloudApi
+    import com.alananasss.kittytune.data.network.getMePreferMobile
     import com.alananasss.kittytune.domain.Playlist
     import com.alananasss.kittytune.domain.Track
     import com.alananasss.kittytune.domain.User
@@ -358,7 +359,7 @@ import androidx.media3.common.MediaItem
                                     )
                                     MusicManager.updateContext(ctx)
                                 } else {
-                                    val playlist = api.getPlaylist(playlistId)
+                                    val playlist = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.fetchPlaylistResult(api, com.alananasss.kittytune.data.network.playlistUrnForId(playlistId)).playlist.let { com.alananasss.kittytune.data.DownloadManager.joinPlaylistParts(it) }
                                     val rawTracks = playlist.tracks ?: emptyList()
                                     tracks = hydrateTracksSafe(rawTracks)
 
@@ -394,7 +395,7 @@ import androidx.media3.common.MediaItem
                         id.startsWith(PLAYLIST_PREFIX_ID) -> {
                             val playlistId = id.removePrefix(PLAYLIST_PREFIX_ID).toLongOrNull()
                             if (playlistId != null) {
-                                val playlist = api.getPlaylist(playlistId)
+                                val playlist = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.fetchPlaylistResult(api, com.alananasss.kittytune.data.network.playlistUrnForId(playlistId)).playlist.let { com.alananasss.kittytune.data.DownloadManager.joinPlaylistParts(it) }
                                 val ctx = PlaybackContext(
                                     displayText = context.getString(R.string.context_playlist, playlist.title ?: "Playlist"),
                                     navigationId = "playlist_detail:${playlist.id}",
@@ -579,14 +580,14 @@ import androidx.media3.common.MediaItem
                 } catch (e: Exception) { e.printStackTrace() }
 
                 try {
-                    val me = api.getMe()
                     coroutineScope {
-                        val createdDef = async { api.getMyPlaylistPosts(limit = 50) }
-                        val likedDef = async { api.getUserPlaylistLikes(me.id, limit = 50) }
-                        val created = createdDef.await().collection.mapNotNull { it.playlist }
-                        val liked = likedDef.await().collection.mapNotNull { it.playlist }
-                        created.forEach { items.add(playlistToMediaItem(it)) }
-                        liked.forEach { items.add(playlistToMediaItem(it)) }
+                        val fetcher = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                        val postsDef = async { fetcher.fetchMyPlaylistsAndReposts(api) }
+                        val likedDef = async { fetcher.fetchMyLikedPlaylists(api) }
+                        val posts = postsDef.await()
+                        posts.created.take(50).forEach { items.add(playlistToMediaItem(it.playlist)) }
+                        posts.reposted.take(50).forEach { items.add(playlistToMediaItem(it.playlist)) }
+                        likedDef.await().filter { !it.isSystemPlaylist }.take(50).forEach { items.add(playlistToMediaItem(it.playlist)) }
                     }
                 } catch (e: Exception) { e.printStackTrace() }
 
@@ -708,7 +709,8 @@ import androidx.media3.common.MediaItem
         private fun getPlaylistsForGenre(genreQuery: String, page: Int, pageSize: Int): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
             return serviceScope.future {
                 try {
-                    val response = api.searchPlaylists(genreQuery, limit = 50)
+                    val response = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                        .searchPlaylists(api, genreQuery, limit = 50)
                     val pagedPlaylists = paginate(response.collection, page, pageSize)
                     val mediaItems = pagedPlaylists.map { playlistToMediaItem(it) }
                     LibraryResult.ofItemList(ImmutableList.copyOf(mediaItems), null)
@@ -721,7 +723,7 @@ import androidx.media3.common.MediaItem
         private fun getTracksForPlaylist(playlistId: Long, page: Int, pageSize: Int): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
             return serviceScope.future {
                 try {
-                    val playlist = api.getPlaylist(playlistId)
+                    val playlist = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.fetchPlaylistResult(api, com.alananasss.kittytune.data.network.playlistUrnForId(playlistId)).playlist.let { com.alananasss.kittytune.data.DownloadManager.joinPlaylistParts(it) }
                     val rawTracks = playlist.tracks ?: emptyList()
                     val pagedTracks = paginate(rawTracks, page, pageSize)
                     val needsHydration = pagedTracks.any { it.title.isNullOrBlank() || it.user == null }
@@ -744,25 +746,16 @@ import androidx.media3.common.MediaItem
 
         private suspend fun hydrateTracksSafe(tracksToHydrate: List<Track>): List<Track> {
             if (tracksToHydrate.isEmpty()) return emptyList()
-            val chunks = tracksToHydrate.chunked(API_BATCH_LIMIT)
-            val hydratedMap = mutableMapOf<Long, Track>()
-            try {
-                coroutineScope {
-                    val deferredResults = chunks.map { batch ->
-                        async {
-                            try {
-                                val ids = batch.map { it.id }.joinToString(",")
-                                api.getTracksByIds(ids)
-                            } catch (e: Exception) {
-                                e.printStackTrace()
-                                emptyList<Track>()
-                            }
-                        }
-                    }
-                    val results = deferredResults.awaitAll().flatten()
-                    results.forEach { hydratedMap[it.id] = it }
-                }
-            } catch (e: Exception) { e.printStackTrace() }
+            val missingIds = tracksToHydrate.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }.distinct()
+            if (missingIds.isEmpty()) return tracksToHydrate
+            val hydratedMap = try {
+                com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                    .fetchTracksByIds(api, missingIds)
+                    .associateBy { it.id }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                emptyMap()
+            }
             return tracksToHydrate.map { original -> hydratedMap[original.id] ?: original }
         }
 
@@ -810,14 +803,23 @@ import androidx.media3.common.MediaItem
 
             val uri = if (urlOverride != null) Uri.parse(urlOverride) else Uri.parse("soundtune://track/${track.id}")
 
+            val title = track.title ?: context.getString(R.string.untitled_track)
             val artist = track.displayArtist.ifBlank { track.user?.username ?: context.getString(R.string.unknown_artist) }
+            val albumTitle = track.publisherMetadata?.albumTitle?.takeIf { it.isNotBlank() }
+                ?: track.publisherMetadata?.releaseTitle?.takeIf { it.isNotBlank() }
             val metadataBuilder = MediaMetadata.Builder()
-                .setTitle(track.title ?: context.getString(R.string.untitled_track))
+                .setTitle(title)
+                .setDisplayTitle(title)
                 .setArtist(artist)
                 .setSubtitle(artist)
                 .setArtworkUri(Uri.parse(track.fullResArtwork))
                 .setIsBrowsable(false)
                 .setIsPlayable(true)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                .apply {
+                    if (albumTitle != null) setAlbumTitle(albumTitle)
+                    if (track.actualDurationMs > 0L) setDurationMs(track.actualDurationMs)
+                }
 
             val builder = MediaItem.Builder()
                 .setMediaId(mediaId)

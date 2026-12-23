@@ -6,6 +6,7 @@ import android.util.LruCache
 import com.alananasss.kittytune.audio.automix.FullTrackWaveformDecoder
 import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.data.network.SoundCloudApi
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import com.alananasss.kittytune.domain.Track
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.Dispatchers
@@ -255,8 +256,7 @@ object WaveformRepository {
                     // around to fetch it - look it up ourselves instead.
                     try {
                         val effectiveApi = api ?: RetrofitClient.create(context)
-                        val fullList = effectiveApi.getTracksByIds(track.id.toString())
-                        url = fullList.firstOrNull()?.waveformUrl
+                        url = effectiveApi.fetchTrackByIdMobile(track.id, track.secretToken)?.waveformUrl
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed fetching waveformUrl for ${track.id}: ${e.message}")
                     }

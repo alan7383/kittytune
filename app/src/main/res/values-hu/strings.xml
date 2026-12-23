@@ -473,7 +473,7 @@
     <string name="login_to_comment">Jelentkezz be a kommenteléshez</string>
     <string name="dialog_delete_comment_title">Komment törlése?</string>
     <string name="dialog_delete_comment_msg">Biztosan törölni szeretnéd ezt a hozzászólást?</string>
-    <string name="messages_title">Beszélgetések</string>
+    <string name="messages_title">Üzenetek</string>
     <string name="chat_hint">Írj egy üzenetet…</string>
     <string name="chat_send">Küldés</string>
     <string name="notifications_title">Tevékenység</string>
@@ -4317,4 +4317,8 @@
 <string name="wallpaper_rejected">Ez a fájl nem használható képként</string>
 <string name="wallpaper_remove">Eltávolítás</string>
 <string name="wallpaper_title">Háttérkép</string>
+
+    <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+
+    <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

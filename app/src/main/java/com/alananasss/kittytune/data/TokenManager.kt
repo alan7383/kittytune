@@ -34,6 +34,7 @@ class TokenManager(private val context: Context) {
         val cleanAccessToken = cleanToken(accessToken) ?: return
         val cleanRefreshToken = cleanToken(refreshToken)
         val cleanScope = cleanToken(scope)
+        val wasGuestOrSignedOut = isGuestMode() || !hasAccessToken()
         val now = System.currentTimeMillis()
         val expiresAt = resolveExpiresAt(now, expiresInSeconds, cleanAccessToken)
 
@@ -52,6 +53,10 @@ class TokenManager(private val context: Context) {
             putLong(KEY_TOKEN_EXPIRES_AT, expiresAt)
             putBoolean(KEY_IS_GUEST_MODE, false)
         }.apply()
+        if (wasGuestOrSignedOut) {
+            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
+            com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
+        }
     }
 
     fun markAccessTokenFresh() {
@@ -72,11 +77,16 @@ class TokenManager(private val context: Context) {
     }
 
     fun setGuestMode(isGuest: Boolean) {
+        val changed = isGuestMode() != isGuest
         prefs.edit()
             .putBoolean(KEY_IS_GUEST_MODE, isGuest)
             .apply()
         if (isGuest) {
             com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = null
+        }
+        if (changed) {
+            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
+            com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
         }
     }
 
@@ -125,6 +135,8 @@ class TokenManager(private val context: Context) {
             .remove(KEY_LAST_VALIDATED_AT)
             .apply()
         com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = null
+        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
+        com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
     }
 
     fun logout() {
@@ -150,9 +162,14 @@ class TokenManager(private val context: Context) {
         RepostRepository.clear()
         SocialProofRepository.clear()
         VibesRepository.clear()
+        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
+        com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
         context.getSharedPreferences("home_cache", Context.MODE_PRIVATE).edit().clear().apply()
         context.getSharedPreferences("library_prefs", Context.MODE_PRIVATE).edit().clear().apply()
         com.alananasss.kittytune.ui.library.LibraryUploadsCache.clearOnLogout(context)
+        com.alananasss.kittytune.ui.home.ArtistReleasesCache.init(context)
+        com.alananasss.kittytune.ui.home.ArtistReleasesCache.clear()
+        DownloadManager.resetFollowingsSyncCache(context)
 
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             try {

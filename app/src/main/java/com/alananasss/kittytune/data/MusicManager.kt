@@ -33,6 +33,7 @@ import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.isActive
 import com.alananasss.kittytune.data.local.AppDatabase
@@ -259,7 +260,14 @@ object MusicManager {
         return _player2!!
     }
 
-    var currentTrack: Track? = null
+    private val _currentTrackFlow = MutableStateFlow<Track?>(null)
+    val currentTrackFlow = _currentTrackFlow.asStateFlow()
+
+    var currentTrack: Track?
+        get() = _currentTrackFlow.value
+        set(value) {
+            _currentTrackFlow.value = value
+        }
 
     val isLoadingTrackFlow = MutableStateFlow(false)
     var isLoadingTrack: Boolean
@@ -512,21 +520,31 @@ object MusicManager {
     fun updateTrackMetadata(updatedTrack: Track) {
         if (currentTrack?.id == updatedTrack.id) {
             currentTrack = updatedTrack
+            val title = updatedTrack.title ?: "Unknown"
             val artist = updatedTrack.displayArtist.ifBlank { updatedTrack.user?.username ?: "Unknown" }
-            val mediaMetadata = androidx.media3.common.MediaMetadata.Builder()
-                .setTitle(updatedTrack.title ?: "Unknown")
-                .setArtist(artist)
-                .setSubtitle(artist)
-                .setIsPlayable(true)
-                .setMediaType(androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC)
-                .setArtworkUri(if (updatedTrack.artworkUrl != null) android.net.Uri.parse(updatedTrack.artworkUrl) else null)
-                .apply {
-                    (updatedTrack.publisherMetadata?.albumTitle?.takeIf { it.isNotBlank() }
-                        ?: updatedTrack.publisherMetadata?.releaseTitle?.takeIf { it.isNotBlank() })?.let { setAlbumTitle(it) }
-                }
-                .build()
+            val albumTitle = updatedTrack.publisherMetadata?.albumTitle?.takeIf { it.isNotBlank() }
+                ?: updatedTrack.publisherMetadata?.releaseTitle?.takeIf { it.isNotBlank() }
             try {
                 player.currentMediaItem?.let { currentMediaItem ->
+                    val mediaMetadata = currentMediaItem.mediaMetadata.buildUpon()
+                        .setTitle(title)
+                        .setDisplayTitle(title)
+                        .setArtist(artist)
+                        .setSubtitle(artist)
+                        .setIsPlayable(true)
+                        .setMediaType(androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC)
+                        .apply {
+                            if (updatedTrack.artworkUrl != null) {
+                                setArtworkUri(android.net.Uri.parse(updatedTrack.artworkUrl))
+                            }
+                            if (albumTitle != null) {
+                                setAlbumTitle(albumTitle)
+                            }
+                            if (updatedTrack.actualDurationMs > 0L) {
+                                setDurationMs(updatedTrack.actualDurationMs)
+                            }
+                        }
+                        .build()
                     val updatedMediaItem = currentMediaItem.buildUpon()
                         .setMediaMetadata(mediaMetadata)
                         .build()
@@ -782,8 +800,7 @@ object MusicManager {
                                         val idIsSoundCloud = trackToResolve?.isSoundCloudCatalogTrack ?: true
                                         if (needsFullTrack && trackId > 0 && idIsSoundCloud) {
                                             val api = RetrofitClient.create(context)
-                                            val tracks = api.getTracksByIds(trackId.toString())
-                                            val fetchedTrack = tracks.firstOrNull { it.id == trackId }
+                                            val fetchedTrack = api.fetchTrackByIdMobile(trackId, trackToResolve?.secretToken)
 
                                             if (fetchedTrack != null) {
                                                 trackToResolve = fetchedTrack

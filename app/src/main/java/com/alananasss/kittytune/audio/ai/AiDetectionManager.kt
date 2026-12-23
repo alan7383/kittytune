@@ -251,22 +251,23 @@ object AiDetectionManager {
 
     private fun downloadFile(url: String, targetFile: File, onBytesRead: (Long) -> Unit) {
         val request = Request.Builder().url(url).build()
-        val response = httpClient.newCall(request).execute()
-        if (!response.isSuccessful) {
-            throw RuntimeException("HTTP ${response.code} downloading $url")
-        }
-        val body = response.body
-        FileOutputStream(targetFile).use { out ->
-            val buf = ByteArray(16384)
-            body.byteStream().use { input ->
-                while (true) {
-                    val read = input.read(buf)
-                    if (read <= 0) break
-                    out.write(buf, 0, read)
-                    onBytesRead(read.toLong())
-                }
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw RuntimeException("HTTP ${response.code} downloading $url")
             }
-            out.flush()
+            val body = response.body
+            FileOutputStream(targetFile).use { out ->
+                val buf = ByteArray(16384)
+                body.byteStream().use { input ->
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
+                        out.write(buf, 0, read)
+                        onBytesRead(read.toLong())
+                    }
+                }
+                out.flush()
+            }
         }
     }
 

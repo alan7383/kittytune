@@ -923,12 +923,16 @@ data class PlaylistLikeItem(
 data class UserPlaylistsResponse(val collection: List<Playlist>, val next_href: String?)
 data class UserCollection(val collection: List<User>, val next_href: String?)
 data class BasicTrackCollection(val collection: List<Track>, val next_href: String?)
+/** SoundCloud's app's list of a user's reposts, read only for the words they wrote with each (see getUserRepostCaptions). */
+data class MobileRepostCollection(val collection: List<MobileRepostItem> = emptyList())
+data class MobileRepostItem(@SerializedName("target_urn") val targetUrn: String? = null, val caption: String? = null)
 data class RepostCollection(val collection: List<RepostItem>, val next_href: String?)
 data class RepostItem(
     val type: String,
     @SerializedName("created_at") val createdAt: String?,
     val track: Track?,
-    val playlist: Playlist?
+    val playlist: Playlist?,
+    val caption: String? = null
 )
 
 data class StationLibraryResponse(val collection: List<StationLibraryItem>, val next_href: String?)
@@ -1059,7 +1063,8 @@ data class Playlist(
     @SerializedName("playlist_type") val playlistType: String? = null,
     @SerializedName("release_date") val releaseDate: String? = null,
     @SerializedName("likes_count") val likesCount: Int? = 0,
-    @SerializedName("duration") val durationMs: Long? = null
+    @SerializedName("duration") val durationMs: Long? = null,
+    @SerializedName("reposts_count") val repostsCount: Int? = null
 ) {
     val isRealAlbum: Boolean
         get() = isAlbum || 
@@ -1071,6 +1076,25 @@ data class Playlist(
                 playlistType?.equals("ep", ignoreCase = true) == true || 
                 playlistType?.equals("single", ignoreCase = true) == true || 
                 playlistType?.equals("compilation", ignoreCase = true) == true
+
+    /**
+     * Real artwork when this playlist has one of its own (or on a track), or null if all we have
+     * is an avatar/placeholder. Mirrors Desktop's Playlist.usableArtwork.
+     */
+    val usableArtwork: String?
+        get() {
+            artworkUrl?.takeIf { it.isNotBlank() }?.toHighResArtwork()
+                ?.takeIf { !it.contains("default_avatar") && !it.contains("picsum") }
+                ?.let { return it }
+            calculatedArtworkUrl?.takeIf { it.isNotBlank() }?.toHighResArtwork()
+                ?.takeIf { !it.contains("default_avatar") && !it.contains("picsum") }
+                ?.let { return it }
+            tracks?.firstOrNull { art ->
+                val url = art.fullResArtwork
+                url.isNotBlank() && !url.contains("default_avatar") && !url.contains("picsum")
+            }?.let { return it.fullResArtwork }
+            return null
+        }
 
     val fullResArtwork: String
         get() {
@@ -1095,6 +1119,12 @@ data class Playlist(
         }
 }
 
+data class ProfileSocialLink(
+    val title: String? = null,
+    val network: String = "other",
+    val url: String,
+)
+
 data class User(
     val id: Long,
     val username: String?,
@@ -1107,8 +1137,8 @@ data class User(
     @SerializedName("full_name", alternate = ["fullName"]) val fullName: String? = null,
     @SerializedName("followers_count", alternate = ["followersCount"]) val followersCount: Int = 0,
     @SerializedName("followings_count", alternate = ["followingsCount"]) val followingsCount: Int = 0,
-    @SerializedName("track_count", alternate = ["tracksCount", "trackCount"]) val trackCount: Int = 0,
-    @SerializedName("playlist_count", alternate = ["playlistCount", "public_playlists_count", "publicPlaylistsCount"]) val playlistCount: Int = 0,
+    @SerializedName("track_count", alternate = ["tracksCount", "trackCount", "tracks_count"]) val trackCount: Int = 0,
+    @SerializedName("playlist_count", alternate = ["playlistCount", "public_playlists_count", "publicPlaylistsCount", "playlists_count"]) val playlistCount: Int = 0,
     @SerializedName("description") val description: String? = null,
     @SerializedName("permalink_url", alternate = ["permalinkUrl"]) val permalinkUrl: String? = null,
     @SerializedName("permalink") val permalink: String? = null,
@@ -1141,7 +1171,7 @@ data class User(
     @SerializedName("public_favorites_count") private val _publicFavoritesCount: Int? = 0,
     @SerializedName("likes_count") private val _likesCount: Int? = 0,
     @SerializedName("favorites_count") private val _favoritesCount: Int? = 0,
-    @SerializedName("user_avatar_url_template", alternate = ["userAvatarUrlTemplate"]) val userAvatarUrlTemplate: String? = null,
+    @SerializedName("user_avatar_url_template", alternate = ["userAvatarUrlTemplate", "avatar_url_template"]) val userAvatarUrlTemplate: String? = null,
     @SerializedName("visual_url_template", alternate = ["visualUrlTemplate"]) val visualUrlTemplate: String? = null,
     @SerializedName("urn") val urn: String? = null
 ) {
@@ -1190,7 +1220,9 @@ data class User(
             (_favoritesCount ?: 0) > 0 -> _favoritesCount!!
             else -> 0
         }
-    val bannerUrl: String? get() = visuals?.visuals?.firstOrNull()?.visualUrl
+    val bannerUrl: String?
+        get() = visuals?.visuals?.firstOrNull()?.visualUrl?.takeIf { it.isNotBlank() }
+            ?: visualUrlTemplate?.takeIf { it.isNotBlank() }?.replace("{size}", "t2480x520")
 
     val numericId: Long
         get() {

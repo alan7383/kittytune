@@ -634,7 +634,7 @@
     <string name="login_to_comment">Đăng nhập để bình luận</string>
     <string name="dialog_delete_comment_title">Xóa bình luận?</string>
     <string name="dialog_delete_comment_msg">Bạn có chắc chắn muốn xóa bình luận này?</string>
-    <string name="messages_title">Cuộc trò chuyện</string>
+    <string name="messages_title">Tin nhắn</string>
     <string name="chat_hint">Nhập tin nhắn…</string>
     <string name="chat_send">Gửi</string>
     <string name="notifications_title">Hoạt động</string>
@@ -4313,4 +4313,8 @@
 <string name="wallpaper_rejected">Không thể dùng tệp này làm hình ảnh</string>
 <string name="wallpaper_remove">Gỡ bỏ</string>
 <string name="wallpaper_title">Hình nền</string>
+
+    <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+
+    <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

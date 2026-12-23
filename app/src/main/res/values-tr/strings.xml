@@ -673,7 +673,7 @@
     <string name="login_to_comment">Yorum yapmak için giriş yap</string>
     <string name="dialog_delete_comment_title">Yorum Silinsin mi?</string>
     <string name="dialog_delete_comment_msg">Bu yorumu silmek istediğinden emin misin?</string>
-    <string name="messages_title">Sohbetler</string>
+    <string name="messages_title">Mesajlar</string>
     <string name="chat_hint">Bir mesaj yaz…</string>
     <string name="chat_send">Gönder</string>
     <string name="notifications_title">Etkinlik</string>
@@ -4310,4 +4310,8 @@
 <string name="wallpaper_rejected">Bu dosya görsel olarak kullanılamadı</string>
 <string name="wallpaper_remove">Kaldır</string>
 <string name="wallpaper_title">Duvar kâğıdı</string>
+
+    <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+
+    <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

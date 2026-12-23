@@ -18,6 +18,7 @@ import androidx.lifecycle.viewModelScope
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.data.upload.CommerceOption
 import com.alananasss.kittytune.data.upload.GeoBlockingMode
 import com.alananasss.kittytune.data.upload.TrackLicense
@@ -184,7 +185,7 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val api = RetrofitClient.create(getApplication())
-                val me = api.getMe()
+                val me = api.getMePreferMobile()
                 if (artist.isBlank()) {
                     artist = me.username ?: ""
                 }

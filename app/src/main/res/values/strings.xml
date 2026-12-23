@@ -677,7 +677,7 @@
 <string name="login_to_comment">Log in to comment</string>
 <string name="dialog_delete_comment_title">Delete Comment?</string>
 <string name="dialog_delete_comment_msg">Are you sure you want to delete this comment?</string>
-<string name="messages_title">Conversations</string>
+<string name="messages_title">Messages</string>
 <string name="chat_hint">Write a message&#8230;</string>
 <string name="chat_send">Send</string>
 <string name="notifications_title">Activity</string>
@@ -4333,4 +4333,8 @@
 <string name="wallpaper_rejected">This file could not be used as an image</string>
 <string name="wallpaper_remove">Remove</string>
 <string name="wallpaper_title">Wallpaper</string>
+
+    <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+
+    <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

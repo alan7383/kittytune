@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.alananasss.kittytune.KittyTuneApp
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.data.network.SoundCloudApi
 import com.alananasss.kittytune.domain.*
 import kotlinx.coroutines.*
@@ -110,7 +111,7 @@ object SocialProofRepository {
 
             if (myUrn == null) {
                 val myId = try {
-                    activeApi.getMe().id
+                    activeApi.getMePreferMobile().id
                 } catch (e: Exception) {
                     0L
                 }

@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.util.Base64
 import android.util.Log
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -299,7 +300,7 @@ class UploadRepository(context: Context) {
         withContext(Dispatchers.IO) {
             runCatching {
                 val cleanId = trackIdOrUrn.substringAfterLast(":")
-                api.getTracksByIds(cleanId).firstOrNull()
+                cleanId.toLongOrNull()?.let { api.fetchTrackByIdMobile(it) }
             }
         }
 

@@ -314,7 +314,9 @@ class YearlyPlaybackRepository(private val context: Context) {
             val playlists = (featuredYear downTo 2023).map { year ->
                 async {
                     val available = try {
-                        val playlist = api.getSystemPlaylist("soundcloud:system-playlists:your-playback:$userId:$year")
+                        val playlist = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                            .fetchPlaylistResult(api, "soundcloud:system-playlists:your-playback:$userId:$year")
+                            .playlist
                         playlist.id > 0 || (playlist.trackCount ?: 0) > 0 || !playlist.tracks.isNullOrEmpty()
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -353,12 +355,11 @@ class YearlyPlaybackRepository(private val context: Context) {
     suspend fun fetchPlaylistByUrn(urn: String): com.alananasss.kittytune.domain.Playlist? = withContext(Dispatchers.IO) {
         if (urn.isBlank()) return@withContext null
         try {
-            if (urn.startsWith("soundcloud:system-playlists:")) {
-                api.getSystemPlaylist(urn)
-            } else {
-                val numericId = urn.removePrefix("soundcloud:playlists:").toLongOrNull() ?: return@withContext null
-                api.getPlaylist(numericId)
-            }
+            val normalizedUrn = com.alananasss.kittytune.data.network.normalizePlaylistUrnOrNull(urn)
+                ?: return@withContext null
+            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                .fetchPlaylistResult(api, normalizedUrn)
+                .playlist
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

@@ -49,11 +49,13 @@ object RetrofitClient {
         if (okHttpClient == null) {
             val appContext = context.applicationContext
             val tokenManager = TokenManager(appContext)
+            SoundCloudPlaylistRepository.init(appContext.cacheDir)
 
             val authInterceptor = Interceptor { chain ->
                 val originalRequest = chain.request()
-                val isGraphQl = originalRequest.url.host == "graph.soundcloud.com"
-                var token = if (isGraphQl) {
+                val preferTokenManager = originalRequest.url.host == "graph.soundcloud.com" ||
+                    originalRequest.url.host == "api-mobile.soundcloud.com"
+                var token = if (preferTokenManager) {
                     tokenManager.getAccessToken() ?: SessionManager.harvestStoredSession(appContext)
                 } else {
                     SessionManager.harvestStoredSession(appContext) ?: tokenManager.getAccessToken()
@@ -67,20 +69,14 @@ object RetrofitClient {
                     ) ?: token
                 }
 
-                val targetClientId = if (!token.isNullOrEmpty()) Config.OFFICIAL_CLIENT_ID else Config.CLIENT_ID
+                val targetClientId = resolveClientIdForHost(originalRequest.url.host, !token.isNullOrEmpty())
 
-                val newUrl = originalRequest.url.let { url ->
-                    if (url.host == "api-mobile.soundcloud.com") {
-                        url
-                    } else {
-                        url.newBuilder()
-                            .setQueryParameter("client_id", targetClientId)
-                            .build()
-                    }
-                }
+                val newUrl = originalRequest.url.newBuilder()
+                    .setQueryParameter("client_id", targetClientId)
+                    .build()
 
                 val deviceId = Config.getOrCreateSoundCloudDeviceId(appContext)
-                val buildVersion = "2026.11.02-release"
+                val buildVersion = "2026.12.04-beta"
                 val androidRelease = android.os.Build.VERSION.RELEASE ?: "14"
                 val deviceModel = android.os.Build.MODEL ?: "Pixel 8"
                 val acceptLanguage = com.alananasss.kittytune.utils.LocaleUtils.getAcceptLanguage(appContext)
@@ -90,7 +86,7 @@ object RetrofitClient {
                     .header("User-Agent", "SoundCloud/$buildVersion (Android $androidRelease; $deviceModel)")
                     .header("Accept", "application/json")
                     .header("Accept-Language", acceptLanguage)
-                    .header("App-Version", "379060")
+                    .header("App-Version", "384071")
                     .header("UDID", deviceId)
 
                 if (!token.isNullOrEmpty()) {
@@ -117,28 +113,37 @@ object RetrofitClient {
                     if (sentToken.isNullOrEmpty() && currentToken.isNullOrEmpty()) {
                         response
                     } else {
-                        val refreshedToken = SessionManager.refreshSessionBlocking(
-                            context = appContext,
-                            staleToken = sentToken ?: currentToken,
-                            timeoutMs = 12_000L
-                        )
+                        try {
+                            val refreshedToken = SessionManager.refreshSessionBlocking(
+                                context = appContext,
+                                staleToken = sentToken ?: currentToken,
+                                timeoutMs = 12_000L
+                            )
 
-                        if (refreshedToken.isNullOrEmpty() || refreshedToken == sentToken) {
-                            if (!sentToken.isNullOrEmpty() && canRetryWithoutAuth(request)) {
-                                response.close()
-                                val retryAsGuest = request.newBuilder()
-                                    .removeHeader("Authorization")
-                                    .build()
-                                chain.proceed(retryAsGuest)
+                            if (refreshedToken.isNullOrEmpty() || refreshedToken == sentToken) {
+                                if (!sentToken.isNullOrEmpty() && canRetryWithoutAuth(request)) {
+                                    response.close()
+                                    val guestUrl = request.url.newBuilder()
+                                        .setQueryParameter("client_id", resolveClientIdForHost(request.url.host, hasToken = false))
+                                        .build()
+                                    val retryAsGuest = request.newBuilder()
+                                        .url(guestUrl)
+                                        .removeHeader("Authorization")
+                                        .build()
+                                    chain.proceed(retryAsGuest)
+                                } else {
+                                    response
+                                }
                             } else {
-                                response
+                                response.close()
+                                val retryRequest = request.newBuilder()
+                                    .header("Authorization", "OAuth $refreshedToken")
+                                    .build()
+                                chain.proceed(retryRequest)
                             }
-                        } else {
+                        } catch (t: Throwable) {
                             response.close()
-                            val retryRequest = request.newBuilder()
-                                .header("Authorization", "OAuth $refreshedToken")
-                                .build()
-                            chain.proceed(retryRequest)
+                            throw t
                         }
                     }
                 }
@@ -168,15 +173,41 @@ object RetrofitClient {
 
     private fun isAuthFailure(code: Int): Boolean = code == 401 || code == 403
 
-    private fun canRetryWithoutAuth(request: Request): Boolean {
-        if (request.method != "GET") return false
+    private fun canRetryWithoutAuth(request: Request): Boolean =
+        canRetryWithoutAuth(request.method, request.url.host, request.url.encodedPath)
 
-        val path = request.url.encodedPath
-        return path != "/me" &&
-            !path.startsWith("/me/") &&
-            !path.contains("/track_likes") &&
-            !path.contains("/playlist_likes") &&
-            !path.contains("/track_reposts") &&
-            !path.contains("/conversations")
+    /**
+     * Matches the official SoundCloud APK (`ApiUrlFactory`): `api-mobile.soundcloud.com` always
+     * requires `client_id` set to the mobile app's `OFFICIAL_CLIENT_ID` (even in guest mode; web
+     * client IDs receive 401 on `api-mobile`).
+     */
+    internal fun resolveClientIdForHost(host: String, hasToken: Boolean): String =
+        if (host.equals("api-mobile.soundcloud.com", ignoreCase = true) || hasToken) {
+            Config.OFFICIAL_CLIENT_ID
+        } else {
+            Config.CLIENT_ID
+        }
+
+    internal fun canRetryWithoutAuth(method: String, host: String, encodedPath: String): Boolean {
+        if (method != "GET") return false
+        if (host.equals("api-mobile.soundcloud.com", ignoreCase = true)) {
+            return (encodedPath.startsWith("/playlists/") && encodedPath.endsWith("/info")) ||
+                encodedPath == "/resolve" ||
+                encodedPath.startsWith("/media/") ||
+                (encodedPath.startsWith("/tracks/soundcloud:tracks:") &&
+                    !encodedPath.endsWith("/editable") &&
+                    !encodedPath.endsWith("/metadata")) ||
+                encodedPath == "/search/playlists_without_albums" ||
+                encodedPath == "/search/albums" ||
+                encodedPath.endsWith("/playlists/posted") ||
+                encodedPath.endsWith("/albums/posted")
+        }
+        return encodedPath != "/me" &&
+            !encodedPath.startsWith("/me/") &&
+            !encodedPath.startsWith("/you/") &&
+            !encodedPath.contains("/track_likes") &&
+            !encodedPath.contains("/playlist_likes") &&
+            !encodedPath.contains("/track_reposts") &&
+            !encodedPath.contains("/conversations")
     }
 }

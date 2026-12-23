@@ -8,6 +8,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.alananasss.kittytune.data.MusicManager
 import com.alananasss.kittytune.data.StreamResolver
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -61,7 +62,7 @@ class YearlyPlaybackAudioPlayer(
                 val trackId = urn.substringAfterLast(":").toLongOrNull() ?: return@launch
                 val api = RetrofitClient.create(context)
                 val track = withContext(Dispatchers.IO) {
-                    runCatching { api.getTrackById(trackId) }.getOrNull()
+                    runCatching { api.fetchTrackByIdMobile(trackId) }.getOrNull()
                 } ?: return@launch
 
                 val streamUrl = withContext(Dispatchers.IO) {
