@@ -4,6 +4,7 @@
     <string name="success_generic">Sucesso</string>
     <string name="error_generic">Algo deu errado</string>
     <string name="error_comment_not_allowed">Verifique seu e-mail para comentar ou os comentários estão restritos</string>
+    <string name="error_comment_security_check">A verificação de segurança do SoundCloud não foi concluída. Tente novamente em instantes.</string>
     <string name="error_comments_disabled">Os comentários estão desativados nesta faixa</string>
     <string name="error_comment_rate_limited">Você está comentando rápido demais. Aguarde um momento.</string>
     <string name="error_comment_too_long">Comentário muito longo (máximo de 1000 caracteres)</string>
