@@ -172,6 +172,11 @@ jobs:
             echo "${{ steps.cliff.outputs.content }}"
           } > CHANGELOG_BETA.md
 
+      # The watch app has the phone app's package name, so its file name has to say which one it is.
+      - name: Name the Wear OS APK
+        if: steps.beta.outputs.skip != 'true'
+        run: mv wear/build/outputs/apk/release/wear-release.apk wear/build/outputs/apk/release/kittytune-wear-os.apk
+
       - name: Create GitHub Pre-Release
         if: steps.beta.outputs.skip != 'true'
         uses: softprops/action-gh-release@v2
@@ -180,7 +185,10 @@ jobs:
           target_commitish: dev
           name: "KittyTune ${{ steps.beta.outputs.tag }} (Beta)"
           body_path: CHANGELOG_BETA.md
-          files: app/build/outputs/apk/release/*.apk
+          files: |
+            app/build/outputs/apk/release/*.apk
+            wear/build/outputs/apk/release/kittytune-wear-os.apk
+          fail_on_unmatched_files: true
           prerelease: true
           make_latest: false
           token: ${{ secrets.GITHUB_TOKEN }}

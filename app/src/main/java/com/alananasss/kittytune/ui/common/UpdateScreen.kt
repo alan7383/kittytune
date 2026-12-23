@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.alananasss.kittytune.data.UpdateManager
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
@@ -84,7 +85,7 @@ fun UpdateScreen(
         }
     }
 
-    val asset = release.assets.find { it.name.endsWith(".apk", ignoreCase = true) }
+    val asset = remember(release) { UpdateManager.findBestApkAsset(release) }
     val updateSize = if (totalSize > 0L) totalSize else (asset?.size ?: 0L)
     val formattedSize = if (updateSize > 0L) Formatter.formatFileSize(context, updateSize) else null
 

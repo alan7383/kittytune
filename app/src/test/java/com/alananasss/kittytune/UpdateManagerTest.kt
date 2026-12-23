@@ -16,6 +16,14 @@ class UpdateManagerTest {
     val tempFolder = TemporaryFolder()
 
     @Test
+    fun theWatchApkIsNeverOfferedToThePhone() {
+        fun asset(name: String) = com.alananasss.kittytune.data.network.GithubAsset(name, "", "", "", 1L)
+        fun release(vararg names: String) = com.alananasss.kittytune.data.network.GithubRelease("v1", "", assets = names.map(::asset))
+        assertEquals("app-universal-release.apk", UpdateManager.findBestApkAsset(release("kittytune-wear-os.apk", "app-universal-release.apk"))?.name)
+        assertEquals(null, UpdateManager.findBestApkAsset(release("kittytune-wear-os.apk")))
+    }
+
+    @Test
     fun testIsNewerVersion() {
         assertTrue(UpdateManager.isNewerVersion("1.0.0", "1.0.1"))
         assertTrue(UpdateManager.isNewerVersion("1.0.0", "1.1.0"))

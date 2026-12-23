@@ -115,7 +115,9 @@ object UpdateManager {
     }
 
     fun findBestApkAsset(release: GithubRelease?): GithubAsset? {
-        val apkAssets = release?.assets?.filter { it.name.endsWith(".apk", ignoreCase = true) } ?: return null
+        val apkAssets = release?.assets?.filter {
+            it.name.endsWith(".apk", ignoreCase = true) && !it.name.contains("wear", ignoreCase = true)
+        } ?: return null
         if (apkAssets.isEmpty()) return null
         if (apkAssets.size == 1) return apkAssets.first()
 

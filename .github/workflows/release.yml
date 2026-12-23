@@ -146,6 +146,11 @@ jobs:
         if: steps.version.outputs.skip != 'true'
         run: echo "${{ steps.cliff.outputs.content }}" > CHANGELOG_RELEASE.md
 
+      # The watch app has the phone app's package name, so its file name has to say which one it is.
+      - name: Name the Wear OS APK
+        if: steps.version.outputs.skip != 'true'
+        run: mv wear/build/outputs/apk/release/wear-release.apk wear/build/outputs/apk/release/kittytune-wear-os.apk
+
       - name: Create GitHub Release
         if: steps.version.outputs.skip != 'true'
         uses: softprops/action-gh-release@v2
@@ -153,7 +158,10 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           name: "KittyTune ${{ steps.version.outputs.tag }}"
           body_path: CHANGELOG_RELEASE.md
-          files: app/build/outputs/apk/release/*.apk
+          files: |
+            app/build/outputs/apk/release/*.apk
+            wear/build/outputs/apk/release/kittytune-wear-os.apk
+          fail_on_unmatched_files: true
           token: ${{ secrets.GITHUB_TOKEN }}
 
       # ── Discord Release Notification ────────────────────────────────────────
