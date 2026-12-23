@@ -685,19 +685,13 @@
     <string name="time_months_ago">%1$day</string>
     <string name="time_years_ago">%1$d yıl</string>
     <string name="time_one_year_ago">1 yıl önce</string>
-    <string name="settings_cat_interface_sub">Temalar, oynatıcı ve şarkı sözleri</string>
-    <string name="settings_cat_interface">Arayüz</string>
     <string name="settings_cat_network">Ağ</string>
-    <string name="settings_cat_misc">Çeşitli</string>
-    <string name="settings_page_player">Oynatıcı</string>
     <string name="settings_page_player_sub">Düzen ve kontroller</string>
     <string name="settings_page_lyrics_sub">Şarkı sözlerinin görünümü ve davranışı</string>
     <string name="settings_title">Ayarlar</string>
     <string name="settings_cat_general">Genel</string>
-    <string name="settings_cat_general_sub">Dil, başlangıç ekranı ve güncellemeler</string>
     <string name="settings_cat_appearance">Görünüm</string>
     <string name="settings_cat_playback">Çalma</string>
-    <string name="settings_cat_audio">Ses</string>
     <string name="settings_cat_source">Kitaplık</string>
     <string name="pref_privacy_title">Gizlilik ve Takip</string>
     <string name="pref_privacy_subtitle">Dinleme istatistiklerini ve geçmişini yönet</string>
@@ -834,7 +828,6 @@
     <string name="font_preset_rounded">Yuvarlatılmış</string>
     <string name="font_preset_chunky">Kalın</string>
     <string name="font_preset_elegant">Zarif</string>
-    <string name="pref_audio_title">Ses ve Çalma</string>
     <string name="pref_audio_subtitle">Ekolayzer, çalma, geçişler ve titreşimler</string>
     <string name="pref_autoplay">Otomatik Çalma</string>
     <string name="pref_autoplay_sub">Sıra bittiğinde benzer parçaları çal</string>
@@ -2346,7 +2339,6 @@
     <string name="user_type_verified_artist">Doğrulanmış Sanatçı</string>
     <string name="filter_artists">Sanatçılar</string>
     <string name="filter_profiles">Profiller</string>
-    <string name="settings_cat_accounts">Hesaplar</string>
     <string name="pref_accounts_title">Hesapları Yönet</string>
     <string name="pref_accounts_subtitle">Yayın servisleri, sağlayıcı sırası ve içe aktarmalar</string>
     <string name="pref_account_soundcloud_title">SoundCloud</string>
@@ -2856,7 +2848,6 @@
     <string name="menu_tiles_reset">Sıralamayı sıfırla</string>
     <string name="menu_tiles_track">Parça menüsü</string>
     <string name="menu_tiles_reorder_desc">Yeniden sıralamak için sürükle. Parça menüsü bu sırayı takip eder.</string>
-    <string name="settings_group_window">Pencere ve metin</string>
     <string name="settings_group_covers">Kapaklar ve Görseller</string>
     <string name="player_advanced_title">Denetimler ve Duyarlılık</string>
     <string name="screensaver_tap_to_wake">Uyandırmak için herhangi bir yere dokun</string>
@@ -3099,10 +3090,9 @@
     <string name="pref_track_source_badge_hidden">Kapalı</string>
     <string name="pref_full_player_source_title">Ses kaynağı göstergesi</string>
     <string name="pref_full_player_source_desc">Çalınan parça için platform logosunu (YouTube, SoundCloud vb.) göster</string>
-    <string name="settings_cat_misc_sub">Genel, içerik filtresi, Discord ve hakkında</string>
     <string name="settings_audio_playback_sub">Otomatik oynatma, sıra, devam ettirme ve hız</string>
     <string name="settings_audio_quality_title">Ses ve Çıkış</string>
-    <string name="settings_audio_quality_sub">Ekolayzer, USB DAC, bit düzeyinde kayıpsız ses ve mono ses</string>
+    <string name="settings_audio_quality_sub">Yayın kalitesi, veri tasarrufu, ekolayzer ve USB DAC</string>
     <string name="settings_audio_transitions_title">Geçişler ve Miks</string>
     <string name="settings_audio_transitions_sub">Crossfade ve DJ automix</string>
     <string name="settings_audio_sleep_sub">Yavaşça kısılma süresi ve uyku seçenekleri</string>
@@ -3145,7 +3135,6 @@
     <string name="zapret_copy_list">Bilgisayardaki Zapret için listeyi kopyala</string>
     <string name="zapret_copied">Alan adı listesi kopyalandı. Bilgisayarda Zapret\'in list-general-user.txt dosyasına yapıştır</string>
     <string name="keywords_zapret">zapret, dpi, bypass, engeli aş, desync, sni, sansür, engel, rusya, youtube, discord</string>
-    <string name="misc_general_sub">Dil, başlangıç ekranı ve güncellemeler</string>
     <string name="together_title">Birlikte</string>
     <string name="together_create">Ortak çalma listesi oluştur</string>
     <string name="together_join">Katıl</string>
@@ -3640,7 +3629,7 @@
     <string name="pref_tablet_nav_placement">Tablet gezinti konumu</string>
     <string name="pref_tablet_nav_bottom">Alt</string>
     <string name="pref_tablet_interface">Tablet arayüzü</string>
-    <string name="pref_tablet_interface_sub">Tabletlerde gezinme çubuğunu, oynatıcı panelini ve etiketleri seçin</string>
+    <string name="pref_tablet_interface_sub">Tablet gezinmesini ve oynatıcı panelini seçin</string>
     <string name="pref_tablet_nav_classic_dock">Orijinal tablet alt çubuğu</string>
     <string name="pref_tablet_side_player">Sağ oynatıcı paneli</string>
     <string name="pref_tablet_side_player_sub">Mini oynatıcıya dokunmak, tam ekran oynatıcı yerine yan paneli açar</string>
@@ -4094,7 +4083,6 @@
     <string name="pet_settings_home_icon_sub">%1$s uygulama simgesi olsun</string>
     <string name="release_kind_album">Albüm</string>
     <string name="release_kind_track">Parça</string>
-    <string name="settings_cat_privacy">Gizlilik</string>
     <string name="sc_telemetry_title">SoundCloud telemetrisi</string>
     <string name="sc_telemetry_entry_sub">SoundCloud\'a neyin gideceğini seç: dinlemeler, dakikalar, Wrapped</string>
     <string name="sc_telemetry_intro">SoundCloud geçmişini, dinleme istatistiklerini ve yıl sonu Wrapped\'ını uygulamasının gönderdiği dinleme raporlarından oluşturur. KittyTune aynı raporları aynı biçimde gönderir, böylece burada dinlediklerin orada da sayılır. Resmi uygulama dokunuşlarını, açtığın ekranları, aramalarını ve gördüğün reklamları da bildirir: KittyTune bunların hiçbirini göndermez, çünkü hiçbiri istatistiklerine sayılmaz. Hakkında başka hiçbir şey gönderilmez ve aşağıdaki her bölüm kapatılabilir.</string>
@@ -4246,7 +4234,7 @@
     <string name="my_themes_sub">Görünümünü kaydet, değiştir, dosya olarak paylaş</string>
     <string name="my_themes_title">Temalarım</string>
     <string name="settings_page_display">Görünüm</string>
-    <string name="settings_page_display_sub">Yazı tipi, simge, kapaklar, kitaplık ve ana sayfa</string>
+    <string name="settings_page_display_sub">Yazı tipi ve uygulama simgesi</string>
     <string name="settings_page_themes">Tema ve renkler</string>
     <string name="settings_page_themes_sub">Açık veya koyu, Material 3 stilleri, kendi renklerin</string>
     <string name="settings_page_wallpaper_sub">Uygulamanın arkasında kendi görselin</string>
@@ -4744,4 +4732,22 @@
     <string name="translation_error_response">%1$s okunamayan bir yanıt gönderdi. Tekrar dene.</string>
     <string name="translation_error_incomplete">%1$s bazı satırları atladı. Kalanı için tekrar dene.</string>
     <string name="translation_error_failed">%1$s bunu yapamadı. Tekrar dene.</string>
+    <string name="settings_cat_home">Ana sayfa ve gezinme</string>
+    <string name="settings_cat_player">Oynatıcı ve sözler</string>
+    <string name="settings_cat_sound">Çalma ve ses</string>
+    <string name="settings_cat_sources">Hesaplar ve kaynaklar</string>
+    <string name="settings_cat_content">İçerik ve gizlilik</string>
+    <string name="settings_page_covers">Kapaklar ve animasyonlar</string>
+    <string name="settings_page_home">Ana sayfa</string>
+    <string name="settings_page_results">Arama sonuçları</string>
+    <string name="settings_page_results_sub">Yeniden yüklemeleri, videoları ve Shorts\'u gizle</string>
+    <string name="settings_page_history">Geçmiş</string>
+    <string name="settings_page_history_sub">Dinleme ve arama geçmişini duraklat</string>
+    <string name="settings_page_covers_sub">Animasyonlu kapaklar, eğim efekti ve sanatçı videoları</string>
+    <string name="settings_page_home_sub">Düzen, başlangıç ekranı ve akış</string>
+    <string name="settings_page_library_sub">Kategoriler, parça kaldırma, çalma listeleri ve albümler</string>
+    <string name="settings_page_mini_player_sub">Stil, hareketler, düğmeler ve arka plan</string>
+    <string name="settings_page_general">Dil ve güncellemeler</string>
+    <string name="settings_page_general_sub">Uygulama dili, güncellemeler, başarımlar ve deneyler</string>
+    <string name="settings_group_interruptions">Kesintiler ve kulaklık</string>
 </resources>
