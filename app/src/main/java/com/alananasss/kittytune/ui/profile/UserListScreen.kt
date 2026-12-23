@@ -30,6 +30,13 @@ import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.hapticClickable
 import com.alananasss.kittytune.domain.User
 import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerCircle
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -107,9 +114,11 @@ fun UserListScreen(
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         if (viewModel.isLoading && viewModel.users.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            UserListShimmer(
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .fillMaxSize()
+            )
         } else {
             LazyColumn(
                 state = listState,
@@ -304,3 +313,53 @@ fun UserRow(user: User, onClick: () -> Unit) {
     }
 }
 
+
+
+@Composable
+private fun UserListShimmer(modifier: Modifier = Modifier) {
+    ShimmerHost(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 4.dp, bottom = 180.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                repeat(3) { idx ->
+                    val shape = when (idx) {
+                        0 -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+                        2 -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+                        else -> RoundedCornerShape(6.dp)
+                    }
+                    ShimmerBox(
+                        modifier = Modifier.weight(1f).height(38.dp),
+                        shape = shape,
+                        tone = if (idx == 0) ShimmerTone.Accent else ShimmerTone.Surface,
+                    )
+                }
+            }
+            repeat(10) { index ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ShimmerCircle(size = 52.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(index) * 0.78f).height(15.dp))
+                        ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(index)).height(11.dp))
+                    }
+                }
+            }
+        }
+    }
+}

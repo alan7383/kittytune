@@ -85,27 +85,70 @@ class ArtistReleaseTest {
 
     @Test
     fun albumListHydratesOnlyRecordsMissingTrackIds() = runBlocking {
+        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
         val songs = listOf(song(1L, "First"), song(2L, "Second"))
         val incomplete = album(tracks = songs.take(1)).copy(trackCount = 2)
-        val complete = album(tracks = songs).copy(id = 600L)
-        val requested = mutableListOf<Long>()
+        val complete = album(tracks = emptyList()).copy(id = 600L, trackCount = 0)
+        val requested = mutableListOf<String>()
         val api = Proxy.newProxyInstance(
             SoundCloudApi::class.java.classLoader,
             arrayOf(SoundCloudApi::class.java),
         ) { _, method, arguments ->
             when (method.name) {
-                "getUserAlbums" -> UserPlaylistsResponse(listOf(incomplete, complete), null)
-                "getPlaylist" -> {
-                    requested += arguments[0] as Long
-                    incomplete.copy(tracks = songs)
+                "getUserAlbumsMobile" -> com.alananasss.kittytune.data.network.ApiCollection(
+                    collection = listOf(incomplete, complete).map { pl ->
+                        com.alananasss.kittytune.data.network.MobileApiPlaylistPost(
+                            playlist = com.alananasss.kittytune.data.network.MobileApiPlaylist(
+                                urn = "soundcloud:playlists:${pl.id}",
+                                title = pl.title,
+                                trackCount = pl.trackCount ?: 0,
+                                isAlbum = true,
+                                setType = pl.setType,
+                                releaseDate = pl.releaseDate,
+                                createdAt = pl.createdAt,
+                                embedded = com.alananasss.kittytune.data.network.MobileApiPlaylistRelatedResources(
+                                    user = com.alananasss.kittytune.data.network.MobileApiUser(
+                                        urn = "soundcloud:users:${artist.id}",
+                                        username = artist.username,
+                                    ),
+                                ),
+                            ),
+                        )
+                    },
+                )
+                "getPlaylistInfoMobile" -> {
+                    requested += arguments[0] as String
+                    com.alananasss.kittytune.data.network.MobileApiPlaylistInfoResponse(
+                        playlist = com.alananasss.kittytune.data.network.MobileApiPlaylist(
+                            urn = "soundcloud:playlists:${incomplete.id}",
+                            title = incomplete.title,
+                            trackCount = songs.size,
+                            isAlbum = true,
+                        ),
+                        tracks = com.alananasss.kittytune.data.network.ApiCollection(
+                            collection = songs.map {
+                                com.alananasss.kittytune.data.network.MobileApiTrack(
+                                    urn = "soundcloud:tracks:${it.id}",
+                                    title = it.title,
+                                    fullDuration = it.durationMs ?: 0L,
+                                    embedded = com.alananasss.kittytune.data.network.MobileApiTrackRelatedResources(
+                                        user = com.alananasss.kittytune.data.network.MobileApiUser(
+                                            urn = "soundcloud:users:${artist.id}",
+                                            username = artist.username,
+                                        ),
+                                    ),
+                                )
+                            },
+                        ),
+                    )
                 }
                 else -> error("Unexpected API method ${method.name}")
             }
         } as SoundCloudApi
 
         val records = checkNotNull(api.loadReleaseAlbums(artist.id))
-        assertEquals(listOf(incomplete.id), requested)
-        assertEquals(listOf(songs, songs), records.map { it.tracks })
+        assertEquals(listOf("soundcloud:playlists:${incomplete.id}"), requested)
+        assertEquals(listOf(songs.map { it.id }, emptyList()), records.map { r -> r.tracks.orEmpty().map { it.id } })
     }
 
     @Test

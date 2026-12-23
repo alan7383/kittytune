@@ -193,7 +193,7 @@ internal fun rememberVisibleArtistReleases(releases: List<ArtistRelease>): List<
 
 @Composable
 internal fun rememberArtistReleases(viewModel: ProfileViewModel): List<ArtistRelease> {
-    val tracks = if (viewModel.isSpotifyProfile) emptyList() else viewModel.allTracks.toList()
+    val tracks = if (viewModel.isExternalProfile) emptyList() else viewModel.allTracks.toList()
     val records = viewModel.albums.toList() + viewModel.singles.toList() + viewModel.compilations.toList()
     val releases = remember(tracks, records) { ArtistRelease.latestOf(tracks, records) }
     return rememberVisibleArtistReleases(releases)

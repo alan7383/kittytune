@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.alananasss.kittytune.data.SessionManager
 import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.domain.User
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -68,7 +69,8 @@ class SoundCloudAccountViewModel(application: Application) : AndroidViewModel(ap
                     SessionManager.harvestStoredSession(app)
                 }
                 withContext(Dispatchers.IO) {
-                    val me = api.getMe()
+                    val legacyMe = runCatching { api.getMe() }.getOrNull()
+                    val me = api.getMePreferMobile(fallback = legacyMe, preserveEditableFieldsFromFallback = false)
                     user = me
                     val pPrefs = com.alananasss.kittytune.data.local.PlayerPreferences(app)
                     pPrefs.rememberSoundCloudTier(me)

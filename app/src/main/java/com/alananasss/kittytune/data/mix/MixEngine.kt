@@ -410,7 +410,13 @@ object MixEngine {
      * "their style" — the request he actually made. The hop is what a station would have given for free.
      */
     private suspend fun artistCandidates(seed: Seed.OfArtist): List<MixRanking.Candidate> = coroutineScope {
-        val station = async { runCatching { api.getArtistStation(seed.artistId).tracks.orEmpty() }.getOrDefault(emptyList()) }
+        val station = async {
+            runCatching {
+                com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                    .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.artistStationUrn(seed.artistId))
+                    .playlist.tracks.orEmpty()
+            }.getOrDefault(emptyList())
+        }
         val top = async { runCatching { api.getUserTopTracks(seed.artistId, limit = PER_SEED).collection }.getOrDefault(emptyList()) }
         val posted = async { runCatching { api.getUserTracks(seed.artistId, limit = PER_SEED).collection }.getOrDefault(emptyList()) }
         val byName = async { runCatching { api.searchTracksPop(seed.name, limit = PER_SEED).collection }.getOrDefault(emptyList()) }

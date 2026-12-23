@@ -1,6 +1,7 @@
 package com.alananasss.kittytune.ui.profile
 
 import com.alananasss.kittytune.R
+import com.alananasss.kittytune.data.artist.Clip
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import java.time.LocalDate
@@ -32,6 +33,13 @@ object ArtistOrder {
         LIKES(R.string.sort_likes),
     }
 
+    enum class ClipSort(val labelRes: Int) {
+        NEWEST(R.string.sort_newest),
+        POPULAR(R.string.detail_sort_popular),
+        OLDEST(R.string.sort_oldest),
+        TITLE(R.string.sort_title_az),
+    }
+
     /**
      * [tracks] in the order [sort] asks for.
      *
@@ -60,6 +68,21 @@ object ArtistOrder {
         ReleaseSort.OLDEST -> releases.sortedBy { dateOf(it.releaseDate ?: it.createdAt) ?: LocalDate.MAX }
         ReleaseSort.TITLE -> releases.sortedBy { it.title.orEmpty().lowercase() }
         ReleaseSort.LIKES -> releases.sortedByDescending { it.likesCount ?: 0 }
+    }
+
+    fun sortClips(sort: ClipSort, clips: List<Clip>): List<Clip> = when (sort) {
+        ClipSort.NEWEST -> clips.sortedWith(
+            compareByDescending<Clip> { it.publishedAtMs }.thenByDescending { it.viewCount }
+        )
+        ClipSort.POPULAR -> clips.sortedWith(
+            compareByDescending<Clip> { it.viewCount }.thenByDescending { it.publishedAtMs }
+        )
+        ClipSort.OLDEST -> clips.sortedWith(
+            compareBy<Clip> { if (it.publishedAtMs > 0L) 0 else 1 }
+                .thenBy { it.publishedAtMs }
+                .thenByDescending { it.viewCount }
+        )
+        ClipSort.TITLE -> clips.sortedBy { it.title.lowercase() }
     }
 
     /** Plays a day over the song's life; a song under a month old counts as a month old, so a day's plays are not a trend. */

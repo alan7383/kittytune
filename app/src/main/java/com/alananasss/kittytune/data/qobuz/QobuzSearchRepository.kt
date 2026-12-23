@@ -5,6 +5,7 @@ import android.os.Build
 import android.util.Log
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.search.ProviderSearchRanker
+import com.alananasss.kittytune.domain.ExternalArtistProfile
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.TrackPublisherMetadata
@@ -531,6 +532,68 @@ object QobuzSearchRepository {
         null
     }
 
+    suspend fun getArtistProfile(context: Context? = null, artistId: String): ExternalArtistProfile? = withContext(Dispatchers.IO) {
+        val cleanId = artistId.removePrefix("qobuz:artist:").removePrefix("qobuz_artist:").trim()
+        if (cleanId.isBlank()) return@withContext null
+        val encodedId = URLEncoder.encode(cleanId, "UTF-8")
+
+        fetchJson("$CATALOG_API_BASE/artist/get?artist_id=$encodedId&app_id=$CATALOG_APP_ID&extra=tracks,albums")?.let { artist ->
+            val name = artist.extractName() ?: artist.optString("name")
+            if (name.isNotBlank()) {
+                val topTracks = artist.optJSONObject("tracks")?.optJSONArray("items")?.mapObjects { it.toQobuzTrack() }.orEmpty()
+                val rawAlbums = artist.optJSONObject("albums")?.optJSONArray("items")?.mapObjects { it.toQobuzAlbum() }.orEmpty()
+                    .distinctBy { it.urn ?: it.permalink ?: it.id.toString() }
+                val albums = mutableListOf<Playlist>()
+                val singles = mutableListOf<Playlist>()
+                val compilations = mutableListOf<Playlist>()
+                for (release in rawAlbums) {
+                    when (release.setType?.lowercase()) {
+                        "single", "ep", "epmini" -> singles.add(release)
+                        "compilation" -> compilations.add(release)
+                        else -> if ((release.trackCount ?: 0) in 1..3 && release.setType.isNullOrBlank()) singles.add(release) else albums.add(release)
+                    }
+                }
+                val picture = extractArtistPicture(artist) ?: topTracks.firstOrNull()?.artworkUrl
+                val bio = artist.optJSONObject("biography")?.let {
+                    it.optString("content").ifBlank { it.optString("summary") }
+                }?.replace(Regex("<[^>]+>"), " ")?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotBlank() }
+                val stableId = abs(("qobuz:artist:$cleanId").hashCode().toLong())
+                if (topTracks.isNotEmpty() || rawAlbums.isNotEmpty()) {
+                    return@withContext ExternalArtistProfile(
+                        user = User(
+                            id = stableId,
+                            username = name,
+                            avatarUrl = picture,
+                            description = bio,
+                            trackCount = topTracks.size,
+                            permalink = cleanId,
+                            permalinkUrl = artist.optString("url").ifBlank { "https://www.qobuz.com/artist/$cleanId" },
+                            urn = "qobuz:artist:$cleanId",
+                        ),
+                        topTracks = topTracks,
+                        albums = albums,
+                        singles = singles,
+                        compilations = compilations,
+                        biography = bio,
+                    )
+                }
+            }
+        }
+
+        val fallback = getArtist(context, cleanId) ?: return@withContext null
+        val stableId = abs(("qobuz:artist:$cleanId").hashCode().toLong())
+        ExternalArtistProfile(
+            user = (fallback.user ?: User(stableId, fallback.title, fallback.artworkUrl)).copy(
+                id = stableId,
+                trackCount = fallback.tracks?.size ?: 0,
+                permalink = cleanId,
+                permalinkUrl = fallback.permalinkUrl ?: "https://www.qobuz.com/artist/$cleanId",
+                urn = "qobuz:artist:$cleanId",
+            ),
+            topTracks = fallback.tracks.orEmpty(),
+        )
+    }
+
     suspend fun getArtist(context: Context? = null, artistId: String): Playlist? = withContext(Dispatchers.IO) {
         val cleanId = artistId.removePrefix("qobuz:artist:").trim()
         val baseUrls = getBaseUrls(context)
@@ -750,6 +813,8 @@ object QobuzSearchRepository {
                 urn = "qobuz:artist:$artistId"
             ),
             isAlbum = true,
+            setType = optString("release_type").ifBlank { optString("product_type") }.takeIf { it.isNotBlank() },
+            releaseDate = optString("release_date_original").ifBlank { optString("release_date_stream") }.takeIf { it.isNotBlank() },
             permalink = id,
             permalinkUrl = optString("url").ifBlank { "https://www.qobuz.com/album/$id" },
             urn = "qobuz:album:$id"

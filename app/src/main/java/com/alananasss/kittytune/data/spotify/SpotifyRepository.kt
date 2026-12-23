@@ -489,7 +489,7 @@ object SpotifyRepository {
                 val isProfileVerified = profile?.optBoolean("isVerified", false) == true
                 val isUnionVerified = artistUnion.optBoolean("isVerified", false)
                 val verified = isReputationVerified || isProfileVerified || isUnionVerified
-                val biography = profile?.optJSONObject("biography")?.optString("text")?.ifBlank { null }
+                val biography = profile?.optJSONObject("biography")?.optString("text")?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
 
                 val visuals = artistUnion.optJSONObject("visuals")
                 val avatarUrl = extractImageFromSources(visuals?.optJSONObject("avatarImage")?.optJSONArray("sources"))

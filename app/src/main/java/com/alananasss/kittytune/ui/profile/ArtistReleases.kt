@@ -25,7 +25,7 @@ internal sealed interface ArtistRelease {
     }
 
     data class Record(val playlist: Playlist) : ArtistRelease {
-        val destination get() = playlist.urn?.takeIf { it.startsWith("spotify:album:") } ?: playlist.id.toString()
+        val destination get() = externalCollectionDestination(playlist)
         override val key get() = "album:$destination"
         override val title get() = playlist.title.orEmpty()
         override val artist get() = playlist.user?.username.orEmpty()
@@ -76,6 +76,41 @@ internal sealed interface ArtistRelease {
     }
 }
 
+private const val RELEASES_READY_TO_PLAY = 5
+
+internal fun List<ArtistRelease>.forShelf(): List<ArtistRelease> {
+    val pool = com.alananasss.kittytune.domain.TrackCompaction.Pool()
+    var songs = 0
+    return map { release ->
+        when (release) {
+            is ArtistRelease.Song -> {
+                val ready = songs++ < RELEASES_READY_TO_PLAY
+                ArtistRelease.Song(
+                    pool.share(
+                        release.track.copy(
+                            media = release.track.media.takeIf { ready },
+                            description = null, tagList = null, caption = null, waveformUrl = null,
+                        ),
+                    ),
+                )
+            }
+            is ArtistRelease.Record -> {
+                val album = release.playlist
+                ArtistRelease.Record(
+                    album.copy(
+                        artworkUrl = album.artworkUrl?.takeIf { it.isNotEmpty() }
+                            ?: album.calculatedArtworkUrl?.takeIf { it.isNotEmpty() } ?: album.usableArtwork,
+                        tracks = album.tracks?.filterNotNull()?.map {
+                            Track(id = it.id, title = null, artworkUrl = null, durationMs = null, user = null, source = it.source)
+                        },
+                        description = null, tagList = null,
+                    ),
+                )
+            }
+        }
+    }
+}
+
 internal fun orderReleases(releases: List<ArtistRelease>, newestFirst: Boolean = true): List<ArtistRelease> {
     val dates = if (newestFirst) reverseOrder<LocalDate>() else naturalOrder<LocalDate>()
     return releases.sortedWith(compareBy(nullsLast(dates)) { it.day })
@@ -93,7 +128,7 @@ internal fun ArtistRelease.freshness(today: LocalDate): ReleaseFreshness? {
 }
 
 private val Track.catalogSource: String get() = source?.takeIf { it.isNotBlank() } ?: "soundcloud"
-private val Playlist.catalogSource: String get() = if (urn?.startsWith("spotify:album:") == true) "spotify" else "soundcloud"
+private val Playlist.catalogSource: String get() = urn?.substringBefore(':')?.takeIf { it.isNotBlank() && it != urn } ?: "soundcloud"
 
 private val RELEASE_TITLE_SPACES = Regex("\\s+")
 
@@ -101,8 +136,16 @@ private fun String?.releaseTitleKey(): String? =
     this?.trim()?.takeIf { it.isNotEmpty() }?.lowercase()?.replace(RELEASE_TITLE_SPACES, " ")
 
 /** Fetch details only when the album listing did not include all of its track IDs. */
-internal suspend fun SoundCloudApi.loadReleaseAlbums(artistId: Long, limit: Int = 50): List<Playlist>? {
-    val listing = fetchReleaseData { getUserAlbums(artistId, limit = limit).collection.filterNotNull() } ?: return null
+internal suspend fun SoundCloudApi.loadReleaseAlbums(
+    artistId: Long,
+    limit: Int = 50,
+    recentCutoff: LocalDate? = null,
+): List<Playlist>? {
+    val listing = fetchReleaseData {
+        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+            .fetchUserAlbums(this, artistId, limit = limit)
+            .collection
+    } ?: return null
     val records = listing.filter { it.id > 0L && it.isRealAlbum && (it.user == null || it.user.id == artistId) }
         .distinctBy { it.id }
     return records.chunked(4).flatMap { batch ->
@@ -111,8 +154,16 @@ internal suspend fun SoundCloudApi.loadReleaseAlbums(artistId: Long, limit: Int 
                 async {
                     val knownIds = record.tracks.orEmpty().filterNotNull().map { it.id }.filter { it > 0 }.toSet()
                     if ((record.trackCount ?: 1) <= knownIds.size) return@async record
+                    if (recentCutoff != null) {
+                        val day = ReleaseDate.parse(record.releaseDate) ?: ReleaseDate.parse(record.createdAt)
+                        if (day == null || day.isBefore(recentCutoff)) return@async record
+                    }
 
-                    val details = fetchReleaseData { getPlaylist(record.id) } ?: return@async record
+                    val details = fetchReleaseData {
+                        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                            .fetchPlaylistResult(this@loadReleaseAlbums, com.alananasss.kittytune.data.network.playlistUrnForId(record.id), record.secretToken)
+                            .playlist
+                    } ?: return@async record
                     val tracks = (details.tracks.orEmpty().filterNotNull() + record.tracks.orEmpty().filterNotNull())
                         .distinctBy { it.id }
                     record.copy(tracks = tracks, trackCount = details.trackCount ?: record.trackCount)

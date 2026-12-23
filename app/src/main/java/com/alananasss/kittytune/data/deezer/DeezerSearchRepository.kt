@@ -2,6 +2,7 @@ package com.alananasss.kittytune.data.deezer
 
 import android.net.Uri
 import com.alananasss.kittytune.data.search.ProviderSearchRanker
+import com.alananasss.kittytune.domain.ExternalArtistProfile
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.TrackPublisherMetadata
@@ -163,6 +164,59 @@ object DeezerSearchRepository {
         )
     }
 
+    suspend fun getArtistProfile(artistId: String): ExternalArtistProfile? = withContext(Dispatchers.IO) {
+        val cleanId = artistId.removePrefix("deezer:artist:").removePrefix("deezer_artist:").trim()
+        if (cleanId.isBlank()) return@withContext null
+        coroutineScope {
+            val artistDef = async { fetchJson("$API_BASE/artist/$cleanId") }
+            val topDef = async { fetchJson("$API_BASE/artist/$cleanId/top?limit=50") }
+            val albumsDef = async { fetchJson("$API_BASE/artist/$cleanId/albums?limit=50") }
+            val relatedDef = async { fetchJson("$API_BASE/artist/$cleanId/related?limit=20") }
+
+            val artistJson = artistDef.await() ?: return@coroutineScope null
+            if (artistJson.has("error")) return@coroutineScope null
+            val idLong = artistJson.optLong("id")
+            val name = artistJson.optString("name")
+            if (idLong == 0L || name.isBlank()) return@coroutineScope null
+
+            val stableId = abs(("deezer:artist:$idLong").hashCode().toLong())
+            val picture = artistJson.optString("picture_xl").ifBlank { artistJson.optString("picture_medium") }
+            val tracks = topDef.await()?.optJSONArray("data")?.mapObjects { it.toDeezerTrack() }.orEmpty()
+            val allReleases = albumsDef.await()?.optJSONArray("data")?.mapObjects { it.toDeezerAlbum() }.orEmpty()
+                .distinctBy { it.urn ?: it.permalink ?: it.id.toString() }
+            val albums = mutableListOf<Playlist>()
+            val singles = mutableListOf<Playlist>()
+            val compilations = mutableListOf<Playlist>()
+            for (release in allReleases) {
+                when (release.setType?.lowercase()) {
+                    "single", "ep" -> singles.add(release)
+                    "compile", "compilation" -> compilations.add(release)
+                    else -> albums.add(release)
+                }
+            }
+            val similar = relatedDef.await()?.optJSONArray("data")?.mapObjects { it.toDeezerArtist() }.orEmpty()
+                .distinctBy { it.urn ?: it.id.toString() }
+
+            ExternalArtistProfile(
+                user = User(
+                    id = stableId,
+                    username = name,
+                    avatarUrl = picture,
+                    followersCount = artistJson.optInt("nb_fan", 0),
+                    trackCount = tracks.size,
+                    permalink = idLong.toString(),
+                    permalinkUrl = artistJson.optString("link").ifBlank { "https://www.deezer.com/artist/$idLong" },
+                    urn = "deezer:artist:$idLong",
+                ),
+                topTracks = tracks,
+                albums = albums,
+                singles = singles,
+                compilations = compilations,
+                similarArtists = similar,
+            )
+        }
+    }
+
     suspend fun getArtist(artistId: String): Playlist? = withContext(Dispatchers.IO) {
         val cleanId = artistId.removePrefix("deezer:artist:").trim()
         val artistJson = fetchJson("$API_BASE/artist/$cleanId") ?: return@withContext null
@@ -289,6 +343,8 @@ object DeezerSearchRepository {
                 urn = "deezer:artist:$artistId"
             ),
             isAlbum = true,
+            setType = optString("record_type").takeIf { it.isNotBlank() },
+            releaseDate = optString("release_date").takeIf { it.isNotBlank() },
             permalink = idLong.toString(),
             permalinkUrl = optString("link").ifBlank { "https://www.deezer.com/album/$idLong" },
             urn = "deezer:album:$idLong"

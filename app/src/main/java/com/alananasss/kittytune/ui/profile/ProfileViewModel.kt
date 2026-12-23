@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -21,7 +22,11 @@ import com.alananasss.kittytune.data.ArtistProfileCache
 import com.alananasss.kittytune.data.CachedArtistProfile
 import com.alananasss.kittytune.data.sanitized
 import com.alananasss.kittytune.data.MusicManager
+import com.alananasss.kittytune.data.network.EditProfileLimits
+import com.alananasss.kittytune.data.network.MobileApiPlayableSource
+import com.alananasss.kittytune.data.network.MobileUpdateProfileRequest
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.domain.*
 import com.alananasss.kittytune.utils.NetworkUtils
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +66,22 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
     var isCurrentUser by mutableStateOf(false)
     var isSpotifyProfile by mutableStateOf(false)
     var isVkProfile by mutableStateOf(false)
+    var externalProvider by mutableStateOf<String?>(null)
+    val isExternalProfile: Boolean get() = externalProvider != null || isSpotifyProfile || isVkProfile
+    val providerSource: String get() = externalProvider ?: when {
+        isSpotifyProfile -> "spotify"
+        isVkProfile -> "vk"
+        else -> "soundcloud"
+    }
+    val externalProviderLabel: String? get() = when (providerSource) {
+        "spotify" -> "Spotify"
+        "deezer" -> "Deezer"
+        "tidal" -> "TIDAL"
+        "qobuz" -> "Qobuz"
+        "vk" -> "VK"
+        else -> null
+    }
+    val canFollowArtist: Boolean get() = !isExternalProfile || isSpotifyProfile
 
     /**
      * Canonical VK web address for the profile currently shown, used by the share button and by the
@@ -78,6 +99,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         get() = (popularTracks + allTracks).mapNotNull { it.title?.takeIf(String::isNotBlank) }.distinct().take(80)
     val allTracks = mutableStateListOf<Track>()
     val repostedTracks = mutableStateListOf<Track>()
+    val repostCaptions = mutableStateMapOf<Long, String>()
     val popularReleases = mutableStateListOf<Playlist>()
     val albums = mutableStateListOf<Playlist>()
     val singles = mutableStateListOf<Playlist>()
@@ -87,9 +109,12 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
     val playlists = mutableStateListOf<Playlist>()
     val likedTracks = mutableStateListOf<Track>()
     val similarArtists = mutableStateListOf<User>()
+    val socialMediaLinks = mutableStateListOf<ProfileSocialLink>()
+    var supportLink by mutableStateOf<ProfileSocialLink?>(null)
     val userComments = mutableStateListOf<Comment>()
     private var commentsNextUrl: String? = null
     var isCommentsLoadingMore by mutableStateOf(false)
+    var isSavingProfile by mutableStateOf(false)
 
     var artistStationId: Long? = null
 
@@ -97,7 +122,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             _refreshTrigger.collect { targetUserId ->
                 val currentId = user?.id
-                if (currentId != null && (targetUserId == 0L || targetUserId == currentId)) {
+                if (!isExternalProfile && currentId != null && (targetUserId == 0L || targetUserId == currentId)) {
                     loadProfile(currentId, forceRefresh = true)
                 }
             }
@@ -136,7 +161,48 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         com.alananasss.kittytune.utils.LocaleUtils.updateBaseContextLocale(getApplication())
             .getString(resId, *formatArgs)
 
+    private fun parseSoundCloudTime(raw: String): Long? =
+        runCatching { java.time.Instant.parse(raw).toEpochMilli() }.getOrNull()
+            ?: runCatching { java.text.SimpleDateFormat("yyyy/MM/dd HH:mm:ss Z", java.util.Locale.US).parse(raw)?.time }.getOrNull()
+
+    suspend fun loadAllTracks(): List<Track> {
+        val targetId = user?.id
+        if (allTracks.isEmpty() && targetId != null && targetId > 0L && !isSpotifyProfile && !isVkProfile) {
+            val fetched = withContext(Dispatchers.IO) { fetchAllUserTracks(targetId) }
+            if (fetched.isNotEmpty()) {
+                val known = allTracks.mapTo(HashSet()) { it.id }
+                allTracks.addAll(fetched.filter { it.id !in known })
+            }
+        }
+        return allTracks.toList()
+    }
+
+    private fun mobilePlayableTrackOf(item: MobileApiPlayableSource): Track? {
+        val base = item.track?.toDomainTrack() ?: return null
+        val millis = item.createdAt?.let(::parseSoundCloudTime)
+        return base.copy(
+            likedAt = millis ?: base.likedAt,
+            createdAt = item.createdAt ?: base.createdAt,
+        )
+    }
+
     private suspend fun fetchAllUserTracks(userId: Long): List<Track> {
+        val mobileTracks = mutableListOf<Track>()
+        try {
+            val firstMobile = api.getUserTracksMobile(userId, limit = 50)
+            mobileTracks.addAll(firstMobile.collection.mapNotNull { it.track?.toDomainTrack() })
+            var nextUrl = firstMobile.nextUrl
+            var pageCount = 0
+            while (nextUrl != null && pageCount < 20) {
+                val nextPage = api.getUserTracksMobileNextPage(nextUrl)
+                mobileTracks.addAll(nextPage.collection.mapNotNull { it.track?.toDomainTrack() })
+                nextUrl = nextPage.nextUrl
+                pageCount++
+            }
+        } catch (_: Exception) {
+        }
+        if (mobileTracks.isNotEmpty()) return mobileTracks
+
         val allUserTracks = mutableListOf<Track>()
         try {
             val firstPage = api.getUserTracks(userId, limit = 200)
@@ -200,6 +266,8 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
 
         repostedTracks.clear()
         repostedTracks.addAll(safe.repostedTracks)
+        repostCaptions.clear()
+        repostCaptions.putAll(safe.repostCaptions.orEmpty())
     }
 
     private fun cacheCurrentProfile(key: String) {
@@ -221,7 +289,8 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             similarArtists = similarArtists.toList(),
             playlists = playlists.toList(),
             likedTracks = likedTracks.toList(),
-            repostedTracks = repostedTracks.toList()
+            repostedTracks = repostedTracks.toList(),
+            repostCaptions = repostCaptions.toMap()
         )
         ArtistProfileCache.save(key, profile)
     }
@@ -253,15 +322,27 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         }
 
     private fun loadProfileFromSource(userIdStr: String, forceRefresh: Boolean) {
-        if (userIdStr.startsWith("vk:") || userIdStr.startsWith("vk_artist:") || userIdStr.startsWith("vk_user:") || userIdStr.startsWith(
-                "vk_"
-            )
-        ) {
-            loadVkArtistOrUser(userIdStr, forceRefresh)
-            return
+        val decoded = runCatching { java.net.URLDecoder.decode(userIdStr, "UTF-8") }.getOrDefault(userIdStr).trim()
+        when {
+            decoded.startsWith("deezer:artist:") || decoded.startsWith("deezer_artist:") -> {
+                loadExternalArtist("deezer", decoded.removePrefix("deezer:artist:").removePrefix("deezer_artist:"), forceRefresh)
+                return
+            }
+            decoded.startsWith("tidal:artist:") || decoded.startsWith("tidal_artist:") -> {
+                loadExternalArtist("tidal", decoded.removePrefix("tidal:artist:").removePrefix("tidal_artist:"), forceRefresh)
+                return
+            }
+            decoded.startsWith("qobuz:artist:") || decoded.startsWith("qobuz_artist:") -> {
+                loadExternalArtist("qobuz", decoded.removePrefix("qobuz:artist:").removePrefix("qobuz_artist:"), forceRefresh)
+                return
+            }
+            decoded.startsWith("vk:") || decoded.startsWith("vk_artist:") || decoded.startsWith("vk_user:") || decoded.startsWith("vk_") -> {
+                loadVkArtistOrUser(decoded, forceRefresh)
+                return
+            }
         }
-        val cleanId = com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(userIdStr)
-        if (userIdStr.startsWith("spotify:") || userIdStr.startsWith("spotify_artist:") || userIdStr.startsWith("spotify")) {
+        val cleanId = com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(decoded)
+        if (decoded.startsWith("spotify:") || decoded.startsWith("spotify_artist:") || decoded.startsWith("spotify")) {
             loadSpotifyArtist(cleanId, forceRefresh)
             return
         }
@@ -269,7 +350,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             loadSpotifyArtist(cleanId, forceRefresh)
             return
         }
-        val id = userIdStr.toLongOrNull()
+        val id = decoded.toLongOrNull()
         if (id != null && id > 0L) {
             val prefs = com.alananasss.kittytune.data.local.PlayerPreferences(getApplication())
             val mappedSpotifyId = prefs.getSpotifyArtistIdForStableId(id)
@@ -325,6 +406,68 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private fun clearProfileCollections() {
+        popularTracks.clear()
+        allTracks.clear()
+        repostedTracks.clear()
+        repostCaptions.clear()
+        popularReleases.clear()
+        albums.clear()
+        singles.clear()
+        compilations.clear()
+        appearsOn.clear()
+        discoveredOn.clear()
+        playlists.clear()
+        likedTracks.clear()
+        similarArtists.clear()
+        socialMediaLinks.clear()
+        supportLink = null
+        userComments.clear()
+        commentsNextUrl = null
+    }
+
+    fun loadExternalArtist(provider: String, rawId: String, forceRefresh: Boolean = false) {
+        val cleanId = rawId.trim()
+        if (cleanId.isBlank()) return
+        if (!forceRefresh && externalProvider == provider && user?.permalink == cleanId && user != null) {
+            isLoading = false
+            return
+        }
+        viewModelScope.launch {
+            isSpotifyProfile = false
+            isVkProfile = false
+            externalProvider = provider
+            spotifyArtist = null
+            vkPageUrl = null
+            isCurrentUser = false
+            isLoading = true
+            user = null
+            clearProfileCollections()
+            try {
+                val app = getApplication<android.app.Application>()
+                val payload = when (provider) {
+                    "deezer" -> com.alananasss.kittytune.data.deezer.DeezerSearchRepository.getArtistProfile(cleanId)
+                    "tidal" -> com.alananasss.kittytune.data.tidal.TidalSearchRepository.getArtistProfile(app, cleanId)
+                    "qobuz" -> com.alananasss.kittytune.data.qobuz.QobuzSearchRepository.getArtistProfile(app, cleanId)
+                    else -> null
+                }
+                if (payload != null) {
+                    clearProfileCollections()
+                    user = payload.user.copy(description = payload.biography ?: payload.user.description)
+                    popularTracks.addAll(payload.topTracks)
+                    albums.addAll(payload.albums)
+                    singles.addAll(payload.singles)
+                    compilations.addAll(payload.compilations)
+                    similarArtists.addAll(payload.similarArtists)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("ProfileViewModel", "Failed to load $provider artist: ${e.message}", e)
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
     fun loadVkArtistOrUser(target: String, forceRefresh: Boolean = false) {
         val cleanTarget = target.removePrefix("vk:artist:").removePrefix("vk_artist:")
             .removePrefix("vk:user:").removePrefix("vk_user:")
@@ -342,6 +485,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             }
             isVkProfile = true
             isSpotifyProfile = false
+            externalProvider = "vk"
             spotifyArtist = null
             vkPageUrl = null
             isCurrentUser = false
@@ -351,6 +495,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             }
             allTracks.clear()
             repostedTracks.clear()
+            repostCaptions.clear()
             albums.clear()
             singles.clear()
             compilations.clear()
@@ -359,6 +504,8 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             playlists.clear()
             likedTracks.clear()
             similarArtists.clear()
+            socialMediaLinks.clear()
+            supportLink = null
             userComments.clear()
             commentsNextUrl = null
 
@@ -389,7 +536,9 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                         // VK reports the real total, which is usually larger than the first page.
                         trackCount = maxOf(section?.totalCount ?: 0, vkAudios.size)
                     )
+                    allTracks.clear()
                     allTracks.addAll(vkAudios)
+                    popularTracks.clear()
                     popularTracks.addAll(vkAudios.take(10))
                 } else {
                     // The artist page is paged through to the end, so profiles are no longer capped
@@ -422,7 +571,9 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                         urn = "vk:artist:$slug",
                         trackCount = tracks.size
                     )
+                    allTracks.clear()
                     allTracks.addAll(tracks)
+                    popularTracks.clear()
                     popularTracks.addAll(tracks.take(10))
                 }
             } catch (e: Exception) {
@@ -522,6 +673,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             }
             isSpotifyProfile = true
             isVkProfile = false
+            externalProvider = "spotify"
             vkPageUrl = null
             isCurrentUser = false
             if (user == null) {
@@ -530,6 +682,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             }
             allTracks.clear()
             repostedTracks.clear()
+            repostCaptions.clear()
             popularReleases.clear()
             albums.clear()
             singles.clear()
@@ -539,15 +692,18 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             playlists.clear()
             likedTracks.clear()
             similarArtists.clear()
+            socialMediaLinks.clear()
+            supportLink = null
             userComments.clear()
             commentsNextUrl = null
 
             try {
-                var artist = if (cleanId.length == 22 && cleanId.all { it.isLetterOrDigit() }) {
+                val isBase62Id = cleanId.length == 22 && cleanId.all { it.isLetterOrDigit() }
+                var artist = if (isBase62Id) {
                     com.alananasss.kittytune.data.spotify.SpotifyRepository.getArtist(cleanId)
                 } else null
 
-                if (artist == null) {
+                if (artist == null && !isBase62Id) {
                     val searchRes = com.alananasss.kittytune.data.spotify.SpotifyRepository.search(cleanId)
                     val match =
                         searchRes.artists.firstOrNull { it.name.trim().equals(cleanId.trim(), ignoreCase = true) }
@@ -583,11 +739,21 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                             discoveredOn = artist.discoveredOn.map { it.toPlaylist() },
                         )
                     }
+                    popularTracks.clear()
                     popularTracks.addAll(converted.topTracks)
                     val popRels = converted.popularReleases
                     val albRels = converted.albums
                     val sngRels = converted.singles
                     val compRels = converted.compilations
+
+                    albums.clear()
+                    singles.clear()
+                    compilations.clear()
+                    popularReleases.clear()
+                    appearsOn.clear()
+                    discoveredOn.clear()
+                    similarArtists.clear()
+                    socialMediaLinks.clear()
 
                     albums.addAll(albRels)
                     singles.addAll(sngRels)
@@ -602,16 +768,24 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                     appearsOn.addAll(converted.appearsOn)
                     discoveredOn.addAll(converted.discoveredOn)
                     similarArtists.addAll(
-                        artist.relatedArtists.map { rel ->
-                            User(
-                                id = kotlin.math.abs(rel.id.hashCode().toLong()),
-                                username = rel.name,
-                                avatarUrl = rel.avatarUrl,
-                                verified = rel.verified,
-                                urn = "spotify:artist:${rel.id}",
-                                permalink = rel.id
-                            )
-                        }
+                        artist.relatedArtists
+                            .filter { it.id.isNotBlank() }
+                            .distinctBy { it.id }
+                            .map { rel ->
+                                User(
+                                    id = kotlin.math.abs(rel.id.hashCode().toLong() shl 16 or (rel.id.reversed().hashCode().toLong() and 0xFFFFL)),
+                                    username = rel.name,
+                                    avatarUrl = rel.avatarUrl,
+                                    verified = rel.verified,
+                                    urn = "spotify:artist:${rel.id}",
+                                    permalink = rel.id
+                                )
+                            }
+                    )
+                    socialMediaLinks.addAll(
+                        artist.externalLinks
+                            .filter { it.url.isNotBlank() }
+                            .map { ProfileSocialLink(title = it.name, network = it.name.lowercase(), url = it.url) }
                     )
                 }
             } catch (e: Exception) {
@@ -660,7 +834,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun loadProfile(userId: Long, forceRefresh: Boolean = false) {
-        if (user?.id == userId && !forceRefresh && user != null && !isSpotifyProfile) {
+        if (user?.id == userId && !forceRefresh && user != null && !isExternalProfile) {
             return
         }
 
@@ -675,6 +849,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             }
             isSpotifyProfile = false
             isVkProfile = false
+            externalProvider = null
             vkPageUrl = null
             spotifyArtist = null
             val isDifferentUser = user?.id != userId
@@ -685,6 +860,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                 popularTracks.clear()
                 allTracks.clear()
                 repostedTracks.clear()
+                repostCaptions.clear()
                 albums.clear()
                 singles.clear()
                 compilations.clear()
@@ -693,6 +869,8 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                 playlists.clear()
                 likedTracks.clear()
                 similarArtists.clear()
+                socialMediaLinks.clear()
+                supportLink = null
                 userComments.clear()
                 commentsNextUrl = null
             } else if (forceRefresh) {
@@ -700,17 +878,52 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             }
 
             try {
-                try {
-                    val me = api.getMe()
-                    isCurrentUser = (me.id == userId)
-                    com.alananasss.kittytune.data.local.PlayerPreferences(getApplication())
-                        .rememberSoundCloudTier(me)
-                } catch (e: Exception) {
+                var meUser: User? = null
+                val (mobileProfile, mobileProfileInfo, userFetched) = coroutineScope {
+                    val meDef = async {
+                        runCatching {
+                            val me = api.getMePreferMobile()
+                            if (me.consumerPlanTitle != null) {
+                                com.alananasss.kittytune.data.local.PlayerPreferences(getApplication())
+                                    .rememberSoundCloudTier(me)
+                            }
+                            me
+                        }.getOrNull()
+                    }
+                    val mobileProfileDef = async { runCatching { api.getUserProfileMobile(userId) }.getOrNull() }
+                    val mobileProfileInfoDef = async { runCatching { api.getUserProfileInfoMobile(userId) }.getOrNull() }
+                    val userDef = async { fetchUser(userId) }
+
+                    meUser = meDef.await()
+                    isCurrentUser = (meUser?.id == userId)
+                    Triple(mobileProfileDef.await(), mobileProfileInfoDef.await(), userDef.await())
                 }
 
-                val freshUser = fetchUser(userId)
+                val mobileUser = (mobileProfile?.user ?: mobileProfileInfo?.user)?.toDomainUser(
+                    fallback = userFetched ?: if (isCurrentUser) meUser else null,
+                    preserveEditableFieldsFromFallback = false,
+                )?.let { mapped ->
+                    val fullDescription = mobileProfileInfo?.description
+                    if (mapped.description.isNullOrBlank() && !fullDescription.isNullOrBlank()) {
+                        mapped.copy(description = fullDescription)
+                    } else {
+                        mapped
+                    }
+                }
+
+                val freshUser = when {
+                    mobileUser != null -> mobileUser
+                    isCurrentUser && meUser != null && (userFetched == null || (userFetched.likesCount == 0 && meUser!!.likesCount > 0)) -> meUser
+                    else -> userFetched
+                }
+
                 if (freshUser != null) {
                     user = freshUser
+                    socialMediaLinks.clear()
+                    socialMediaLinks.addAll(
+                        mobileProfileInfo?.socialMediaLinks?.collection.orEmpty().mapNotNull { it.toDomain() }
+                    )
+                    supportLink = mobileProfile?.supportLink?.toDomain()
                     // The SoundCloud user was found directly: any previously saved Spotify mapping
                     // for this numeric ID is no longer needed and may in fact be wrong (the mapping
                     // was built with a loose partial-name match). Clear it so future navigations
@@ -809,22 +1022,92 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                     return@launch
                 }
 
+                val mobilePopular = mobileProfile?.topTracks?.collection.orEmpty().mapNotNull { it.track?.toDomainTrack() }
+                val mobileTracks = mobileProfile?.tracks?.collection.orEmpty().mapNotNull { it.track?.toDomainTrack() }
+                val mobileTracksNext = mobileProfile?.tracks?.nextUrl
+                val mobileRepostsPairs = mobileProfile?.reposts?.collection.orEmpty().mapNotNull { item ->
+                    val track = mobilePlayableTrackOf(item) ?: return@mapNotNull null
+                    track to item.caption?.trim()?.takeIf(String::isNotEmpty)
+                }
+                val mobilePlaylists = mobileProfile?.playlists?.collection.orEmpty().mapNotNull { it.playlist?.toDomainPlaylist() }
+                val mobileAlbumsFallback = mobileProfile?.albums?.collection.orEmpty().mapNotNull { it.playlist?.toDomainPlaylist() }
+                val mobileLikes = mobileProfile?.likes?.collection.orEmpty().mapNotNull(::mobilePlayableTrackOf)
+                val mobileLikesNext = mobileProfile?.likes?.nextUrl
+
                 coroutineScope {
                     val popDef = async {
-                        try {
-                            api.getUserTopTracks(userId).collection.filterNotNull()
-                        } catch (_: Exception) {
-                            emptyList()
+                        if (mobilePopular.isNotEmpty()) {
+                            mobilePopular
+                        } else {
+                            runCatching {
+                                api.getUserTopTracksMobile(userId).collection.mapNotNull(::mobilePlayableTrackOf)
+                            }.getOrDefault(emptyList()).ifEmpty {
+                                try {
+                                    api.getUserTopTracks(userId).collection.filterNotNull()
+                                } catch (_: Exception) {
+                                    emptyList()
+                                }
+                            }
                         }
                     }
-                    val tracksDef = async { fetchAllUserTracks(userId) }
+                    val tracksDef = async {
+                        if (mobileTracks.isNotEmpty()) {
+                            val combined = mobileTracks.toMutableList()
+                            var nextUrl = mobileTracksNext
+                            var pageCount = 0
+                            while (nextUrl != null && pageCount < 20) {
+                                val nextPage = runCatching { api.getUserTracksMobileNextPage(nextUrl!!) }.getOrNull() ?: break
+                                combined.addAll(nextPage.collection.mapNotNull { it.track?.toDomainTrack() })
+                                nextUrl = nextPage.nextUrl
+                                pageCount++
+                            }
+                            combined
+                        } else {
+                            fetchAllUserTracks(userId)
+                        }
+                    }
                     val repostsDef = async {
-                        try {
-                            api.getUserReposts(userId, limit = 50).collection
-                                .filter { it.type == "track-repost" && it.track != null }
-                                .mapNotNull { it.track }
-                        } catch (_: Exception) {
-                            emptyList()
+                        if (mobileRepostsPairs.isNotEmpty()) {
+                            mobileRepostsPairs
+                        } else {
+                            val directMobile = runCatching {
+                                api.getUserRepostsMobile(userId, limit = 50).collection.mapNotNull { item ->
+                                    val track = mobilePlayableTrackOf(item) ?: return@mapNotNull null
+                                    track to item.caption?.trim()?.takeIf(String::isNotEmpty)
+                                }
+                            }.getOrDefault(emptyList())
+                            if (directMobile.isNotEmpty()) {
+                                directMobile
+                            } else {
+                                try {
+                                    api.getUserReposts(userId, limit = 50).collection
+                                        .filter { it.type == "track-repost" && it.track != null }
+                                        .mapNotNull { item ->
+                                            val millis = item.createdAt?.let(::parseSoundCloudTime)
+                                            item.track?.copy(
+                                                likedAt = millis ?: item.track.likedAt,
+                                                createdAt = item.createdAt ?: item.track.createdAt
+                                            )?.let { it to item.caption?.trim()?.takeIf(String::isNotEmpty) }
+                                        }
+                                } catch (_: Exception) {
+                                    emptyList()
+                                }
+                            }
+                        }
+                    }
+                    // What the artist wrote with each repost, by song id: only SoundCloud's mobile API has it.
+                    val captionsDef = async {
+                        if (mobileRepostsPairs.any { it.second != null }) {
+                            emptyMap()
+                        } else {
+                            runCatching {
+                                api.getUserRepostCaptions(userId, limit = 50).collection.mapNotNull { item ->
+                                    val id = item.targetUrn?.takeIf { it.startsWith("soundcloud:tracks:") }
+                                        ?.substringAfterLast(':')?.toLongOrNull()
+                                    val caption = item.caption?.trim()?.takeIf(String::isNotEmpty)
+                                    if (id != null && caption != null) id to caption else null
+                                }.toMap()
+                            }.getOrDefault(emptyMap())
                         }
                     }
 
@@ -835,48 +1118,101 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                             null
                         }
                     }
-                    val albumsDef = async { api.loadReleaseAlbums(userId).orEmpty() }
+                    val albumsDef = async { api.loadReleaseAlbums(userId).orEmpty().ifEmpty { mobileAlbumsFallback } }
                     val playDef = async {
-                        try {
-                            api.getUserCreatedPlaylists(userId).collection.filterNotNull()
-                        } catch (_: Exception) {
-                            emptyList()
+                        val base = if (mobilePlaylists.isNotEmpty()) {
+                            mobilePlaylists
+                        } else {
+                            runCatching {
+                                api.getUserPlaylistsMobile(userId, limit = 50).collection.mapNotNull { it.playlist?.toDomainPlaylist() }
+                            }.getOrDefault(emptyList())
+                        }
+                        if (isCurrentUser) {
+                            val own = runCatching {
+                                com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                    .fetchMyPlaylistsAndReposts(api)
+                                    .created
+                                    .map { it.playlist }
+                            }.getOrDefault(emptyList())
+                            (own + base).distinctBy { it.id }
+                        } else {
+                            base
                         }
                     }
 
                     val likesDef = async {
                         val allLikes = mutableListOf<Track>()
-                        try {
-                            var nextUrl: String? = null
-                            val firstPage = api.getUserTrackLikes(userId, limit = 50)
-                            allLikes.addAll(firstPage.collection.mapNotNull { it.track })
-                            nextUrl = firstPage.next_href
+                        if (mobileLikes.isNotEmpty()) {
+                            allLikes.addAll(mobileLikes)
+                            var nextUrl = mobileLikesNext
                             var safetyCount = 0
                             while (nextUrl != null && safetyCount < 10) {
-                                val page = api.getTrackLikesNextPage(nextUrl!!)
-                                allLikes.addAll(page.collection.mapNotNull { it.track })
-                                nextUrl = page.next_href
+                                val page = runCatching { api.getUserLikesMobileNextPage(nextUrl!!) }.getOrNull() ?: break
+                                allLikes.addAll(page.collection.mapNotNull(::mobilePlayableTrackOf))
+                                nextUrl = page.nextUrl
                                 safetyCount++
                             }
-                        } catch (_: Exception) {
+                        } else {
+                            try {
+                                val firstMobile = api.getUserLikesMobile(userId, limit = 50)
+                                allLikes.addAll(firstMobile.collection.mapNotNull(::mobilePlayableTrackOf))
+                                var nextUrl = firstMobile.nextUrl
+                                var safetyCount = 0
+                                while (nextUrl != null && safetyCount < 10) {
+                                    val page = api.getUserLikesMobileNextPage(nextUrl!!)
+                                    allLikes.addAll(page.collection.mapNotNull(::mobilePlayableTrackOf))
+                                    nextUrl = page.nextUrl
+                                    safetyCount++
+                                }
+                            } catch (_: Exception) {
+                            }
+                        }
+                        if (allLikes.isEmpty()) {
+                            try {
+                                var nextUrl: String? = null
+                                val firstPage = api.getUserTrackLikes(userId, limit = 50)
+                                allLikes.addAll(firstPage.collection.mapNotNull { it.track })
+                                nextUrl = firstPage.next_href
+                                var safetyCount = 0
+                                while (nextUrl != null && safetyCount < 10) {
+                                    val page = api.getTrackLikesNextPage(nextUrl!!)
+                                    allLikes.addAll(page.collection.mapNotNull { it.track })
+                                    nextUrl = page.next_href
+                                    safetyCount++
+                                }
+                            } catch (_: Exception) {
+                            }
                         }
                         allLikes
                     }
                     val simDef = async {
-                        var artists = emptyList<User>()
-                        try {
-                            val station = try {
-                                api.getArtistStation(userId)
-                            } catch (e: Exception) {
-                                null
-                            }
-                            if (station != null) artistStationId = station.id
-                            val related = api.getRelatedTracks(station?.tracks?.firstOrNull()?.id ?: 0, limit = 20)
-                            artists = related.collection.mapNotNull { it.user }.filter { it.id != userId }
-                                .distinctBy { it.id }.shuffled().take(10)
+                        val station = try {
+                            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.artistStationUrn(userId))
+                                .playlist
                         } catch (_: Exception) {
+                            null
                         }
-                        artists
+                        if (station != null) artistStationId = station.id
+                        val mobileRelated = runCatching {
+                            api.getRelatedArtistsMobile(userId, limit = 12).collection
+                                .map { it.toDomainUser() }
+                                .filter { it.id > 0L && it.id != userId }
+                                .distinctBy { it.id }
+                                .take(10)
+                        }.getOrDefault(emptyList())
+                        if (mobileRelated.isNotEmpty()) {
+                            mobileRelated
+                        } else {
+                            var artists = emptyList<User>()
+                            try {
+                                val related = api.getRelatedTracks(station?.tracks?.firstOrNull()?.id ?: 0, limit = 20)
+                                artists = related.collection.mapNotNull { it.user }.filter { it.id != userId }
+                                    .distinctBy { it.id }.shuffled().take(10)
+                            } catch (_: Exception) {
+                            }
+                            artists
+                        }
                     }
 
                     val fetchedPop = popDef.await()
@@ -885,8 +1221,15 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                     val fetchedTracks = tracksDef.await()
                     allTracks.clear(); allTracks.addAll(fetchedTracks)
 
-                    val fetchedReposts = repostsDef.await()
-                    repostedTracks.clear(); repostedTracks.addAll(fetchedReposts)
+                    val fetchedRepostsWithCaptions = repostsDef.await()
+                    val mobileCaptions = captionsDef.await()
+                    repostedTracks.clear()
+                    repostedTracks.addAll(fetchedRepostsWithCaptions.map { it.first })
+                    repostCaptions.clear()
+                    fetchedRepostsWithCaptions.forEach { (track, caption) ->
+                        if (caption != null) repostCaptions[track.id] = caption
+                    }
+                    repostCaptions.putAll(mobileCaptions)
 
                     val fetchedAlbums = albumsDef.await()
                     val fetchedPlaylists = playDef.await()
@@ -946,40 +1289,137 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private fun syncCurrentUserCaches(updated: User) {
+        if (isCurrentUser) {
+            runCatching {
+                com.alananasss.kittytune.data.local.PlayerPreferences(getApplication())
+                    .setCachedAvatarUrl(updated.avatarUrl)
+                com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = updated.avatarUrl
+            }
+        }
+        cacheCurrentProfile("sc:${updated.id}")
+    }
+
     fun updateProfile(
         username: String,
         bio: String,
         city: String,
-        country: String
+        countryCode: String?
+    ) {
+        saveProfileChanges(
+            username = username,
+            bio = bio,
+            city = city,
+            countryCode = countryCode,
+        )
+    }
+
+    /**
+     * Official SoundCloud mobile profile save flow (`UserInfoUpdater` in the Android APK):
+     * 1. Upload or delete avatar (`POST`/`DELETE https://api-mobile.soundcloud.com/you/profile/avatar`)
+     * 2. Upload or delete header (`POST`/`DELETE https://api-mobile.soundcloud.com/you/profile/header_image`)
+     * 3. Update text metadata (`PUT https://api-mobile.soundcloud.com/you/profile`)
+     * 4. Refresh current user (`GET https://api-mobile.soundcloud.com/me`)
+     */
+    fun saveProfileChanges(
+        username: String,
+        bio: String,
+        city: String,
+        countryCode: String?,
+        newAvatarBitmap: Bitmap? = null,
+        deleteAvatar: Boolean = false,
+        newBannerBitmap: Bitmap? = null,
+        deleteBanner: Boolean = false,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {},
     ) {
         val oldUser = user ?: return
+        val cleanUsername = username.trim().take(EditProfileLimits.USERNAME_MAX_LENGTH)
+        if (cleanUsername.isEmpty()) {
+            val msg = getString(R.string.profile_error_empty_name)
+            Toast.makeText(getApplication(), msg, Toast.LENGTH_SHORT).show()
+            onError(msg)
+            return
+        }
+        val cleanCity = city.trim().take(EditProfileLimits.CITY_MAX_LENGTH)
+        val cleanBio = bio.take(EditProfileLimits.BIO_MAX_LENGTH)
+        val cleanCountryCode = countryCode?.trim()?.uppercase(java.util.Locale.US)?.takeIf { it.length == 2 }
 
         viewModelScope.launch {
-            user = oldUser.copy(username = username, description = bio, city = city)
-
+            isSavingProfile = true
             try {
-                val request = UpdateProfileRequest(
-                    username = username,
-                    description = bio,
-                    city = city,
-                    countryCode = null
-                )
-                val updatedUser = api.updateMe(request)
+                val refreshedMe = withContext(Dispatchers.IO) {
+                    when {
+                        deleteAvatar -> {
+                            val res = api.deleteAvatar()
+                            if (!res.isSuccessful) {
+                                throw Exception("Avatar delete failed: ${res.code()} - ${res.errorBody()?.string().orEmpty()}")
+                            }
+                        }
+                        newAvatarBitmap != null -> {
+                            val out = ByteArrayOutputStream()
+                            newAvatarBitmap.compress(Bitmap.CompressFormat.JPEG, 80, out)
+                            val base64String = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                            val res = api.updateAvatar(AvatarUpdateRequest(imageData = base64String))
+                            if (!res.isSuccessful) {
+                                throw Exception("Avatar upload failed: ${res.code()} - ${res.errorBody()?.string().orEmpty()}")
+                            }
+                        }
+                    }
 
-                if (!updatedUser.username.isNullOrBlank()) {
-                    user = updatedUser
+                    when {
+                        deleteBanner -> {
+                            val res = api.deleteBanner()
+                            if (!res.isSuccessful) {
+                                throw Exception("Banner delete failed: ${res.code()} - ${res.errorBody()?.string().orEmpty()}")
+                            }
+                        }
+                        newBannerBitmap != null -> {
+                            val out = ByteArrayOutputStream()
+                            newBannerBitmap.compress(Bitmap.CompressFormat.JPEG, 80, out)
+                            val base64String = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                            val res = api.updateBanner(BannerUploadRequest(imageData = base64String))
+                            if (!res.isSuccessful) {
+                                throw Exception("Banner upload failed: ${res.code()} - ${res.errorBody()?.string().orEmpty()}")
+                            }
+                        }
+                    }
+
+                    val request = MobileUpdateProfileRequest(
+                        username = cleanUsername,
+                        city = cleanCity,
+                        description = cleanBio,
+                        countryCode = cleanCountryCode,
+                    )
+                    val updatedMobile = api.updateProfileMobile(request)
+                    val updatedDomain = updatedMobile.toDomainUser(
+                        fallback = oldUser,
+                        preserveEditableFieldsFromFallback = false,
+                    )
+                    if (newAvatarBitmap != null || deleteAvatar || newBannerBitmap != null || deleteBanner) {
+                        runCatching {
+                            api.getMePreferMobile(
+                                fallback = updatedDomain,
+                                preserveEditableFieldsFromFallback = false,
+                            )
+                        }.getOrDefault(updatedDomain)
+                    } else {
+                        updatedDomain
+                    }
                 }
 
+                user = refreshedMe
+                syncCurrentUserCaches(refreshedMe)
                 Toast.makeText(getApplication(), getString(R.string.profile_update_success), Toast.LENGTH_SHORT).show()
-
+                onSuccess()
             } catch (e: Exception) {
                 e.printStackTrace()
                 user = oldUser
-                Toast.makeText(
-                    getApplication(),
-                    getString(R.string.profile_update_error, e.message ?: ""),
-                    Toast.LENGTH_LONG
-                ).show()
+                val err = getString(R.string.profile_update_error, e.message ?: "")
+                Toast.makeText(getApplication(), err, Toast.LENGTH_LONG).show()
+                onError(err)
+            } finally {
+                isSavingProfile = false
             }
         }
     }
@@ -988,21 +1428,24 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             isLoading = true
             try {
-                val outputStream = ByteArrayOutputStream()
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
-                val byteArray = outputStream.toByteArray()
+                val updatedUser = withContext(Dispatchers.IO) {
+                    val outputStream = ByteArrayOutputStream()
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
+                    val byteArray = outputStream.toByteArray()
 
-                val base64String = Base64.encodeToString(byteArray, Base64.NO_WRAP)
-                val request = AvatarUpdateRequest(imageData = base64String)
-                val response = api.updateAvatar(request)
+                    val base64String = Base64.encodeToString(byteArray, Base64.NO_WRAP)
+                    val request = AvatarUpdateRequest(imageData = base64String)
+                    val response = api.updateAvatar(request)
 
-                if (!response.isSuccessful) {
-                    val errorBody = response.errorBody()?.string()
-                    throw Exception("Avatar upload failed: ${response.code()} - $errorBody")
+                    if (!response.isSuccessful) {
+                        val errorBody = response.errorBody()?.string()
+                        throw Exception("Avatar upload failed: ${response.code()} - $errorBody")
+                    }
+
+                    api.getMePreferMobile(fallback = user)
                 }
-
-                val updatedUser = api.getMe()
                 user = updatedUser
+                syncCurrentUserCaches(updatedUser)
                 Toast.makeText(getApplication(), getString(R.string.profile_update_success), Toast.LENGTH_SHORT).show()
 
             } catch (e: Exception) {
@@ -1022,29 +1465,32 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             isLoading = true
             try {
-                val bitmap = if (Build.VERSION.SDK_INT < 28) {
-                    @Suppress("DEPRECATION")
-                    MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
-                } else {
-                    val source = ImageDecoder.createSource(context.contentResolver, uri)
-                    ImageDecoder.decodeBitmap(source)
+                val updatedUser = withContext(Dispatchers.IO) {
+                    val bitmap = if (Build.VERSION.SDK_INT < 28) {
+                        @Suppress("DEPRECATION")
+                        MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
+                    } else {
+                        val source = ImageDecoder.createSource(context.contentResolver, uri)
+                        ImageDecoder.decodeBitmap(source)
+                    }
+
+                    val outputStream = ByteArrayOutputStream()
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
+                    val byteArray = outputStream.toByteArray()
+
+                    val base64String = Base64.encodeToString(byteArray, Base64.NO_WRAP)
+                    val request = AvatarUpdateRequest(imageData = base64String)
+                    val response = api.updateAvatar(request)
+
+                    if (!response.isSuccessful) {
+                        val errorBody = response.errorBody()?.string()
+                        throw Exception("Avatar upload failed: ${response.code()} - $errorBody")
+                    }
+
+                    api.getMePreferMobile(fallback = user)
                 }
-
-                val outputStream = ByteArrayOutputStream()
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
-                val byteArray = outputStream.toByteArray()
-
-                val base64String = Base64.encodeToString(byteArray, Base64.NO_WRAP)
-                val request = AvatarUpdateRequest(imageData = base64String)
-                val response = api.updateAvatar(request)
-
-                if (!response.isSuccessful) {
-                    val errorBody = response.errorBody()?.string()
-                    throw Exception("Avatar upload failed: ${response.code()} - $errorBody")
-                }
-
-                val updatedUser = api.getMe()
                 user = updatedUser
+                syncCurrentUserCaches(updatedUser)
                 Toast.makeText(getApplication(), getString(R.string.profile_update_success), Toast.LENGTH_SHORT).show()
 
             } catch (e: Exception) {
@@ -1064,29 +1510,32 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             isLoading = true
             try {
-                val bitmap = if (Build.VERSION.SDK_INT < 28) {
-                    @Suppress("DEPRECATION")
-                    MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
-                } else {
-                    val source = ImageDecoder.createSource(context.contentResolver, uri)
-                    ImageDecoder.decodeBitmap(source)
+                val updatedUser = withContext(Dispatchers.IO) {
+                    val bitmap = if (Build.VERSION.SDK_INT < 28) {
+                        @Suppress("DEPRECATION")
+                        MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
+                    } else {
+                        val source = ImageDecoder.createSource(context.contentResolver, uri)
+                        ImageDecoder.decodeBitmap(source)
+                    }
+
+                    val outputStream = ByteArrayOutputStream()
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
+                    val byteArray = outputStream.toByteArray()
+
+                    val base64String = Base64.encodeToString(byteArray, Base64.NO_WRAP)
+                    val request = BannerUploadRequest(imageData = base64String)
+                    val response = api.updateBanner(request)
+
+                    if (!response.isSuccessful) {
+                        val errorBody = response.errorBody()?.string()
+                        throw Exception("Banner upload failed: ${response.code()} - $errorBody")
+                    }
+
+                    api.getMePreferMobile(fallback = user)
                 }
-
-                val outputStream = ByteArrayOutputStream()
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
-                val byteArray = outputStream.toByteArray()
-
-                val base64String = Base64.encodeToString(byteArray, Base64.NO_WRAP)
-                val request = BannerUploadRequest(imageData = base64String)
-                val response = api.updateBanner(request)
-
-                if (!response.isSuccessful) {
-                    val errorBody = response.errorBody()?.string()
-                    throw Exception("Banner upload failed: ${response.code()} - $errorBody")
-                }
-
-                val updatedUser = api.getMe()
                 user = updatedUser
+                syncCurrentUserCaches(updatedUser)
 
                 Toast.makeText(getApplication(), getString(R.string.profile_update_success), Toast.LENGTH_SHORT).show()
 
@@ -1107,15 +1556,18 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             isLoading = true
             try {
-                val response = api.deleteAvatar()
+                val updatedUser = withContext(Dispatchers.IO) {
+                    val response = api.deleteAvatar()
 
-                if (!response.isSuccessful) {
-                    val errorBody = response.errorBody()?.string()
-                    throw Exception("Avatar delete failed: ${response.code()} - $errorBody")
+                    if (!response.isSuccessful) {
+                        val errorBody = response.errorBody()?.string()
+                        throw Exception("Avatar delete failed: ${response.code()} - $errorBody")
+                    }
+
+                    api.getMePreferMobile(fallback = user)
                 }
-
-                val updatedUser = api.getMe()
                 user = updatedUser
+                syncCurrentUserCaches(updatedUser)
                 Toast.makeText(getApplication(), getString(R.string.profile_avatar_deleted), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -1134,11 +1586,14 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             isLoading = true
             try {
-                val response = api.deleteBanner()
-
-                if (response.isSuccessful) {
-                    val updatedUser = api.getMe()
+                val updatedUser = withContext(Dispatchers.IO) {
+                    val response = api.deleteBanner()
+                    if (!response.isSuccessful) return@withContext null
+                    api.getMePreferMobile(fallback = user)
+                }
+                if (updatedUser != null) {
                     user = updatedUser
+                    syncCurrentUserCaches(updatedUser)
                     Toast.makeText(getApplication(), getString(R.string.profile_banner_deleted), Toast.LENGTH_SHORT)
                         .show()
                 } else {
@@ -1157,21 +1612,24 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             isLoading = true
             try {
-                val outputStream = ByteArrayOutputStream()
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
-                val byteArray = outputStream.toByteArray()
+                val updatedUser = withContext(Dispatchers.IO) {
+                    val outputStream = ByteArrayOutputStream()
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
+                    val byteArray = outputStream.toByteArray()
 
-                val base64String = Base64.encodeToString(byteArray, Base64.NO_WRAP)
-                val request = BannerUploadRequest(imageData = base64String)
-                val response = api.updateBanner(request)
+                    val base64String = Base64.encodeToString(byteArray, Base64.NO_WRAP)
+                    val request = BannerUploadRequest(imageData = base64String)
+                    val response = api.updateBanner(request)
 
-                if (!response.isSuccessful) {
-                    val errorBody = response.errorBody()?.string()
-                    throw Exception("Banner upload failed: ${response.code()} - $errorBody")
+                    if (!response.isSuccessful) {
+                        val errorBody = response.errorBody()?.string()
+                        throw Exception("Banner upload failed: ${response.code()} - $errorBody")
+                    }
+
+                    api.getMePreferMobile(fallback = user)
                 }
-
-                val updatedUser = api.getMe()
                 user = updatedUser
+                syncCurrentUserCaches(updatedUser)
 
                 Toast.makeText(getApplication(), getString(R.string.profile_update_success), Toast.LENGTH_SHORT).show()
 

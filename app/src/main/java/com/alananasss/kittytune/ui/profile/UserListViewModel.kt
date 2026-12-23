@@ -20,10 +20,12 @@ class UserListViewModel(application: Application) : AndroidViewModel(application
     var title by mutableStateOf("")
 
     private var nextCursor: String? = null
+    private var mobileNextUrl: String? = null
+    private var useMobileFallback: Boolean = false
     private var currentUserId: Long = 0
     private var currentType: String = ""
 
-    val hasMore: Boolean get() = nextCursor != null
+    val hasMore: Boolean get() = if (useMobileFallback) mobileNextUrl != null else nextCursor != null
 
     private val userSchema = "urn permalink username avatarUrl firstName lastName city country countryCode tracksCount playlistCount followersCount followingsCount verified isPro description userAvatarUrlTemplate visualUrlTemplate stationUrns createdAt badges"
     private val followersQuery = "query UserFollowersQuery(\$input: UserFollowsInput!) { userFollowers(input: \$input) { pageInfo { endCursor } items { user { $userSchema } } } }"
@@ -38,38 +40,51 @@ class UserListViewModel(application: Application) : AndroidViewModel(application
             isLoading = true
             users.clear()
             nextCursor = null
+            mobileNextUrl = null
+            useMobileFallback = false
 
             try {
-                val operationName = if (type == "followers") "UserFollowersQuery" else "UserFollowingsQuery"
-                val queryStr = if (type == "followers") followersQuery else followingsQuery
+                val mobilePage = runCatching {
+                    if (type == "followers") api.getFollowersMobile(userId, limit = 30)
+                    else api.getFollowingsMobile(userId, limit = 30)
+                }.getOrNull()
 
-                val req = GraphQlFollowsRequest(
-                    operationName = operationName,
-                    query = queryStr,
-                    variables = GraphQlFollowsVariables(
-                        input = GraphQlFollowsInput(
-                            urn = "soundcloud:users:$userId",
-                            first = 50,
-                            after = null
+                if (mobilePage != null && mobilePage.collection.isNotEmpty()) {
+                    users.addAll(mobilePage.collection.map { it.toDomainUser() })
+                    mobileNextUrl = mobilePage.nextUrl
+                    useMobileFallback = true
+                } else {
+                    val operationName = if (type == "followers") "UserFollowersQuery" else "UserFollowingsQuery"
+                    val queryStr = if (type == "followers") followersQuery else followingsQuery
+
+                    val req = GraphQlFollowsRequest(
+                        operationName = operationName,
+                        query = queryStr,
+                        variables = GraphQlFollowsVariables(
+                            input = GraphQlFollowsInput(
+                                urn = "soundcloud:users:$userId",
+                                first = 50,
+                                after = null
+                            )
                         )
                     )
-                )
 
-                val newUsers = mutableListOf<User>()
+                    val newUsers = mutableListOf<User>()
 
-                if (type == "followers") {
-                    val response = api.getUserFollowersGraphQL(req)
-                    val result = response.data?.userFollowers
-                    result?.items?.forEach { it.user?.let { u -> newUsers.add(u) } }
-                    nextCursor = result?.pageInfo?.endCursor
-                } else {
-                    val response = api.getUserFollowingsGraphQL(req)
-                    val result = response.data?.userFollowings
-                    result?.items?.forEach { it.user?.let { u -> newUsers.add(u) } }
-                    nextCursor = result?.pageInfo?.endCursor
+                    if (type == "followers") {
+                        val response = api.getUserFollowersGraphQL(req)
+                        val result = response.data?.userFollowers
+                        result?.items?.forEach { it.user?.let { u -> newUsers.add(u) } }
+                        nextCursor = result?.pageInfo?.endCursor
+                    } else {
+                        val response = api.getUserFollowingsGraphQL(req)
+                        val result = response.data?.userFollowings
+                        result?.items?.forEach { it.user?.let { u -> newUsers.add(u) } }
+                        nextCursor = result?.pageInfo?.endCursor
+                    }
+
+                    users.addAll(newUsers)
                 }
-
-                users.addAll(newUsers)
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
@@ -79,7 +94,25 @@ class UserListViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun loadMore() {
-        if (isLoadingMore || isLoading || nextCursor == null) return
+        if (isLoadingMore || isLoading) return
+        if (useMobileFallback) {
+            val nextUrl = mobileNextUrl ?: return
+            viewModelScope.launch {
+                isLoadingMore = true
+                try {
+                    val page = api.getMobileUsersNextPage(nextUrl)
+                    val known = users.mapTo(HashSet()) { it.numericId }
+                    users.addAll(page.collection.map { it.toDomainUser() }.filter { it.numericId !in known })
+                    mobileNextUrl = page.nextUrl
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                } finally {
+                    isLoadingMore = false
+                }
+            }
+            return
+        }
+        if (nextCursor == null) return
 
         viewModelScope.launch {
             isLoadingMore = true

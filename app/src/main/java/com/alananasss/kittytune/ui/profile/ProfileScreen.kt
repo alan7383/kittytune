@@ -88,8 +88,19 @@ import com.alananasss.kittytune.data.DownloadManager
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
+import com.alananasss.kittytune.ui.common.GroupedTrackRowShimmer
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerCircle
+import com.alananasss.kittytune.ui.common.ShimmerConnectedButtons
+import com.alananasss.kittytune.ui.common.ShimmerHost
 import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerShape
+import com.alananasss.kittytune.ui.common.ShimmerShelfHeader
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.SquareCardShimmer
 import com.alananasss.kittytune.ui.common.TrackListItemShimmer
+import com.alananasss.kittytune.ui.common.rememberWindowSizeInfo
 import com.alananasss.kittytune.ui.library.TrackListItem
 import com.alananasss.kittytune.ui.player.PlaybackContext
 import com.alananasss.kittytune.ui.player.PlayerViewModel
@@ -122,7 +133,6 @@ fun ProfileScreen(
 
     var expandedSection by remember { mutableStateOf<String?>(null) }
     var selectedDiscographyFilter by remember { mutableStateOf("popular") }
-    var showEditSheet by remember { mutableStateOf(false) }
     var showArtistShare by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
@@ -196,10 +206,12 @@ fun ProfileScreen(
                 }
             }
 
-            val hasMotionVideo = !artistVideoUrl.isNullOrBlank()
+            var showAbout by remember { mutableStateOf(false) }
+            val isArtistPage = !profileViewModel.isCurrentUser
+            val artistMixes = if (isArtistPage) rememberArtistMixes(user, profileViewModel) else emptyList()
 
             Box(
-                modifier = if (windowSizeInfo.isTablet) Modifier.widthIn(max = 840.dp)
+                modifier = if (windowSizeInfo.isTablet) Modifier.widthIn(max = 1160.dp)
                     .fillMaxSize() else Modifier.fillMaxSize()
             ) {
                 LazyColumn(
@@ -207,423 +219,58 @@ fun ProfileScreen(
                     contentPadding = PaddingValues(bottom = 180.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    item {
-                        ModernProfileHeader(
-                            user = user,
-                            isCurrentUser = profileViewModel.isCurrentUser,
-                            onEditClick = { showEditSheet = true },
-                            playerViewModel = playerViewModel,
-                            onNavigate = onNavigate,
-                            profileViewModel = profileViewModel,
-                            artistContext = artistPlaybackContext,
-                            hasMotionVideo = hasMotionVideo,
-                            artistVideoUrl = artistVideoUrl,
-                            onSectionClick = { section ->
-                                haptics.perform(HapticKind.MEDIUM)
-                                if (section == "playlists") {
-                                    coroutineScope.launch {
-                                        listState.animateScrollToItem(1)
-                                    }
-                                } else {
-                                    val enc = encodeRouteParam(userId)
-                                    onNavigate("profile_section/$enc/$section")
-                                }
-                            }
-                        )
-                    }
-
-                    if (!user.description.isNullOrBlank()) {
-                        item {
-                            Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
-                                Text(
-                                    text = stringResource(R.string.profile_about),
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                ExpandableDescription(
-                                    text = user.description,
-                                    onUrlClick = { url -> uriHandler.openUri(url) },
-                                    onMentionClick = { username ->
-                                        haptics.perform(HapticKind.LIGHT)
-                                        playerViewModel.resolveAndNavigateToArtist(username)
-                                    }
-                                )
-                                Spacer(Modifier.height(16.dp))
-                            }
-                        }
-                    }
-
-                    if (profileViewModel.popularTracks.isNotEmpty()) {
-                        item {
-                            SectionTitle(
-                                title = stringResource(R.string.profile_tab_popular),
-                                showMore = profileViewModel.popularTracks.size > 5,
-                                onMoreClick = {
-                                    val enc = encodeRouteParam(userId)
-                                    onNavigate("profile_section/$enc/popular")
-                                })
-                        }
-                        itemsIndexed(profileViewModel.popularTracks.take(5)) { index, track ->
-                            ProfileTrackItem(
-                                track,
-                                index,
-                                playerViewModel,
-                                downloadProgress,
-                                profileViewModel.popularTracks,
-                                artistPlaybackContext,
-                                showRank = true,
-                                showPlays = true,
-                                showDuration = true,
-                            )
-                        }
-                    }
-
-                    // The artist's music videos, on their page (issue #66): watch one without leaving.
-                    if (user.isArtist) {
-                        item {
-                            com.alananasss.kittytune.ui.profile.ArtistClipsSection(
-                                artistName = user.username.orEmpty(),
-                                playerViewModel = playerViewModel,
-                                owner = user,
+                    if (profileViewModel.isCurrentUser) {
+                        item(key = "own_hero") {
+                            OwnProfileHero(
+                                user = user,
+                                routeUserId = userId,
                                 profileViewModel = profileViewModel,
+                                playerViewModel = playerViewModel,
+                                onEdit = { onNavigate("edit_profile") },
+                                onNavigate = onNavigate,
+                                onFollowers = { onNavigate("followers:${user.id}") },
+                                onFollowings = { onNavigate("followings:${user.id}") },
+                                onAbout = { showAbout = true },
                             )
                         }
-                    }
-
-                    if (!profileViewModel.isCurrentUser) {
-                        item(key = "new_releases") {
-                            val latest = rememberArtistReleases(profileViewModel).take(4)
-                            if (latest.isNotEmpty()) {
-                                SectionTitle(
-                                    title = stringResource(R.string.home_from_your_artists),
-                                    showMore = true,
-                                    onMoreClick = {
-                                        onNavigate("profile_section/${encodeRouteParam(userId)}/releases_all")
-                                    },
-                                )
-                                ArtistReleaseStrip(
-                                    releases = latest,
-                                    onOpen = { release ->
-                                        playerViewModel.openArtistRelease(release, artistPlaybackContext, onNavigate)
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    if (profileViewModel.allTracks.isNotEmpty()) {
-                        val isArtistView = !profileViewModel.isCurrentUser
-                        item {
-                            SectionTitle(
-                                title = stringResource(if (isArtistView) R.string.profile_tab_tracks else R.string.profile_latest_tracks),
-                                showMore = true,
-                                onMoreClick = {
-                                    val enc = encodeRouteParam(userId)
-                                    onNavigate("profile_section/$enc/tracks")
-                                })
-                        }
-                        itemsIndexed(profileViewModel.allTracks.take(if (isArtistView) 8 else 5)) { index, track ->
-                            ProfileTrackItem(
-                                track,
-                                index,
-                                playerViewModel,
-                                downloadProgress,
-                                profileViewModel.allTracks,
-                                artistPlaybackContext,
-                                showRank = true,
-                                showPlays = true,
-                                showDuration = true,
+                        ownProfileBody(
+                            user = user,
+                            routeUserId = userId,
+                            profileViewModel = profileViewModel,
+                            playerViewModel = playerViewModel,
+                            context = artistPlaybackContext,
+                            allTracks = profileViewModel.allTracks,
+                            likedTracks = profileViewModel.likedTracks,
+                            repostedTracks = profileViewModel.repostedTracks,
+                            onNavigate = onNavigate,
+                        )
+                    } else {
+                        item(key = "artist_hero") {
+                            ArtistHero(
+                                user = user,
+                                profileViewModel = profileViewModel,
+                                playerViewModel = playerViewModel,
+                                artistContext = artistPlaybackContext,
+                                onNavigate = onNavigate,
+                                onAbout = { showAbout = true },
+                                onShare = if (user.isArtist) {
+                                    { showArtistShare = true }
+                                } else null,
                             )
                         }
-                    }
-
-                    if (!profileViewModel.isSpotifyProfile) {
-                        if (profileViewModel.albums.isNotEmpty()) {
-                            item { SectionTitle(stringResource(R.string.profile_tab_albums)) }
-                            item {
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    items(profileViewModel.albums) { playlist ->
-                                        SquareCard(playlist, isAlbumStyle = true) {
-                                            onNavigate(
-                                                playlist.id.toString()
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (profileViewModel.playlists.isNotEmpty()) {
-                            item {
-                                val name = user.username ?: stringResource(R.string.generic_artist)
-                                SectionTitle(stringResource(R.string.profile_playlists_by_user, name))
-                            }
-                            item {
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    items(profileViewModel.playlists) { playlist ->
-                                        SquareCard(playlist) {
-                                            onNavigate(
-                                                playlist.id.toString()
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (profileViewModel.likedTracks.isNotEmpty()) {
-                            item {
-                                val name = user.username ?: stringResource(R.string.generic_artist)
-                                SectionTitle(
-                                    title = stringResource(R.string.profile_likes_by_user, name),
-                                    showMore = true,
-                                    onMoreClick = {
-                                        val enc = encodeRouteParam(userId)
-                                        onNavigate("profile_section/$enc/likes")
-                                    })
-                            }
-                            itemsIndexed(profileViewModel.likedTracks.take(3)) { index, track ->
-                                ProfileTrackItem(
-                                    track,
-                                    index,
-                                    playerViewModel,
-                                    downloadProgress,
-                                    profileViewModel.likedTracks,
-                                    null
-                                )
-                            }
-                        }
-
-                        if (profileViewModel.repostedTracks.isNotEmpty()) {
-                            item {
-                                SectionTitle(
-                                    title = stringResource(R.string.profile_tab_reposts),
-                                    showMore = true,
-                                    onMoreClick = {
-                                        val enc = encodeRouteParam(userId)
-                                        onNavigate("profile_section/$enc/reposts")
-                                    })
-                            }
-                            itemsIndexed(profileViewModel.repostedTracks.take(5)) { index, track ->
-                                ProfileTrackItem(
-                                    track,
-                                    index,
-                                    playerViewModel,
-                                    downloadProgress,
-                                    profileViewModel.repostedTracks,
-                                    artistPlaybackContext
-                                )
-                            }
-                        }
-
-                        if (profileViewModel.userComments.isNotEmpty()) {
-                            item {
-                                SectionTitle(
-                                    title = stringResource(R.string.profile_tab_comments),
-                                    showMore = profileViewModel.userComments.size > 3,
-                                    onMoreClick = {
-                                        val enc = encodeRouteParam(userId)
-                                        onNavigate("profile_section/$enc/comments")
-                                    }
-                                )
-                            }
-                            itemsIndexed(profileViewModel.userComments.take(3)) { index, comment ->
-                                UserCommentItem(
-                                    comment = comment,
-                                    onTrackClick = {
-                                        comment.track?.let { track ->
-                                            playerViewModel.playPlaylist(listOf(track), 0)
-                                        }
-                                    }
-                                )
-                            }
-                        }
-
-                        if (profileViewModel.similarArtists.isNotEmpty()) {
-                            item { Spacer(Modifier.height(24.dp)) }
-                            item { SectionTitle(stringResource(R.string.profile_similar_artists)) }
-                            item {
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    items(profileViewModel.similarArtists) { artist ->
-                                        ArtistCircle(artist) {
-                                            onNavigate(artist.profileNavId)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (profileViewModel.isSpotifyProfile) {
-                        val hasDiscography = profileViewModel.popularReleases.isNotEmpty() ||
-                                profileViewModel.albums.isNotEmpty() ||
-                                profileViewModel.singles.isNotEmpty() ||
-                                profileViewModel.compilations.isNotEmpty()
-
-                        if (hasDiscography) {
-                            val availableTabs = buildList {
-                                if (profileViewModel.popularReleases.isNotEmpty()) add("popular" to R.string.spotify_popular_releases)
-                                if (profileViewModel.albums.isNotEmpty()) add("albums" to R.string.profile_tab_albums)
-                                if (profileViewModel.singles.isNotEmpty()) add("singles" to R.string.spotify_singles_eps)
-                                if (profileViewModel.compilations.isNotEmpty()) add("compilations" to R.string.spotify_compilations)
-                            }
-
-                            item {
-                                SectionTitle(
-                                    title = stringResource(R.string.spotify_discography),
-                                    showMore = true,
-                                    onMoreClick = {
-                                        val enc = encodeRouteParam(userId)
-                                        onNavigate("profile_section/$enc/discography?filter=$selectedDiscographyFilter")
-                                    }
-                                )
-                            }
-
-                            if (availableTabs.size > 1) {
-                                item {
-                                    LazyRow(
-                                        contentPadding = PaddingValues(horizontal = 16.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.padding(bottom = 8.dp)
-                                    ) {
-                                        items(availableTabs) { (key, labelRes) ->
-                                            val isSelected = key == selectedDiscographyFilter
-                                            if (isSelected) {
-                                                Button(
-                                                    onClick = hapticAction(HapticKind.UI) { selectedDiscographyFilter = key },
-                                                    shapes = ButtonDefaults.shapes(),
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = MaterialTheme.colorScheme.primary,
-                                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                                    ),
-                                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                                                    modifier = Modifier.height(36.dp)
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(labelRes),
-                                                        fontWeight = FontWeight.Bold,
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        maxLines = 1,
-                                                        softWrap = false
-                                                    )
-                                                }
-                                            } else {
-                                                FilledTonalButton(
-                                                    onClick = hapticAction(HapticKind.UI) { selectedDiscographyFilter = key },
-                                                    shapes = ButtonDefaults.shapes(),
-                                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    ),
-                                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                                                    modifier = Modifier.height(36.dp)
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(labelRes),
-                                                        fontWeight = FontWeight.Normal,
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        maxLines = 1,
-                                                        softWrap = false
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            val displayedReleases = when (selectedDiscographyFilter) {
-                                "albums" -> profileViewModel.albums
-                                "singles" -> profileViewModel.singles
-                                "compilations" -> profileViewModel.compilations
-                                else -> profileViewModel.popularReleases
-                            }
-
-                            if (displayedReleases.isNotEmpty()) {
-                                item {
-                                    LazyRow(
-                                        contentPadding = PaddingValues(horizontal = 16.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                    ) {
-                                        items(displayedReleases) { playlist ->
-                                            SquareCard(playlist, isAlbumStyle = true) {
-                                                val entityId = playlist.permalink ?: ""
-                                                if (entityId.isNotBlank()) {
-                                                    onNavigate("spotify_album:$entityId")
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (profileViewModel.appearsOn.isNotEmpty()) {
-                            item { Spacer(Modifier.height(16.dp)) }
-                            item { SectionTitle(stringResource(R.string.spotify_appears_on)) }
-                            item {
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    items(profileViewModel.appearsOn) { playlist ->
-                                        SquareCard(playlist, isAlbumStyle = true) {
-                                            val entityId = playlist.permalink ?: ""
-                                            if (entityId.isNotBlank()) {
-                                                onNavigate("spotify_album:$entityId")
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (profileViewModel.discoveredOn.isNotEmpty()) {
-                            item { Spacer(Modifier.height(16.dp)) }
-                            item { SectionTitle(stringResource(R.string.spotify_discovered_on)) }
-                            item {
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    items(profileViewModel.discoveredOn) { playlist ->
-                                        SquareCard(playlist) {
-                                            val entityId = playlist.permalink ?: ""
-                                            if (entityId.isNotBlank()) {
-                                                onNavigate("spotify_playlist:$entityId")
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (profileViewModel.similarArtists.isNotEmpty()) {
-                            item { Spacer(Modifier.height(24.dp)) }
-                            item { SectionTitle(stringResource(R.string.spotify_fans_also_like)) }
-                            item {
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    items(profileViewModel.similarArtists) { artist ->
-                                        ArtistCircle(artist) {
-                                            onNavigate(artist.profileNavId)
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        artistPageBody(
+                            user = user,
+                            routeUserId = userId,
+                            profileViewModel = profileViewModel,
+                            playerViewModel = playerViewModel,
+                            context = artistPlaybackContext,
+                            popularTracks = profileViewModel.popularTracks,
+                            allTracks = profileViewModel.allTracks,
+                            repostedTracks = profileViewModel.repostedTracks,
+                            similarArtists = profileViewModel.similarArtists,
+                            artistMixes = artistMixes,
+                            onNavigate = onNavigate,
+                        )
                     }
                 }
 
@@ -637,9 +284,14 @@ fun ProfileScreen(
                 val contentColor = com.alananasss.kittytune.ui.theme.animatePaletteColor(
                     selected = showBarBackground,
                     selectedColor = MaterialTheme.colorScheme.onSurface,
-                    unselectedColor = Color.White,
+                    unselectedColor = MaterialTheme.colorScheme.onSurface,
                     label = "content"
                 )
+                val topIconBg = if (showBarBackground) {
+                    Color.Transparent
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                }
 
                 val isArtistSaved by DownloadManager.isArtistSavedFlow(user.id).collectAsState(initial = null)
 
@@ -670,9 +322,8 @@ fun ProfileScreen(
                             onClick = onBackClick,
                             shapes = IconButtonDefaults.shapes(),
                             colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = if (showBarBackground) Color.Transparent else Color.Black.copy(
-                                    alpha = 0.3f
-                                ), contentColor = contentColor
+                                containerColor = topIconBg,
+                                contentColor = contentColor
                             )
                         ) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.btn_back))
@@ -681,7 +332,7 @@ fun ProfileScreen(
                     actions = {
                         if (profileViewModel.isSpotifyProfile) {
                             val artistId = user.permalink ?: user.urn?.removePrefix("spotify:artist:") ?: ""
-                            var isLikedState by remember(user) { mutableStateOf(prefs.isSpotifyArtistLiked(artistId)) }
+                            val isLikedState = isArtistSaved != null || prefs.isSpotifyArtistLiked(artistId)
 
                             IconButton(
                                 onClick = hapticAction(HapticKind.UI) {
@@ -698,13 +349,10 @@ fun ProfileScreen(
                                         urn = "spotify:artist:$spotifyId"
                                     )
                                     DownloadManager.toggleSaveArtist(targetUser)
-                                    isLikedState = !isLikedState
                                 },
                                 shapes = IconButtonDefaults.shapes(),
                                 colors = IconButtonDefaults.iconButtonColors(
-                                    containerColor = if (showBarBackground) Color.Transparent else Color.Black.copy(
-                                        alpha = 0.3f
-                                    ),
+                                    containerColor = topIconBg,
                                     contentColor = if (isLikedState) Color(0xFF1DB954) else contentColor
                                 )
                             ) {
@@ -714,8 +362,10 @@ fun ProfileScreen(
                                 )
                             }
                         } else if (profileViewModel.isCurrentUser) {
+                            val unreadMsgs by com.alananasss.kittytune.data.messages.MessagesRepository.unreadCount.collectAsState()
+                            val unreadNotifs by com.alananasss.kittytune.data.notifications.NotificationsRepository.unreadCount.collectAsState()
                             AnimatedVisibility(visible = showBarBackground, enter = fadeIn(), exit = fadeOut()) {
-                                IconButton(onClick = hapticAction(HapticKind.UI) { showEditSheet = true }, shapes = IconButtonDefaults.shapes()) {
+                                IconButton(onClick = hapticAction(HapticKind.UI) { onNavigate("edit_profile") }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(
                                         Icons.Outlined.Edit,
                                         stringResource(R.string.profile_edit),
@@ -727,46 +377,43 @@ fun ProfileScreen(
                                 onClick = hapticAction(HapticKind.UI) { onNavigate("notifications") },
                                 shapes = IconButtonDefaults.shapes(),
                                 colors = IconButtonDefaults.iconButtonColors(
-                                    containerColor = if (showBarBackground) Color.Transparent else Color.Black.copy(
-                                        alpha = 0.3f
-                                    ),
+                                    containerColor = topIconBg,
                                     contentColor = contentColor
                                 )
                             ) {
-                                Icon(Icons.Rounded.Notifications, stringResource(R.string.profile_menu_notifications))
+                                BadgedBox(badge = { if (unreadNotifs > 0) Badge { Text(if (unreadNotifs > 99) "99+" else unreadNotifs.toString()) } }) {
+                                    Icon(Icons.Rounded.Notifications, stringResource(R.string.profile_menu_notifications))
+                                }
                             }
                             IconButton(
                                 onClick = hapticAction(HapticKind.UI) { onNavigate("conversations") },
                                 shapes = IconButtonDefaults.shapes(),
                                 colors = IconButtonDefaults.iconButtonColors(
-                                    containerColor = if (showBarBackground) Color.Transparent else Color.Black.copy(
-                                        alpha = 0.3f
-                                    ),
+                                    containerColor = topIconBg,
                                     contentColor = contentColor
                                 )
                             ) {
-                                Icon(Icons.Rounded.Mail, stringResource(R.string.profile_menu_messages))
+                                BadgedBox(badge = { if (unreadMsgs > 0) Badge { Text(if (unreadMsgs > 99) "99+" else unreadMsgs.toString()) } }) {
+                                    Icon(Icons.Rounded.Mail, stringResource(R.string.profile_menu_messages))
+                                }
                             }
                             IconButton(
                                 onClick = hapticAction(HapticKind.UI) { onNavigate("upload") },
                                 shapes = IconButtonDefaults.shapes(),
                                 colors = IconButtonDefaults.iconButtonColors(
-                                    containerColor = if (showBarBackground) Color.Transparent else Color.Black.copy(
-                                        alpha = 0.3f
-                                    ),
+                                    containerColor = topIconBg,
                                     contentColor = contentColor
                                 )
                             ) {
                                 Icon(Icons.Filled.CloudUpload, stringResource(R.string.nav_upload))
                             }
-                        } else {
+                        } else if (profileViewModel.canFollowArtist) {
                             IconButton(
                                 onClick = hapticAction(HapticKind.UI) { DownloadManager.toggleSaveArtist(user) },
                                 shapes = IconButtonDefaults.shapes(),
                                 colors = IconButtonDefaults.iconButtonColors(
-                                    containerColor = if (showBarBackground) Color.Transparent else Color.Black.copy(
-                                        alpha = 0.3f
-                                    ), contentColor = if (isArtistSaved != null) Color(0xFFFF4081) else contentColor
+                                    containerColor = topIconBg,
+                                    contentColor = if (isArtistSaved != null) Color(0xFFFF4081) else contentColor
                                 )
                             ) {
                                 Icon(
@@ -781,9 +428,8 @@ fun ProfileScreen(
                                 onClick = hapticAction(HapticKind.UI) { showArtistShare = true },
                                 shapes = IconButtonDefaults.shapes(),
                                 colors = IconButtonDefaults.iconButtonColors(
-                                    containerColor = if (showBarBackground) Color.Transparent else Color.Black.copy(
-                                        alpha = 0.3f
-                                    ), contentColor = contentColor
+                                    containerColor = topIconBg,
+                                    contentColor = contentColor
                                 )
                             ) {
                                 Icon(
@@ -809,9 +455,8 @@ fun ProfileScreen(
                             },
                             shapes = IconButtonDefaults.shapes(),
                             colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = if (showBarBackground) Color.Transparent else Color.Black.copy(
-                                    alpha = 0.3f
-                                ), contentColor = contentColor
+                                containerColor = topIconBg,
+                                contentColor = contentColor
                             )
                         ) {
                             Icon(Icons.Outlined.Share, stringResource(R.string.btn_share))
@@ -824,33 +469,23 @@ fun ProfileScreen(
                     ),
                     modifier = Modifier.align(Alignment.TopCenter).zIndex(1f)
                 )
-
-                if (showEditSheet) {
-                    EditProfileSheet(
-                        user = user,
-                        onDismiss = { showEditSheet = false },
-                        profileViewModel = profileViewModel,
-                        onSave = { name, bio, city ->
-                            profileViewModel.updateProfile(name, bio, city, "")
-                            showEditSheet = false
-                        }
-                    )
-                }
             }
 
-            // The artist's share card: name, followers, top songs, on the theme's accent (PR #77).
-            // Optional: the toolbar's share button already sends the plain link by default.
             if (showArtistShare) {
-                com.alananasss.kittytune.ui.profile.ArtistShareDialog(
-                    card = com.alananasss.kittytune.ui.profile.ArtistShare.Card(
-                        name = user.username.orEmpty(),
-                        followers = followersLabel(user.followersCount.toLong().takeIf { it > 0 }),
-                        avatarUrl = user.avatarUrl,
-                        topTracks = profileViewModel.popularTracks.mapNotNull { it.title },
-                        accentArgb = MaterialTheme.colorScheme.primary.toArgb(),
-                        link = shareUrl,
-                    ),
+                ArtistShareDialog(
+                    card = rememberArtistShareCard(user, profileViewModel),
                     onDismiss = { showArtistShare = false },
+                    canMessage = com.alananasss.kittytune.data.messages.messagingAvailable(playerViewModel.currentUserId),
+                )
+            }
+            if (showAbout) {
+                ArtistAboutDialog(
+                    profileViewModel = profileViewModel,
+                    user = user,
+                    onDismiss = { showAbout = false },
+                    playerViewModel = playerViewModel,
+                    socialLinks = profileViewModel.socialMediaLinks.toList(),
+                    supportLink = profileViewModel.supportLink,
                 )
             }
 
@@ -869,11 +504,20 @@ fun ProfileScreen(
                         onNavigate = onNavigate
                     )
                 } else if (expandedSection == "comments") {
-                    FullCommentListScreen(
+                    ArtistCommentsScreen(
+                        title = stringResource(R.string.profile_tab_comments),
                         comments = profileViewModel.userComments,
-                        onBack = { expandedSection = null },
+                        profileViewModel = profileViewModel,
                         playerViewModel = playerViewModel,
-                        profileViewModel = profileViewModel
+                        onBack = { expandedSection = null },
+                    )
+                } else if (expandedSection == "reposts") {
+                    ArtistRepostsScreen(
+                        title = stringResource(R.string.profile_tab_reposts),
+                        tracks = profileViewModel.repostedTracks.toList(),
+                        captions = profileViewModel.repostCaptions,
+                        playerViewModel = playerViewModel,
+                        onBack = { expandedSection = null },
                     )
                 } else {
                     val (title, list) = when (expandedSection) {
@@ -974,64 +618,154 @@ fun ProfileScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProfileScreenShimmer(onBackClick: () -> Unit) {
-    // The same geometry as the header it stands in for, so the page does not jump
-    // when the artist arrives.
-    val barRoom = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() +
-        TopAppBarDefaults.TopAppBarExpandedHeight
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(userScrollEnabled = false) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight()
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        MaterialTheme.colorScheme.background.copy(alpha = 0.5f),
-                                        MaterialTheme.colorScheme.solidBackground,
-                                        MaterialTheme.colorScheme.solidBackground
-                                    ), startY = 0f
-                                )
-                            )
-                    )
+    val windowSize = rememberWindowSizeInfo()
+    val isTablet = windowSize.isTablet
+    val gutter = if (isTablet) 20.dp else 16.dp
+    val bannerHeight = if (isTablet) 280.dp else 188.dp
+    val bannerCorner = if (isTablet) 32.dp else 24.dp
+    val bannerBottomPad = if (isTablet) 80.dp else 50.dp
+    val avatarSize = if (isTablet) 152.dp else 104.dp
+    val avatarRing = if (isTablet) 7.dp else 5.dp
+    val actionHeight = if (isTablet) 56.dp else 48.dp
+    val scheme = MaterialTheme.colorScheme
+    val cookie = MaterialShapes.Cookie9Sided.toShape()
 
+    Box(modifier = Modifier.fillMaxSize()) {
+        ShimmerHost(Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 180.dp),
+                verticalArrangement = Arrangement.spacedBy(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                userScrollEnabled = false,
+            ) {
+                item(key = "profile_hero_shimmer") {
                     Column(
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(top = barRoom)
-                            .padding(horizontal = 24.dp)
-                            .padding(bottom = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .fillMaxWidth()
+                            .then(if (isTablet) Modifier.widthIn(max = 1160.dp) else Modifier)
+                            .statusBarsPadding()
+                            .padding(top = 56.dp)
+                            .padding(horizontal = gutter),
                     ) {
-                        ArtistAvatar(
-                            avatarUrl = null, modifier = Modifier
-                                .size(116.dp)
-                                .clip(CircleShape)
-                        )
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            ShimmerBox(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = bannerBottomPad)
+                                    .height(bannerHeight),
+                                shape = RoundedCornerShape(bannerCorner),
+                                tone = ShimmerTone.Container,
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(horizontal = if (isTablet) 20.dp else 12.dp),
+                                verticalAlignment = Alignment.Bottom,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(avatarSize)
+                                        .clip(cookie)
+                                        .background(scheme.background),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    ShimmerShape(
+                                        shape = cookie,
+                                        modifier = Modifier.size(avatarSize - avatarRing * 2),
+                                        tone = ShimmerTone.Accent,
+                                    )
+                                }
+                                Spacer(Modifier.width(if (isTablet) 18.dp else 12.dp))
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(bottom = if (isTablet) 10.dp else 4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    ShimmerLine(Modifier.width(92.dp).height(12.dp), tone = ShimmerTone.Accent)
+                                    ShimmerLine(
+                                        Modifier.fillMaxWidth(if (isTablet) 0.52f else 0.78f)
+                                            .height(if (isTablet) 36.dp else 28.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ShimmerPill(width = 104.dp, height = 32.dp)
+                            ShimmerPill(width = 92.dp, height = 32.dp)
+                            ShimmerPill(width = 118.dp, height = 32.dp)
+                        }
                         Spacer(Modifier.height(12.dp))
-                        ShimmerLine(Modifier.width(200.dp).height(30.dp))
-                        Spacer(Modifier.height(12.dp))
-                        ShimmerLine(Modifier.width(150.dp))
+                        ShimmerLine(Modifier.fillMaxWidth(0.72f).height(13.dp))
+                        Spacer(Modifier.height(16.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ShimmerConnectedButtons(
+                                height = actionHeight,
+                                leadingWidth = if (isTablet) 124.dp else 104.dp,
+                                trailingWidth = if (isTablet) 120.dp else 100.dp,
+                            )
+                            ShimmerPill(width = if (isTablet) 112.dp else 96.dp, height = actionHeight)
+                            ShimmerPill(width = if (isTablet) 104.dp else 88.dp, height = actionHeight)
+                            ShimmerCircle(size = actionHeight)
+                            ShimmerCircle(size = actionHeight)
+                        }
                     }
                 }
-            }
-            item { SectionTitle(title = "...") }
-            items(5) {
-                TrackListItemShimmer()
+                item(key = "profile_popular_shimmer") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (isTablet) Modifier.widthIn(max = 1160.dp) else Modifier)
+                            .padding(horizontal = gutter),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ShimmerShelfHeader(badgeIndex = 0, titleWidth = 148.dp, showAction = true)
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            repeat(5) { idx ->
+                                GroupedTrackRowShimmer(index = idx, count = 5, artworkSize = 50.dp)
+                            }
+                        }
+                    }
+                }
+                item(key = "profile_releases_shimmer") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (isTablet) Modifier.widthIn(max = 1160.dp) else Modifier),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ShimmerShelfHeader(
+                            modifier = Modifier.padding(horizontal = gutter),
+                            badgeIndex = 1,
+                            titleWidth = 164.dp,
+                            showAction = true,
+                        )
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = gutter),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            userScrollEnabled = false,
+                        ) {
+                            items(5) { idx ->
+                                SquareCardShimmer(
+                                    width = if (isTablet) 172.dp else 152.dp,
+                                    cornerRadius = 18.dp,
+                                    index = idx,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
         CenterAlignedTopAppBar(
@@ -1295,7 +1029,16 @@ fun ModernProfileHeader(
                 }
             }
 
-            if (!user.city.isNullOrBlank() || !user.countryCode.isNullOrBlank()) {
+            val locationContext = LocalContext.current
+            val formattedLocation = remember(user.city, user.countryCode, user.country, locationContext) {
+                com.alananasss.kittytune.domain.CountryCatalog.formatLocation(
+                    city = user.city,
+                    countryCode = user.countryCode,
+                    countryName = user.country,
+                    displayLocale = com.alananasss.kittytune.utils.LocaleUtils.getLocale(locationContext),
+                )
+            }
+            if (!formattedLocation.isNullOrBlank()) {
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -1306,7 +1049,7 @@ fun ModernProfileHeader(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = listOfNotNull(user.city, user.countryCode).joinToString(", "),
+                        text = formattedLocation,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1779,354 +1522,6 @@ fun ModernProfileHeader(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun EditProfileSheet(
-    user: User,
-    onDismiss: () -> Unit,
-    profileViewModel: ProfileViewModel,
-    onSave: (name: String, bio: String, city: String) -> Unit
-) {
-    var name by remember { mutableStateOf(user.username ?: "") }
-    var bio by remember { mutableStateOf(user.description ?: "") }
-    var city by remember { mutableStateOf(user.city ?: "") }
-    val context = LocalContext.current
-
-    var showCropDialog by remember { mutableStateOf(false) }
-    var showBannerCropDialog by remember { mutableStateOf(false) }
-    var tempBitmap by remember { mutableStateOf<Bitmap?>(null) }
-
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    var showDeleteBannerConfirm by remember { mutableStateOf(false) }
-
-    val avatarPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-        onResult = { uri ->
-            if (uri != null) {
-                try {
-                    val bitmap = if (Build.VERSION.SDK_INT < 28) {
-                        @Suppress("DEPRECATION")
-                        MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
-                    } else {
-                        val source = ImageDecoder.createSource(context.contentResolver, uri)
-                        ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
-                            decoder.isMutableRequired = true
-                            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                        }
-                    }
-                    tempBitmap = bitmap
-                    showCropDialog = true
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-        }
-    )
-
-    val bannerPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-        onResult = { uri ->
-            if (uri != null) {
-                try {
-                    val bitmap = if (Build.VERSION.SDK_INT < 28) {
-                        @Suppress("DEPRECATION")
-                        MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
-                    } else {
-                        val source = ImageDecoder.createSource(context.contentResolver, uri)
-                        ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
-                            decoder.isMutableRequired = true
-                            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                        }
-                    }
-                    tempBitmap = bitmap
-                    showBannerCropDialog = true
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-        }
-    )
-
-    if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(stringResource(R.string.dialog_delete_avatar_title)) },
-            text = { Text(stringResource(R.string.dialog_delete_avatar_msg)) },
-            confirmButton = {
-                TextButton(
-                    onClick = hapticAction(HapticKind.UI) {
-                        profileViewModel.deleteAvatar(context)
-                        showDeleteConfirm = false
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text(stringResource(R.string.btn_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = hapticAction(HapticKind.UI) { showDeleteConfirm = false },
-                    shapes = ButtonDefaults.shapes()
-                ) {
-                    Text(stringResource(R.string.btn_cancel))
-                }
-            }
-        )
-    }
-
-    if (showDeleteBannerConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteBannerConfirm = false },
-            title = { Text(stringResource(R.string.dialog_delete_header_title)) },
-            text = { Text(stringResource(R.string.dialog_delete_header_msg)) },
-            confirmButton = {
-                TextButton(
-                    onClick = hapticAction(HapticKind.UI) {
-                        profileViewModel.deleteBanner(context)
-                        showDeleteBannerConfirm = false
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text(stringResource(R.string.btn_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = hapticAction(HapticKind.UI) { showDeleteBannerConfirm = false },
-                    shapes = ButtonDefaults.shapes()
-                ) {
-                    Text(stringResource(R.string.btn_cancel))
-                }
-            }
-        )
-    }
-
-    com.alananasss.kittytune.ui.common.KittyModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = null
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .imePadding()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    stringResource(R.string.profile_edit_title),
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
-                )
-                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, stringResource(R.string.btn_close)) }
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-            ) {
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(160.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .hapticClickable {
-                            bannerPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        }
-                ) {
-                    val bannerModel = user.bannerUrl
-                    AsyncImage(
-                        model = bannerModel,
-                        contentDescription = stringResource(R.string.profile_banner),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().alpha(0.7f)
-                    )
-                    Box(
-                        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Outlined.Edit,
-                            stringResource(R.string.profile_edit),
-                            tint = Color.White.copy(alpha = 0.8f),
-                            modifier = Modifier.size(32.dp)
-                        )
-                    }
-                    if (bannerModel != null) {
-                        Surface(
-                            onClick = hapticAction(HapticKind.UI) { showDeleteBannerConfirm = true },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.9f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(8.dp)
-                                .size(32.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Delete,
-                                    contentDescription = stringResource(R.string.btn_delete),
-                                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .offset(y = 0.dp)
-                        .size(130.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(120.dp)
-                            .align(Alignment.Center)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(4.dp)
-                            .clip(CircleShape)
-                            .hapticClickable {
-                                avatarPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            }
-                    ) {
-                        ArtistAvatar(
-                            avatarUrl = user.avatarUrl,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Box(
-                            modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Outlined.Edit,
-                                stringResource(R.string.profile_edit),
-                                tint = Color.White,
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }
-                    }
-
-                    val hasCustomAvatar = !user.avatarUrl.isDefaultAvatar()
-
-                    if (hasCustomAvatar) {
-                        Surface(
-                            onClick = hapticAction(HapticKind.UI) { showDeleteConfirm = true },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            border = androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 4.dp, end = 4.dp)
-                                .size(32.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Delete,
-                                    contentDescription = stringResource(R.string.btn_delete),
-                                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.profile_name)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                Spacer(Modifier.height(16.dp))
-                OutlinedTextField(
-                    value = city,
-                    onValueChange = { city = it },
-                    label = { Text(stringResource(R.string.profile_city)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                Spacer(Modifier.height(16.dp))
-                OutlinedTextField(
-                    value = bio,
-                    onValueChange = { bio = it },
-                    label = { Text(stringResource(R.string.profile_bio)) },
-                    modifier = Modifier.fillMaxWidth().height(120.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done)
-                )
-                Spacer(Modifier.height(24.dp))
-                Button(
-                    onClick = hapticAction(HapticKind.UI) { onSave(name, bio, city) },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                ) {
-                    Text(stringResource(R.string.btn_save_changes))
-                }
-                Spacer(Modifier.height(24.dp))
-            }
-        }
-    }
-
-    if (showCropDialog && tempBitmap != null) {
-        AvatarCropDialog(
-            bitmap = tempBitmap,
-            username = name.ifBlank { "User" },
-            onDismiss = {
-                showCropDialog = false
-                tempBitmap = null
-            },
-            onSave = { croppedBitmap ->
-                profileViewModel.updateAvatarFromBitmap(context, croppedBitmap)
-                showCropDialog = false
-                tempBitmap = null
-                onDismiss()
-            }
-        )
-    }
-
-    if (showBannerCropDialog && tempBitmap != null) {
-        BannerCropDialog(
-            bitmap = tempBitmap,
-            onDismiss = {
-                showBannerCropDialog = false
-                tempBitmap = null
-            },
-            onSave = { croppedBitmap ->
-                profileViewModel.updateBannerFromBitmap(context, croppedBitmap)
-                showBannerCropDialog = false
-                tempBitmap = null
-            }
-        )
-    }
-}
-
 fun encodeRouteParam(param: String): String =
     runCatching { URLEncoder.encode(param, "UTF-8") }.getOrDefault(param)
 
@@ -2135,17 +1530,9 @@ fun decodeRouteParam(param: String): String =
 
 fun createArtistPlaybackContext(user: User?, artistText: String): PlaybackContext? {
     return user?.let {
-        val navId = if (it.urn?.startsWith("spotify:artist:") == true) {
-            "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(it.urn)}"
-        } else if (it.urn?.startsWith("spotify") == true || it.permalinkUrl?.contains("spotify") == true) {
-            val clean = it.permalink ?: it.urn?.removePrefix("spotify:artist:") ?: ""
-            "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(clean)}"
-        } else {
-            "profile:${it.id}"
-        }
         PlaybackContext(
             displayText = "$artistText • ${it.username}",
-            navigationId = navId,
+            navigationId = it.profileNavId,
             imageUrl = it.avatarUrl,
             artistName = it.username,
             isVerified = it.verified
@@ -2168,12 +1555,7 @@ fun ProfileSectionScreen(
 
     LaunchedEffect(userId) {
         if (profileViewModel.user == null) {
-            val id = userId.toLongOrNull()
-            if (id != null) {
-                profileViewModel.loadProfile(id)
-            } else {
-                profileViewModel.loadProfile(userId)
-            }
+            profileViewModel.loadProfile(userId)
         }
     }
 
@@ -2193,21 +1575,86 @@ fun ProfileSectionScreen(
                 isLoading = profileViewModel.isLoading,
             )
         }
-        "discography" -> {
+        "clips" -> {
+            val artistName = user?.username.orEmpty()
+            var clips by remember(artistName) { mutableStateOf(com.alananasss.kittytune.data.artist.ArtistClips.cachedClipsFor(artistName)) }
+            var loadingClips by remember(artistName) { mutableStateOf(!com.alananasss.kittytune.data.artist.ArtistClips.hasAllClipsCached(artistName)) }
+            LaunchedEffect(artistName) {
+                if (artistName.isBlank()) {
+                    loadingClips = false
+                    return@LaunchedEffect
+                }
+                loadingClips = !com.alananasss.kittytune.data.artist.ArtistClips.hasAllClipsCached(artistName)
+                com.alananasss.kittytune.data.artist.ArtistClips.allClipsFlow(artistName).collect { batch ->
+                    clips = batch
+                }
+                loadingClips = false
+            }
+            AllClipsScreen(
+                title = stringResource(R.string.artist_clips_title),
+                clips = clips,
+                playerViewModel = playerViewModel,
+                onBack = onBackClick,
+                isLoading = (profileViewModel.isLoading && clips.isEmpty()) || loadingClips,
+            )
+        }
+        "discography", "popular_releases", "albums", "singles", "compilations" -> {
+            val resolvedFilter = initialFilter ?: when (section) {
+                "albums" -> "albums"
+                "singles" -> "singles"
+                "compilations" -> "compilations"
+                else -> "popular"
+            }
             FullDiscographyScreen(
                 profileViewModel = profileViewModel,
-                initialFilter = initialFilter ?: "popular",
+                initialFilter = resolvedFilter,
                 onBack = onBackClick,
                 playerViewModel = playerViewModel,
                 onNavigate = onNavigate
             )
         }
-        "comments" -> {
-            FullCommentListScreen(
-                comments = profileViewModel.userComments,
+        "appears_on" -> {
+            ArtistPlaylistsScreen(
+                title = stringResource(R.string.spotify_appears_on),
+                playlists = profileViewModel.appearsOn.toList(),
                 onBack = onBackClick,
+                onNavigate = onNavigate,
+                isAlbumStyle = true,
+            )
+        }
+        "discovered_on" -> {
+            ArtistPlaylistsScreen(
+                title = stringResource(R.string.spotify_discovered_on),
+                playlists = profileViewModel.discoveredOn.toList(),
+                onBack = onBackClick,
+                onNavigate = onNavigate,
+                isAlbumStyle = false,
+            )
+        }
+        "comments" -> {
+            ArtistCommentsScreen(
+                title = stringResource(R.string.profile_tab_comments),
+                comments = profileViewModel.userComments,
+                profileViewModel = profileViewModel,
                 playerViewModel = playerViewModel,
-                profileViewModel = profileViewModel
+                onBack = onBackClick,
+            )
+        }
+        "reposts" -> {
+            ArtistRepostsScreen(
+                title = stringResource(R.string.profile_tab_reposts),
+                tracks = profileViewModel.repostedTracks.toList(),
+                captions = profileViewModel.repostCaptions,
+                playerViewModel = playerViewModel,
+                onBack = onBackClick,
+            )
+        }
+        "playlists" -> {
+            ArtistPlaylistsScreen(
+                title = stringResource(R.string.lib_playlists),
+                playlists = profileViewModel.playlists.toList(),
+                onBack = onBackClick,
+                onNavigate = onNavigate,
             )
         }
         else -> {
@@ -2215,10 +1662,7 @@ fun ProfileSectionScreen(
                 "popular" -> stringResource(R.string.profile_tab_popular) to profileViewModel.popularTracks.toList()
                 "tracks" -> stringResource(R.string.profile_tab_tracks) to profileViewModel.allTracks.toList()
                 "reposts" -> stringResource(R.string.profile_tab_reposts) to profileViewModel.repostedTracks.toList()
-                "likes" -> stringResource(
-                    R.string.profile_tab_likes,
-                    user?.username ?: ""
-                ) to profileViewModel.likedTracks.toList()
+                "likes" -> stringResource(R.string.profile_tab_likes) to profileViewModel.likedTracks.toList()
                 else -> "" to emptyList()
             }
 
@@ -2269,13 +1713,20 @@ fun ProfileSectionScreen(
                     },
                     containerColor = MaterialTheme.colorScheme.background
                 ) { innerPadding ->
-                    Box(
+                    ShimmerHost(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding),
-                        contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator()
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 180.dp),
+                            userScrollEnabled = false,
+                        ) {
+                            items(10) { idx ->
+                                TrackListItemShimmer(index = idx)
+                            }
+                        }
                     }
                 }
             } else {
@@ -2290,6 +1741,64 @@ fun ProfileSectionScreen(
                     initialSort = initialSort,
                     cardOrder = cardOrder
                 )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ArtistPlaylistsScreen(
+    title: String,
+    playlists: List<Playlist>,
+    onBack: () -> Unit,
+    onNavigate: (String) -> Unit,
+    isAlbumStyle: Boolean = false,
+) {
+    val windowSizeInfo = com.alananasss.kittytune.ui.common.rememberWindowSizeInfo()
+    Scaffold(
+        topBar = {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TopAppBar(
+                    title = { Text(title, fontWeight = FontWeight.Bold) },
+                    navigationIcon = {
+                        FilledTonalIconButton(
+                            onClick = onBack,
+                            shapes = IconButtonDefaults.shapes(),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.btn_back))
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                    modifier = if (windowSizeInfo.isTablet) Modifier.widthIn(max = 900.dp) else Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { inner ->
+        Box(
+            modifier = Modifier
+                .padding(inner)
+                .fillMaxSize(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = if (windowSizeInfo.isTablet) 172.dp else 148.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 180.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+                modifier = if (windowSizeInfo.isTablet) Modifier.widthIn(max = 900.dp).fillMaxSize() else Modifier.fillMaxSize(),
+            ) {
+                val uniquePlaylists = playlists.distinctBy { it.urn ?: it.permalink ?: it.id.toString() }
+                items(items = uniquePlaylists, key = { it.urn ?: it.permalink ?: it.id.toString() }) { playlist ->
+                    SquareCard(playlist, isAlbumStyle = isAlbumStyle) {
+                        onNavigate(externalCollectionDestination(playlist, isPlaylistFallback = !isAlbumStyle))
+                    }
+                }
             }
         }
     }
@@ -2424,7 +1933,7 @@ fun FullListScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Button(
-                                onClick = hapticAction(HapticKind.UI) { playerViewModel.playPlaylist(tracks, context = context) },
+                                onClick = hapticAction(HapticKind.UI) { playerViewModel.playPlaylist(ordered, context = context) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(50.dp),
@@ -2442,7 +1951,7 @@ fun FullListScreen(
                                 )
                             }
                             FilledTonalButton(
-                                onClick = { playerViewModel.playPlaylistShuffled(tracks, context = context) },
+                                onClick = { playerViewModel.playPlaylistShuffled(ordered, context = context) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(50.dp),
@@ -2516,10 +2025,11 @@ fun FullDiscographyScreen(
         else -> profileViewModel.popularReleases
     }
 
+    val displayedSnapshot = displayedReleases.toList()
     // How the releases are ordered (desktop PR #77): newest first by default, or oldest, by title, by likes.
     var releaseSort by remember { mutableStateOf(ArtistOrder.ReleaseSort.NEWEST) }
-    val orderedReleases = remember(displayedReleases, releaseSort) {
-        ArtistOrder.sortReleases(releaseSort, displayedReleases.toList())
+    val orderedReleases = remember(displayedSnapshot, releaseSort) {
+        ArtistOrder.sortReleases(releaseSort, displayedSnapshot.distinctBy { it.urn ?: it.permalink ?: it.id.toString() })
     }
 
     Scaffold(
@@ -2612,12 +2122,11 @@ fun FullDiscographyScreen(
                     }
                 }
 
-                val topContentPadding = if (availableTabs.size > 1) 8.dp else innerPadding.calculateTopPadding() + 8.dp
-
                 // The order of the releases, right under the tabs it applies to.
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = if (availableTabs.size <= 1) Modifier.padding(top = innerPadding.calculateTopPadding() + 8.dp) else Modifier,
                 ) {
                     items(ArtistOrder.ReleaseSort.entries) { option ->
                         val selected = option == releaseSort
@@ -2659,19 +2168,16 @@ fun FullDiscographyScreen(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = topContentPadding,
+                        top = 8.dp,
                         bottom = 180.dp
                     ),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(orderedReleases) { playlist ->
+                    items(orderedReleases, key = { it.urn ?: it.permalink ?: it.id.toString() }) { playlist ->
                         SquareCard(playlist, isAlbumStyle = true) {
-                            val entityId = playlist.permalink ?: ""
-                            if (entityId.isNotBlank()) {
-                                onNavigate("spotify_album:$entityId")
-                            }
+                            onNavigate(externalCollectionDestination(playlist))
                         }
                     }
                 }

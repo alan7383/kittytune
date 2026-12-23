@@ -83,7 +83,7 @@ fun BannerCropDialog(
                         contentColor = MaterialTheme.colorScheme.onSurface
                     ),
                     elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier.padding(24.dp),

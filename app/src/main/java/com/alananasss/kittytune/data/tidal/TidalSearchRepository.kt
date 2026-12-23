@@ -3,6 +3,7 @@ package com.alananasss.kittytune.data.tidal
 import android.content.Context
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.search.ProviderSearchRanker
+import com.alananasss.kittytune.domain.ExternalArtistProfile
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.TrackPublisherMetadata
@@ -234,6 +235,92 @@ object TidalSearchRepository {
         )
     }
 
+    suspend fun getArtistProfile(context: Context, artistId: String, countryCode: String = "US"): ExternalArtistProfile? = withContext(Dispatchers.IO) {
+        val cleanId = artistId.removePrefix("tidal:artist:").removePrefix("tidal_artist:").trim()
+        if (cleanId.isBlank()) return@withContext null
+        val token = getAccessToken(context) ?: return@withContext null
+
+        val pageJson = fetchJson("$API_BASE/pages/artist?artistId=$cleanId&countryCode=$countryCode&deviceType=BROWSER", token)
+            ?: return@withContext null
+        val rows = pageJson.optJSONArray("rows")
+
+        var artistName = "TIDAL Artist"
+        var pictureUuid: String? = null
+        val topTracks = mutableListOf<Track>()
+        val albums = mutableListOf<Playlist>()
+        val singles = mutableListOf<Playlist>()
+        val compilations = mutableListOf<Playlist>()
+        val similar = mutableListOf<User>()
+        val seenReleases = HashSet<String>()
+        val seenArtists = HashSet<String>()
+
+        if (rows != null) {
+            for (i in 0 until rows.length()) {
+                val modules = rows.optJSONObject(i)?.optJSONArray("modules") ?: continue
+                for (j in 0 until modules.length()) {
+                    val mod = modules.optJSONObject(j) ?: continue
+                    val type = mod.optString("type")
+                    when {
+                        type == "ARTIST_HEADER" -> {
+                            val artistObj = mod.optJSONObject("artist")
+                            if (artistObj != null) {
+                                artistName = artistObj.optString("name").ifBlank { artistName }
+                                pictureUuid = artistObj.optString("picture").takeIf { it.isNotBlank() }
+                            }
+                        }
+                        type == "TRACK_LIST" && topTracks.isEmpty() -> {
+                            val items = mod.optJSONObject("pagedList")?.optJSONArray("items") ?: continue
+                            for (k in 0 until items.length()) {
+                                items.optJSONObject(k)?.toTidalTrack()?.let(topTracks::add)
+                            }
+                        }
+                        type == "ALBUM_LIST" || type == "ALBUM_ITEMS" -> {
+                            val items = mod.optJSONObject("pagedList")?.optJSONArray("items") ?: continue
+                            for (k in 0 until items.length()) {
+                                val raw = items.optJSONObject(k) ?: continue
+                                val pl = raw.toTidalAlbum() ?: continue
+                                val key = pl.urn ?: pl.permalink ?: pl.id.toString()
+                                if (!seenReleases.add(key)) continue
+                                when (pl.setType?.lowercase()) {
+                                    "single", "ep", "eps_and_singles" -> singles.add(pl)
+                                    "compilation" -> compilations.add(pl)
+                                    else -> albums.add(pl)
+                                }
+                            }
+                        }
+                        type == "ARTIST_LIST" -> {
+                            val items = mod.optJSONObject("pagedList")?.optJSONArray("items") ?: continue
+                            for (k in 0 until items.length()) {
+                                val u = items.optJSONObject(k)?.toTidalArtist() ?: continue
+                                val key = u.urn ?: u.id.toString()
+                                if (key != "tidal:artist:$cleanId" && seenArtists.add(key)) similar.add(u)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val stableId = abs(("tidal:artist:$cleanId").hashCode().toLong())
+        val coverUrl = tidalCoverUrl(pictureUuid)
+        ExternalArtistProfile(
+            user = User(
+                id = stableId,
+                username = artistName,
+                avatarUrl = coverUrl,
+                trackCount = topTracks.size,
+                permalink = cleanId,
+                permalinkUrl = "https://tidal.com/browse/artist/$cleanId",
+                urn = "tidal:artist:$cleanId",
+            ),
+            topTracks = topTracks,
+            albums = albums,
+            singles = singles,
+            compilations = compilations,
+            similarArtists = similar,
+        )
+    }
+
     suspend fun getArtist(context: Context, artistId: String, countryCode: String = "US"): Playlist? = withContext(Dispatchers.IO) {
         val cleanId = artistId.removePrefix("tidal:artist:").trim()
         val token = getAccessToken(context) ?: return@withContext null
@@ -371,6 +458,8 @@ object TidalSearchRepository {
                 urn = "tidal:artist:$artistId"
             ),
             isAlbum = true,
+            setType = optString("type").lowercase().takeIf { it.isNotBlank() },
+            releaseDate = optString("releaseDate").ifBlank { optString("streamStartDate") }.takeIf { it.isNotBlank() },
             permalink = idLong.toString(),
             permalinkUrl = optString("url").ifBlank { "https://tidal.com/browse/album/$idLong" },
             urn = "tidal:album:$idLong"

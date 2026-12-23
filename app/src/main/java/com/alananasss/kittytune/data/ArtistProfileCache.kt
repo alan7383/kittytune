@@ -43,6 +43,7 @@ data class CachedArtistProfile(
     @SerializedName("playlists") @JsonAdapter(SafePlaylistListAdapter::class) val playlists: List<Playlist> = emptyList(),
     @SerializedName("likedTracks", alternate = ["liked_tracks"]) @JsonAdapter(SafeTrackListAdapter::class) val likedTracks: List<Track> = emptyList(),
     @SerializedName("repostedTracks", alternate = ["reposted_tracks"]) @JsonAdapter(SafeTrackListAdapter::class) val repostedTracks: List<Track> = emptyList(),
+    @SerializedName("repostCaptions", alternate = ["repost_captions"]) val repostCaptions: Map<Long, String>? = emptyMap(),
     @SerializedName("savedAtMs", alternate = ["saved_at_ms"]) val savedAtMs: Long = System.currentTimeMillis()
 )
 
@@ -59,6 +60,11 @@ fun CachedArtistProfile.sanitized(): CachedArtistProfile = copy(
     playlists = (playlists as? List<*>)?.filterIsInstance<Playlist>() ?: emptyList(),
     likedTracks = (likedTracks as? List<*>)?.filterIsInstance<Track>() ?: emptyList(),
     repostedTracks = (repostedTracks as? List<*>)?.filterIsInstance<Track>() ?: emptyList(),
+    repostCaptions = (repostCaptions as? Map<*, *>)?.entries?.mapNotNull { (k, v) ->
+        val id = (k as? Number)?.toLong() ?: k?.toString()?.toLongOrNull()
+        val text = v as? String
+        if (id != null && !text.isNullOrBlank()) id to text else null
+    }?.toMap().orEmpty(),
 )
 
 object ArtistProfileCache {
