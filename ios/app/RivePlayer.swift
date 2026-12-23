@@ -31,6 +31,8 @@ private final class RivePlayback: NSObject, RiveScene, RiveStateMachineDelegate 
     private let pictures: RivePictures
     private let model: RiveModel
     private let player: RiveView
+    /// Rive only lets its own controller start and stop a view.
+    private var controller: RiveViewModel?
     private var data: RiveDataBindingViewModel.Instance?
     private var event: ((String) -> Void)?
     private var state: ((String) -> Void)?
@@ -40,7 +42,6 @@ private final class RivePlayback: NSObject, RiveScene, RiveStateMachineDelegate 
         model = RiveModel(riveFile: file)
         player = RiveView()
         super.init()
-        player.stateMachineDelegate = self
         player.isUserInteractionEnabled = false
         model.enableAutoBind { [weak self] in self?.data = $0 }
     }
@@ -52,12 +53,15 @@ private final class RivePlayback: NSObject, RiveScene, RiveStateMachineDelegate 
         do {
             try model.setArtboard(artboard)
             if (try? model.setStateMachine()) == nil { try model.setAnimation() }
-            try player.setModel(model, autoPlay: false)
+            let controller = RiveViewModel(model, autoPlay: false)
+            controller.setView(player)
+            player.stateMachineDelegate = self  // the controller had put itself there
+            self.controller = controller
         } catch { NSLog("Rive: %@ is not shown: %@", artboard, "\(error)") }
     }
 
-    func play() { player.play() }
-    func pause() { player.pause() }
+    func play() { controller?.play() }
+    func pause() { controller?.pause() }
     func setImage(name: String, bytes: Data) { pictures.set(name, bytes) }
 
     func setText(name: String, value: String) -> Bool {
@@ -103,7 +107,7 @@ private final class RivePlayback: NSObject, RiveScene, RiveStateMachineDelegate 
         case 1: machine.touchEnded(atLocation: place)
         default: machine.touchCancelled(atLocation: place)
         }
-        player.play()
+        play()
     }
 
     func onRiveEventReceived(onRiveEvent riveEvent: RiveEvent) { event?(riveEvent.name()) }
