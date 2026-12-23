@@ -4,6 +4,7 @@
     <string name="success_generic">Erfolgreich</string>
     <string name="error_generic">Etwas ist schiefgelaufen</string>
     <string name="error_comment_not_allowed">Bestätige deine E-Mail-Adresse zum Kommentieren oder Kommentare sind eingeschränkt</string>
+    <string name="error_comment_security_check">SoundClouds Sicherheitsüberprüfung ist fehlgeschlagen. Bitte versuche es gleich noch einmal.</string>
     <string name="error_comments_disabled">Kommentare sind für diesen Track deaktiviert</string>
     <string name="error_comment_rate_limited">Du kommentierst zu schnell. Bitte warte einen Moment.</string>
     <string name="error_comment_too_long">Kommentar ist zu lang (max. 1000 Zeichen)</string>
