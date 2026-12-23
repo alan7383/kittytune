@@ -65,6 +65,18 @@ class MobileCommentsTest {
 
         val tooLong = HttpException(Response.error<Any>(422, """{"error_key":"comment_too_long"}""".toResponseBody(errorJson)))
         assertEquals(SoundCloudCommentError.TooLong, classifySoundCloudCommentError(tooLong))
+
+        val dataDome = HttpException(
+            Response.error<Any>(
+                403,
+                """{"url":"https://geo.captcha-delivery.com/interstitial/?initialCid=x"}""".toResponseBody(errorJson),
+            )
+        )
+        assertEquals(
+            "a DataDome 403 is a security check, never an e-mail verification prompt",
+            SoundCloudCommentError.SecurityCheck,
+            classifySoundCloudCommentError(dataDome),
+        )
     }
 
     @Test

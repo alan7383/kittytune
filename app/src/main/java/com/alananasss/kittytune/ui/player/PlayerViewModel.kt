@@ -5428,6 +5428,7 @@ query CommentsWithReactions(
         SoundCloudCommentError.Network -> getString(R.string.error_comment_network)
         SoundCloudCommentError.Disabled -> getString(R.string.error_comments_disabled)
         SoundCloudCommentError.NotAllowed -> getString(R.string.error_comment_not_allowed)
+        SoundCloudCommentError.SecurityCheck -> getString(R.string.error_comment_security_check)
         SoundCloudCommentError.RateLimited -> getString(R.string.error_comment_rate_limited)
         SoundCloudCommentError.TooLong -> getString(R.string.error_comment_too_long)
         SoundCloudCommentError.Unauthorized -> getString(R.string.error_comment_auth)

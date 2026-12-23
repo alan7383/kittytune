@@ -4,6 +4,7 @@
     <string name="success_generic">Thành công</string>
     <string name="error_generic">Đã xảy ra lỗi</string>
     <string name="error_comment_not_allowed">Xác minh email để bình luận hoặc bình luận bị hạn chế</string>
+    <string name="error_comment_security_check">Kiểm tra bảo mật của SoundCloud chưa thành công. Vui lòng thử lại sau giây lát.</string>
     <string name="error_comments_disabled">Bình luận đã bị tắt cho bài hát này</string>
     <string name="error_comment_rate_limited">Bạn bình luận quá nhanh. Vui lòng đợi một lát.</string>
     <string name="error_comment_too_long">Bình luận quá dài (tối đa 1000 ký tự)</string>

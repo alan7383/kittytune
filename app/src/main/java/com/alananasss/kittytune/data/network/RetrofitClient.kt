@@ -15,6 +15,9 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
+    internal const val SOUNDCLOUD_APP_VERSION = "2026.12.04-beta"
+    internal const val SOUNDCLOUD_APP_BUILD = "384071"
+
     private var okHttpClient: OkHttpClient? = null
 
     // Retrofit resolves every annotation by reflection when an interface implementation is created;
@@ -48,6 +51,8 @@ object RetrofitClient {
     fun getOkHttpClient(context: Context = com.alananasss.kittytune.KittyTuneApp.instance): OkHttpClient {
         if (okHttpClient == null) {
             val appContext = context.applicationContext
+            SoundCloudCookieStore.init(appContext)
+            DataDomeCookie.init(appContext)
             val tokenManager = TokenManager(appContext)
             SoundCloudPlaylistRepository.init(appContext.cacheDir)
 
@@ -76,17 +81,16 @@ object RetrofitClient {
                     .build()
 
                 val deviceId = Config.getOrCreateSoundCloudDeviceId(appContext)
-                val buildVersion = "2026.12.04-beta"
                 val androidRelease = android.os.Build.VERSION.RELEASE ?: "14"
                 val deviceModel = android.os.Build.MODEL ?: "Pixel 8"
                 val acceptLanguage = com.alananasss.kittytune.utils.LocaleUtils.getAcceptLanguage(appContext)
 
                 val requestBuilder = originalRequest.newBuilder()
                     .url(newUrl)
-                    .header("User-Agent", "SoundCloud/$buildVersion (Android $androidRelease; $deviceModel)")
+                    .header("User-Agent", "SoundCloud/$SOUNDCLOUD_APP_VERSION (Android $androidRelease; $deviceModel)")
                     .header("Accept", "application/json")
                     .header("Accept-Language", acceptLanguage)
-                    .header("App-Version", "384071")
+                    .header("App-Version", SOUNDCLOUD_APP_BUILD)
                     .header("UDID", deviceId)
 
                 if (!token.isNullOrEmpty()) {
@@ -149,6 +153,37 @@ object RetrofitClient {
                 }
             }
 
+            // DataDome protects SoundCloud's mobile writes with a `datadome` cookie. The official
+            // app's SDK obtains and refreshes it through DataDome's HTTP SDK endpoint; without it
+            // every comment POST answered 403 and looked like an unverified e-mail address.
+            // See DataDomeCookie. This interceptor is added after session recovery because a 403
+            // is not an authentication failure (isAuthFailure below now only says 401).
+            val dataDomeInterceptor = Interceptor { chain ->
+                val request = chain.request()
+                val host = request.url.host.lowercase(java.util.Locale.US)
+                if (!host.endsWith("soundcloud.com")) return@Interceptor chain.proceed(request)
+
+                val isWrite = request.method != "GET" && request.method != "HEAD"
+                if (isWrite) {
+                    try {
+                        DataDomeCookie.ensureCookie(host)
+                    } catch (_: Exception) {
+                    }
+                }
+
+                var response = chain.proceed(request)
+                if (isDataDomeBlock(response)) {
+                    val refusedCookie = SoundCloudCookieStore.dataDomeCookie(host)?.value
+                    val refreshed = runCatching {
+                        DataDomeCookie.ensureCookie(host, force = true, staleValue = refusedCookie)
+                    }.getOrDefault(false)
+                    if (!refreshed) return@Interceptor response
+                    response.close()
+                    response = chain.proceed(request)
+                }
+                response
+            }
+
             val loggingLevel = if (BuildConfig.DEBUG) {
                 HttpLoggingInterceptor.Level.BASIC
             } else {
@@ -156,8 +191,10 @@ object RetrofitClient {
             }
 
             val builder = OkHttpClient.Builder()
+                .cookieJar(SoundCloudCookieStore)
                 .addInterceptor(authInterceptor)
                 .addInterceptor(sessionRecoveryInterceptor)
+                .addInterceptor(dataDomeInterceptor)
                 // BODY-level logging serializes every request/response body to logcat on every
                 // API call (stream resolution, lyrics, waveforms...) during playback. Keep the
                 // wire visible in debug builds only.
@@ -171,7 +208,21 @@ object RetrofitClient {
         return okHttpClient!!
     }
 
-    private fun isAuthFailure(code: Int): Boolean = code == 401 || code == 403
+    private fun isAuthFailure(code: Int): Boolean = code == 401
+
+    internal fun isDataDomeBlock(response: okhttp3.Response): Boolean =
+        response.code == 403 &&
+            response.request.url.host.endsWith("soundcloud.com", ignoreCase = true) &&
+            runCatching {
+                DataDomeCookie.isChallenge(
+                    code = response.code,
+                    xDdB = response.header("X-DD-B") ?: response.header("X-SF-CC-X-dd-b"),
+                    xDatadomeCid = response.header("X-DataDome-Cid"),
+                    body = response.peekBody(8_192).string(),
+                )
+            }.getOrDefault(false)
+
+    internal fun isDataDomeBody(body: String): Boolean = body.contains("captcha-delivery.com")
 
     private fun canRetryWithoutAuth(request: Request): Boolean =
         canRetryWithoutAuth(request.method, request.url.host, request.url.encodedPath)
