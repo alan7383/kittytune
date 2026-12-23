@@ -93,8 +93,22 @@ object SyncPlayback {
         get() = prefs.getBoolean("playback_sync_enabled", true)
         set(value) { prefs.edit().putBoolean("playback_sync_enabled", value).apply(); ConnectManager.setEnabled(value) }
 
+    @Volatile private var adopting = false
+
     /** A deliberate local playback action takes ownership back from a peer. */
-    @Synchronized fun claimLocal() { localOwner = true }
+    @Synchronized fun claimLocal() { if (!adopting) localOwner = true }
+
+    /**
+     * Runs [load], which puts a peer's register into the local player, without taking it over. Loading it
+     * goes through the same calls as a deliberate play, and their [claimLocal] made this device publish the
+     * peer's queue again as its own with a fresh time. A copy left over from the last sync (no register is
+     * exchanged while a live link is up) then beat the peer's real, older-stamped state, and the peer jumped
+     * back to that track the next time it was opened. Ownership returns with the next deliberate action.
+     */
+    fun <T> adopt(load: () -> T): T {
+        synchronized(this) { adopting = true; localOwner = false }
+        try { return load() } finally { synchronized(this) { localOwner = false; adopting = false } }
+    }
 
     @Synchronized
     fun publish(queue: List<Track>, currentIndex: Int, positionMs: Long, isPlaying: Boolean,
@@ -122,8 +136,9 @@ object SyncPlayback {
             (old.sleepTimerRemainingMs == null) != (sleepTimerRemainingMs == null) ||
             queueChanged
         val seeked = old != null && kotlin.math.abs(positionMs - old.projectedPosition(now)) > 2_000L
-        if (!changed && !seeked &&
-            (SyncPeers.isEmpty() || now - lastTransferAtMs < 60_000L)) return old
+        if (shouldKeepExistingSnapshot(changed, seeked, isPlaying, !SyncPeers.isEmpty(), now, lastTransferAtMs)) {
+            return old
+        }
         val snapshot = PlaybackSnapshot(
             deviceId = SyncLog.deviceId,
             updatedAtMs = maxOf(now, (_latest.value?.updatedAtMs ?: 0L) + 1L),
@@ -187,3 +202,16 @@ object SyncPlayback {
             safe.positionMs >= 0L && safe.updatedAtMs > 0L
     }.getOrDefault(false)
 }
+
+/**
+ * Skips republishing when nothing changed and nothing paused needs a periodic position refresh;
+ * otherwise an idle paused player stamps its stale queue with a fresh timestamp on launch or after 60 s.
+ */
+internal fun shouldKeepExistingSnapshot(
+    changed: Boolean,
+    seeked: Boolean,
+    isPlaying: Boolean,
+    hasPeers: Boolean,
+    nowMs: Long,
+    lastTransferAtMs: Long,
+): Boolean = !changed && !seeked && (!isPlaying || !hasPeers || nowMs - lastTransferAtMs < 60_000L)

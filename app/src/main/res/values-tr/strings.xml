@@ -3286,6 +3286,8 @@
     <string name="connect_devices_title">Kullanılabilir cihazlar</string>
     <string name="connect_playing_here">Bu cihazda çalınıyor</string>
     <string name="connect_status_offline">Çevrimdışı</string>
+    <string name="connect_tap_to_reconnect">Çevrimdışı · Yeniden bağlanmak için dokunun</string>
+    <string name="connect_reconnecting">Yeniden bağlanıyor…</string>
     <string name="connect_status_playing">Çalınıyor · %1$s</string>
     <string name="connect_independent_title">Bağımsız çal</string>
     <string name="connect_independent_desc">Sırayı ayrı tut ve diğer cihazlardan uzaktan kontrolü kapat</string>

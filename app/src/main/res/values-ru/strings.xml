@@ -3078,6 +3078,8 @@
     <string name="connect_devices_title">Доступные устройства</string>
     <string name="connect_playing_here">Воспроизводится на этом устройстве</string>
     <string name="connect_status_offline">Не в сети</string>
+    <string name="connect_tap_to_reconnect">Не в сети · Нажмите, чтобы переподключить</string>
+    <string name="connect_reconnecting">Переподключение…</string>
     <string name="connect_status_playing">Играет · %1$s</string>
     <string name="connect_independent_title">Играть отдельно</string>
     <string name="connect_independent_desc">Свои трек и очередь. Управление с других устройств выключено.</string>

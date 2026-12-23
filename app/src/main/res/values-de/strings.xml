@@ -3288,6 +3288,8 @@
     <string name="connect_relay_url_label">Serveradresse</string>
     <string name="connect_service_name">KittyTune Connect</string>
     <string name="connect_status_offline">Offline</string>
+    <string name="connect_tap_to_reconnect">Offline · Zum Neuverbinden tippen</string>
+    <string name="connect_reconnecting">Verbindung wird wiederhergestellt…</string>
     <string name="connect_status_playing">Wiedergabe · %1$s</string>
     <string name="connect_this_phone">Dieses Telefon</string>
     <string name="slot_devices">Wiedergabegeräte</string>

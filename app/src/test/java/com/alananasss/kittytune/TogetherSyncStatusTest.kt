@@ -73,4 +73,16 @@ class TogetherSyncStatusTest {
         assertFalse(track.copy(id = -15L, source = "youtube").isLocalOnly)
         assertEquals(TogetherSyncStatus.LOCAL_TRACK, room.copy(nowPlaying = localTrack).syncStatus(21_000, 12_000) { null })
     }
+
+    @Test
+    fun pahoClientSupportsTlsAndWebsocketSchemesAndLoggingCatalog() {
+        for (uri in listOf("ssl://broker.emqx.io:8883", "wss://broker.hivemq.com:8884/mqtt")) {
+            val client = org.eclipse.paho.client.mqttv3.MqttAsyncClient(
+                uri,
+                "kittytune-test",
+                org.eclipse.paho.client.mqttv3.persist.MemoryPersistence(),
+            )
+            client.close()
+        }
+    }
 }

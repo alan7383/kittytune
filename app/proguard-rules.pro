@@ -61,6 +61,12 @@
 -keep class com.alananasss.kittytune.data.together.SharedTrack { *; }
 -keep class com.alananasss.kittytune.data.together.SharedListener { *; }
 
+# Paho MQTT (Listen Together & CloudMesh brokers): LoggerFactory, ResourceBundleCatalog,
+# and ServiceLoader NetworkModuleFactory implementations are instantiated via reflection.
+-keep class org.eclipse.paho.client.mqttv3.** { *; }
+-keep class * implements org.eclipse.paho.client.mqttv3.spi.NetworkModuleFactory { *; }
+-dontwarn org.eclipse.paho.client.mqttv3.**
+
 # Kotlinx Serialization
 -dontnote kotlinx.serialization.SerializationKt
 -keepclassmembers class * {

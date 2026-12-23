@@ -3263,6 +3263,8 @@
     <string name="connect_relay_url_label">Địa chỉ máy chủ</string>
     <string name="connect_service_name">KittyTune Connect</string>
     <string name="connect_status_offline">Ngoại tuyến</string>
+    <string name="connect_tap_to_reconnect">Ngoại tuyến · Chạm để kết nối lại</string>
+    <string name="connect_reconnecting">Đang kết nối lại…</string>
     <string name="connect_status_playing">Đang phát · %1$s</string>
     <string name="connect_this_phone">Điện thoại này</string>
     <string name="slot_devices">Thiết bị phát</string>

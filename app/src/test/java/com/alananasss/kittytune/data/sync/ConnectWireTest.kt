@@ -1,6 +1,10 @@
 package com.alananasss.kittytune.data.sync
 
 import kotlin.test.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 class ConnectWireTest {
@@ -138,5 +142,20 @@ class ConnectWireTest {
         selection.activateLocalRenderer()
         selection.followActivePeer("phone", localPlaying = false)
         assertEquals("phone", selection.selectedDevice)
+    }
+
+    @Test fun awaitCommandHandlerWakesRendererAndWaitsUntilReady() = runBlocking {
+        val syncReady = MutableStateFlow(false)
+        assertTrue(awaitCommandHandler(syncReady, timeoutMs = 200L) { syncReady.value = true })
+
+        val asyncReady = MutableStateFlow(false)
+        assertTrue(
+            awaitCommandHandler(asyncReady, timeoutMs = 1_000L) {
+                launch { delay(20); asyncReady.value = true }
+            }
+        )
+
+        val neverReady = MutableStateFlow(false)
+        assertFalse(awaitCommandHandler(neverReady, timeoutMs = 40L) {})
     }
 }

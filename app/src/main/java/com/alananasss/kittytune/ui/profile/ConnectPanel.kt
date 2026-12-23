@@ -103,6 +103,7 @@ fun ConnectPanel(onClose: (() -> Unit)? = null) {
     val feedback by ConnectManager.feedback.collectAsState()
     val selected by ConnectManager.selectedDevice.collectAsState()
     val busy by ConnectManager.transferring.collectAsState()
+    val reconnecting by ConnectManager.reconnecting.collectAsState()
     val independent by ConnectManager.independent.collectAsState()
     val autoHeadphones by ConnectManager.autoHeadphones.collectAsState()
     var url by remember { mutableStateOf(ConnectManager.relayUrl) }
@@ -250,9 +251,11 @@ fun ConnectPanel(onClose: (() -> Unit)? = null) {
             known.sortedByDescending { peers[it.deviceId]?.connected == true }.forEach { peer ->
                 val live = peers[peer.deviceId]
                 val isCurrentPeerActive = selected == peer.deviceId
+                val isReconnecting = peer.deviceId in reconnecting
                 val statusSubtitle = when {
                     independent -> stringResource(R.string.connect_independent_desc)
-                    live?.connected != true -> stringResource(R.string.connect_status_offline)
+                    isReconnecting -> stringResource(R.string.connect_reconnecting)
+                    live?.connected != true -> stringResource(R.string.connect_tap_to_reconnect)
                     isCurrentPeerActive -> stringResource(R.string.connect_service_name)
                     live.snapshot?.isPlaying == true -> {
                         val trackTitle = live.snapshot.queue.getOrNull(live.snapshot.currentIndex)?.title.orEmpty()
@@ -267,10 +270,11 @@ fun ConnectPanel(onClose: (() -> Unit)? = null) {
                     icon = getDeviceIcon(peer.platform, peer.label),
                     isActive = isCurrentPeerActive,
                     isOnline = live?.connected == true,
-                    isEnabled = !busy && !independent && live?.connected == true,
-                    isLoading = busy && isCurrentPeerActive,
+                    isEnabled = !busy && !independent && !isReconnecting,
+                    isLoading = (busy && isCurrentPeerActive) || isReconnecting,
                     onClick = hapticAction(HapticKind.UI) {
-                        ConnectManager.switchOutput(peer.deviceId)
+                        if (live?.connected == true) ConnectManager.switchOutput(peer.deviceId)
+                        else ConnectManager.connectOffline(peer.deviceId)
                     }
                 )
             }

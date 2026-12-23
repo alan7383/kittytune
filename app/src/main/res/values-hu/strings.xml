@@ -3267,6 +3267,8 @@
     <string name="connect_relay_url_label">Szerver címe</string>
     <string name="connect_service_name">KittyTune Connect</string>
     <string name="connect_status_offline">Offline</string>
+    <string name="connect_tap_to_reconnect">Offline · Koppints az újracsatlakozáshoz</string>
+    <string name="connect_reconnecting">Újracsatlakozás…</string>
     <string name="connect_status_playing">Lejátszás · %1$s</string>
     <string name="connect_this_phone">Ez a telefon</string>
     <string name="slot_devices">Lejátszóeszközök</string>

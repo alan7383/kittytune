@@ -67,6 +67,7 @@ object ConnectManager {
     @Volatile private var local: PlaybackSnapshot? = null
     private var handler: (suspend (ConnectMessage) -> Unit)? = null
     private var snapshotProvider: (() -> PlaybackSnapshot?)? = null
+    private val handlerReady = MutableStateFlow(false)
     private val handledCommands = LinkedHashMap<String, Boolean>()
     var relayUrl: String
         get() = ConnectPlatform.relayUrl
@@ -108,6 +109,7 @@ object ConnectManager {
     fun configure(provider: () -> PlaybackSnapshot?, execute: suspend (ConnectMessage) -> Unit) {
         snapshotProvider = provider
         handler = execute
+        handlerReady.value = true
         local = provider()
         refresh()
     }
@@ -116,7 +118,14 @@ object ConnectManager {
         if (snapshotProvider != provider) return
         snapshotProvider = null
         handler = null
+        handlerReady.value = false
         publish(null)
+    }
+
+    private suspend fun ensureCommandHandler() {
+        awaitCommandHandler(handlerReady) {
+            if (!handlerReady.value) ConnectPlatform.ensureRenderer()
+        }
     }
 
     /** Brief tail after the app leaves the screen, so a screen-off or app switch does not drop the link. */
@@ -133,6 +142,8 @@ object ConnectManager {
             refresh()
         }
         foreground = value; _visible.value = value; scope.launch { refresh() }
+        // Opened again: a link the computer dropped meanwhile is found out and dialed now, not in two minutes.
+        if (value) reconnectNow()
         if (!value) { automaticJob?.cancel() } else if (headphonesConnected) scheduleHeadphoneTransfer()
     }
     fun networkChanged() { if (active()) restart() }
@@ -256,6 +267,64 @@ object ConnectManager {
         wearControlActive, remoteControl = selectedDevice.value != null, petWidget = petWidgetPresent, grace = backgroundGrace || stopGrace,
     )
 
+    private const val PROBE_MS = 4_000L
+    private const val REDIAL_GAP_MS = 5_000L
+    private const val TAP_RECONNECT_WAIT_MS = 15_000L
+    private val lastRedial = ConcurrentHashMap<String, Long>()
+    private val _reconnecting = MutableStateFlow<Set<String>>(emptySet())
+    /** Devices whose offline row was tapped and that are being dialed now. */
+    val reconnecting: StateFlow<Set<String>> = _reconnecting
+
+    /**
+     * Dials now instead of waiting out the backoff (it doubles up to two minutes) or a dead socket's ping (sent
+     * every 60 s, so up to two minutes before a link the other side dropped is noticed). Both delays made a
+     * phone opened again take one to two minutes to come back. With [probe], a link that looks live is asked
+     * for the peer's state first and replaced only when nothing answers; without it only offline peers are
+     * dialed again, so it is cheap enough for every play/pause.
+     */
+    fun reconnectNow(peerId: String? = null, probe: Boolean = true) { scope.launch { reconnect(peerId, probe) } }
+
+    private suspend fun reconnect(peerId: String?, probe: Boolean) {
+        refresh()
+        if (!active()) return
+        val targets = SyncPeers.all().filter { it.secret.length >= 20 && (peerId == null || it.deviceId == peerId) }
+        coroutineScope {
+            for (peer in targets) launch {
+                val link = links[peer.deviceId]
+                if (link != null && _peers.value[peer.deviceId]?.connected == true) {
+                    if (!probe || link.answers(PROBE_MS)) return@launch
+                    ConnectPlatform.trace("${peer.label}: no answer from the link, dialing again")
+                }
+                redial(peer.deviceId)
+            }
+        }
+    }
+
+    @Synchronized private fun redial(peerId: String) {
+        val now = System.currentTimeMillis()
+        if (now - (lastRedial[peerId] ?: 0L) < REDIAL_GAP_MS && jobs[peerId]?.isActive == true) return
+        lastRedial[peerId] = now
+        jobs.remove(peerId)?.cancel(); sockets.remove(peerId)?.cancel()
+        links[peerId]?.close?.invoke()
+        refresh()
+    }
+
+    /** A tap on an offline device: dial it now, and move playback there if it answers in time. */
+    fun connectOffline(peerId: String) {
+        if (peerId in _reconnecting.value) return
+        _reconnecting.value = _reconnecting.value + peerId
+        _feedback.value = ""
+        scope.launch {
+            try {
+                reconnect(peerId, probe = true)
+                val online = withTimeoutOrNull(TAP_RECONNECT_WAIT_MS) {
+                    peers.first { it[peerId]?.connected == true }
+                } != null
+                if (online) switchOutput(peerId) else _feedback.value = "Device is offline"
+            } finally { _reconnecting.value = _reconnecting.value - peerId }
+        }
+    }
+
     @Synchronized fun refresh() {
         _independent.value = !SyncPlayback.enabled
         ConnectPlatform.observeHeadphones(enabled && SyncPlayback.enabled && handler != null && (foreground || playing))
@@ -296,6 +365,7 @@ object ConnectManager {
                 val peer = SyncPeers.find(peerId) ?: break
                 if (links[peerId]?.transport == "LAN") {
                     _peers.first { links[peerId]?.transport != "LAN" }
+                    backoff = 2_000L
                     continue
                 }
                 var established = false
@@ -398,6 +468,15 @@ object ConnectManager {
         if (ConnectTransportPolicy.keepExistingLan(old?.transport, old?.dialer, _peers.value[peer.deviceId]?.connected == true,
                 transport, dialer, SyncLog.deviceId, peer.deviceId)) {
             ConnectPlatform.trace("${peer.label}: keeping the existing LAN link")
+            // Unless it is dead on that side: a socket the peer dropped while asleep stays "live" here until a
+            // ping fails, up to two minutes, and kept refusing the peer's new dial all that time.
+            val existing = old
+            if (existing != null) scope.launch {
+                if (!existing.answers(PROBE_MS) && links[peer.deviceId] === existing) {
+                    ConnectPlatform.trace("${peer.label}: the kept LAN link is silent, dropping it")
+                    existing.close()
+                }
+            }
             return null
         }
         val link = Link(peer, transport, send, close, dialer)
@@ -518,6 +597,14 @@ object ConnectManager {
             lastResyncNanos = now
             sendMessage("resync")
         }
+        @Volatile private var lastHeardAtMs = 0L
+        /** Whether the peer still answers: asks for its state, unless it spoke a moment ago. */
+        suspend fun answers(timeoutMs: Long): Boolean {
+            val asked = System.currentTimeMillis()
+            if (asked - lastHeardAtMs < 3_000L) return true
+            requestResync()
+            return withTimeoutOrNull(timeoutMs) { while (lastHeardAtMs < asked) delay(100); true } == true
+        }
         /** The queue a message refers to by [ConnectMessage.queueRef], put back in its state. */
         private fun withReferencedQueue(message: ConnectMessage): ConnectMessage? {
             val state = message.state ?: return message
@@ -557,6 +644,7 @@ object ConnectManager {
             if (message.kind !in listOf("state", "ack")) ConnectPlatform.trace("received $transport ${message.kind}")
             if (message.kind != "hello" && message.replyTo != challenge) return
             if (message.sender != peer.deviceId || !replay.accept(message)) return
+            lastHeardAtMs = System.currentTimeMillis()
             when (message.kind) {
                 "hello", "welcome" -> {
                     if (message.challenge.length !in 16..64) return
@@ -629,6 +717,7 @@ object ConnectManager {
                         while (handledCommands.size > 256) handledCommands.remove(handledCommands.keys.first())
                     }
                     val result = runCatching {
+                        ensureCommandHandler()
                         withContext(Dispatchers.Main) {
                             val current = snapshotProvider?.invoke()
                             if (message.trackId != null) require(current?.queue?.getOrNull(current.currentIndex)?.id == message.trackId) { "Track changed; try again" }
@@ -731,11 +820,17 @@ object ConnectManager {
                 value2 = value2, trackId = trackId, queueVersion = queueVersion)
             else link.sendMessage("command", id = id, action = action, value = value, value2 = value2,
                 trackId = trackId, queueVersion = queueVersion)
-            val ack = withTimeout(if (action == "transfer") 30_000L else 8_000L) { deferred.await() }
+            val ack = try {
+                withTimeout(if (action == "transfer") 30_000L else 8_000L) { deferred.await() }
+            } catch (timeout: TimeoutCancellationException) {
+                reconnectNow(peerId, probe = true)
+                throw timeout
+            }
             check(ack.ok) { ack.error.ifBlank { "Command rejected" } }
         } finally { pending.remove(id) }
     }
     private suspend fun executeLocal(action: String, state: PlaybackSnapshot? = null, value: Long = 0) {
+        ensureCommandHandler()
         withContext(Dispatchers.Main) {
             check(SyncPlayback.enabled) { "Independent playback is enabled" }
             requireNotNull(handler) { "Player is starting" }.invoke(ConnectMessage(kind = "command", sender = SyncLog.deviceId,
@@ -788,4 +883,18 @@ internal fun ConnectMessage.withQueueOffset(offset: Int): ConnectMessage = when 
     action in listOf("queue", "remove", "queue_next") -> copy(value = value + offset)
     action == "move" -> copy(value = value + offset, value2 = value2 + offset)
     else -> this
+}
+
+/**
+ * Ensures the player command handler is registered before running a Connect command, waking the
+ * shared renderer on the main thread when a link connects ahead of UI startup.
+ */
+internal suspend fun awaitCommandHandler(
+    ready: StateFlow<Boolean>,
+    timeoutMs: Long = 5_000L,
+    ensureRenderer: suspend () -> Unit,
+): Boolean {
+    if (ready.value) return true
+    ensureRenderer()
+    return ready.value || withTimeoutOrNull(timeoutMs) { ready.first { it } } == true
 }

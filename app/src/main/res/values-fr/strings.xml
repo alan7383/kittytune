@@ -3253,6 +3253,8 @@
     <string name="connect_devices_title">Appareils disponibles</string>
     <string name="connect_playing_here">Lecture en cours sur cet appareil</string>
     <string name="connect_status_offline">Hors ligne</string>
+    <string name="connect_tap_to_reconnect">Hors ligne · Touchez pour reconnecter</string>
+    <string name="connect_reconnecting">Reconnexion…</string>
     <string name="connect_status_playing">En lecture · %1$s</string>
     <string name="connect_independent_title">Lecture indépendante</string>
     <string name="connect_independent_desc">Conserver sa propre file et désactiver le contrôle distant depuis d\'autres appareils</string>

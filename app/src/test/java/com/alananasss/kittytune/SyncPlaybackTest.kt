@@ -3,12 +3,15 @@ package com.alananasss.kittytune
 import com.alananasss.kittytune.data.sync.PlaybackSnapshot
 import com.alananasss.kittytune.data.sync.SyncExchange
 import com.alananasss.kittytune.data.sync.sanitized
+import com.alananasss.kittytune.data.sync.shouldKeepExistingSnapshot
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
 import com.google.gson.Gson
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SyncPlaybackTest {
@@ -86,5 +89,26 @@ class SyncPlaybackTest {
         assertNotNull(decoded)
         assertEquals(1, decoded.queue.size)
         assertEquals(42L, decoded.queue.first().id)
+    }
+
+    @Test fun pausedUnchangedSnapshotDoesNotRepublishFreshTimestamp() {
+        assertTrue(
+            shouldKeepExistingSnapshot(
+                changed = false, seeked = false, isPlaying = false,
+                hasPeers = true, nowMs = 1_000_000L, lastTransferAtMs = 0L,
+            )
+        )
+        assertFalse(
+            shouldKeepExistingSnapshot(
+                changed = false, seeked = false, isPlaying = true,
+                hasPeers = true, nowMs = 60_000L, lastTransferAtMs = 0L,
+            )
+        )
+        assertFalse(
+            shouldKeepExistingSnapshot(
+                changed = false, seeked = true, isPlaying = false,
+                hasPeers = true, nowMs = 1_000_000L, lastTransferAtMs = 999_000L,
+            )
+        )
     }
 }

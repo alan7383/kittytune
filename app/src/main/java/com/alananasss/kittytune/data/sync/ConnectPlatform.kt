@@ -5,6 +5,8 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import com.alananasss.kittytune.KittyTuneApp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal object ConnectPlatform {
     fun trace(event: String) = NetLog.i("connect", event)
@@ -97,5 +99,20 @@ internal object ConnectPlatform {
             networkCallback = null
             SyncScheduler.stop(); SyncService.stop()
         }
+    }
+
+    /**
+     * Initializes player repositories off the main thread and instantiates the shared renderer on
+     * the main thread when Connect receives a command before an activity opens it.
+     */
+    suspend fun ensureRenderer() {
+        try {
+            withContext(Dispatchers.IO) {
+                KittyTuneApp.instance.ensurePlayerDependencies()
+            }
+            withContext(Dispatchers.Main) {
+                KittyTuneApp.instance.playerViewModel
+            }
+        } catch (_: Throwable) {}
     }
 }

@@ -3384,6 +3384,8 @@
 <string name="connect_devices_title">Available devices</string>
 <string name="connect_playing_here">Playing on this device</string>
 <string name="connect_status_offline">Offline</string>
+<string name="connect_tap_to_reconnect">Offline · Tap to reconnect</string>
+<string name="connect_reconnecting">Reconnecting…</string>
 <string name="connect_status_playing">Playing · %1$s</string>
 <string name="connect_independent_title">Play independently</string>
 <string name="connect_independent_desc">Keep separate queue and disable remote control from other devices</string>

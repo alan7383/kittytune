@@ -3372,6 +3372,8 @@
     <string name="connect_devices_title">Dispositivos disponíveis</string>
     <string name="connect_playing_here">Tocando neste dispositivo</string>
     <string name="connect_status_offline">Offline</string>
+    <string name="connect_tap_to_reconnect">Offline · Toque para reconectar</string>
+    <string name="connect_reconnecting">Reconectando…</string>
     <string name="connect_status_playing">Tocando · %1$s</string>
     <string name="connect_independent_title">Reproduzir de forma independente</string>
     <string name="connect_independent_desc">Mantenha uma fila separada e desative o controle remoto de outros dispositivos</string>
