@@ -7,11 +7,6 @@ class ConnectException(message: String? = null) : SocketException(message)
 class UnknownHostException(message: String? = null) : IOException(message)
 class SocketTimeoutException(message: String? = null) : IOException(message)
 
-class InetSocketAddress(val hostName: String, val port: Int) {
-    val hostString get() = hostName
-    companion object { fun createUnresolved(host: String, port: Int) = InetSocketAddress(host, port) }
-}
-
 class Proxy(private val type: Type, private val address: InetSocketAddress?) {
     enum class Type { DIRECT, HTTP, SOCKS }
     fun type() = type

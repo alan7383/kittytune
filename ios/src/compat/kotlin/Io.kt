@@ -27,3 +27,5 @@ fun <T> File.useLines(block: (Sequence<String>) -> T): T = FileInputStream(this)
 fun File.forEachLine(action: (String) -> Unit) = readLines().forEach(action)
 fun createTempFile(prefix: String = "tmp", suffix: String? = null, directory: File? = null): File = File.createTempFile(prefix, suffix, directory)
 fun okio.Path.startsWith(other: okio.Path): Boolean = segments.size >= other.segments.size && root == other.root && segments.subList(0, other.segments.size) == other.segments
+fun java.io.InputStream.buffered(size: Int = 8192) = java.io.BufferedInputStream(this, size)
+fun java.io.OutputStream.buffered(size: Int = 8192): java.io.OutputStream = this

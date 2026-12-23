@@ -8,6 +8,7 @@ import kotlinx.coroutines.IO
 val Dispatchers.ioPool: CoroutineDispatcher get() = IO
 
 class Thread(private val task: () -> Unit, var name: String = "") {
+    constructor(task: Runnable, name: String = "") : this({ task.run() }, name)
     var isDaemon = true
     var priority = 5
     fun start() { platform.Foundation.NSThread.detachNewThreadWithBlock(task) }
@@ -16,6 +17,8 @@ class Thread(private val task: () -> Unit, var name: String = "") {
         fun currentThread(): Thread = Thread({}, if (platform.Foundation.NSThread.isMainThread) "main" else "worker")
     }
 }
+
+fun interface Runnable { fun run() }
 
 typealias InterruptedException = kotlinx.coroutines.CancellationException
 typealias StringBuffer = StringBuilder

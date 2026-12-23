@@ -1,10 +1,5 @@
 package java.net
 
-import kotlinx.cinterop.alloc
-import kotlinx.cinterop.convert
-import kotlinx.cinterop.ptr
-import kotlinx.cinterop.reinterpret
-import kotlinx.cinterop.value
 
 class URISyntaxException(val input: String, reason: String) : Exception("$reason: $input")
 
@@ -34,7 +29,6 @@ class URI(private val text: String) {
     }
 }
 class NoRouteToHostException(message: String? = null) : SocketException(message)
-open class SocketAddress
 class PasswordAuthentication(val userName: String, val password: CharArray)
 
 /** NSURLSession takes the credentials from the proxy settings; see OkHttpClient. */
@@ -57,21 +51,3 @@ abstract class ProxySelector {
     }
 }
 
-/** Only asked which port is free. */
-class ServerSocket(port: Int) : java.io.Closeable {
-    private val fd = platform.posix.socket(platform.posix.AF_INET, platform.posix.SOCK_STREAM, 0)
-    val localPort: Int
-    init {
-        localPort = kotlinx.cinterop.memScoped {
-            val address = alloc<platform.posix.sockaddr_in>()
-            address.sin_family = platform.posix.AF_INET.convert()
-            address.sin_port = ((port and 0xff shl 8) or (port shr 8 and 0xff)).toUShort()
-            val size = kotlinx.cinterop.sizeOf<platform.posix.sockaddr_in>()
-            if (platform.posix.bind(fd, address.ptr.reinterpret(), size.convert()) != 0) { platform.posix.close(fd); throw SocketException("Port $port is taken") }
-            val length = alloc<platform.posix.socklen_tVar>(); length.value = size.convert()
-            platform.posix.getsockname(fd, address.ptr.reinterpret(), length.ptr)
-            address.sin_port.toInt().let { (it and 0xff shl 8) or (it shr 8) }
-        }
-    }
-    override fun close() { platform.posix.close(fd) }
-}

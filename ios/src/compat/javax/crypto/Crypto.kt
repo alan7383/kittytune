@@ -51,6 +51,11 @@ class Cipher private constructor(private val name: String) {
     private val extra = okio.Buffer()
     val iv: ByteArray get() = nonce
 
+    private var secret: java.security.PrivateKey? = null
+    fun init(mode: Int, key: java.security.PrivateKey, spec: javax.crypto.spec.OAEPParameterSpec) {
+        if (mode != DECRYPT_MODE || spec.digestAlgorithm != "SHA-256" || spec.mgf.digestAlgorithm != "SHA-256") throw GeneralSecurityException("Unsupported RSA use")
+        secret = key
+    }
     fun init(mode: Int, key: SecretKeySpec, spec: Any? = null) {
         encrypt = mode == ENCRYPT_MODE
         this.key = key.encoded
@@ -67,6 +72,7 @@ class Cipher private constructor(private val name: String) {
     fun doFinal(data: ByteArray): ByteArray = when (name) {
         "AES/GCM/NoPadding" -> gcm(data)
         "Blowfish/CBC/NoPadding" -> crypt(encrypt, kCCAlgorithmBlowfish, 0u, key, nonce, data)
+        "RSA/ECB/OAEPPadding" -> (secret ?: throw GeneralSecurityException("Not initialised")).decryptOaep(data)
         else -> throw GeneralSecurityException("No $name")
     }
 

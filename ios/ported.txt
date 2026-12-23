@@ -88,8 +88,10 @@ com/alananasss/kittytune/data/local/BlockedContentDao.kt
 com/alananasss/kittytune/data/local/DownloadDao.kt
 com/alananasss/kittytune/data/local/Entities.kt
 com/alananasss/kittytune/data/local/ExternalPlaylists.kt
+com/alananasss/kittytune/data/local/FolderCovers.kt
 com/alananasss/kittytune/data/local/HistoryPlaylistArtwork.kt
 com/alananasss/kittytune/data/local/LastUsedPlaylist.kt
+com/alananasss/kittytune/data/local/LocalTrackMapper.kt
 com/alananasss/kittytune/data/local/QueueHistoryDao.kt
 com/alananasss/kittytune/data/local/QueueHistoryEntity.kt
 com/alananasss/kittytune/data/local/RadioEligibility.kt
@@ -261,6 +263,7 @@ com/alananasss/kittytune/ui/profile/integrations/QobuzSocialIds.kt
 com/alananasss/kittytune/ui/profile/recap/RecapArtwork.kt
 com/alananasss/kittytune/ui/recognition/NowPlayingShape.kt
 com/alananasss/kittytune/ui/recognition/SearchingBarsIcon.kt
+com/alananasss/kittytune/ui/theme/ArtworkPalette.kt
 com/alananasss/kittytune/ui/theme/Color.kt
 com/alananasss/kittytune/ui/track/TrackDetailsCache.kt
 com/alananasss/kittytune/ui/upload/PermaLinkVisualTransformation.kt
@@ -273,4 +276,5 @@ com/alananasss/kittytune/utils/Config.kt
 com/alananasss/kittytune/utils/FadingEdge.kt
 com/alananasss/kittytune/utils/GifUtils.kt
 com/alananasss/kittytune/utils/NetworkUtils.kt
+com/alananasss/kittytune/utils/PlayerArtworkCache.kt
 com/alananasss/kittytune/utils/TimeUtils.kt
