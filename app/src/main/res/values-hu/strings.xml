@@ -1,11 +1,22 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources xmlns:ns0="http://schemas.android.com/tools" ns0:ignore="Grammar,TypographyEllipsis">
     <string name="app_name">KittyTune</string>
-    <string name="msg_retrying">Újrapróbálkozás…</string>
     <string name="success_generic">Sikeres művelet</string>
     <string name="error_generic">Hiba történt</string>
-    <string name="error_security_check">Biztonsági ellenőrzés szükséges</string>
-    <string name="security_check">Biztonsági ellenőrzés</string>
+    <string name="error_comment_not_allowed">Erősítsd meg az e-mail-címedet a hozzászóláshoz, vagy a hozzászólás korlátozva van</string>
+    <string name="error_comments_disabled">A hozzászólások le vannak tiltva ennél a számnál</string>
+    <string name="error_comment_rate_limited">Túl gyorsan írsz hozzászólást. Kérjük, várj egy pillanatot.</string>
+    <string name="error_comment_too_long">A hozzászólás túl hosszú (legfeljebb 1000 karakter)</string>
+    <string name="error_comment_network">Nincs internetkapcsolat. Csatlakozz újra és próbáld meg ismét.</string>
+    <string name="error_comment_auth">A munkamenet lejárt. Jelentkezz be újra.</string>
+    <string name="comments_disabled">A hozzászólások le vannak tiltva</string>
+    <string name="comments_disabled_sub">Sajnos a felhasználó letiltotta a hozzászólásokat ehhez a számhoz.</string>
+    <string name="comments_private">A hozzászólásokat csak az előadó láthatja</string>
+    <string name="confirm_primary_email_title">Erősítsd meg az e-mail-címedet</string>
+    <string name="confirm_primary_email_body">Fiókmegerősítő e-mailt küldtünk a regisztrációkor megadott címre. A hozzászóláshoz kattints az e-mailben található hivatkozásra.</string>
+    <string name="btn_resend_email_confirmation">E-mail újraküldése</string>
+    <string name="confirm_primary_email_sent">Megerősítő e-mail elküldve.</string>
+    <string name="confirm_primary_email_error">Hoppá… nem sikerült elküldeni az e-mailt. Próbáld meg később.</string>
     <string name="no_results">Nincs találat</string>
     <string name="unknown">Ismeretlen</string>
     <string name="btn_ok">OK</string>

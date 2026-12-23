@@ -1,11 +1,22 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="app_name">KittyTune</string>
-    <string name="msg_retrying">Đang thử lại…</string>
     <string name="success_generic">Thành công</string>
     <string name="error_generic">Đã xảy ra lỗi</string>
-    <string name="error_security_check">Yêu cầu kiểm tra bảo mật</string>
-    <string name="security_check">Kiểm tra bảo mật</string>
+    <string name="error_comment_not_allowed">Xác minh email để bình luận hoặc bình luận bị hạn chế</string>
+    <string name="error_comments_disabled">Bình luận đã bị tắt cho bài hát này</string>
+    <string name="error_comment_rate_limited">Bạn bình luận quá nhanh. Vui lòng đợi một lát.</string>
+    <string name="error_comment_too_long">Bình luận quá dài (tối đa 1000 ký tự)</string>
+    <string name="error_comment_network">Không có kết nối internet. Hãy kết nối lại và thử lại.</string>
+    <string name="error_comment_auth">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</string>
+    <string name="comments_disabled">Bình luận đã bị tắt</string>
+    <string name="comments_disabled_sub">Rất tiếc, người dùng đã tắt bình luận cho bài hát này.</string>
+    <string name="comments_private">Bình luận chỉ hiển thị với nghệ sĩ</string>
+    <string name="confirm_primary_email_title">Xác minh địa chỉ email của bạn</string>
+    <string name="confirm_primary_email_body">Email xác minh tài khoản đã được gửi tới địa chỉ bạn dùng để đăng ký. Vui lòng nhấp vào liên kết trong email để bình luận.</string>
+    <string name="btn_resend_email_confirmation">Gửi lại email</string>
+    <string name="confirm_primary_email_sent">Đã gửi email xác minh.</string>
+    <string name="confirm_primary_email_error">Rất tiếc… không gửi được email. Hãy thử lại sau.</string>
     <string name="no_results">Không tìm thấy kết quả</string>
     <string name="unknown">Không xác định</string>
     <string name="btn_ok">OK</string>

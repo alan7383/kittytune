@@ -69,8 +69,16 @@ import com.alananasss.kittytune.data.network.MusixmatchClient
 import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.data.network.getMePreferMobile
 import com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker
+import com.alananasss.kittytune.data.network.MAX_SOUNDCLOUD_COMMENT_LENGTH
+import com.alananasss.kittytune.data.network.MobileCreateCommentRequest
+import com.alananasss.kittytune.data.network.SoundCloudCommentError
+import com.alananasss.kittytune.data.network.classifySoundCloudCommentError
+import com.alananasss.kittytune.data.network.ensureReplyMention
 import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import com.alananasss.kittytune.data.network.fetchTracksByIdStringMobile
+import com.alananasss.kittytune.data.network.normalizeMobileCommentBody
+import com.alananasss.kittytune.data.network.parseSoundCloudUrnId
+import com.alananasss.kittytune.data.network.resolveMobileCommentTrackTime
 import com.alananasss.kittytune.domain.*
 import com.alananasss.kittytune.data.sync.ConnectAiVerdict
 import com.alananasss.kittytune.ui.player.lyrics.LyricLine
@@ -595,6 +603,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var showCommentsSheet by mutableStateOf(false)
     val commentsList = mutableStateListOf<Comment>()
     var isCommentsLoading by mutableStateOf(false)
+    var commentsErrorMessage by mutableStateOf<String?>(null)
+    var commentsErrorNeedsLogin by mutableStateOf(false)
+    var commentsActionError by mutableStateOf<String?>(null)
+    var commentsActionErrorNeedsLogin by mutableStateOf(false)
+    var showConfirmEmailDialog by mutableStateOf(false)
+    var isResendingConfirmationEmail by mutableStateOf(false)
+    var confirmEmailErrorMessage by mutableStateOf<String?>(null)
     var commentNextHref: String? = null
     private var commentNextCursor: String? = null
     private val commentPageRequests = CommentPageRequests()
@@ -607,11 +622,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private val deletedComments = mutableSetOf<Long>()
     private val confirmedLikes = mutableMapOf<Long, Pair<Boolean, Int>>()
     var isPostingComment by mutableStateOf(false)
-    var captchaUrl by mutableStateOf<String?>(null)
 
     var replyingToComment by mutableStateOf<Comment?>(null)
     private var commentsComposerTrackId: Long? = null
-    private var pendingComment: CommentPostRequest? = null
 
     private var _showAddToPlaylistSheet by mutableStateOf(false)
     var showAddToPlaylistSheet: Boolean
@@ -4995,7 +5008,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val cursor = if (refresh) null else commentNextCursor
         val sort = commentSort
         isCommentsLoading = true
+        commentsErrorMessage = null
         if (refresh) {
+            commentsErrorNeedsLogin = false
+            clearCommentsActionError()
             if (commentPageTrack?.id != t.id) postsDuringLoad.clear()
             commentPageTrack = t
             deletedComments.clear()
@@ -5010,7 +5026,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             try {
                 android.util.Log.d("PlayerViewModel", "loadComments: trackId=${t.id}, refresh=$refresh")
                 val trackUrn = "soundcloud:tracks:${t.id}"
-                val creatorId = t.user?.id ?: 0L
+                val creatorId = t.user?.id?.takeIf { it > 0L } ?: parseSoundCloudUrnId(t.user?.urn)
                 val creatorUrn = if (creatorId > 0) "soundcloud:users:$creatorId" else null
                 val creatorArtwork = t.user?.avatarUrl ?: t.artworkUrl
                 val creatorName = t.displayArtist.ifBlank { t.user?.username ?: "" }
@@ -5021,10 +5037,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     CommentSort.TIMESTAMP -> "TIMESTAMP"
                 }
 
-                val canUseGraphQl = refresh || (cursor != null && nextHref?.startsWith("graphql_cursor:") == true)
-
-                var loadedViaGraphQl = false
-                if (canUseGraphQl) {
+                if (refresh || (cursor != null && nextHref?.startsWith("graphql_cursor:") == true)) {
                     try {
                         val query = """
 query CommentsWithReactions(
@@ -5092,10 +5105,11 @@ query CommentsWithReactions(
 
                         val options = GraphQlCommentsOptionsInput(
                             sort = gqlSort,
-                            first = 25,
+                            first = 20,
                             repliesSort = "DESCENDING",
-                            repliesFirst = 3,
-                            after = cursor
+                            repliesFirst = 5,
+                            after = cursor,
+                            token = t.secretToken
                         )
                         val variables = GraphQlCommentsVariables(
                             trackUrn = trackUrn,
@@ -5123,29 +5137,28 @@ query CommentsWithReactions(
                                 commentNextCursor = null
                                 commentNextHref = null
                             }
-                            loadedViaGraphQl = true
+                        } else {
+                            val error = classifyGraphQlCommentError(data.errors)
+                            val msg = commentErrorText(error)
+                            if (commentsList.isEmpty()) {
+                                commentsErrorMessage = msg
+                                commentsErrorNeedsLogin = (error == SoundCloudCommentError.Unauthorized)
+                            } else {
+                                setCommentActionError(error)
+                            }
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         android.util.Log.e("PlayerViewModel", "loadComments: GraphQL error: ${e.message}", e)
-                    }
-                }
-
-                if (!loadedViaGraphQl && commentPageRequests.isCurrent(requestId)) {
-                    android.util.Log.d("PlayerViewModel", "loadComments: falling back to REST")
-                    val response = if (refresh) {
-                        api.getTrackComments(trackId = t.id, threaded = 1, filterReplies = 1, sort = sort.value)
-                    } else if (nextHref != null && !nextHref.startsWith("graphql_cursor:")) {
-                        api.getCommentsNextPage(nextHref)
-                    } else {
-                        null
-                    }
-                    if (!commentPageRequests.isCurrent(requestId)) return@launch
-                    if (response != null) {
-                        commentNextHref = response.next_href
-                        commentNextCursor = null
-                        val newComments = unseenComments(response.collection)
-                        commentsList.addAll(newComments)
-                        checkCommentLikesStatus(t.id, newComments, requestId)
+                        val error = classifySoundCloudCommentError(e, t)
+                        val msg = commentErrorText(error)
+                        if (commentsList.isEmpty()) {
+                            commentsErrorMessage = msg
+                            commentsErrorNeedsLogin = (error == SoundCloudCommentError.Unauthorized)
+                        } else {
+                            setCommentActionError(error)
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -5161,39 +5174,6 @@ query CommentsWithReactions(
                     }
                     postsDuringLoad.clear()
                 }
-            }
-        }
-    }
-
-    private suspend fun checkCommentLikesStatus(trackId: Long, comments: List<Comment>, requestId: Long) {
-        if (comments.isEmpty()) return
-        val targetUrns = mutableListOf<String>()
-        comments.forEach { c ->
-            targetUrns.add("soundcloud:comments:${c.id}")
-            c.replies?.forEach { reply -> targetUrns.add("soundcloud:comments:${reply.id}") }
-        }
-
-        targetUrns.chunked(100).forEach { batchUrns ->
-            if (!commentPageRequests.isCurrent(requestId)) return
-            val parentUrn = "soundcloud:tracks:$trackId"
-            val query =
-                "query UserInteractions(" + '$' + "parentUrn: String!, " + '$' + "interactionTypeUrn: String!, " + '$' + "targetUrns: [String!]!) { user: userInteractions(parentUrn: " + '$' + "parentUrn, interactionTypeUrn: " + '$' + "interactionTypeUrn, targetUrns: " + '$' + "targetUrns) { targetUrn, userInteraction, interactionCounts { count, interactionTypeValueUrn } } }"
-            val variables = GraphQlVariablesUserCheck(parentUrn = parentUrn, targetUrns = batchUrns)
-            val request = GraphQlRequest("UserInteractions", query, variables)
-            try {
-                val responseJson = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
-                if (!commentPageRequests.isCurrent(requestId)) return
-                val data = gson.fromJson(responseJson, GraphQlResponseUserInteractions::class.java)
-                data.data?.user?.forEach { interaction ->
-                    val idStr = interaction.targetUrn.substringAfterLast(":")
-                    val commentId = idStr.toLongOrNull() ?: 0L
-                    val isLikedByMe = interaction.userInteraction != null
-                    val totalLikes =
-                        interaction.interactionCounts?.find { it.type == "sc:interactiontypevalue:like" }?.count
-                    if (commentId !in confirmedLikes) updateCommentInList(commentId, isLikedByMe, totalLikes)
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
             }
         }
     }
@@ -5367,18 +5347,118 @@ query CommentsWithReactions(
         replyingToComment = null
     }
 
+    fun dismissConfirmEmailDialog() {
+        showConfirmEmailDialog = false
+        confirmEmailErrorMessage = null
+    }
+
+    fun clearCommentsActionError() {
+        commentsActionError = null
+        commentsActionErrorNeedsLogin = false
+    }
+
+    private fun setCommentActionError(error: SoundCloudCommentError) {
+        val msg = commentErrorText(error)
+        commentsActionError = msg
+        commentsActionErrorNeedsLogin = (error == SoundCloudCommentError.Unauthorized)
+        emitUiEvent(msg)
+    }
+
+    fun promptLoginForComment(message: String = getString(R.string.login_to_comment)) {
+        commentsActionError = message
+        commentsActionErrorNeedsLogin = true
+        emitUiEvent(message)
+    }
+
+    private fun requireSignedInForCommentAction(): Boolean {
+        if (!tokenManager.isGuestMode() && (currentUserId != 0L || tokenManager.hasAccessToken())) {
+            return true
+        }
+        promptLoginForComment()
+        return false
+    }
+
+    fun requestLogin() {
+        showCommentsSheet = false
+        showConfirmEmailDialog = false
+        confirmEmailErrorMessage = null
+        isPlayerExpanded = false
+        isSidePlayerOpen = false
+        clearCommentsActionError()
+        navigateToPlaylistId = "login"
+    }
+
+    fun resendConfirmationEmail() {
+        if (isResendingConfirmationEmail) return
+        isResendingConfirmationEmail = true
+        confirmEmailErrorMessage = null
+        viewModelScope.launch {
+            try {
+                val response = api.resendEmailConfirmation()
+                if (response.isSuccessful) {
+                    showConfirmEmailDialog = false
+                    confirmEmailErrorMessage = null
+                    emitUiEvent(getString(R.string.confirm_primary_email_sent))
+                } else {
+                    confirmEmailErrorMessage = getString(R.string.confirm_primary_email_error)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.printStackTrace()
+                confirmEmailErrorMessage = if (e is java.io.IOException) {
+                    getString(R.string.error_comment_network)
+                } else {
+                    getString(R.string.confirm_primary_email_error)
+                }
+            } finally {
+                isResendingConfirmationEmail = false
+            }
+        }
+    }
+
     fun bindCommentsComposer(trackId: Long) {
         if (commentsComposerTrackId == trackId) return
         commentsComposerTrackId = trackId
         cancelReplying()
+        clearCommentsActionError()
+    }
+
+    private fun commentErrorText(error: SoundCloudCommentError): String = when (error) {
+        SoundCloudCommentError.Network -> getString(R.string.error_comment_network)
+        SoundCloudCommentError.Disabled -> getString(R.string.error_comments_disabled)
+        SoundCloudCommentError.NotAllowed -> getString(R.string.error_comment_not_allowed)
+        SoundCloudCommentError.RateLimited -> getString(R.string.error_comment_rate_limited)
+        SoundCloudCommentError.TooLong -> getString(R.string.error_comment_too_long)
+        SoundCloudCommentError.Unauthorized -> getString(R.string.error_comment_auth)
+        SoundCloudCommentError.Server -> getString(R.string.error_generic)
+    }
+
+    private fun classifyGraphQlCommentError(errors: List<GraphQlError>?): SoundCloudCommentError {
+        val first = errors?.firstOrNull()
+        val combined = listOfNotNull(first?.extensions?.code, first?.message).joinToString(" ")
+        val isAuth = combined.contains("LOGIN_REQUIRED", ignoreCase = true) ||
+            combined.contains("UNAUTHENTICATED", ignoreCase = true)
+        return if (isAuth) SoundCloudCommentError.Unauthorized else SoundCloudCommentError.Server
     }
 
     fun postComment(body: String, timestamp: Long?, targetTrack: Track): Boolean {
-        if (body.isBlank() || isPostingComment || commentsComposerTrackId != targetTrack.id) return false
+        clearCommentsActionError()
+        if (!requireSignedInForCommentAction()) return false
+        if (targetTrack.commentable == false) {
+            setCommentActionError(SoundCloudCommentError.Disabled)
+            return false
+        }
+        val normalizedBody = normalizeMobileCommentBody(body)
+        if (normalizedBody.isBlank() || isPostingComment || commentsComposerTrackId != targetTrack.id) return false
         val reply = replyingToComment
+        if (ensureReplyMention(normalizedBody, reply).length > MAX_SOUNDCLOUD_COMMENT_LENGTH) {
+            setCommentActionError(SoundCloudCommentError.TooLong)
+            return false
+        }
         val request = commentPostRequest(
             trackId = targetTrack.id,
-            permalink = targetTrack.permalinkUrl,
+            secretToken = targetTrack.secretToken,
             body = body,
             explicitTimestamp = timestamp,
             playingTrackId = uiCurrentTrack?.id,
@@ -5388,24 +5468,40 @@ query CommentsWithReactions(
             },
             parentTimestamp = reply?.trackTimestamp,
         )
-        submitComment(request)
+        submitComment(request, targetTrack)
         return true
     }
 
-    private fun submitComment(request: CommentPostRequest) {
+    private fun submitComment(request: CommentPostRequest, targetTrack: Track? = null) {
         val submittedReply = replyingToComment
         if (isPostingComment) return
-        pendingComment = request
         isPostingComment = true
         viewModelScope.launch {
             try {
-                var newComment = api.postComment(request.trackId, request.body, request.timestamp, request.parentId)
-                if (newComment.user == null || newComment.user.username.isNullOrEmpty()) {
-                    if (currentUser != null) newComment = newComment.copy(user = currentUser)
-                }
+                val wireBody = ensureReplyMention(request.body, submittedReply)
+                val wireTrackTime = resolveMobileCommentTrackTime(request.timestamp)
+                val response = api.postComment(
+                    trackId = request.trackId,
+                    body = MobileCreateCommentRequest(body = wireBody, trackTime = wireTrackTime),
+                    secretToken = request.secretToken,
+                )
+                val newComment = response.toDomainComment(
+                    sentTrackTimeMs = wireTrackTime,
+                    fallbackUser = currentUser,
+                ) ?: Comment(
+                    id = System.currentTimeMillis(),
+                    body = wireBody,
+                    createdAt = java.time.Instant.now().toString(),
+                    trackTimestamp = wireTrackTime,
+                    user = currentUser,
+                    _likesCount = 0,
+                    isLiked = false,
+                    replies = emptyList(),
+                )
                 val draft = drafts[request.trackId]
-                val unchanged = draft?.value == request.body
-                if (unchanged) draft?.value = ""
+                val unchanged = draft != null && draft.value == request.body
+                if (unchanged) draft.value = ""
+                clearCommentsActionError()
                 if (commentPageTrack?.id == request.trackId) {
                     if (isCommentsLoading) {
                         postsDuringLoad.add(newComment to request.parentId)
@@ -5415,18 +5511,16 @@ query CommentsWithReactions(
                 }
                 if (unchanged && commentsComposerTrackId == request.trackId && replyingToComment === submittedReply) cancelReplying()
                 emitUiEvent(getString(R.string.success_generic))
-                pendingComment = null
             } catch (e: kotlinx.coroutines.CancellationException) {
-                pendingComment = null
                 throw e
             } catch (e: Exception) {
                 e.printStackTrace()
-                if (e.toString().contains("403") || e.toString().contains("401")) {
-                    captchaUrl = request.permalink ?: "https://soundcloud.com/tracks/${request.trackId}"
-                    emitUiEvent(getString(R.string.error_security_check))
+                val error = classifySoundCloudCommentError(e, targetTrack ?: commentPageTrack)
+                if (error == SoundCloudCommentError.NotAllowed) {
+                    confirmEmailErrorMessage = null
+                    showConfirmEmailDialog = true
                 } else {
-                    pendingComment = null
-                    emitUiEvent(getString(R.string.error_generic))
+                    setCommentActionError(error)
                 }
             } finally {
                 isPostingComment = false
@@ -5538,17 +5632,11 @@ query CommentsWithReactions(
         }
     }
 
-    fun onCaptchaSolved() {
-        captchaUrl = null; SessionManager.reloadSession()
-        pendingComment?.let { request ->
-            emitUiEvent(getString(R.string.msg_retrying))
-            submitComment(request)
-        }
-    }
-
     fun toggleCommentLike(comment: Comment) {
+        if (!requireSignedInForCommentAction()) return
         val trackId = commentPageTrack?.id ?: return
         if (!commentWrites.add(comment.id)) return
+        clearCommentsActionError()
         val newLikedState = !comment.isLiked
         val newCount = if (newLikedState) comment.likesCount + 1 else (comment.likesCount - 1).coerceAtLeast(0)
         // Shown at once, put back below if SoundCloud refuses it.
@@ -5578,7 +5666,7 @@ query CommentsWithReactions(
                 throw e
             } catch (e: Exception) {
                 if (commentPageTrack?.id == trackId) updateCommentInList(comment.id, comment.isLiked, comment.likesCount)
-                emitUiEvent(getString(R.string.error_generic))
+                setCommentActionError(classifySoundCloudCommentError(e, commentPageTrack))
             } finally {
                 commentWrites.remove(comment.id)
             }
@@ -5586,11 +5674,14 @@ query CommentsWithReactions(
     }
 
     fun deleteComment(comment: Comment) {
+        if (!requireSignedInForCommentAction()) return
         val trackId = commentPageTrack?.id ?: return
         if (!commentWrites.add(comment.id)) return
+        clearCommentsActionError()
         viewModelScope.launch {
             try {
-                check(api.deleteComment(comment.id).isSuccessful)
+                val response = api.deleteComment(comment.id)
+                if (!response.isSuccessful) throw retrofit2.HttpException(response)
                 if (commentPageTrack?.id == trackId) {
                     deletedComments.add(comment.id)
                     commentsList.removeAll { it.id == comment.id }
@@ -5607,7 +5698,7 @@ query CommentsWithReactions(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                emitUiEvent(getString(R.string.error_generic))
+                setCommentActionError(classifySoundCloudCommentError(e, commentPageTrack))
             } finally {
                 commentWrites.remove(comment.id)
             }

@@ -1,11 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KittyTune</string>
-    <string name="msg_retrying">Retentando...…</string>
     <string name="success_generic">Sucesso</string>
     <string name="error_generic">Algo deu errado</string>
-    <string name="error_security_check">Verificação de segurança necessária</string>
-    <string name="security_check">Verificação de segurança</string>
+    <string name="error_comment_not_allowed">Verifique seu e-mail para comentar ou os comentários estão restritos</string>
+    <string name="error_comments_disabled">Os comentários estão desativados nesta faixa</string>
+    <string name="error_comment_rate_limited">Você está comentando rápido demais. Aguarde um momento.</string>
+    <string name="error_comment_too_long">Comentário muito longo (máximo de 1000 caracteres)</string>
+    <string name="error_comment_network">Sem conexão com a internet. Reconecte e tente novamente.</string>
+    <string name="error_comment_auth">Sessão expirada. Entre novamente.</string>
+    <string name="comments_disabled">Os comentários estão desativados</string>
+    <string name="comments_disabled_sub">Infelizmente o usuário desativou os comentários nesta faixa.</string>
+    <string name="comments_private">Os comentários são visíveis apenas para o artista</string>
+    <string name="confirm_primary_email_title">Verifique seu endereço de e-mail</string>
+    <string name="confirm_primary_email_body">Foi enviado para o endereço com o qual você se inscreveu um e-mail de verificação da conta. Clique no link neste e-mail para fazer comentários.</string>
+    <string name="btn_resend_email_confirmation">Reenviar e-mail</string>
+    <string name="confirm_primary_email_sent">E-mail de verificação enviado.</string>
+    <string name="confirm_primary_email_error">Ups... deu erro ao enviar o e-mail. Tente novamente mais tarde.</string>
     <string name="no_results">Nenhum resultado encontrado</string>
     <string name="unknown">Desconhecido</string>
     <string name="btn_ok">Ok</string>

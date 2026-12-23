@@ -389,8 +389,6 @@ private fun DesktopTrackInfoTabContent(
     val context = LocalContext.current
     val myId = viewModel.currentUserId
     val isGuest = myId == 0L
-    val loginToCommentMsg = stringResource(R.string.login_to_comment)
-    val loginToInteractMsg = stringResource(R.string.login_to_interact)
     val replyingTo = viewModel.replyingToComment
 
     val animatedColor by animateColorAsState(
@@ -405,7 +403,9 @@ private fun DesktopTrackInfoTabContent(
     LaunchedEffect(replyingTo) {
         if (replyingTo != null) {
             val username = replyingTo.user?.username ?: ""
-            if (!newCommentText.startsWith("@$username")) newCommentText = "@$username: "
+            if (username.isNotBlank() && !newCommentText.startsWith("@$username")) {
+                newCommentText = com.alananasss.kittytune.data.network.sanitizeCommentInput("@$username ")
+            }
         }
     }
 
@@ -792,25 +792,28 @@ private fun DesktopTrackInfoTabContent(
                     }
                 }
                 if (isGuest) {
+                    CommentGuestLoginPill(
+                        onLoginClick = { viewModel.requestLogin() },
+                    )
+                } else if (track.commentable == false) {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .hapticClickable { Toast.makeText(context, loginToCommentMsg, Toast.LENGTH_SHORT).show() }
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Box(
                             modifier = Modifier.padding(vertical = 12.dp, horizontal = 16.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = loginToCommentMsg,
+                                text = stringResource(R.string.comments_disabled),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 } else {
+                    CommentLengthIndicator(length = newCommentText.length)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -818,7 +821,10 @@ private fun DesktopTrackInfoTabContent(
                     ) {
                         OutlinedTextField(
                             value = newCommentText,
-                            onValueChange = { newCommentText = it },
+                            onValueChange = {
+                                viewModel.clearCommentsActionError()
+                                newCommentText = com.alananasss.kittytune.data.network.sanitizeCommentInput(it)
+                            },
                             modifier = Modifier.weight(1f),
                             placeholder = {
                                 Text(if (replyingTo != null) "Write a reply..." else stringResource(R.string.add_comment_hint))
@@ -850,6 +856,12 @@ private fun DesktopTrackInfoTabContent(
                         }
                     }
                 }
+                CommentActionErrorBanner(
+                    errorMessage = viewModel.commentsActionError,
+                    needsLogin = viewModel.commentsActionErrorNeedsLogin,
+                    onLoginClick = { viewModel.requestLogin() },
+                    onDismiss = { viewModel.clearCommentsActionError() },
+                )
             }
         }
 
@@ -866,12 +878,49 @@ private fun DesktopTrackInfoTabContent(
             }
         } else if (organizedComments.isEmpty()) {
             item {
-                Text(
-                    text = stringResource(R.string.comment_no_comments),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
+                val emptyError = viewModel.commentsErrorMessage
+                val emptyText = when {
+                    track.commentable == false -> stringResource(R.string.comments_disabled)
+                    emptyError != null -> emptyError
+                    track.revealComments == false -> stringResource(R.string.comments_private)
+                    else -> stringResource(R.string.comment_no_comments)
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = emptyText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (track.commentable == false) {
+                        Text(
+                            text = stringResource(R.string.comments_disabled_sub),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else if (emptyError != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = hapticAction(HapticKind.UI) {
+                                    viewModel.loadComments(refresh = true, specificTrack = track)
+                                }
+                            ) {
+                                Text(stringResource(R.string.btn_retry))
+                            }
+                            if (viewModel.commentsErrorNeedsLogin) {
+                                Button(
+                                    onClick = hapticAction(HapticKind.UI) {
+                                        viewModel.requestLogin()
+                                    }
+                                ) {
+                                    Text(stringResource(R.string.nav_login))
+                                }
+                            }
+                        }
+                    }
+                }
             }
         } else {
             itemsIndexed(organizedComments, key = { _, comment -> comment.id }) { index, comment ->

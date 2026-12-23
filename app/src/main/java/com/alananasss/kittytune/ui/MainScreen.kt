@@ -7,12 +7,7 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.ui.text.font.FontWeight
-import android.view.ViewGroup
 import android.view.WindowManager
-import android.webkit.CookieManager
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import com.alananasss.kittytune.ui.common.SafeWebView
 import androidx.activity.compose.BackHandler
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.compose.animation.*
@@ -38,7 +33,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -60,7 +54,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
@@ -404,6 +397,7 @@ fun MainScreen(
                 ?.let { com.alananasss.kittytune.data.PlaylistPartsStore.headOf(it)?.toString() } ?: requested
             playerViewModel.isPlayerExpanded = false
             when {
+                destinationId == "login" -> navController.navigate(Screen.Login.route)
                 destinationId == "expanded_queue" -> navController.navigate("expanded_queue")
                 destinationId == "together" -> navController.navigate("together")
                 destinationId.startsWith("together:") -> navController.navigate("together_room/${destinationId.removePrefix("together:")}")
@@ -472,7 +466,11 @@ fun MainScreen(
     val ayuBackState = remember(backDensity.density) { AyuBackState(backDensity.density) }
     LaunchedEffect(Unit) {
         playerViewModel.uiEvent.collect { message ->
-            snackbarHostState.showSnackbar(message)
+            if (playerViewModel.showCommentsSheet || playerViewModel.showConfirmEmailDialog) {
+                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                snackbarHostState.showSnackbar(message)
+            }
         }
     }
     val enablePartsLabel = stringResource(R.string.playlist_full_enable_parts_action)
@@ -3089,54 +3087,51 @@ fun MainScreen(
         com.alananasss.kittytune.ui.game.SnakeGameHost(playerViewModel)
         com.alananasss.kittytune.ui.game.ArcadeHost(playerViewModel)
 
-        if (playerViewModel.captchaUrl != null) {
-            Dialog(
-                onDismissRequest = { playerViewModel.onCaptchaSolved() },
-                properties = DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                Scaffold(
-                    topBar = {
-                        TopAppBar(
-                            title = { Text(stringResource(R.string.security_check)) },
-                            navigationIcon = {
-                                IconButton(onClick = { playerViewModel.onCaptchaSolved() }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Close")
-                                }
-                            }
-                        )
-                    }
-                ) { padding ->
-                    Box(modifier = Modifier
-                        .padding(padding)
-                        .fillMaxSize()) {
-                        AndroidView(
-                            factory = { ctx ->
-                                SafeWebView(ctx).apply {
-                                    @SuppressLint("SetJavaScriptEnabled")
-                                    settings.javaScriptEnabled = true
-                                    settings.domStorageEnabled = true
-                                    settings.userAgentString = Config.USER_AGENT
-                                    webViewClient = object : WebViewClient() {
-                                        override fun onPageFinished(
-                                            view: WebView?,
-                                            url: String?
-                                        ) {
-                                            super.onPageFinished(view, url)
-                                            CookieManager.getInstance().flush()
-                                        }
-                                    }
-                                    loadUrl(playerViewModel.captchaUrl!!)
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
-            }
-        }
-
         if (playerViewModel.showSelectArtistDialog) {
             SelectArtistDialog(viewModel = playerViewModel)
+        }
+
+        if (playerViewModel.showConfirmEmailDialog) {
+            AlertDialog(
+                onDismissRequest = { playerViewModel.dismissConfirmEmailDialog() },
+                title = { Text(stringResource(R.string.confirm_primary_email_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.confirm_primary_email_body))
+                        playerViewModel.confirmEmailErrorMessage?.let { errorMsg ->
+                            Text(
+                                text = errorMsg,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { playerViewModel.resendConfirmationEmail() },
+                        enabled = !playerViewModel.isResendingConfirmationEmail
+                    ) {
+                        if (playerViewModel.isResendingConfirmationEmail) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text(stringResource(R.string.btn_resend_email_confirmation))
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { playerViewModel.dismissConfirmEmailDialog() },
+                        enabled = !playerViewModel.isResendingConfirmationEmail
+                    ) {
+                        Text(stringResource(R.string.btn_cancel))
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            )
         }
 
         AnimatedVisibility(
