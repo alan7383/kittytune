@@ -4,6 +4,7 @@
     <string name="success_generic">Başarılı</string>
     <string name="error_generic">Bir sorun oluştu</string>
     <string name="error_comment_not_allowed">Yorum yapmak için e-postanızı doğrulayın veya yorumlar kısıtlanmış</string>
+    <string name="error_comment_security_check">SoundCloud güvenlik denetimi tamamlanamadı. Lütfen birazdan tekrar deneyin.</string>
     <string name="error_comments_disabled">Bu parça için yorumlar devre dışı</string>
     <string name="error_comment_rate_limited">Çok hızlı yorum yapıyorsunuz. Lütfen biraz bekleyin.</string>
     <string name="error_comment_too_long">Yorum çok uzun (en fazla 1000 karakter)</string>
