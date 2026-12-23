@@ -142,6 +142,7 @@ com/alananasss/kittytune/data/sync/SyncEditOrder.kt
 com/alananasss/kittytune/data/sync/SyncEvent.kt
 com/alananasss/kittytune/data/sync/SyncFavoriteProvider.kt
 com/alananasss/kittytune/data/sync/SyncHistoricalTime.kt
+com/alananasss/kittytune/data/sync/SyncJournal.kt
 com/alananasss/kittytune/data/sync/SyncLikeRefresh.kt
 com/alananasss/kittytune/data/sync/SyncMerge.kt
 com/alananasss/kittytune/data/sync/SyncPlaylistInfo.kt
@@ -170,6 +171,7 @@ com/alananasss/kittytune/data/yearlyplayback/YearlyPlaybackModels.kt
 com/alananasss/kittytune/data/zapret/DpiBypass.kt
 com/alananasss/kittytune/data/zapret/ZapretHostList.kt
 com/alananasss/kittytune/data/zapret/ZapretServices.kt
+com/alananasss/kittytune/domain/CountryCatalog.kt
 com/alananasss/kittytune/domain/ExternalArtistProfile.kt
 com/alananasss/kittytune/domain/HistoryRoute.kt
 com/alananasss/kittytune/domain/Models.kt
@@ -185,6 +187,7 @@ com/alananasss/kittytune/ui/common/KittyTextField.kt
 com/alananasss/kittytune/ui/common/LandscapeScrollBus.kt
 com/alananasss/kittytune/ui/common/PlayingBars.kt
 com/alananasss/kittytune/ui/common/PressFeedback.kt
+com/alananasss/kittytune/ui/common/QrCodeGenerator.kt
 com/alananasss/kittytune/ui/common/RoundedStarShape.kt
 com/alananasss/kittytune/ui/common/SettingsAppBar.kt
 com/alananasss/kittytune/ui/common/SettingsHighlightManager.kt

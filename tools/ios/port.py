@@ -26,7 +26,9 @@ compat = {package(s) + '.' + m[1] for s in [*own_ios.values(), *MODULES.values()
 compat_packages = {c.rsplit('.', 1)[0] for c in compat}
 decl = collections.defaultdict(set)
 for f, s in app.items():
-    for m in DECL.finditer(s): decl[m[1]].add(f)
+    # A private declaration can only be meant inside its own file.
+    for m in DECL.finditer(s):
+        if not re.search(r'\bprivate\b', m[0]): decl[m[1]].add(f)
 blocked, uses = {}, {}
 for f, s in app.items():
     imports = re.findall(r'^import\s+([\w.*`]+)', s, re.M); why = set()

@@ -30,4 +30,6 @@
     include(":wear")
 include(":ios")
 include(":ios-processor")
+include(":ios-framework")
+project(":ios-framework").projectDir = file("ios/framework")
 project(":ios-processor").projectDir = file("tools/ios/processor")

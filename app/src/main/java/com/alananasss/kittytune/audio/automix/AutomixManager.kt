@@ -465,12 +465,12 @@ object AutomixManager {
 
         // Tempo fold FIRST: Spotify-Mix style matching (octaves 2x/0.5x taken into account):
         // match only when the BPM difference is within ±10 BPM AND the resulting stretch is within
-        // ±8 % (TransitionPreviewPlayer.MAX_TEMPO_STRETCH). Otherwise play both decks at their own
+        // ±8 % (TempoMatch.MAX_TEMPO_STRETCH). Otherwise play both decks at their own
         // tempo (tempoRatio = 1f) and let the transition style carry the seam.
         var tempoRatio = 1f
         var tempoStretchViable = false
         if (prefs.getAutomixTempoMatchEnabled()) {
-            val (canMatch, ratio) = com.alananasss.kittytune.ui.player.mix.TransitionPreviewPlayer.calculateSpotifyBpmMatch(outBeat.bpm, inBeat.bpm)
+            val (canMatch, ratio) = TempoMatch.calculateSpotifyBpmMatch(outBeat.bpm, inBeat.bpm)
             tempoStretchViable = canMatch
             tempoRatio = if (canMatch) ratio else 1f
         }

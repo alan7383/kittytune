@@ -30,7 +30,7 @@ import kotlinx.coroutines.delay
 import platform.UIKit.UIViewController
 
 /** The whole app, as the one view controller the Swift side shows. */
-fun MainViewController(): UIViewController = ComposeUIViewController { AndroidEnvironment { KittyTuneRoot() } }
+fun kittyTuneViewController(): UIViewController = ComposeUIViewController { AndroidEnvironment { KittyTuneRoot() } }
 
 /** What Android gives every screen: the window's size and a place for toasts. */
 @Composable

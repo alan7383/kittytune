@@ -51,7 +51,7 @@ object CountryCatalog {
         if (upper.length != 2 || upper[0] !in 'A'..'Z' || upper[1] !in 'A'..'Z') return ""
         val first = Character.toChars(0x1F1E6 + (upper[0] - 'A'))
         val second = Character.toChars(0x1F1E6 + (upper[1] - 'A'))
-        return String(first) + String(second)
+        return first.concatToString() + second.concatToString()
     }
 
     fun all(displayLocale: Locale = Locale.getDefault()): List<ProfileCountry> {

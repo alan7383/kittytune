@@ -1048,7 +1048,7 @@ object DeezerAudioProvider {
                 val userObject = results.optJSONObject("USER")
                 val userId = userObject?.let { if (it.has("USER_ID")) it.optLong("USER_ID") else 0L } ?: 0L
                 if (userId <= 0L) return@use null
-                val licenseToken = userObject.optJSONObject("OPTIONS")?.stringOrNull("license_token").orEmpty()
+                val licenseToken = userObject?.optJSONObject("OPTIONS")?.stringOrNull("license_token").orEmpty()
                 AccountSession(
                     apiToken = apiToken,
                     licenseToken = licenseToken,

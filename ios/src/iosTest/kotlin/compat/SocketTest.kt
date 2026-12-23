@@ -100,3 +100,31 @@ class PictureTest {
         assertEquals(null, android.graphics.BitmapFactory.decodeByteArray(file, 0, file.size, bounds)); assertEquals(64, bounds.outHeight)
     }
 }
+
+class HlsTest {
+    @Test
+    fun readsAProtectedPlaylist() {
+        val text = "#EXTM3U\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"skd://abc\",KEYFORMAT=\"com.apple.streamingkeydelivery\"\n#EXTINF:9.98,\nseg0.m4s?x=1\n#EXTINF:4,\n/root/seg1.m4s\n"
+        val list = androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser().parse(android.net.Uri.parse("https://a.b/c/list.m3u8?t=/1"), java.io.ByteArrayInputStream(text.encodeToByteArray())) as androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
+        assertEquals(listOf("https://a.b/c/seg0.m4s?x=1", "https://a.b/root/seg1.m4s"), list.segments.map { it.url })
+        assertEquals("https://a.b/c/init.mp4", list.segments[1].initializationUrl)
+        assertEquals("skd://abc", list.segments[0].drmInitData?.keyUri)
+        assertEquals(9_980_000L, list.segments[1].relativeStartTimeUs)
+    }
+
+    @Test
+    fun keepsWholeFilesOnly() {
+        val folder = java.io.File(platform.Foundation.NSTemporaryDirectory() + "cache-" + java.util.UUID.randomUUID())
+        val source = java.io.File(folder.path + ".src").apply { writeBytes(ByteArray(1000) { it.toByte() }) }
+        val base = androidx.media3.database.StandaloneDatabaseProvider(com.alananasss.kittytune.KittyTuneApp.instance)
+        fun open() = androidx.media3.datasource.cache.SimpleCache(folder, androidx.media3.datasource.cache.NoOpCacheEvictor(), base)
+        val cache = open()
+        val factory = androidx.media3.datasource.cache.CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory { androidx.media3.datasource.FileDataSource() }
+        val address = android.net.Uri.fromFile(source); val key = address.toString()
+        fun read(limit: Int) = factory.createDataSource().run { open(androidx.media3.datasource.DataSpec(address)); val b = ByteArray(limit); var n = 0; while (n < limit) { val got = read(b, n, limit - n); if (got < 0) break; n += got }; close(); n }
+        read(10); assertEquals(false, cache.isCached(key, 0, 1))
+        assertEquals(1000, read(1000)); assertTrue(cache.isCached(key, 0, 1000)); cache.release()
+        source.delete(); val again = open(); assertEquals(setOf(key), again.keys)
+        again.removeResource(key); assertEquals(emptySet(), again.keys); folder.deleteRecursively()
+    }
+}

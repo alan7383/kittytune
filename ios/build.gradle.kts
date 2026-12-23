@@ -41,6 +41,10 @@ abstract class PortedSources : DefaultTask() {
             .replace(Regex("""\b(src: [^,\n]+?)\?(,\s*typeOfSrc)"""), "$1$2")
             .replace(Regex("""\b(context: [\w.]*Json(?:Des|S)erializationContext)\?"""), "$1")
             .replace("LocalOverscrollConfiguration", "LocalOverscrollFactory")
+            // Java getters of the media3 interface, which Kotlin only turns into properties on the JVM.
+            .replace("active.uri", "active.getUri()").replace("active.responseHeaders", "active.getResponseHeaders()")
+            // iPhones open SoundCloud's FairPlay rendition, Android phones the Widevine one.
+            .replace("\"ctr-encrypted-hls\"", "\"cbc-encrypted-hls\"")
             .replace("import java.util.logging.Level.INFO", "import java.util.logging.INFO")
             .replace("import java.lang.Character.Unicode", "import kotlin.Character.Unicode")
             .replace(Regex("""\bDispatchers\.IO\b"""), "Dispatchers.ioPool")
@@ -194,12 +198,8 @@ val androidStrings = tasks.register<AndroidStrings>("androidStrings") {
 }.map { it.kotlinOut }
 
 kotlin {
-    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
-        target.binaries.framework {
-            baseName = "KittyTuneKit"
-            isStatic = true
-        }
-    }
+    // The framework Swift links is :ios-framework.
+    iosArm64(); iosSimulatorArm64()
     compilerOptions {
         // The compat layer completes kotlin.text and friends with what the JVM adds to them.
         freeCompilerArgs.addAll("-Xallow-kotlin-package", "-Xexpect-actual-classes")

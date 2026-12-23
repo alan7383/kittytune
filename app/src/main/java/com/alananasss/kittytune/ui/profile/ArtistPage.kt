@@ -781,22 +781,6 @@ internal fun ArtistMoreRow(entries: List<ArtistMoreEntry>, onOpen: (String) -> U
     }
 }
 
-internal fun externalCollectionDestination(playlist: com.alananasss.kittytune.domain.Playlist, isPlaylistFallback: Boolean = false): String {
-    val rawUrn = playlist.urn
-    return when {
-        rawUrn != null && (
-            rawUrn.startsWith("spotify:") ||
-                rawUrn.startsWith("deezer:") ||
-                rawUrn.startsWith("tidal:") ||
-                rawUrn.startsWith("qobuz:") ||
-                rawUrn.startsWith("vk:")
-            ) -> rawUrn
-        !playlist.permalink.isNullOrBlank() && playlist.permalinkUrl?.contains("spotify") == true ->
-            if (isPlaylistFallback) "spotify_playlist:${playlist.permalink}" else "spotify_album:${playlist.permalink}"
-        else -> playlist.id.toString()
-    }
-}
-
 internal fun artistRadioDestination(user: User, profileViewModel: ProfileViewModel): String? =
     when (profileViewModel.providerSource) {
         "spotify" -> {

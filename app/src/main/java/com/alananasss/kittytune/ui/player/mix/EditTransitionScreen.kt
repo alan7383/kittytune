@@ -387,7 +387,7 @@ fun EditTransitionScreen(
     )
 
     val bpmDiff = kotlin.math.abs(bpmA - bpmB)
-    val isBpmDivergent = (bpmA > 0f && bpmB > 0f) && !TransitionPreviewPlayer.calculateSpotifyBpmMatch(bpmA, bpmB).first
+    val isBpmDivergent = (bpmA > 0f && bpmB > 0f) && !com.alananasss.kittytune.audio.automix.TempoMatch.calculateSpotifyBpmMatch(bpmA, bpmB).first
 
     Box(
         modifier = Modifier

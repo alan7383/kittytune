@@ -1,0 +1,21 @@
+package android.app
+
+import kotlin.concurrent.Volatile
+import platform.Foundation.NSNotificationCenter
+import platform.UIKit.UIApplicationDidBecomeActiveNotification
+import platform.UIKit.UIApplicationDidEnterBackgroundNotification
+
+/** Whether the app is on screen. UIApplication only answers on the main thread, so its notices are kept. */
+object ActivityManager {
+    @Volatile private var foreground = true
+    init {
+        val center = NSNotificationCenter.defaultCenter
+        center.addObserverForName(UIApplicationDidBecomeActiveNotification, null, null) { foreground = true }
+        center.addObserverForName(UIApplicationDidEnterBackgroundNotification, null, null) { foreground = false }
+    }
+    class RunningAppProcessInfo {
+        var importance = IMPORTANCE_FOREGROUND
+        companion object { const val IMPORTANCE_FOREGROUND = 100; const val IMPORTANCE_CACHED = 400 }
+    }
+    fun getMyMemoryState(info: RunningAppProcessInfo) { info.importance = if (foreground) RunningAppProcessInfo.IMPORTANCE_FOREGROUND else RunningAppProcessInfo.IMPORTANCE_CACHED }
+}

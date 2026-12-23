@@ -36,6 +36,7 @@ open class Context {
     fun getSystemService(name: String): Any? = when (name) {
         CLIPBOARD_SERVICE -> clipboard
         CONNECTIVITY_SERVICE -> connectivity
+        AUDIO_SERVICE -> audio
         else -> null
     }
 
@@ -43,6 +44,7 @@ open class Context {
     fun <T : Any> getSystemService(type: java.lang.Class<T>): T? = when (type.kotlin) {
         ClipboardManager::class -> clipboard as T
         android.net.ConnectivityManager::class -> connectivity as T
+        android.media.AudioManager::class -> audio as T
         else -> null
     }
 
@@ -50,6 +52,7 @@ open class Context {
         File(NSSearchPathForDirectoriesInDomains(kind, NSUserDomainMask, true).first() as String).apply { mkdirs() }
 
     companion object {
+        const val TELEPHONY_SERVICE = "phone"
         const val MODE_PRIVATE = 0
         const val CLIPBOARD_SERVICE = "clipboard"
         const val CONNECTIVITY_SERVICE = "connectivity"
@@ -58,6 +61,7 @@ open class Context {
         const val VIBRATOR_SERVICE = "vibrator"
         const val VIBRATOR_MANAGER_SERVICE = "vibrator_manager"
         private val clipboard = ClipboardManager()
+        private val audio by lazy { android.media.AudioManager() }
         private val connectivity by lazy { android.net.ConnectivityManager() }
         val app: Context = Context()
         private val lock = NSLock()

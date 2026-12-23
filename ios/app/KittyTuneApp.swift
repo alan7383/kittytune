@@ -10,7 +10,7 @@ struct KittyTuneApp: App {
 
 private struct KittyTuneView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController()
+        MainKt.MainViewController()
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {}

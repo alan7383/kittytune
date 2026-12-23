@@ -16,6 +16,7 @@ import platform.Network.nw_path_uses_interface_type
 import platform.darwin.dispatch_queue_create
 
 class Network internal constructor(internal val id: Int) {
+    val socketFactory: javax.net.SocketFactory get() = javax.net.SocketFactory.getDefault()
     override fun equals(other: Any?) = other is Network && other.id == id
     override fun hashCode() = id
 }

@@ -11,6 +11,8 @@ class Thread(private val task: () -> Unit, var name: String = "") {
     constructor(task: Runnable, name: String = "") : this({ task.run() }, name)
     var isDaemon = true
     var priority = 5
+    /** Nothing here waits on an interruption; the work it would stop ends by itself. */
+    fun interrupt() = Unit
     fun start() { platform.Foundation.NSThread.detachNewThreadWithBlock(task) }
     companion object {
         fun sleep(ms: Long) = platform.Foundation.NSThread.sleepForTimeInterval(ms / 1000.0)

@@ -54,15 +54,18 @@ abstract class OutputStream : Closeable {
     override fun close() = Unit
 }
 
-class ByteArrayOutputStream(size: Int = 32) : OutputStream() {
-    private val buffer = okio.Buffer()
-    override fun write(byte: Int) { buffer.writeByte(byte) }
-    override fun write(bytes: ByteArray, offset: Int, length: Int) { buffer.write(bytes, offset, length) }
-    fun toByteArray(): ByteArray = buffer.copy().readByteArray()
-    override fun toString() = toByteArray().decodeToString()
-    fun toString(charset: String): String = String(toByteArray(), Charsets.named(charset))
-    fun size() = buffer.size.toInt()
-    fun reset() = buffer.clear()
+open class ByteArrayOutputStream(size: Int = 32) : OutputStream() {
+    protected var buf = ByteArray(maxOf(size, 16))
+    protected var count = 0
+    private fun room(more: Int) { if (count + more > buf.size) buf = buf.copyOf(maxOf(buf.size * 2, count + more)) }
+    override fun write(byte: Int) { room(1); buf[count++] = byte.toByte() }
+    override fun write(bytes: ByteArray, offset: Int, length: Int) { room(length); bytes.copyInto(buf, count, offset, offset + length); count += length }
+    fun toByteArray(): ByteArray = buf.copyOf(count)
+    fun writeTo(out: OutputStream) = out.write(buf, 0, count)
+    override fun toString() = buf.decodeToString(0, count)
+    fun toString(charset: String): String = String(buf, 0, count, Charsets.named(charset))
+    fun size() = count
+    fun reset() { count = 0 }
 }
 
 class FileOutputStream(file: File, append: Boolean = false) : OutputStream() {

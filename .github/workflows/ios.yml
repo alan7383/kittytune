@@ -9,29 +9,10 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  test:
-    runs-on: macos-26
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: '21' }
-      - uses: gradle/actions/setup-gradle@v6
-      - uses: actions/cache@v5
-        with: { path: ~/.konan, key: "konan-${{ hashFiles('gradle/libs.versions.toml') }}" }
-      - run: chmod +x gradlew && ./gradlew :ios:iosSimulatorArm64Test
-      - uses: actions/upload-artifact@v6
-        if: failure()
-        with: { name: ios-test-report, path: ios/build/reports }
+  # One job: GitHub drops the ones that wait too long for a Mac, and all three share the same compilation.
   app:
     runs-on: macos-26
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: simulator, sdk: iphonesimulator, configuration: Debug }
-          - { name: ipa, sdk: iphoneos, configuration: Release }
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v5
@@ -45,16 +26,27 @@ jobs:
           ./gradlew :ios:androidStrings
           brew install xcodegen
           cd ios/app && xcodegen
-      - name: Build
+      - name: Build the IPA
+        id: ipa
         run: |
           VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
-          xcodebuild -project ios/app/KittyTune.xcodeproj -scheme KittyTune -configuration ${{ matrix.configuration }} -sdk ${{ matrix.sdk }} \
+          xcodebuild -project ios/app/KittyTune.xcodeproj -scheme KittyTune -configuration Release -sdk iphoneos \
             -derivedDataPath build/xcode ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
-            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION=${{ github.run_number }} build | tee xcode.log | grep -E 'error|warning: unre|BUILD|^e: ' || true
-          tail -5 xcode.log; grep -q 'BUILD SUCCEEDED' xcode.log
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION=${{ github.run_number }} build > ipa.log 2>&1 || true
+          grep -E '^e: |error:|BUILD' ipa.log | head -40 || true
+          grep -q 'BUILD SUCCEEDED' ipa.log
+          mkdir -p Payload && cp -R build/xcode/Build/Products/Release-iphoneos/KittyTune.app Payload/
+          zip -qry kittytune-ios-unsigned.ipa Payload && ls -lh *.ipa
+      - name: Run the tests
+        if: always() && steps.ipa.outcome != 'skipped'
+        run: ./gradlew :ios:iosSimulatorArm64Test
       - name: Start it in the simulator
-        if: matrix.name == 'simulator'
+        if: always() && steps.ipa.outcome == 'success'
         run: |
+          xcodebuild -project ios/app/KittyTune.xcodeproj -scheme KittyTune -configuration Debug -sdk iphonesimulator \
+            -derivedDataPath build/xcode ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build > simulator.log 2>&1 || true
+          grep -E '^e: |error:|BUILD' simulator.log | head -40 || true
+          grep -q 'BUILD SUCCEEDED' simulator.log
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if 'iPhone' in d['name']][-1])")
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/xcode/Build/Products/Debug-iphonesimulator/KittyTune.app
@@ -64,11 +56,6 @@ jobs:
             sleep 12; xcrun simctl io "$UDID" screenshot shots/$language.png
             xcrun simctl spawn "$UDID" launchctl list | grep -q com.alananasss.kittytune
           done
-      - name: Package the IPA
-        if: matrix.name == 'ipa'
-        run: |
-          mkdir -p Payload && cp -R build/xcode/Build/Products/Release-iphoneos/KittyTune.app Payload/
-          zip -qry kittytune-ios-unsigned.ipa Payload && ls -lh *.ipa
       - uses: actions/upload-artifact@v6
         if: always()
-        with: { name: "ios-${{ matrix.name }}", path: "shots/\n*.ipa\nxcode.log", if-no-files-found: ignore }
+        with: { name: ios, path: "shots/\n*.ipa\nipa.log\nsimulator.log\nios/build/reports", if-no-files-found: ignore }
