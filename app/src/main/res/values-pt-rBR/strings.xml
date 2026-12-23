@@ -701,19 +701,13 @@
     <string name="time_months_ago">%1$d m</string>
     <string name="time_years_ago">%1$d a</string>
     <string name="time_one_year_ago">Há 1 ano</string>
-    <string name="settings_cat_interface_sub">Temas, player e letras</string>
-    <string name="settings_cat_interface">Interface</string>
     <string name="settings_cat_network">Rede</string>
-    <string name="settings_cat_misc">Outros</string>
-    <string name="settings_page_player">Reprodutor</string>
     <string name="settings_page_player_sub">Layout e controles</string>
     <string name="settings_page_lyrics_sub">Aparência e comportamento das letras</string>
     <string name="settings_title">Configurações</string>
     <string name="settings_cat_general">Geral</string>
-    <string name="settings_cat_general_sub">Idioma, tela inicial e atualizações</string>
     <string name="settings_cat_appearance">Aparência</string>
     <string name="settings_cat_playback">Reprodução</string>
-    <string name="settings_cat_audio">Áudio</string>
     <string name="settings_cat_source">Biblioteca</string>
     <string name="pref_privacy_title">Privacidade e atividade</string>
     <string name="pref_privacy_subtitle">Gerencie as estatísticas e o histórico de reprodução</string>
@@ -850,7 +844,6 @@
     <string name="font_preset_rounded">Arredondada</string>
     <string name="font_preset_chunky">Robusta</string>
     <string name="font_preset_elegant">Elegante</string>
-    <string name="pref_audio_title">Áudio e reprodução</string>
     <string name="pref_audio_subtitle">Equalizador, reprodução, transições e vibração</string>
     <string name="pref_autoplay">Reprodução automática</string>
     <string name="pref_autoplay_sub">Reproduza faixas parecidas quando a fila terminar</string>
@@ -2370,7 +2363,6 @@
     <string name="user_type_verified_artist">Artista verificado</string>
     <string name="filter_artists">Artistas</string>
     <string name="filter_profiles">Perfis</string>
-    <string name="settings_cat_accounts">Contas</string>
     <string name="pref_accounts_title">Gerenciar contas</string>
     <string name="pref_accounts_subtitle">Serviços de streaming, prioridade das fontes e importações</string>
     <string name="pref_account_soundcloud_title">SoundCloud</string>
@@ -2884,7 +2876,6 @@
     <string name="menu_tiles_reset">Restaurar ordem</string>
     <string name="menu_tiles_track">Menu da faixa</string>
     <string name="menu_tiles_reorder_desc">Arraste para reordenar. O menu da faixa segue esta ordem.</string>
-    <string name="settings_group_window">Janela e texto</string>
     <string name="settings_group_covers">Capas e visual</string>
     <string name="player_advanced_title">Controles e sensibilidade</string>
     <string name="screensaver_tap_to_wake">Toque em qualquer lugar para voltar</string>
@@ -3135,10 +3126,9 @@
     <string name="pref_track_source_badge_hidden">Desativado</string>
     <string name="pref_full_player_source_title">Indicador da fonte de áudio</string>
     <string name="pref_full_player_source_desc">Mostre o logo da plataforma (YouTube, SoundCloud etc.) da faixa em reprodução</string>
-    <string name="settings_cat_misc_sub">Geral, filtros de conteúdo, Discord e sobre</string>
     <string name="settings_audio_playback_sub">Reprodução automática, fila, retomada e velocidade</string>
     <string name="settings_audio_quality_title">Som e saída</string>
-    <string name="settings_audio_quality_sub">Equalizador, DAC USB, áudio bit-perfect e áudio mono</string>
+    <string name="settings_audio_quality_sub">Qualidade do stream, economia de dados, equalizador e DAC USB</string>
     <string name="settings_audio_transitions_title">Transições e mixagem</string>
     <string name="settings_audio_transitions_sub">Transição suave e mixagem automática de DJ</string>
     <string name="settings_audio_sleep_sub">Duração do fade e opções do temporizador de sono</string>
@@ -3181,7 +3171,6 @@
     <string name="zapret_copy_list">Copiar lista para o Zapret no computador</string>
     <string name="zapret_copied">Lista de domínios copiada. Cole no arquivo list-general-user.txt do Zapret no computador.</string>
     <string name="keywords_zapret">zapret, dpi, contornar, desync, sni, censura, bloqueio, rússia, youtube, discord</string>
-    <string name="misc_general_sub">Idioma, tela inicial e atualizações</string>
     <string name="together_title">Juntos</string>
     <string name="together_create">Criar playlist compartilhada</string>
     <string name="together_join">Participar</string>
@@ -3688,7 +3677,7 @@
     <string name="pref_tablet_nav_placement">Posição da navegação no tablet</string>
     <string name="pref_tablet_nav_bottom">Barra inferior padrão</string>
     <string name="pref_tablet_interface">Interface para tablet</string>
-    <string name="pref_tablet_interface_sub">Escolha a navegação, o painel do player e os rótulos no tablet</string>
+    <string name="pref_tablet_interface_sub">Escolha a navegação e o painel do player no tablet</string>
     <string name="pref_tablet_nav_classic_dock">Dock original do tablet</string>
     <string name="pref_tablet_side_player">Painel do player à direita</string>
     <string name="pref_tablet_side_player_sub">Toque no miniplayer para abrir o painel lateral em vez do player em tela cheia</string>
@@ -4142,7 +4131,6 @@
     <string name="pet_settings_home_icon_sub">Coloque %1$s como ícone do app</string>
     <string name="release_kind_album">Álbum</string>
     <string name="release_kind_track">Faixa</string>
-    <string name="settings_cat_privacy">Privacidade</string>
     <string name="sc_telemetry_title">Telemetria do SoundCloud</string>
     <string name="sc_telemetry_entry_sub">Escolha o que vai para o SoundCloud: reproduções, minutos, Wrapped</string>
     <string name="sc_telemetry_intro">O SoundCloud monta seu histórico, suas estatísticas e seu Wrapped de fim de ano a partir dos relatórios de audição que o app dele envia. O KittyTune envia os mesmos relatórios, no mesmo formato, para que o que você ouve aqui conte lá também. O app oficial também informa seus toques, as telas que você abre, suas buscas e os anúncios vistos: o KittyTune deixa tudo isso de fora, porque nada disso conta para suas estatísticas. Nada mais sobre você é enviado, e cada parte abaixo pode ser desativada.</string>
@@ -4298,7 +4286,7 @@
     <string name="my_themes_sub">Salve seu visual, troque e compartilhe em arquivo</string>
     <string name="my_themes_title">Meus temas</string>
     <string name="settings_page_display">Exibição</string>
-    <string name="settings_page_display_sub">Fonte, ícone do app, capas, biblioteca e início</string>
+    <string name="settings_page_display_sub">Fonte e ícone do app</string>
     <string name="settings_page_themes">Tema e cores</string>
     <string name="settings_page_themes_sub">Claro ou escuro, estilos Material 3, suas próprias cores</string>
     <string name="settings_page_wallpaper_sub">Sua imagem atrás do app</string>
@@ -4796,4 +4784,22 @@
     <string name="translation_error_response">%1$s enviou uma resposta ilegível. Tente de novo.</string>
     <string name="translation_error_incomplete">%1$s deixou linhas de fora. Tente de novo para obter o resto.</string>
     <string name="translation_error_failed">%1$s não conseguiu. Tente de novo.</string>
+    <string name="settings_cat_home">Início e navegação</string>
+    <string name="settings_cat_player">Player e letras</string>
+    <string name="settings_cat_sound">Reprodução e som</string>
+    <string name="settings_cat_sources">Contas e fontes</string>
+    <string name="settings_cat_content">Conteúdo e privacidade</string>
+    <string name="settings_page_covers">Capas e animações</string>
+    <string name="settings_page_home">Início</string>
+    <string name="settings_page_results">Resultados da busca</string>
+    <string name="settings_page_results_sub">Ocultar reenvios, vídeos e Shorts</string>
+    <string name="settings_page_history">Histórico</string>
+    <string name="settings_page_history_sub">Pausar histórico de reprodução e de busca</string>
+    <string name="settings_page_covers_sub">Capas animadas, efeito de inclinação e vídeos de artistas</string>
+    <string name="settings_page_home_sub">Layout, tela inicial e feed</string>
+    <string name="settings_page_library_sub">Categorias, remoção de faixas, playlists e álbuns</string>
+    <string name="settings_page_mini_player_sub">Estilo, gestos, botões e fundo</string>
+    <string name="settings_page_general">Idioma e atualizações</string>
+    <string name="settings_page_general_sub">Idioma do app, atualizações, conquistas e experimentos</string>
+    <string name="settings_group_interruptions">Interrupções e fones de ouvido</string>
 </resources>
