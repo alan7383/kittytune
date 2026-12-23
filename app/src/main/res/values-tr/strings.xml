@@ -4207,6 +4207,17 @@
     <string name="btn_resume">Devam et</string>
     <string name="btn_shuffling">Karıştırılıyor</string>
     <string name="search_liked_tracks_hint">Beğenilen parçalarda ara</string>
+    <string name="coloros_section">ColorOS kilit ekranı</string>
+    <string name="coloros_lockscreen_lyrics">Kilit ekranında şarkı sözleri</string>
+    <string name="coloros_lockscreen_lyrics_desc">Eşzamanlı şarkı sözlerini ColorOS kilit ekranına gönderir</string>
+    <string name="coloros_motion_artwork">Hareketli kapak</string>
+    <string name="coloros_motion_artwork_desc">Varsa parçanın hareketli kapağını kilit ekranında oynatır</string>
+    <string name="coloros_bridge_installed">Live Lyrics Bridge algılandı</string>
+    <string name="coloros_bridge_installed_desc">Stil, çeviri ve hareketli kapak ekler. Açmak için dokun</string>
+    <string name="coloros_bridge_missing">Live Lyrics Bridge yüklü değil</string>
+    <string name="coloros_bridge_missing_desc">İsteğe bağlı. Bu root modülü stil, çeviri ve hareketli kapak ekler</string>
+    <string name="coloros_action_toggle_translation">Çevir</string>
+    <string name="coloros_artwork_provider_label">KittyTune hareketli kapakları</string>
     <string name="playlist_add_done">“%1$s”, %2$s listesine eklendi</string>
     <string name="playlist_add_already_there">“%1$s” zaten %2$s listesinde</string>
     <string name="playlist_add_change">Değiştir</string>

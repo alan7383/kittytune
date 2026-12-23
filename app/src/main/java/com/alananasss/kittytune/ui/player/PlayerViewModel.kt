@@ -3298,7 +3298,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
         lyricsJob?.cancel()
         lyricsSync = com.alananasss.kittytune.data.LyricsSync.NONE
+        MusicManager.currentLyricsSyncFlow.value = com.alananasss.kittytune.data.LyricsSync.NONE
         MusicManager.lyricsOffsetMs = 0L
+        MusicManager.lyricsManagedByViewModelTrackId = track?.id
         showLyricsOffsetControls = false
         isLyricsLoading = track != null
         isSearchingLyrics = false
@@ -3330,6 +3332,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val savedSync = com.alananasss.kittytune.data.LyricsOffsetRepository.get(track.id)
             withContext(Dispatchers.Main) {
                 lyricsSync = savedSync
+                MusicManager.currentLyricsSyncFlow.value = savedSync
                 MusicManager.lyricsOffsetMs = savedSync.offsetAt(uiCurrentPosition)
             }
 
@@ -4131,6 +4134,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     private fun updateLyricsSync(sync: com.alananasss.kittytune.data.LyricsSync) {
         lyricsSync = sync
+        MusicManager.currentLyricsSyncFlow.value = sync
         MusicManager.lyricsOffsetMs = sync.offsetAt(uiCurrentPosition)
         val trackId = uiCurrentTrack?.id ?: return
         viewModelScope.launch(Dispatchers.IO) {

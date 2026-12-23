@@ -4214,6 +4214,17 @@
     <string name="btn_resume">Folytatás</string>
     <string name="btn_shuffling">Keverve</string>
     <string name="search_liked_tracks_hint">Keresés a kedvelt számok között</string>
+    <string name="coloros_section">ColorOS zárolási képernyő</string>
+    <string name="coloros_lockscreen_lyrics">Dalszöveg a zárolási képernyőn</string>
+    <string name="coloros_lockscreen_lyrics_desc">Szinkronizált dalszöveget küld a ColorOS zárolási képernyőjére</string>
+    <string name="coloros_motion_artwork">Animált borító</string>
+    <string name="coloros_motion_artwork_desc">Lejátssza a szám animált borítóját a zárolási képernyőn, ha van ilyen</string>
+    <string name="coloros_bridge_installed">Live Lyrics Bridge észlelve</string>
+    <string name="coloros_bridge_installed_desc">Stílust, fordítást és animált borítót ad hozzá. Koppints a megnyitáshoz</string>
+    <string name="coloros_bridge_missing">A Live Lyrics Bridge nincs telepítve</string>
+    <string name="coloros_bridge_missing_desc">Nem kötelező. Ez a root modul stílust, fordítást és animált borítót ad hozzá</string>
+    <string name="coloros_action_toggle_translation">Fordítás</string>
+    <string name="coloros_artwork_provider_label">KittyTune animált borítók</string>
     <string name="playlist_add_done">„%1$s” hozzáadva ide: %2$s</string>
     <string name="playlist_add_already_there">„%1$s” már benne van itt: %2$s</string>
     <string name="playlist_add_change">Módosítás</string>

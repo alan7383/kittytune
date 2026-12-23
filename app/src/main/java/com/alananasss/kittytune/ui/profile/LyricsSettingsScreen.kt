@@ -65,6 +65,7 @@
     ) {
         val context = LocalContext.current
         val prefs = remember { PlayerPreferences(context) }
+        val colorOsAvailable = remember { com.alananasss.kittytune.data.coloros.ColorOSIntegration.isAvailable(context) }
 
     var selectedMode by remember { mutableStateOf(LyricsSurfaceMode.FULLSCREEN) }
     val isFsMode = selectedMode == LyricsSurfaceMode.FULLSCREEN
@@ -1214,6 +1215,11 @@
                             }
                         }
                     )
+                }
+
+                // COLOROS LOCK SCREEN, only where there is one
+                if (colorOsAvailable) {
+                    item { ColorOSLockscreenSettings() }
                 }
 
                 // SOURCE

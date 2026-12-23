@@ -1680,6 +1680,24 @@ internal fun rememberSettingsSearchCatalog(
                 keywords = listOf("lyrics", "paroles") + control.keywords,
             )
         }
-        staticItems + dynamicItems + presenceItems + lyricControls
+        // Found only where the section itself is shown.
+        val colorOsItems = if (com.alananasss.kittytune.data.coloros.ColorOSIntegration.isAvailable(context)) {
+            listOf(
+                createSearchEntry(
+                    context = context,
+                    englishContext = englishContext,
+                    titleRes = R.string.coloros_lockscreen_lyrics,
+                    subtitleRes = R.string.coloros_lockscreen_lyrics_desc,
+                    categoryName = catInterface,
+                    icon = Icons.Rounded.Lyrics,
+                    route = "lyrics_settings",
+                    highlightKey = "pref_coloros_lyrics",
+                    keywords = listOf("coloros", "oppo", "oneplus", "realme", "lockscreen", "bridge")
+                )
+            )
+        } else {
+            emptyList()
+        }
+        staticItems + dynamicItems + presenceItems + lyricControls + colorOsItems
     }
 }

@@ -40,6 +40,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
+import com.alananasss.kittytune.data.coloros.ColorOSIntegration
+import com.alananasss.kittytune.data.coloros.ColorOSLyricsBridgeState
+import com.alananasss.kittytune.data.coloros.ColorOSLyricsContract
 import com.alananasss.kittytune.data.discord.DiscordBrowsingPresence
 import com.alananasss.kittytune.data.discord.DiscordPresenceOption
 import com.alananasss.kittytune.data.discord.buildDiscordBrowsingPresence
@@ -94,6 +97,9 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var prefs: PlayerPreferences
     private var wearPositionSyncJob: Job? = null
     private var volumeReceiver: BroadcastReceiver? = null
+    private val colorOsBridgeState = ColorOSLyricsBridgeState()
+    private var colorOsBgLyricsJob: Job? = null
+    private var lastColorOsHasTranslations = false
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -110,8 +116,9 @@ class PlaybackService : MediaLibraryService() {
         BlockManager.init(this)
         com.alananasss.kittytune.data.together.Together.init(this)
 
-        // Use DefaultMediaNotificationProvider — pure Media3, no compat hacks
-        val defaultNotificationProvider = DefaultMediaNotificationProvider(
+        // Use KittyTuneMediaNotificationProvider — pure Media3, strips ColorOS lock-screen-only
+        // translation toggle from notification shade while keeping it in PlaybackState.CustomActions.
+        val defaultNotificationProvider = KittyTuneMediaNotificationProvider(
             this,
             { NOTIFICATION_ID },
             CHANNEL_ID,
@@ -169,6 +176,9 @@ class PlaybackService : MediaLibraryService() {
 
         val serviceListener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) {
+                    syncColorOSMetadataDuration()
+                }
                 requestUpdate(delayed = true)
                 syncPeriodicPositionTicker()
             }
@@ -177,6 +187,7 @@ class PlaybackService : MediaLibraryService() {
                 syncPeriodicPositionTicker()
             }
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                syncColorOSMetadataDuration()
                 requestUpdate(delayed = false)
                 syncPeriodicPositionTicker()
             }
@@ -233,6 +244,43 @@ class PlaybackService : MediaLibraryService() {
         controllerFuture.addListener({
             mediaController = try { controllerFuture.get() } catch (_: Exception) { null }
         }, androidx.core.content.ContextCompat.getMainExecutor(this))
+
+        // ColorOS Live Lyrics Bridge state observers (metadata lyricInfo + lock-screen translation toggle)
+        serviceScope.launch {
+            ColorOSIntegration.settings(this@PlaybackService).collect { applyColorOSLyricsSetting() }
+        }
+
+        serviceScope.launch {
+            MusicManager.currentTrackFlow.collect { track ->
+                if (!ColorOSIntegration.publishesLyrics(this@PlaybackService)) return@collect
+                val changed = colorOsBridgeState.onTrackUpdated(track, currentResolvedDurationMs(track))
+                if (changed) {
+                    currentForwardingPlayer?.notifyMediaMetadataChanged()
+                }
+                syncColorOSTranslationActionIfNeeded()
+                scheduleColorOSBackgroundLyricsIfNeeded(track)
+            }
+        }
+
+        serviceScope.launch {
+            combine(
+                MusicManager.currentLyricsFlow,
+                MusicManager.currentLyricsSyncFlow
+            ) { lines, sync -> lines to sync }.collect { (lines, sync) ->
+                if (!ColorOSIntegration.publishesLyrics(this@PlaybackService)) return@collect
+                val track = MusicManager.currentTrack
+                val changed = colorOsBridgeState.onLyricsUpdated(
+                    track = track,
+                    lines = lines,
+                    sync = sync,
+                    durationMs = currentResolvedDurationMs(track),
+                )
+                if (changed) {
+                    currentForwardingPlayer?.notifyMediaMetadataChanged()
+                }
+                syncColorOSTranslationActionIfNeeded()
+            }
+        }
 
         // Android Auto synchronized lyrics observer
         serviceScope.launch {
@@ -569,11 +617,22 @@ class PlaybackService : MediaLibraryService() {
             NotificationExtraButton.OFF -> null
         }
 
-        val defaultLayout = if (extraButton != null) {
-            ImmutableList.of(likeButton, extraButton)
-        } else {
-            ImmutableList.of(likeButton)
+        val defaultLayoutBuilder = ImmutableList.builder<CommandButton>()
+            .add(likeButton)
+        if (extraButton != null) {
+            defaultLayoutBuilder.add(extraButton)
         }
+        if (colorOsBridgeState.current.hasTranslations && ColorOSLyricsContract.isBridgeInstalled(this)) {
+            defaultLayoutBuilder.add(
+                CommandButton.Builder()
+                    .setDisplayName(getString(R.string.coloros_action_toggle_translation))
+                    .setIconResId(R.drawable.ic_coloros_translate)
+                    .setSessionCommand(SessionCommand(ColorOSLyricsContract.ACTION_TOGGLE_TRANSLATION, Bundle.EMPTY))
+                    .setEnabled(true)
+                    .build()
+            )
+        }
+        val defaultLayout = defaultLayoutBuilder.build()
         val autoLayout = ImmutableList.of(likeButton, repeatButton)
 
         session.setCustomLayout(defaultLayout)
@@ -773,6 +832,176 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    private fun currentResolvedDurationMs(track: com.alananasss.kittytune.domain.Track?): Long? {
+        val playerDuration = try {
+            MusicManager.player.duration.takeIf { it != C.TIME_UNSET && it > 0L }
+        } catch (_: Exception) {
+            null
+        }
+        return playerDuration ?: track?.actualDurationMs?.takeIf { it > 0L }
+    }
+
+    /** Applies the lock-screen lyrics switch to the track already playing, in either direction. */
+    private fun applyColorOSLyricsSetting() {
+        val track = MusicManager.currentTrack
+        val changed = if (track != null && ColorOSIntegration.publishesLyrics(this)) {
+            val duration = currentResolvedDurationMs(track)
+            scheduleColorOSBackgroundLyricsIfNeeded(track)
+            val trackChanged = colorOsBridgeState.onTrackUpdated(track, duration)
+            colorOsBridgeState.onLyricsUpdated(
+                track, MusicManager.currentLyricsFlow.value, MusicManager.currentLyricsSyncFlow.value, duration
+            ) || trackChanged
+        } else {
+            colorOsBgLyricsJob?.cancel()
+            colorOsBgLyricsJob = null
+            colorOsBridgeState.clear()
+        }
+        if (changed) currentForwardingPlayer?.notifyMediaMetadataChanged()
+        syncColorOSTranslationActionIfNeeded()
+    }
+
+    private fun syncColorOSMetadataDuration() {
+        if (!ColorOSIntegration.publishesLyrics(this)) return
+        val track = MusicManager.currentTrack ?: return
+        if (colorOsBridgeState.onTrackUpdated(track, currentResolvedDurationMs(track))) {
+            currentForwardingPlayer?.notifyMediaMetadataChanged()
+        }
+        syncColorOSTranslationActionIfNeeded()
+    }
+
+    private fun syncColorOSTranslationActionIfNeeded() {
+        val hasTranslations = colorOsBridgeState.current.hasTranslations
+        if (hasTranslations != lastColorOsHasTranslations) {
+            lastColorOsHasTranslations = hasTranslations
+            requestUpdate(delayed = false)
+        }
+    }
+
+    /**
+     * Ensures ColorOS lock-screen lyrics still resolve during headless background playback
+     * (e.g., skipping tracks from lockscreen, widget, or media resumption when PlayerViewModel
+     * is not actively managing lyrics for this track).
+     */
+    private fun scheduleColorOSBackgroundLyricsIfNeeded(track: com.alananasss.kittytune.domain.Track?) {
+        colorOsBgLyricsJob?.cancel()
+        colorOsBgLyricsJob = null
+        if (track == null) return
+
+        val targetTrackId = track.id
+        colorOsBgLyricsJob = serviceScope.launch(Dispatchers.IO) {
+            val savedSync = try {
+                LyricsOffsetRepository.get(targetTrackId)
+            } catch (_: Exception) {
+                LyricsSync.NONE
+            }
+
+            // Fast path: disk/memory lyrics cache hit immediately populates lock-screen lyrics.
+            val cachedLines = try {
+                LyricsCache.getAnySyncedLines(targetTrackId)
+            } catch (_: Exception) {
+                null
+            }
+            if (!cachedLines.isNullOrEmpty()) {
+                withContext(Dispatchers.Main) {
+                    if (MusicManager.currentTrack?.id == targetTrackId && MusicManager.currentLyricsFlow.value.isEmpty()) {
+                        MusicManager.currentLyricsSyncFlow.value = savedSync
+                        MusicManager.lyricsOffsetMs = savedSync.offsetAt(0L)
+                        MusicManager.currentLyricsFlow.value = cachedLines
+                    }
+                }
+                return@launch
+            }
+
+            // Give PlayerViewModel time to take ownership when the UI is alive.
+            delay(800L)
+            val shouldFetch = withContext(Dispatchers.Main) {
+                MusicManager.currentTrack?.id == targetTrackId &&
+                    MusicManager.currentLyricsFlow.value.isEmpty() &&
+                    MusicManager.lyricsManagedByViewModelTrackId != targetTrackId
+            }
+            if (!shouldFetch) return@launch
+
+            val sources = DataSaver.restrictLyricsProviders(
+                this@PlaybackService,
+                listOf(
+                    com.alananasss.kittytune.data.lyrics.providers.PreferredLyricsProvider.BETTER_LYRICS,
+                    com.alananasss.kittytune.data.lyrics.providers.PreferredLyricsProvider.YOULY_PLUS,
+                    com.alananasss.kittytune.data.lyrics.providers.PreferredLyricsProvider.LRCLIB,
+                ),
+            )
+            if (sources.isEmpty()) return@launch
+
+            val title = track.title?.trim().orEmpty()
+            if (title.isBlank()) return@launch
+            val artist = track.displayArtist.ifBlank { track.user?.username.orEmpty() }.trim()
+            val album = track.publisherMetadata?.albumTitle?.takeIf { it.isNotBlank() }
+                ?: track.publisherMetadata?.releaseTitle?.takeIf { it.isNotBlank() }
+            val durationMs = track.actualDurationMs
+            val durationSec = (durationMs / 1000L).toInt()
+
+            for (source in sources) {
+                if (!isActive) return@launch
+                try {
+                    val provider = com.alananasss.kittytune.data.lyrics.providers.LyricsProviders.get(source) ?: continue
+                    val content = provider.getLyrics(
+                        id = targetTrackId.toString(),
+                        title = title,
+                        artist = artist,
+                        album = album,
+                        duration = durationSec,
+                    ).getOrNull()
+                    if (content.isNullOrBlank()) continue
+                    val parsed = com.alananasss.kittytune.ui.player.lyrics.LyricsUtils.parseLyricsContent(content, durationMs)
+                    if (parsed.isNotEmpty()) {
+                        LyricsCache.put(
+                            targetTrackId,
+                            LyricsCache.Entry(
+                                found = true,
+                                lines = parsed,
+                                plain = null,
+                                provider = source.name,
+                            )
+                        )
+                        withContext(Dispatchers.Main) {
+                            if (MusicManager.currentTrack?.id == targetTrackId && MusicManager.currentLyricsFlow.value.isEmpty()) {
+                                MusicManager.currentLyricsSyncFlow.value = savedSync
+                                MusicManager.lyricsOffsetMs = savedSync.offsetAt(0L)
+                                MusicManager.currentLyricsFlow.value = parsed
+                            }
+                        }
+                        return@launch
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    @UnstableApi
+    private class KittyTuneMediaNotificationProvider(
+        context: Context,
+        notificationIdProvider: NotificationIdProvider,
+        channelId: String,
+        channelNameResourceId: Int,
+    ) : DefaultMediaNotificationProvider(context, notificationIdProvider, channelId, channelNameResourceId) {
+        override fun getMediaButtons(
+            session: MediaSession,
+            playerCommands: Player.Commands,
+            mediaButtonPreferences: ImmutableList<CommandButton>,
+            showPauseButton: Boolean,
+        ): ImmutableList<CommandButton> {
+            val filtered = ImmutableList.builder<CommandButton>()
+            for (button in mediaButtonPreferences) {
+                if (button.sessionCommand?.customAction != ColorOSLyricsContract.ACTION_TOGGLE_TRANSLATION) {
+                    filtered.add(button)
+                }
+            }
+            return super.getMediaButtons(session, playerCommands, filtered.build(), showPauseButton)
+        }
+    }
+
     private fun createForwardingPlayer(): KittyTuneForwardingPlayer {
         return KittyTuneForwardingPlayer(MusicManager.player).also {
             currentForwardingPlayer = it
@@ -811,42 +1040,100 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun getMediaMetadata(): androidx.media3.common.MediaMetadata {
-            val superMeta = super.getMediaMetadata()
-            val track = MusicManager.currentTrack
-            if (track != null && (superMeta.title.isNullOrEmpty() || superMeta.durationMs == null || superMeta.durationMs == 0L)) {
-                val artist = track.displayArtist.ifBlank { getString(R.string.unknown_artist) }
-                return superMeta.buildUpon()
-                    .setTitle(superMeta.title?.takeIf { it.isNotEmpty() } ?: track.title ?: getString(R.string.untitled_track))
-                    .setArtist(superMeta.artist?.takeIf { it.isNotEmpty() } ?: artist)
-                    .setSubtitle(superMeta.subtitle?.takeIf { it.isNotEmpty() } ?: artist)
-                    .setIsPlayable(true)
-                    .setMediaType(androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC)
-                    .setArtworkUri(superMeta.artworkUri ?: track.fullResArtwork.toUri())
-                    .setDurationMs(track.actualDurationMs)
-                    .build()
-            }
-            return superMeta
+            return enrichColorOSMetadata(super.getMediaMetadata(), MusicManager.currentTrack)
         }
 
         override fun getCurrentMediaItem(): androidx.media3.common.MediaItem? {
             val superItem = super.getCurrentMediaItem()
-            if (superItem != null) return superItem
-            val track = MusicManager.currentTrack ?: return null
-            val artist = track.displayArtist.ifBlank { getString(R.string.unknown_artist) }
-            val meta = androidx.media3.common.MediaMetadata.Builder()
-                .setTitle(track.title ?: getString(R.string.untitled_track))
-                .setArtist(artist)
-                .setSubtitle(artist)
-                .setIsPlayable(true)
-                .setMediaType(androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC)
-                .setArtworkUri(track.fullResArtwork.toUri())
-                .setDurationMs(track.actualDurationMs)
-                .build()
+            val track = MusicManager.currentTrack
+            if (superItem != null) {
+                if (track == null) return superItem
+                val enrichedMeta = enrichColorOSMetadata(superItem.mediaMetadata, track)
+                return if (enrichedMeta == superItem.mediaMetadata) {
+                    superItem
+                } else {
+                    superItem.buildUpon().setMediaMetadata(enrichedMeta).build()
+                }
+            }
+            if (track == null) return null
+            val meta = enrichColorOSMetadata(androidx.media3.common.MediaMetadata.EMPTY, track)
             return androidx.media3.common.MediaItem.Builder()
                 .setMediaId(track.id.toString())
                 .setUri("soundtune://track/${track.id}".toUri())
                 .setMediaMetadata(meta)
                 .build()
+        }
+
+        private fun enrichColorOSMetadata(
+            base: androidx.media3.common.MediaMetadata,
+            track: com.alananasss.kittytune.domain.Track?,
+        ): androidx.media3.common.MediaMetadata {
+            if (track == null) {
+                val baseExtras = base.extras
+                if (baseExtras != null && baseExtras.containsKey(ColorOSLyricsContract.METADATA_KEY_LYRIC_INFO)) {
+                    val cleaned = Bundle(baseExtras).apply {
+                        remove(ColorOSLyricsContract.METADATA_KEY_LYRIC_INFO)
+                    }
+                    return base.buildUpon().setExtras(cleaned).setDiscSubtitle(null).build()
+                }
+                return base
+            }
+
+            val title = base.title?.takeIf { it.isNotEmpty() }
+                ?: track.title?.takeIf { it.isNotBlank() }
+                ?: getString(R.string.untitled_track)
+            val fallbackArtist = track.displayArtist.ifBlank {
+                track.user?.username ?: getString(R.string.unknown_artist)
+            }
+            val artist = base.artist?.takeIf { it.isNotEmpty() } ?: fallbackArtist
+            val subtitle = base.subtitle?.takeIf { it.isNotEmpty() } ?: artist
+            val albumTitle = base.albumTitle?.takeIf { it.isNotEmpty() }
+                ?: track.publisherMetadata?.albumTitle?.takeIf { it.isNotBlank() }
+                ?: track.publisherMetadata?.releaseTitle?.takeIf { it.isNotBlank() }
+            val resolvedDuration = getDuration().takeIf { it > 0L && it != C.TIME_UNSET }
+                ?: base.durationMs?.takeIf { it > 0L }
+                ?: track.actualDurationMs.takeIf { it > 0L }
+
+            val snapshot = colorOsBridgeState.current
+            val publishes = ColorOSIntegration.publishesLyrics(this@PlaybackService)
+            val extras = Bundle().apply {
+                base.extras?.let { putAll(it) }
+                if (publishes) {
+                    putString(
+                        ColorOSLyricsContract.METADATA_KEY_OPLUS_MEDIA_CONFIG,
+                        ColorOSLyricsContract.OPLUS_MEDIA_CONFIG_ENABLED,
+                    )
+                } else {
+                    remove(ColorOSLyricsContract.METADATA_KEY_OPLUS_MEDIA_CONFIG)
+                }
+                if (publishes && snapshot.trackId == track.id && snapshot.payload != null) {
+                    putString(ColorOSLyricsContract.METADATA_KEY_LYRIC_INFO, snapshot.payload.json)
+                } else {
+                    remove(ColorOSLyricsContract.METADATA_KEY_LYRIC_INFO)
+                }
+            }
+
+            val builder = base.buildUpon()
+                .setTitle(title)
+                .setDisplayTitle(title)
+                .setArtist(artist)
+                .setSubtitle(subtitle)
+                .setIsPlayable(true)
+                .setMediaType(androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC)
+                .setArtworkUri(base.artworkUri ?: track.fullResArtwork.toUri())
+                .setExtras(extras)
+                // Media3's MediaMetadata.equals() ignores Bundle contents; discSubtitle is unused by
+                // MediaSessionLegacyStub / DefaultMediaNotificationProvider and guarantees every
+                // lyricInfo update triggers platform MediaSession.setMetadata().
+                .setDiscSubtitle("cll:${snapshot.revision}")
+
+            if (albumTitle != null) {
+                builder.setAlbumTitle(albumTitle)
+            }
+            if (resolvedDuration != null && resolvedDuration > 0L) {
+                builder.setDurationMs(resolvedDuration)
+            }
+            return builder.build()
         }
 
         override fun getAvailableCommands(): Player.Commands {
@@ -988,6 +1275,70 @@ class PlaybackService : MediaLibraryService() {
                 ) {
                     listener.onPositionDiscontinuity(oldPosition, newPosition, reason)
                 }
+
+                override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
+                    listener.onMediaMetadataChanged(getMediaMetadata())
+                }
+
+                override fun onPlaylistMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
+                    listener.onPlaylistMetadataChanged(mediaMetadata)
+                }
+
+                override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
+                    listener.onPlaybackParametersChanged(playbackParameters)
+                }
+
+                override fun onRepeatModeChanged(repeatMode: Int) {
+                    listener.onRepeatModeChanged(repeatMode)
+                }
+
+                override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                    listener.onShuffleModeEnabledChanged(shuffleModeEnabled)
+                }
+
+                override fun onAudioAttributesChanged(audioAttributes: androidx.media3.common.AudioAttributes) {
+                    listener.onAudioAttributesChanged(audioAttributes)
+                }
+
+                override fun onDeviceInfoChanged(deviceInfo: androidx.media3.common.DeviceInfo) {
+                    listener.onDeviceInfoChanged(deviceInfo)
+                }
+
+                override fun onDeviceVolumeChanged(volume: Int, muted: Boolean) {
+                    listener.onDeviceVolumeChanged(volume, muted)
+                }
+
+                override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
+                    listener.onAvailableCommandsChanged(getAvailableCommands())
+                }
+
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    listener.onPlayerError(error)
+                }
+
+                override fun onPlayerErrorChanged(error: androidx.media3.common.PlaybackException?) {
+                    listener.onPlayerErrorChanged(error)
+                }
+
+                override fun onIsLoadingChanged(isLoading: Boolean) {
+                    listener.onIsLoadingChanged(isLoading)
+                }
+
+                override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                    listener.onTracksChanged(tracks)
+                }
+
+                override fun onSeekBackIncrementChanged(seekBackIncrementMs: Long) {
+                    listener.onSeekBackIncrementChanged(seekBackIncrementMs)
+                }
+
+                override fun onSeekForwardIncrementChanged(seekForwardIncrementMs: Long) {
+                    listener.onSeekForwardIncrementChanged(seekForwardIncrementMs)
+                }
+
+                override fun onMaxSeekToPreviousPositionChanged(maxSeekToPreviousPositionMs: Long) {
+                    listener.onMaxSeekToPreviousPositionChanged(maxSeekToPreviousPositionMs)
+                }
             }
             listenerMap[listener] = wrapped
             wrappedListeners.add(wrapped)
@@ -998,6 +1349,15 @@ class PlaybackService : MediaLibraryService() {
             val wrapped = listenerMap.remove(listener) ?: listener
             wrappedListeners.remove(wrapped)
             super.removeListener(wrapped)
+        }
+
+        fun notifyMediaMetadataChanged() {
+            val meta = getMediaMetadata()
+            for (l in wrappedListeners) {
+                try {
+                    l.onMediaMetadataChanged(meta)
+                } catch (_: Exception) {}
+            }
         }
 
         fun notifyLoadingStateChanged() {
@@ -1036,6 +1396,9 @@ class PlaybackService : MediaLibraryService() {
         com.alananasss.kittytune.wear.WearableStatePublisher.stopDesktopObserver()
         closeDiscordRpc()
         automotiveLyricsJob?.cancel()
+        colorOsBgLyricsJob?.cancel()
+        colorOsBgLyricsJob = null
+        colorOsBridgeState.clear()
         // Release everything registered in onCreate: the player listener, the session-keeping
         // controller, and the service scope. Without this, every service recreation stacked a
         // new listener/collector pair on the singletons, progressively amplifying each player

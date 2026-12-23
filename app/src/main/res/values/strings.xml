@@ -4230,6 +4230,17 @@
     <string name="btn_resume">Resume</string>
     <string name="btn_shuffling">Shuffling</string>
     <string name="search_liked_tracks_hint">Search liked tracks</string>
+    <string name="coloros_action_toggle_translation">Translate</string>
+    <string name="coloros_artwork_provider_label">KittyTune Motion Artwork</string>
+    <string name="coloros_section">ColorOS lock screen</string>
+    <string name="coloros_lockscreen_lyrics">Lyrics on the lock screen</string>
+    <string name="coloros_lockscreen_lyrics_desc">Sends synced lyrics to the ColorOS lock screen</string>
+    <string name="coloros_motion_artwork">Animated artwork</string>
+    <string name="coloros_motion_artwork_desc">Plays the track\'s motion cover on the lock screen, when it has one</string>
+    <string name="coloros_bridge_installed">Live Lyrics Bridge detected</string>
+    <string name="coloros_bridge_installed_desc">Adds styling, translations and animated artwork. Tap to open it</string>
+    <string name="coloros_bridge_missing">Live Lyrics Bridge not installed</string>
+    <string name="coloros_bridge_missing_desc">Optional. This root module adds styling, translations and animated artwork</string>
     <string name="playlist_add_done">Added “%1$s” to %2$s</string>
     <string name="playlist_add_already_there">“%1$s” is already in %2$s</string>
     <string name="playlist_add_change">Change</string>

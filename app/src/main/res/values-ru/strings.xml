@@ -4254,6 +4254,17 @@
     <string name="btn_resume">Продолжить</string>
     <string name="btn_shuffling">Вперемешку</string>
     <string name="search_liked_tracks_hint">Поиск по любимым трекам</string>
+    <string name="coloros_section">Экран блокировки ColorOS</string>
+    <string name="coloros_lockscreen_lyrics">Текст песни на экране блокировки</string>
+    <string name="coloros_lockscreen_lyrics_desc">Передаёт синхронизированный текст на экран блокировки ColorOS</string>
+    <string name="coloros_motion_artwork">Анимированная обложка</string>
+    <string name="coloros_motion_artwork_desc">Показывает анимированную обложку трека на экране блокировки, если она есть</string>
+    <string name="coloros_bridge_installed">Live Lyrics Bridge обнаружен</string>
+    <string name="coloros_bridge_installed_desc">Добавляет оформление, переводы и анимированные обложки. Нажмите, чтобы открыть</string>
+    <string name="coloros_bridge_missing">Live Lyrics Bridge не установлен</string>
+    <string name="coloros_bridge_missing_desc">Необязательно. Этот root-модуль добавляет оформление, переводы и анимированные обложки</string>
+    <string name="coloros_action_toggle_translation">Перевести</string>
+    <string name="coloros_artwork_provider_label">Анимированные обложки KittyTune</string>
     <string name="playlist_add_done">«%1$s» добавлен в %2$s</string>
     <string name="playlist_add_already_there">«%1$s» уже есть в %2$s</string>
     <string name="playlist_add_change">Изменить</string>

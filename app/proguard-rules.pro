@@ -192,5 +192,9 @@
 -keepclassmembers class com.alananasss.kittytune.wear.** { *; }
 -keep class * extends com.google.android.gms.wearable.WearableListenerService { *; }
 
+# ColorOS Live Lyrics Bridge integration & Dynamic Artwork AIDL v1.1
+-keep class io.github.andrealtb.artwork.contract.** { *; }
+-keep class com.alananasss.kittytune.data.coloros.** { *; }
+
 # Java-WebSocket (LAN Connect server) logs through SLF4J; no binding is shipped.
 -dontwarn org.slf4j.**

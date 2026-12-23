@@ -59,6 +59,11 @@
             <meta-data
                 android:name="com.google.android.gms.car.notification.SmallIcon"
                 android:resource="@drawable/ic_notification" />
+
+            <!-- ColorOS Live Lyrics Bridge: opt in to OPlus media history & blacklist bypass -->
+            <meta-data
+                android:name="io.github.andrealtb.lockscreenlyrics.OPLUS_MEDIA_HISTORY"
+                android:value="true" />
     
             <activity
                 android:name=".MainActivity"
@@ -1416,6 +1421,20 @@
                 android:enabled="true"
                 android:exported="false"
                 android:foregroundServiceType="mediaProjection" />
+
+            <!-- ColorOS Live Lyrics Bridge Dynamic Artwork Provider (artwork-contract v1.1) -->
+            <service
+                android:name=".data.coloros.artwork.ColorOSArtworkProviderService"
+                android:enabled="true"
+                android:exported="true"
+                android:label="@string/coloros_artwork_provider_label">
+                <intent-filter>
+                    <action android:name="io.github.andrealtb.artwork.action.BIND_PROVIDER" />
+                </intent-filter>
+                <meta-data
+                    android:name="io.github.andrealtb.artwork.PROTOCOL_MAJOR"
+                    android:value="1" />
+            </service>
     
             <receiver android:name="androidx.media.session.MediaButtonReceiver"
                 android:exported="true">
@@ -1519,6 +1538,8 @@
             <package android:name="org.telegram.messenger" />
             <package android:name="com.snapchat.android" />
             <package android:name="com.google.android.apps.messaging" />
+            <package android:name="io.github.andrealtb.lockscreenlyrics" />
+            <package android:name="com.android.systemui" />
             <intent>
                 <action android:name="android.intent.action.SEND" />
                 <data android:mimeType="image/png" />

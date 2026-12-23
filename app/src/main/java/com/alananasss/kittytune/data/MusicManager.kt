@@ -513,7 +513,9 @@ object MusicManager {
     val playlistDeletedFlow = _playlistDeletedFlow.asSharedFlow()
 
     val currentLyricsFlow = MutableStateFlow<List<com.alananasss.kittytune.ui.player.lyrics.LyricLine>>(emptyList())
+    val currentLyricsSyncFlow = MutableStateFlow(LyricsSync.NONE)
     @Volatile var lyricsOffsetMs: Long = 0L
+    @Volatile var lyricsManagedByViewModelTrackId: Long? = null
 
     val currentAudioFormatFlow = MutableStateFlow<androidx.media3.common.Format?>(null)
 

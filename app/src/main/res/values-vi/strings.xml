@@ -4210,6 +4210,17 @@
     <string name="btn_resume">Tiếp tục</string>
     <string name="btn_shuffling">Đang xáo trộn</string>
     <string name="search_liked_tracks_hint">Tìm kiếm bài hát đã thích</string>
+    <string name="coloros_section">Màn hình khóa ColorOS</string>
+    <string name="coloros_lockscreen_lyrics">Lời bài hát trên màn hình khóa</string>
+    <string name="coloros_lockscreen_lyrics_desc">Gửi lời bài hát đồng bộ tới màn hình khóa ColorOS</string>
+    <string name="coloros_motion_artwork">Ảnh bìa động</string>
+    <string name="coloros_motion_artwork_desc">Phát ảnh bìa động của bài hát trên màn hình khóa, nếu có</string>
+    <string name="coloros_bridge_installed">Đã phát hiện Live Lyrics Bridge</string>
+    <string name="coloros_bridge_installed_desc">Thêm kiểu hiển thị, bản dịch và ảnh bìa động. Chạm để mở</string>
+    <string name="coloros_bridge_missing">Chưa cài Live Lyrics Bridge</string>
+    <string name="coloros_bridge_missing_desc">Không bắt buộc. Mô-đun root này thêm kiểu hiển thị, bản dịch và ảnh bìa động</string>
+    <string name="coloros_action_toggle_translation">Dịch</string>
+    <string name="coloros_artwork_provider_label">Ảnh bìa động KittyTune</string>
     <string name="playlist_add_done">Đã thêm “%1$s” vào %2$s</string>
     <string name="playlist_add_already_there">“%1$s” đã có trong %2$s</string>
     <string name="playlist_add_change">Thay đổi</string>

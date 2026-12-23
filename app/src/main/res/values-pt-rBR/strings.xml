@@ -4216,6 +4216,17 @@
     <string name="btn_resume">Retomar</string>
     <string name="btn_shuffling">Aleatório</string>
     <string name="search_liked_tracks_hint">Pesquisar nas faixas curtidas</string>
+    <string name="coloros_section">Tela de bloqueio do ColorOS</string>
+    <string name="coloros_lockscreen_lyrics">Letras na tela de bloqueio</string>
+    <string name="coloros_lockscreen_lyrics_desc">Envia letras sincronizadas para a tela de bloqueio do ColorOS</string>
+    <string name="coloros_motion_artwork">Capa animada</string>
+    <string name="coloros_motion_artwork_desc">Reproduz a capa animada da faixa na tela de bloqueio, quando houver</string>
+    <string name="coloros_bridge_installed">Live Lyrics Bridge detectado</string>
+    <string name="coloros_bridge_installed_desc">Adiciona estilo, traduções e capas animadas. Toque para abrir</string>
+    <string name="coloros_bridge_missing">Live Lyrics Bridge não instalado</string>
+    <string name="coloros_bridge_missing_desc">Opcional. Este módulo root adiciona estilo, traduções e capas animadas</string>
+    <string name="coloros_action_toggle_translation">Traduzir</string>
+    <string name="coloros_artwork_provider_label">Capas animadas do KittyTune</string>
     <string name="playlist_add_done">“%1$s” adicionada a %2$s</string>
     <string name="playlist_add_already_there">“%1$s” já está em %2$s</string>
     <string name="playlist_add_change">Alterar</string>

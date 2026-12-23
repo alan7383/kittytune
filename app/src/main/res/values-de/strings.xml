@@ -4223,6 +4223,17 @@
     <string name="btn_resume">Fortsetzen</string>
     <string name="btn_shuffling">Zufallswiedergabe</string>
     <string name="search_liked_tracks_hint">Lieblingssongs durchsuchen</string>
+    <string name="coloros_section">ColorOS-Sperrbildschirm</string>
+    <string name="coloros_lockscreen_lyrics">Songtexte auf dem Sperrbildschirm</string>
+    <string name="coloros_lockscreen_lyrics_desc">Sendet synchronisierte Songtexte an den ColorOS-Sperrbildschirm</string>
+    <string name="coloros_motion_artwork">Animiertes Cover</string>
+    <string name="coloros_motion_artwork_desc">Spielt das animierte Cover des Titels auf dem Sperrbildschirm ab, sofern vorhanden</string>
+    <string name="coloros_bridge_installed">Live Lyrics Bridge erkannt</string>
+    <string name="coloros_bridge_installed_desc">Ergänzt Gestaltung, Übersetzungen und animierte Cover. Zum Öffnen tippen</string>
+    <string name="coloros_bridge_missing">Live Lyrics Bridge nicht installiert</string>
+    <string name="coloros_bridge_missing_desc">Optional. Dieses Root-Modul ergänzt Gestaltung, Übersetzungen und animierte Cover</string>
+    <string name="coloros_action_toggle_translation">Übersetzen</string>
+    <string name="coloros_artwork_provider_label">Animierte Cover von KittyTune</string>
     <string name="playlist_add_done">„%1$s“ zu %2$s hinzugefügt</string>
     <string name="playlist_add_already_there">„%1$s“ ist schon in %2$s</string>
     <string name="playlist_add_change">Ändern</string>

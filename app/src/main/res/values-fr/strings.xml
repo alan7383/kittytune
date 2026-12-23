@@ -4220,6 +4220,17 @@
     <string name="btn_resume">Reprendre</string>
     <string name="btn_shuffling">Aléatoire</string>
     <string name="search_liked_tracks_hint">Rechercher dans les titres aimés</string>
+    <string name="coloros_action_toggle_translation">Traduire</string>
+    <string name="coloros_artwork_provider_label">Pochettes animées KittyTune</string>
+    <string name="coloros_section">Écran de verrouillage ColorOS</string>
+    <string name="coloros_lockscreen_lyrics">Paroles sur l’écran de verrouillage</string>
+    <string name="coloros_lockscreen_lyrics_desc">Envoie les paroles synchronisées à l’écran de verrouillage de ColorOS</string>
+    <string name="coloros_motion_artwork">Pochette animée</string>
+    <string name="coloros_motion_artwork_desc">Joue la pochette animée du titre sur l’écran de verrouillage, quand il y en a une</string>
+    <string name="coloros_bridge_installed">Live Lyrics Bridge détecté</string>
+    <string name="coloros_bridge_installed_desc">Ajoute le style, les traductions et les pochettes animées. Touche pour l’ouvrir</string>
+    <string name="coloros_bridge_missing">Live Lyrics Bridge non installé</string>
+    <string name="coloros_bridge_missing_desc">Facultatif. Ce module root ajoute le style, les traductions et les pochettes animées</string>
     <string name="playlist_add_done">« %1$s » ajouté à %2$s</string>
     <string name="playlist_add_already_there">« %1$s » est déjà dans %2$s</string>
     <string name="playlist_add_change">Changer</string>

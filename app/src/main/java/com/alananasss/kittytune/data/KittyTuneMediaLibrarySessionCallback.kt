@@ -106,6 +106,7 @@ import androidx.media3.common.MediaItem
                 .add(SessionCommand(PlaybackService.CUSTOM_ACTION_HAPTICS, Bundle.EMPTY))
                 .add(SessionCommand(PlaybackService.CUSTOM_ACTION_SHARE, Bundle.EMPTY))
                 .add(SessionCommand(PlaybackService.CUSTOM_ACTION_DOWNLOAD, Bundle.EMPTY))
+                .add(SessionCommand(com.alananasss.kittytune.data.coloros.ColorOSLyricsContract.ACTION_TOGGLE_TRANSLATION, Bundle.EMPTY))
                 .build()
 
             val availablePlayerCommands = defaultResult.availablePlayerCommands
@@ -314,6 +315,10 @@ import androidx.media3.common.MediaItem
                     if (currentTrack != null) {
                         DownloadManager.downloadTrack(currentTrack)
                     }
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+                com.alananasss.kittytune.data.coloros.ColorOSLyricsContract.ACTION_TOGGLE_TRANSLATION -> {
+                    // Handled locally by ColorOS Live Lyrics Bridge in SystemUI; ignore cleanly.
                     return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
             }
