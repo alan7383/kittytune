@@ -1,0 +1,46 @@
+# XcodeGen project: `xcodegen` in this folder writes KittyTune.xcodeproj, which is not committed.
+name: KittyTune
+options:
+  bundleIdPrefix: com.alananasss
+  deploymentTarget: { iOS: "16.0" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  KittyTune:
+    type: application
+    platform: iOS
+    sources:
+      - KittyTuneApp.swift
+      - Assets.xcassets
+      - path: ../build/generated/strings/bundle
+        type: folder
+        buildPhase: none
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: KittyTune
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, fr, de, hu, pt-BR, ru, tr, vi]
+        CADisableMinimumFrameDurationOnPhone: true
+        UIBackgroundModes: [audio]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.alananasss.kittytune
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS: [-framework, KittyTuneKit, -lsqlite3]
+    preBuildScripts:
+      - name: Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: cd "$SRCROOT/../.." && ./gradlew :ios:embedAndSignAppleFrameworkForXcode :ios:androidStrings
+    postCompileScripts:
+      - name: Translations
+        basedOnDependencyAnalysis: false
+        script: cp -R "$SRCROOT/../build/generated/strings/bundle/"*.lproj "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"
