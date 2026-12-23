@@ -1047,35 +1047,18 @@ fun PlaylistDetailScreen(
                     playlistTitle = context.getString(R.string.lib_downloads)
                     defaultIcon = Icons.Rounded.Folder
                     isLocalPlaylist = false
-                    val localPlaylists = db.getDownloadedPlaylists().first()
-                    newDownloadedPlaylists.addAll(localPlaylists.mapNotNull { local ->
-                        val tracksInPlaylist = db.getTracksForPlaylistSync(local.id)
-                        val realDownloadedCount = tracksInPlaylist.count { it.localAudioPath.isNotEmpty() }
-                        if (realDownloadedCount == 0) return@mapNotNull null
-                        val firstTrackArt =
-                            tracksInPlaylist.firstOrNull { it.localArtworkPath.isNotEmpty() || it.artworkUrl.isNotEmpty() }
-                                ?.let {
-                                    it.localArtworkPath.ifEmpty { it.artworkUrl }
-                                }
-                        val finalArt = local.localCoverPath ?: local.artworkUrl.ifEmpty { firstTrackArt ?: "" }
-
-                        Playlist(
-                            id = local.id,
-                            title = local.title,
-                            artworkUrl = finalArt,
-                            calculatedArtworkUrl = local.localCoverPath,
-                            trackCount = realDownloadedCount,
-                            user = User(0, local.artist, null),
-                            tracks = null
-                        )
-                    })
-                    val allDownloadedTracks = db.getAllTracksList().filter { it.localAudioPath.isNotEmpty() }
-                    newTracks.addAll(allDownloadedTracks.map { local ->
-                        local.toTrack(
-                            artworkOverride = local.localArtworkPath.ifEmpty { local.artworkUrl },
-                            isLiked = true
-                        )
-                    })
+                    val (summaries, songs) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val playlists = db.downloadedPlaylistSummaries().map { it.asPlaylist() }
+                        val downloaded = db.getAllTracksList().map { local ->
+                            local.toTrack(
+                                artworkOverride = local.localArtworkPath.ifEmpty { local.artworkUrl },
+                                isLiked = true
+                            )
+                        }
+                        playlists to downloaded
+                    }
+                    newDownloadedPlaylists.addAll(summaries)
+                    newTracks.addAll(songs)
                 }
 
                 playlistId == "local_files" -> {
@@ -4553,25 +4536,7 @@ fun DownloadedPlaylistsScreen(
 
     LaunchedEffect(Unit) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val localPlaylists = db.getDownloadedPlaylists().first()
-            val mapped = localPlaylists.mapNotNull { local ->
-                val tracksInPlaylist = db.getTracksForPlaylistSync(local.id)
-                val realDownloadedCount = tracksInPlaylist.count { it.localAudioPath.isNotEmpty() }
-                if (realDownloadedCount == 0) return@mapNotNull null
-                val firstTrackArt =
-                    tracksInPlaylist.firstOrNull { it.localArtworkPath.isNotEmpty() || it.artworkUrl.isNotEmpty() }
-                        ?.let { it.localArtworkPath.ifEmpty { it.artworkUrl } }
-                val finalArt = local.localCoverPath ?: local.artworkUrl.ifEmpty { firstTrackArt ?: "" }
-                Playlist(
-                    id = local.id,
-                    title = local.title,
-                    artworkUrl = finalArt,
-                    calculatedArtworkUrl = local.localCoverPath,
-                    trackCount = realDownloadedCount,
-                    user = User(0, local.artist, null),
-                    tracks = null
-                )
-            }
+            val mapped = db.downloadedPlaylistSummaries().map { it.asPlaylist() }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 downloadedPlaylists.clear()
                 downloadedPlaylists.addAll(mapped)
@@ -4633,6 +4598,12 @@ fun DownloadedPlaylistsScreen(
 internal fun playlistSearchHintRes(playlistId: String): Int =
     if (playlistId == "likes") R.string.search_liked_tracks_hint else R.string.search_playlist_hint
 
-
-
-
+private fun com.alananasss.kittytune.data.local.DownloadedPlaylistSummary.asPlaylist() = Playlist(
+    id = id,
+    title = title,
+    artworkUrl = localCoverPath ?: artworkUrl.ifEmpty { firstArt.orEmpty() },
+    calculatedArtworkUrl = localCoverPath,
+    trackCount = downloadedCount,
+    user = User(0, artist, null),
+    tracks = null,
+)
