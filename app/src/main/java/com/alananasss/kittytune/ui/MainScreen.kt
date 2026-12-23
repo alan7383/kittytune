@@ -621,32 +621,11 @@ fun MainScreen(
         }
 
         val snackbarPadding by animateDpAsState(
-            targetValue = if (isMiniPlayerVisible) 90.dp else 16.dp,
+            targetValue = if (isMiniPlayerVisible) 90.dp else if (playerViewModel.isPlayerExpanded) 20.dp else 16.dp,
             label = "snackbarPadding"
         )
 
         Scaffold(
-            snackbarHost = {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(bottom = snackbarPadding),
-                    contentAlignment = Alignment.BottomCenter
-                ) {
-                    SnackbarHost(hostState = snackbarHostState) { data ->
-                        Snackbar(
-                            snackbarData = data,
-                            // A message with a button runs on two lines: a pill would clip it.
-                            shape = if (data.visuals.actionLabel != null) RoundedCornerShape(24.dp) else CircleShape,
-                            containerColor = MaterialTheme.colorScheme.inverseSurface,
-                            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .widthIn(max = 400.dp)
-                        )
-                    }
-                }
-            },
             bottomBar = {
             },
             contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -3172,6 +3151,27 @@ fun MainScreen(
             }
         }
 
+        // Above the full-screen player, which would otherwise hide every message.
+        Box(
+            modifier = Modifier
+                .zIndex(14f)
+                .fillMaxSize()
+                .padding(bottom = snackbarPadding),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            SnackbarHost(hostState = snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    // A message with a button runs on two lines: a pill would clip it.
+                    shape = if (data.visuals.actionLabel != null) RoundedCornerShape(24.dp) else CircleShape,
+                    containerColor = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .widthIn(max = 400.dp)
+                )
+            }
+        }
         com.alananasss.kittytune.ui.together.TogetherReactionOverlay(Modifier.zIndex(1f))
 
         // "Share" with its short-link and "show it's me" choices, and who shared an opened link.

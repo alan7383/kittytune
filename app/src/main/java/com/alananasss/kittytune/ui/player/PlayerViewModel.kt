@@ -5251,7 +5251,15 @@ query CommentsWithReactions(
         return if (raw in 1..9999L) raw * 1000L else raw
     }
 
+    private var reactionsTrackId = 0L
+
     fun loadTrackReactions(trackId: Long) {
+        if (trackId != reactionsTrackId) {
+            // Not the previous track's, not even while these load or if they never come (guests get none).
+            reactionsTrackId = trackId
+            trackReactionCounts = emptyMap()
+            trackReactionUsers = emptyMap()
+        }
         viewModelScope.launch {
             try {
                 val parentUrn = "soundcloud:tracks:$trackId"
@@ -5261,7 +5269,9 @@ query CommentsWithReactions(
                 val request = GraphQlRequest("InteractionCountsByParent", query, variables)
                 val responseJson = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
                 val countsMap = mutableMapOf<String, Int>()
-                val parentObj = responseJson.getAsJsonObject("data")?.getAsJsonObject("interactionCountsByParent")
+                if (trackId != reactionsTrackId) return@launch
+                val data = responseJson.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: return@launch
+                val parentObj = data.getAsJsonObject("interactionCountsByParent")
                 val countsArray = parentObj?.getAsJsonArray("interactionCounts")
                 countsArray?.forEach { el ->
                     val obj = el.asJsonObject
@@ -5275,7 +5285,7 @@ query CommentsWithReactions(
                 }
                 trackReactionCounts = countsMap
                 if (countsMap.isEmpty()) {
-                    trackReactionUsers = emptyMap()  // not the previous track's
+                    trackReactionUsers = emptyMap()
                 } else {
                     countsMap.keys.forEach { emoji ->
                         loadReactionUsersForEmoji(trackId, emoji)
@@ -5326,6 +5336,7 @@ query CommentsWithReactions(
                         )
                     )
                 }
+                if (trackId != reactionsTrackId) return@launch
                 val updated = trackReactionUsers.toMutableMap()
                 updated[emoji] = users
                 trackReactionUsers = updated
@@ -5575,7 +5586,7 @@ query CommentsWithReactions(
                 val mutation = """
                     mutation UpsertInteraction(${'$'}input: InteractionInput!) {
                         upsertInteraction(input: ${'$'}input) {
-                            targetUrn
+                            interactionTypeUrn
                         }
                     }
                 """.trimIndent()
@@ -5588,10 +5599,13 @@ query CommentsWithReactions(
                     )
                 )
                 val request = GraphQlRequest("UpsertInteraction", mutation, variables)
-                api.postGraphQl("https://graph.soundcloud.com/graphql", request)
+                check(api.postGraphQl("https://graph.soundcloud.com/graphql", request).commentLikeAccepted(true)) { "SoundCloud refused the reaction" }
                 loadTrackReactions(t.id)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                userReactedItems = userReactedItems - key
+                setCommentActionError(classifySoundCloudCommentError(e, t))
             }
         }
     }
@@ -5602,6 +5616,7 @@ query CommentsWithReactions(
         val seconds = timestampSeconds ?: (pos / 1000L).coerceAtLeast(0L)
 
         val key = "${t.id}_${emoji}_$seconds"
+        val wasSentHere = key in userReactedItems
         userReactedItems = userReactedItems - key
 
         viewModelScope.launch {
@@ -5627,10 +5642,14 @@ query CommentsWithReactions(
                     )
                 )
                 val request = GraphQlRequest("RemoveInteraction", mutation, variables)
-                api.postGraphQl("https://graph.soundcloud.com/graphql", request)
+                check(api.postGraphQl("https://graph.soundcloud.com/graphql", request).commentLikeAccepted(false)) { "SoundCloud refused to remove the reaction" }
                 loadTrackReactions(t.id)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                if (wasSentHere) userReactedItems = userReactedItems + key
+                setCommentActionError(classifySoundCloudCommentError(e, t))
+                loadTrackReactions(t.id)  // puts back the line the list already dropped
             }
         }
     }

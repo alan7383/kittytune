@@ -10114,7 +10114,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Surface(
+                        if (totalReactionCount > 0) Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                             modifier = Modifier.hapticClickable { isViewingReactions = true }
@@ -10124,13 +10124,11 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    listOf("🔥", "👏", "🥹").forEach { EmojiImage(it, 16.dp) }
+                                    availableEmojis.forEach { EmojiImage(it, 16.dp) }
                                 }
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = if (totalReactionCount > 0) totalReactionCount.toString() else formatSoundCloudCount(
-                                        targetTrack?.commentCount ?: organizedComments.size
-                                    ),
+                                    text = totalReactionCount.toString(),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
