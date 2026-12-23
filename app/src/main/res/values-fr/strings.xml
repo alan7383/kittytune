@@ -257,6 +257,10 @@
     <string name="toast_like_all_done">%1$d titres likés</string>
     <string name="toast_like_all_nothing">Aucun nouveau titre à liker</string>
     <string name="menu_rename_folder">Renommer le dossier</string>
+    <string name="menu_folder_change_cover">Changer la cover</string>
+    <string name="menu_folder_remove_cover">Retirer la cover</string>
+    <string name="folder_cover_invalid">Impossible d\'utiliser cette image (format non pris en charge ou fichier trop lourd).</string>
+    <string name="folder_crop_artwork_desc">Ajustez et recadrez l\'image pour votre dossier</string>
     <string name="menu_delete_folder">Supprimer le dossier</string>
     <string name="dialog_delete_folder_title">Supprimer le dossier ?</string>
     <string name="dialog_delete_folder_msg">L\'ensemble des playlists et des dossiers qui s\'y trouvent se mettront dans la bibliothèque.</string>
@@ -4175,6 +4179,27 @@
         <item quantity="other">Cette playlist est pleine : SoundCloud garde 500 titres par playlist, donc %1$d titres n\'ont pas été ajoutés.</item>
     </plurals>
     <string name="playlist_sync_failed">Impossible de mettre à jour la playlist sur SoundCloud. La modification a été annulée, réessayez.</string>
+    <string name="settings_experimental_title">Expérimental</string>
+    <string name="pref_playlist_overflow_parts">Playlists de plus de 500 titres</string>
+    <string name="pref_playlist_overflow_parts_sub">Au-delà de 500 titres, la suite va dans une playlist liée « Titre (2) » que KittyTune affiche comme une seule</string>
+    <plurals name="playlist_full_enable_parts">
+        <item quantity="one">Cette playlist est pleine : SoundCloud garde 500 titres, %1$d titre n\'a donc pas été ajouté. Active les playlists de plus de 500 titres pour continuer.</item>
+        <item quantity="other">Cette playlist est pleine : SoundCloud garde 500 titres, %1$d titres n\'ont donc pas été ajoutés. Active les playlists de plus de 500 titres pour continuer.</item>
+    </plurals>
+    <string name="playlist_full_enable_parts_action">Activer</string>
+    <string name="playlist_spilled_to_part">Ajouté à « %1$s » sur SoundCloud</string>
+    <string name="linked_playlists_title">Playlists liées</string>
+    <string name="linked_playlists_desc">Les playlists liées se lisent comme une seule ici et sur KittyTune Desktop. Sur SoundCloud elles restent séparées, et un lien de partage ouvre la première.</string>
+    <string name="linked_playlists_failed">SoundCloud n\'a pas pris la modification. Réessaie.</string>
+    <string name="linked_playlists_parts">Parties de cette playlist</string>
+    <string name="linked_playlists_add">Lier une playlist comme partie suivante</string>
+    <string name="linked_playlists_none">Aucune autre de tes playlists ne peut être liée.</string>
+    <string name="linked_playlists_unlink">Délier</string>
+    <string name="linked_playlists_link">Lier</string>
+    <plurals name="linked_playlists_track_count">
+        <item quantity="one">%1$d titre</item>
+        <item quantity="other">%1$d titres</item>
+    </plurals>
     <string name="pref_lyrics_hide_section_tags">Masquer les sections dans les paroles simples</string>
     <string name="pref_lyrics_hide_section_tags_sub">Retirer les balises comme [Intro], [Couplet], [Refrain] sans synchronisation</string>
     <string name="pref_lyrics_one_line_idle_note">Icône de note pendant les pauses</string>
@@ -4194,6 +4219,10 @@
     <string name="btn_playing">En cours</string>
     <string name="btn_resume">Reprendre</string>
     <string name="btn_shuffling">Aléatoire</string>
+    <string name="search_liked_tracks_hint">Rechercher dans les titres aimés</string>
+    <string name="playlist_add_done">« %1$s » ajouté à %2$s</string>
+    <string name="playlist_add_already_there">« %1$s » est déjà dans %2$s</string>
+    <string name="playlist_add_change">Changer</string>
     <string name="lib_hide">Masquer de la bibliothèque</string>
     <string name="lib_hidden_title">Éléments masqués</string>
     <string name="lib_hidden_desc">Ce que tu as masqué de ta bibliothèque. Tout reste liké, dans ses dossiers et téléchargé ; tu peux tout réafficher d\'ici.</string>
@@ -4327,6 +4356,15 @@
 <string name="wallpaper_title">Fond d\'écran</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <plurals name="playlist_likes_count">
+        <item quantity="one">%1$s like</item>
+        <item quantity="other">%1$s likes</item>
+    </plurals>
+    <plurals name="playlist_reposts_count">
+        <item quantity="one">%1$s repost</item>
+        <item quantity="other">%1$s reposts</item>
+    </plurals>
+    <string name="playlist_updated">Mise à jour il y a %1$s</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

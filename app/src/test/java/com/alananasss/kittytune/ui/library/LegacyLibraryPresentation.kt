@@ -45,7 +45,8 @@ internal fun legacySelectLibraryItems(
                         val matchesOwnership = if (matchesType && !isStation) {
                             when (query.ownershipFilter) {
                                 OwnershipFilter.ALL -> true
-                                OwnershipFilter.CREATED -> item.playlist.user?.id == query.userId || item.playlist.user?.id == 0L || item.playlist.id < 0L
+                                // Changed on purpose: an unknown author (0) used to count as the user, so liked playlists did too.
+                                OwnershipFilter.CREATED -> item.isOwn || item.playlist.user?.id == query.userId || item.playlist.id < 0L
                                 OwnershipFilter.LIKED -> item.playlist.id in likedPlaylistIds
                             }
                         } else if (matchesType && isStation) {

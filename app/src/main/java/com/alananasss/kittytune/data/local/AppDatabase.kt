@@ -156,6 +156,13 @@
         @Query("DELETE FROM playlist_track_cross_ref WHERE playlistId = :playlistId")
         suspend fun deletePlaylistRefs(playlistId: Long)
 
+        /** Checked in the statement itself: a download started meanwhile keeps its playlist. */
+        @Query("""DELETE FROM downloaded_playlists WHERE id = :playlistId AND id > 0 AND isUserCreated = 0 AND isDownloaded = 0
+            AND (localCoverPath IS NULL OR localCoverPath = '')
+            AND NOT EXISTS (SELECT 1 FROM playlist_track_cross_ref R INNER JOIN downloaded_tracks T ON T.id = R.trackId
+                            WHERE R.playlistId = downloaded_playlists.id AND T.localAudioPath != '')""")
+        suspend fun deleteLikedPlaylistCopy(playlistId: Long): Int
+
         @Query("DELETE FROM playlist_track_cross_ref WHERE playlistId = :playlistId AND trackId = :trackId")
         suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long)
 
@@ -509,6 +516,9 @@
         @Query("UPDATE library_folders SET name = :newName WHERE id = :folderId")
         suspend fun renameFolder(folderId: Long, newName: String)
 
+        @Query("UPDATE library_folders SET localCoverPath = :localCoverPath WHERE id = :folderId")
+        suspend fun updateFolderCover(folderId: Long, localCoverPath: String?)
+
         @Query("UPDATE library_folders SET isPinned = :isPinned WHERE id = :folderId")
         suspend fun setFolderPinned(folderId: Long, isPinned: Boolean)
 
@@ -635,7 +645,7 @@
             BlockedContent::class,
             QueueHistoryEntity::class
         ],
-        version = 28,
+        version = 29,
         exportSchema = false
     )
     abstract class AppDatabase : RoomDatabase() {
@@ -819,6 +829,13 @@
                 }
             }
 
+            /** Optional custom cover image path for library folders. */
+            val MIGRATION_28_29 = object : Migration(28, 29) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE library_folders ADD COLUMN localCoverPath TEXT")
+                }
+            }
+
             @Volatile private var INSTANCE: AppDatabase? = null
             fun getDatabase(context: Context): AppDatabase {
                 return INSTANCE ?: synchronized(this) {
@@ -827,7 +844,7 @@
                         AppDatabase::class.java,
                         "soundtune_db"
                     )
-                        .addMigrations(MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28)
+                        .addMigrations(MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29)
                         .fallbackToDestructiveMigration()
                         .build()
                     INSTANCE = instance

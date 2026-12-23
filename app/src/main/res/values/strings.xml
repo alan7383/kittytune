@@ -262,6 +262,10 @@
 <string name="toast_like_all_done">Liked %1$d songs</string>
 <string name="toast_like_all_nothing">No new songs to like</string>
 <string name="menu_rename_folder">Rename folder</string>
+    <string name="menu_folder_change_cover">Change cover</string>
+    <string name="menu_folder_remove_cover">Remove cover</string>
+    <string name="folder_cover_invalid">Could not use that image (unsupported or too large).</string>
+    <string name="folder_crop_artwork_desc">Adjust and crop the image for your folder</string>
 <string name="menu_delete_folder">Delete folder</string>
 <string name="dialog_delete_folder_title">Delete folder?</string>
 <string name="dialog_delete_folder_msg">All playlists and folders inside will be moved to your library.</string>
@@ -4185,6 +4189,27 @@
         <item quantity="other">This playlist is full: SoundCloud keeps 500 tracks per playlist, so %1$d tracks were not added.</item>
     </plurals>
     <string name="playlist_sync_failed">Could not update the playlist on SoundCloud. The change was undone, try again.</string>
+    <string name="settings_experimental_title">Experimental</string>
+    <string name="pref_playlist_overflow_parts">Playlists over 500 tracks</string>
+    <string name="pref_playlist_overflow_parts_sub">Past 500 tracks, the rest goes to a linked \"Title (2)\" that KittyTune shows as one playlist</string>
+    <plurals name="playlist_full_enable_parts">
+        <item quantity="one">This playlist is full: SoundCloud keeps 500 tracks, so %1$d track was not added. Turn on playlists over 500 tracks to keep adding.</item>
+        <item quantity="other">This playlist is full: SoundCloud keeps 500 tracks, so %1$d tracks were not added. Turn on playlists over 500 tracks to keep adding.</item>
+    </plurals>
+    <string name="playlist_full_enable_parts_action">Turn on</string>
+    <string name="playlist_spilled_to_part">Added to \"%1$s\" on SoundCloud</string>
+    <string name="linked_playlists_title">Linked playlists</string>
+    <string name="linked_playlists_desc">Linked playlists read as one here and on KittyTune Desktop. On SoundCloud they stay separate, and a share link opens the first one.</string>
+    <string name="linked_playlists_failed">SoundCloud did not take the change. Try again.</string>
+    <string name="linked_playlists_parts">Parts of this playlist</string>
+    <string name="linked_playlists_add">Link a playlist as the next part</string>
+    <string name="linked_playlists_none">None of your other playlists can be linked.</string>
+    <string name="linked_playlists_unlink">Unlink</string>
+    <string name="linked_playlists_link">Link</string>
+    <plurals name="linked_playlists_track_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
     <string name="pref_lyrics_hide_section_tags">Hide section labels in plain lyrics</string>
     <string name="pref_lyrics_hide_section_tags_sub">Remove tags like [Intro], [Verse], [Chorus] when lyrics are unsynced</string>
     <string name="pref_lyrics_one_line_idle_note">Note icon during breaks</string>
@@ -4204,6 +4229,10 @@
     <string name="btn_playing">Playing</string>
     <string name="btn_resume">Resume</string>
     <string name="btn_shuffling">Shuffling</string>
+    <string name="search_liked_tracks_hint">Search liked tracks</string>
+    <string name="playlist_add_done">Added “%1$s” to %2$s</string>
+    <string name="playlist_add_already_there">“%1$s” is already in %2$s</string>
+    <string name="playlist_add_change">Change</string>
     <string name="lib_hide">Hide from library</string>
     <string name="lib_hidden_title">Hidden items</string>
     <string name="lib_hidden_desc">Things you hid from your library. They stay liked, in their folders and downloaded; bring any of them back here.</string>
@@ -4337,6 +4366,15 @@
 <string name="wallpaper_title">Wallpaper</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <plurals name="playlist_likes_count">
+        <item quantity="one">%1$s like</item>
+        <item quantity="other">%1$s likes</item>
+    </plurals>
+    <plurals name="playlist_reposts_count">
+        <item quantity="one">%1$s repost</item>
+        <item quantity="other">%1$s reposts</item>
+    </plurals>
+    <string name="playlist_updated">Updated %1$s ago</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

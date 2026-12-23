@@ -21,12 +21,23 @@ import com.alananasss.kittytune.data.spotify.SpotifyRepository
 fun playlistCreatorNavId(creator: User?): String? {
     if (creator == null) return null
 
-    // A Spotify artist urn names the exact artist; nothing to guess.
-    val spotifyArtistUrn = creator.urn
-        ?.takeIf { it.startsWith("spotify:artist:", ignoreCase = true) }
-    if (spotifyArtistUrn != null) {
-        val artistId = SpotifyRepository.extractId(spotifyArtistUrn)
-        return if (artistId.isBlank()) null else "spotify_artist:$artistId"
+    val rawUrn = creator.urn
+    if (!rawUrn.isNullOrBlank()) {
+        when {
+            rawUrn.startsWith("spotify:artist:", ignoreCase = true) -> {
+                val artistId = SpotifyRepository.extractId(rawUrn)
+                return if (artistId.isBlank()) null else "spotify_artist:$artistId"
+            }
+            rawUrn.startsWith("spotify:user:", ignoreCase = true) -> return null
+            rawUrn.startsWith("deezer:artist:", ignoreCase = true) ||
+                rawUrn.startsWith("tidal:artist:", ignoreCase = true) ||
+                rawUrn.startsWith("qobuz:artist:", ignoreCase = true) -> {
+                val tail = rawUrn.substringAfterLast(':')
+                return if (tail.isBlank() || tail == "0") null else rawUrn
+            }
+            rawUrn.startsWith("vk:artist:", ignoreCase = true) ||
+                rawUrn.startsWith("vk:user:", ignoreCase = true) -> return "profile:$rawUrn"
+        }
     }
 
     // Any provider that exposes a real numeric id is safe to open directly.

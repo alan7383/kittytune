@@ -262,6 +262,10 @@
     <string name="toast_like_all_done">%1$d músicas curtidas</string>
     <string name="toast_like_all_nothing">Nenhuma música nova para curtir</string>
     <string name="menu_rename_folder">Renomear pasta</string>
+    <string name="menu_folder_change_cover">Alterar capa</string>
+    <string name="menu_folder_remove_cover">Remover capa</string>
+    <string name="folder_cover_invalid">Não foi possível usar essa imagem (formato não suportado ou arquivo grande demais).</string>
+    <string name="folder_crop_artwork_desc">Ajuste e corte a imagem para a sua pasta</string>
     <string name="menu_delete_folder">Excluir pasta</string>
     <string name="dialog_delete_folder_title">Excluir pasta?</string>
     <string name="dialog_delete_folder_msg">Todas as playlists e pastas dentro dela serão movidas para sua biblioteca.</string>
@@ -4171,6 +4175,27 @@
         <item quantity="other">Esta playlist está cheia: o SoundCloud guarda até 500 faixas por playlist, então %1$d faixas não foram adicionadas.</item>
     </plurals>
     <string name="playlist_sync_failed">Não foi possível atualizar a playlist no SoundCloud. A alteração foi desfeita, tente novamente.</string>
+    <string name="settings_experimental_title">Experimental</string>
+    <string name="pref_playlist_overflow_parts">Playlists com mais de 500 faixas</string>
+    <string name="pref_playlist_overflow_parts_sub">Passando de 500 faixas, o resto vai para uma playlist vinculada \"Título (2)\" que o KittyTune mostra como uma só</string>
+    <plurals name="playlist_full_enable_parts">
+        <item quantity="one">Esta playlist está cheia: o SoundCloud guarda 500 faixas, então %1$d faixa não foi adicionada. Ative as playlists com mais de 500 faixas para continuar.</item>
+        <item quantity="other">Esta playlist está cheia: o SoundCloud guarda 500 faixas, então %1$d faixas não foram adicionadas. Ative as playlists com mais de 500 faixas para continuar.</item>
+    </plurals>
+    <string name="playlist_full_enable_parts_action">Ativar</string>
+    <string name="playlist_spilled_to_part">Adicionado a \"%1$s\" no SoundCloud</string>
+    <string name="linked_playlists_title">Playlists vinculadas</string>
+    <string name="linked_playlists_desc">Playlists vinculadas aparecem como uma só aqui e no KittyTune Desktop. No SoundCloud elas continuam separadas, e um link de compartilhamento abre a primeira.</string>
+    <string name="linked_playlists_failed">O SoundCloud não aceitou a alteração. Tente de novo.</string>
+    <string name="linked_playlists_parts">Partes desta playlist</string>
+    <string name="linked_playlists_add">Vincular uma playlist como próxima parte</string>
+    <string name="linked_playlists_none">Nenhuma outra playlist sua pode ser vinculada.</string>
+    <string name="linked_playlists_unlink">Desvincular</string>
+    <string name="linked_playlists_link">Vincular</string>
+    <plurals name="linked_playlists_track_count">
+        <item quantity="one">%1$d faixa</item>
+        <item quantity="other">%1$d faixas</item>
+    </plurals>
     <string name="pref_lyrics_hide_section_tags">Ocultar rótulos de seção</string>
     <string name="pref_lyrics_hide_section_tags_sub">Remover marcadores como [Intro], [Verso], [Refrão] em letras sem sincronia</string>
     <string name="pref_lyrics_one_line_idle_note">Ícone de nota nas pausas</string>
@@ -4190,6 +4215,10 @@
     <string name="btn_playing">Tocando</string>
     <string name="btn_resume">Retomar</string>
     <string name="btn_shuffling">Aleatório</string>
+    <string name="search_liked_tracks_hint">Pesquisar nas faixas curtidas</string>
+    <string name="playlist_add_done">“%1$s” adicionada a %2$s</string>
+    <string name="playlist_add_already_there">“%1$s” já está em %2$s</string>
+    <string name="playlist_add_change">Alterar</string>
     <string name="lib_hide">Ocultar da biblioteca</string>
     <string name="lib_hidden_title">Itens ocultos</string>
     <string name="lib_hidden_desc">O que você ocultou da sua biblioteca. Tudo continua curtido, nas pastas e baixado; traga de volta por aqui.</string>
@@ -4323,6 +4352,15 @@
 <string name="wallpaper_title">Papel de parede</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <plurals name="playlist_likes_count">
+        <item quantity="one">%1$s curtida</item>
+        <item quantity="other">%1$s curtidas</item>
+    </plurals>
+    <plurals name="playlist_reposts_count">
+        <item quantity="one">%1$s repost</item>
+        <item quantity="other">%1$s reposts</item>
+    </plurals>
+    <string name="playlist_updated">Atualizada há %1$s</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

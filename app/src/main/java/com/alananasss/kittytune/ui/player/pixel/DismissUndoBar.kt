@@ -48,7 +48,10 @@ fun DismissUndoBar(
     text: String = stringResource(R.string.player_dismissed_message),
     onUndo: () -> Unit,
     onClose: () -> Unit,
-    durationMillis: Long = 4000L
+    durationMillis: Long = 4000L,
+    undoLabel: String = stringResource(R.string.common_undo),
+    /** Two lines leave no room for the close button: the bar still closes itself. */
+    maxLines: Int = 1,
 ) {
     val progress = remember { Animatable(1f) }
 
@@ -121,7 +124,7 @@ fun DismissUndoBar(
                         fontFamily = GoogleSansRounded
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = maxLines,
                     overflow = TextOverflow.Ellipsis
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -133,13 +136,13 @@ fun DismissUndoBar(
                         onClick = onUndo
                     ) {
                         Text(
-                            text = stringResource(R.string.common_undo),
+                            text = undoLabel,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    FilledIconButton(
+                    if (maxLines == 1) FilledIconButton(
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             contentColor = MaterialTheme.colorScheme.onSurface

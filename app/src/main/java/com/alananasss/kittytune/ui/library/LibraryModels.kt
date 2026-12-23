@@ -23,7 +23,9 @@ sealed class LibraryItem(open val timestamp: Long, open val key: String, open va
         val playlist: Playlist,
         override val timestamp: Long,
         override val key: String = getPlaylistCanonicalKey(playlist),
-        override val isPinned: Boolean = false
+        override val isPinned: Boolean = false,
+        /** Stored here as one of the user's own. A copy carries no author id to tell it from. */
+        val isOwn: Boolean = false
     ) : LibraryItem(timestamp, key, isPinned)
 
     data class ArtistItem(

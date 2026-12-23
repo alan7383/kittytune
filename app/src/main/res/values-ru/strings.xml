@@ -1583,6 +1583,10 @@
     <string name="toast_like_all_done">Лайкнуто %1$d песен</string>
     <string name="toast_like_all_nothing">Нет новых песен для добавления</string>
     <string name="menu_rename_folder">Переименовать папку</string>
+    <string name="menu_folder_change_cover">Изменить обложку</string>
+    <string name="menu_folder_remove_cover">Убрать обложку</string>
+    <string name="folder_cover_invalid">Не удалось использовать это изображение (неподдерживаемый формат или слишком большой файл).</string>
+    <string name="folder_crop_artwork_desc">Настройте и обрежьте изображение для папки</string>
     <string name="menu_delete_folder">Удалить папку</string>
     <string name="dialog_delete_folder_title">Удалить папку?</string>
     <string name="dialog_delete_folder_msg">Все плейлисты и папки внутри них будут перемещены в вашу библиотеку.</string>
@@ -4205,6 +4209,31 @@
         <item quantity="other">Плейлист заполнен: SoundCloud хранит не более 500 треков в плейлисте, поэтому %1$d треков не добавлено.</item>
     </plurals>
     <string name="playlist_sync_failed">Не удалось обновить плейлист в SoundCloud. Изменение отменено, попробуйте ещё раз.</string>
+    <string name="settings_experimental_title">Экспериментальное</string>
+    <string name="pref_playlist_overflow_parts">Плейлисты больше 500 треков</string>
+    <string name="pref_playlist_overflow_parts_sub">После 500 треков остальное идёт в связанный «Название (2)», который KittyTune показывает как один плейлист</string>
+    <plurals name="playlist_full_enable_parts">
+        <item quantity="one">Плейлист заполнен: SoundCloud хранит 500 треков, поэтому %1$d трек не добавлен. Включите плейлисты больше 500 треков, чтобы продолжить.</item>
+        <item quantity="few">Плейлист заполнен: SoundCloud хранит 500 треков, поэтому %1$d трека не добавлено. Включите плейлисты больше 500 треков, чтобы продолжить.</item>
+        <item quantity="many">Плейлист заполнен: SoundCloud хранит 500 треков, поэтому %1$d треков не добавлено. Включите плейлисты больше 500 треков, чтобы продолжить.</item>
+        <item quantity="other">Плейлист заполнен: SoundCloud хранит 500 треков, поэтому %1$d треков не добавлено. Включите плейлисты больше 500 треков, чтобы продолжить.</item>
+    </plurals>
+    <string name="playlist_full_enable_parts_action">Включить</string>
+    <string name="playlist_spilled_to_part">Добавлено в «%1$s» на SoundCloud</string>
+    <string name="linked_playlists_title">Связанные плейлисты</string>
+    <string name="linked_playlists_desc">Связанные плейлисты видны как один здесь и в KittyTune Desktop. На SoundCloud они остаются отдельными, а ссылка открывает первый.</string>
+    <string name="linked_playlists_failed">SoundCloud не принял изменение. Попробуйте ещё раз.</string>
+    <string name="linked_playlists_parts">Части этого плейлиста</string>
+    <string name="linked_playlists_add">Связать плейлист как следующую часть</string>
+    <string name="linked_playlists_none">Ни один из ваших других плейлистов нельзя связать.</string>
+    <string name="linked_playlists_unlink">Отвязать</string>
+    <string name="linked_playlists_link">Связать</string>
+    <plurals name="linked_playlists_track_count">
+        <item quantity="one">%1$d трек</item>
+        <item quantity="few">%1$d трека</item>
+        <item quantity="many">%1$d треков</item>
+        <item quantity="other">%1$d треков</item>
+    </plurals>
     <string name="pref_lyrics_hide_section_tags">Скрывать метки секций в обычном тексте</string>
     <string name="pref_lyrics_hide_section_tags_sub">Убирать теги вроде [Интро], [Куплет], [Текст песни] без синхронизации</string>
     <string name="pref_lyrics_one_line_idle_note">Нота в паузах однострочного режима</string>
@@ -4224,6 +4253,10 @@
     <string name="btn_playing">Играет</string>
     <string name="btn_resume">Продолжить</string>
     <string name="btn_shuffling">Вперемешку</string>
+    <string name="search_liked_tracks_hint">Поиск по любимым трекам</string>
+    <string name="playlist_add_done">«%1$s» добавлен в %2$s</string>
+    <string name="playlist_add_already_there">«%1$s» уже есть в %2$s</string>
+    <string name="playlist_add_change">Изменить</string>
     <string name="lib_hide">Скрыть из библиотеки</string>
     <string name="lib_hidden_title">Скрытые элементы</string>
     <string name="lib_hidden_desc">То, что вы скрыли из библиотеки. Всё остаётся в лайках, в папках и в загрузках; верните что угодно отсюда.</string>
@@ -4357,6 +4390,19 @@
 <string name="wallpaper_title">Обои</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <plurals name="playlist_likes_count">
+        <item quantity="one">%1$s лайк</item>
+        <item quantity="few">%1$s лайков</item>
+        <item quantity="many">%1$s лайков</item>
+        <item quantity="other">%1$s лайков</item>
+    </plurals>
+    <plurals name="playlist_reposts_count">
+        <item quantity="one">%1$s репост</item>
+        <item quantity="few">%1$s репостов</item>
+        <item quantity="many">%1$s репостов</item>
+        <item quantity="other">%1$s репостов</item>
+    </plurals>
+    <string name="playlist_updated">Обновлено %1$s назад</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

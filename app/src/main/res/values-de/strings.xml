@@ -261,6 +261,10 @@
     <string name="toast_like_all_done">%1$d Songs gelikt</string>
     <string name="toast_like_all_nothing">Keine neuen Songs zu liken</string>
     <string name="menu_rename_folder">Ordner umbenennen</string>
+    <string name="menu_folder_change_cover">Cover ändern</string>
+    <string name="menu_folder_remove_cover">Cover entfernen</string>
+    <string name="folder_cover_invalid">Dieses Bild kann nicht verwendet werden (Format nicht unterstützt oder zu groß).</string>
+    <string name="folder_crop_artwork_desc">Passe das Bild für deinen Ordner an und schneide es zu</string>
     <string name="menu_delete_folder">Ordner löschen</string>
     <string name="dialog_delete_folder_title">Ordner löschen?</string>
     <string name="dialog_delete_folder_msg">Alle Wiedergabelisten und Ordner werden in deine Bibliothek verschoben.</string>
@@ -4178,6 +4182,27 @@
         <item quantity="other">Diese Playlist ist voll: SoundCloud speichert höchstens 500 Titel pro Playlist, daher wurden %1$d Titel nicht hinzugefügt.</item>
     </plurals>
     <string name="playlist_sync_failed">Die Playlist konnte auf SoundCloud nicht aktualisiert werden. Die Änderung wurde rückgängig gemacht, versuche es erneut.</string>
+    <string name="settings_experimental_title">Experimentell</string>
+    <string name="pref_playlist_overflow_parts">Playlists mit über 500 Titeln</string>
+    <string name="pref_playlist_overflow_parts_sub">Ab 500 Titeln kommt der Rest in eine verknüpfte „Titel (2)“, die KittyTune als eine Playlist zeigt</string>
+    <plurals name="playlist_full_enable_parts">
+        <item quantity="one">Diese Playlist ist voll: SoundCloud behält 500 Titel, daher wurde %1$d Titel nicht hinzugefügt. Aktiviere Playlists mit über 500 Titeln, um weiter hinzuzufügen.</item>
+        <item quantity="other">Diese Playlist ist voll: SoundCloud behält 500 Titel, daher wurden %1$d Titel nicht hinzugefügt. Aktiviere Playlists mit über 500 Titeln, um weiter hinzuzufügen.</item>
+    </plurals>
+    <string name="playlist_full_enable_parts_action">Aktivieren</string>
+    <string name="playlist_spilled_to_part">Zu „%1$s“ auf SoundCloud hinzugefügt</string>
+    <string name="linked_playlists_title">Verknüpfte Playlists</string>
+    <string name="linked_playlists_desc">Verknüpfte Playlists erscheinen hier und in KittyTune Desktop als eine. Auf SoundCloud bleiben sie getrennt, und ein Teilen-Link öffnet die erste.</string>
+    <string name="linked_playlists_failed">SoundCloud hat die Änderung nicht übernommen. Versuch es erneut.</string>
+    <string name="linked_playlists_parts">Teile dieser Playlist</string>
+    <string name="linked_playlists_add">Playlist als nächsten Teil verknüpfen</string>
+    <string name="linked_playlists_none">Keine deiner anderen Playlists kann verknüpft werden.</string>
+    <string name="linked_playlists_unlink">Trennen</string>
+    <string name="linked_playlists_link">Verknüpfen</string>
+    <plurals name="linked_playlists_track_count">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
     <string name="pref_lyrics_hide_section_tags">Abschnittsmarkierungen ausblenden</string>
     <string name="pref_lyrics_hide_section_tags_sub">Tags wie [Intro], [Verse], [Chorus] in unsynchronisierten Texten entfernen</string>
     <string name="pref_lyrics_one_line_idle_note">Notensymbol in Pausen</string>
@@ -4197,6 +4222,10 @@
     <string name="btn_playing">Wird abgespielt</string>
     <string name="btn_resume">Fortsetzen</string>
     <string name="btn_shuffling">Zufallswiedergabe</string>
+    <string name="search_liked_tracks_hint">Lieblingssongs durchsuchen</string>
+    <string name="playlist_add_done">„%1$s“ zu %2$s hinzugefügt</string>
+    <string name="playlist_add_already_there">„%1$s“ ist schon in %2$s</string>
+    <string name="playlist_add_change">Ändern</string>
     <string name="lib_hide">Aus der Bibliothek ausblenden</string>
     <string name="lib_hidden_title">Ausgeblendete Elemente</string>
     <string name="lib_hidden_desc">Was du aus deiner Bibliothek ausgeblendet hast. Alles bleibt geliked, in seinen Ordnern und heruntergeladen; hol es hier zurück.</string>
@@ -4330,6 +4359,15 @@
 <string name="wallpaper_title">Hintergrundbild</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <plurals name="playlist_likes_count">
+        <item quantity="one">%1$s Like</item>
+        <item quantity="other">%1$s Likes</item>
+    </plurals>
+    <plurals name="playlist_reposts_count">
+        <item quantity="one">%1$s Repost</item>
+        <item quantity="other">%1$s Reposts</item>
+    </plurals>
+    <string name="playlist_updated">Vor %1$s aktualisiert</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

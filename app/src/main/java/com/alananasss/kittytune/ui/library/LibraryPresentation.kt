@@ -57,7 +57,8 @@ internal fun selectLibraryItems(
                 val matchesOwnership = if (matchesType && !isStation) {
                     when (query.ownershipFilter) {
                         OwnershipFilter.ALL -> true
-                        OwnershipFilter.CREATED -> item.playlist.user?.id == query.userId || item.playlist.user?.id == 0L || item.playlist.id < 0L
+                        OwnershipFilter.CREATED -> item.isOwn || item.playlist.id < 0L ||
+                            (query.userId != null && query.userId != 0L && item.playlist.user?.id == query.userId)
                         OwnershipFilter.LIKED -> item.playlist.id in likedPlaylistIds
                     }
                 } else if (matchesType && isStation) {
@@ -147,6 +148,15 @@ internal fun selectLibraryItems(
     }
 }
 
+/** The account's list, plus the likes made here that it does not have yet. */
+internal fun withRecentLikes(online: List<LibraryItem>, recent: List<LibraryItem.PlaylistItem>): List<LibraryItem> {
+    if (recent.isEmpty()) return online
+    val listed = online.filterIsInstance<LibraryItem.PlaylistItem>()
+    val ids = listed.mapTo(HashSet()) { it.playlist.id }
+    val urns = listed.mapNotNullTo(HashSet()) { it.playlist.urn }
+    return online + recent.filter { it.playlist.id !in ids && it.playlist.urn !in urns }
+}
+
 internal fun buildLibraryItems(
     onlineItems: List<LibraryItem>, localItems: List<LibraryItem>, artists: List<LibraryItem>,
     folders: List<LibraryFolder>, metas: Map<String, LibraryItemMeta>, deletedIds: Set<Long>,
@@ -166,12 +176,21 @@ internal fun buildLibraryItems(
         } else item
     }
 
+    val onlineById = onlineItems.filterIsInstance<LibraryItem.PlaylistItem>().associateBy { it.playlist.id }
     val updatedLocalItems = localItems.map { item ->
         checkpoint()
         if (item is LibraryItem.PlaylistItem) {
             val meta = metas[item.key]
             val isPinned = if (meta?.folderId == null) (meta?.isPinned == true) else false
-            item.copy(isPinned = isPinned)
+            val online = onlineById[item.playlist.id]
+            // Someone else's playlist is what SoundCloud says it is; the copy only lends its cover.
+            if (online != null && !item.isOwn) item.copy(
+                playlist = online.playlist.copy(
+                    artworkUrl = item.playlist.artworkUrl?.ifEmpty { null } ?: online.playlist.artworkUrl
+                ),
+                timestamp = online.timestamp,
+                isPinned = isPinned
+            ) else item.copy(isPinned = isPinned)
         } else item
     }
 

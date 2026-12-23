@@ -257,6 +257,10 @@
     <string name="toast_like_all_done">Đã thích %1$d bài hát</string>
     <string name="toast_like_all_nothing">Không có bài hát mới để thích</string>
     <string name="menu_rename_folder">Đổi tên thư mục</string>
+    <string name="menu_folder_change_cover">Đổi ảnh bìa</string>
+    <string name="menu_folder_remove_cover">Xóa ảnh bìa</string>
+    <string name="folder_cover_invalid">Không thể dùng ảnh này (định dạng không hỗ trợ hoặc tệp quá lớn).</string>
+    <string name="folder_crop_artwork_desc">Điều chỉnh và cắt ảnh cho thư mục của bạn</string>
     <string name="menu_delete_folder">Xóa thư mục</string>
     <string name="dialog_delete_folder_title">Xóa thư mục?</string>
     <string name="dialog_delete_folder_msg">Mọi danh sách phát và thư mục con bên trong sẽ được chuyển ra thư viện chính.</string>
@@ -4165,6 +4169,27 @@
         <item quantity="other">Danh sách phát này đã đầy: SoundCloud chỉ giữ tối đa 500 bài mỗi danh sách, nên %1$d bài chưa được thêm.</item>
     </plurals>
     <string name="playlist_sync_failed">Không thể cập nhật danh sách phát trên SoundCloud. Thay đổi đã được hoàn tác, hãy thử lại.</string>
+    <string name="settings_experimental_title">Thử nghiệm</string>
+    <string name="pref_playlist_overflow_parts">Danh sách phát hơn 500 bài</string>
+    <string name="pref_playlist_overflow_parts_sub">Quá 500 bài, phần còn lại vào danh sách liên kết \"Tên (2)\" mà KittyTune hiển thị như một</string>
+    <plurals name="playlist_full_enable_parts">
+        <item quantity="one">Danh sách này đã đầy: SoundCloud giữ 500 bài, nên %1$d bài chưa được thêm. Bật danh sách phát hơn 500 bài để tiếp tục thêm.</item>
+        <item quantity="other">Danh sách này đã đầy: SoundCloud giữ 500 bài, nên %1$d bài chưa được thêm. Bật danh sách phát hơn 500 bài để tiếp tục thêm.</item>
+    </plurals>
+    <string name="playlist_full_enable_parts_action">Bật</string>
+    <string name="playlist_spilled_to_part">Đã thêm vào \"%1$s\" trên SoundCloud</string>
+    <string name="linked_playlists_title">Danh sách liên kết</string>
+    <string name="linked_playlists_desc">Các danh sách liên kết hiển thị như một ở đây và trên KittyTune Desktop. Trên SoundCloud chúng vẫn riêng biệt, và liên kết chia sẻ mở danh sách đầu tiên.</string>
+    <string name="linked_playlists_failed">SoundCloud không nhận thay đổi. Hãy thử lại.</string>
+    <string name="linked_playlists_parts">Các phần của danh sách này</string>
+    <string name="linked_playlists_add">Liên kết một danh sách làm phần tiếp theo</string>
+    <string name="linked_playlists_none">Không có danh sách nào khác của bạn có thể liên kết.</string>
+    <string name="linked_playlists_unlink">Bỏ liên kết</string>
+    <string name="linked_playlists_link">Liên kết</string>
+    <plurals name="linked_playlists_track_count">
+        <item quantity="one">%1$d bài</item>
+        <item quantity="other">%1$d bài</item>
+    </plurals>
     <string name="pref_lyrics_hide_section_tags">Ẩn nhãn đoạn trong lời thường</string>
     <string name="pref_lyrics_hide_section_tags_sub">Xóa các thẻ như [Intro], [Verse], [Chorus] khi lời không đồng bộ</string>
     <string name="pref_lyrics_one_line_idle_note">Biểu tượng nốt nhạc khi nghỉ</string>
@@ -4184,6 +4209,10 @@
     <string name="btn_playing">Đang phát</string>
     <string name="btn_resume">Tiếp tục</string>
     <string name="btn_shuffling">Đang xáo trộn</string>
+    <string name="search_liked_tracks_hint">Tìm kiếm bài hát đã thích</string>
+    <string name="playlist_add_done">Đã thêm “%1$s” vào %2$s</string>
+    <string name="playlist_add_already_there">“%1$s” đã có trong %2$s</string>
+    <string name="playlist_add_change">Thay đổi</string>
     <string name="lib_hide">Ẩn khỏi thư viện</string>
     <string name="lib_hidden_title">Mục đã ẩn</string>
     <string name="lib_hidden_desc">Những gì bạn đã ẩn khỏi thư viện. Mọi thứ vẫn được thích, nằm trong thư mục và đã tải; đưa lại bất cứ thứ gì từ đây.</string>
@@ -4317,6 +4346,15 @@
 <string name="wallpaper_title">Hình nền</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <plurals name="playlist_likes_count">
+        <item quantity="one">%1$s lượt thích</item>
+        <item quantity="other">%1$s lượt thích</item>
+    </plurals>
+    <plurals name="playlist_reposts_count">
+        <item quantity="one">%1$s lượt đăng lại</item>
+        <item quantity="other">%1$s lượt đăng lại</item>
+    </plurals>
+    <string name="playlist_updated">Cập nhật %1$s trước</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

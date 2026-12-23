@@ -1568,6 +1568,10 @@
     <string name="toast_like_all_done">%1$d szám kedvelve</string>
     <string name="toast_like_all_nothing">Nincs új kedvelendő szám</string>
     <string name="menu_rename_folder">Mappa átnevezése</string>
+    <string name="menu_folder_change_cover">Borító módosítása</string>
+    <string name="menu_folder_remove_cover">Borító eltávolítása</string>
+    <string name="folder_cover_invalid">A kép nem használható (nem támogatott formátum vagy túl nagy fájl).</string>
+    <string name="folder_crop_artwork_desc">Állítsd be és vágd körbe a mappa borítóképét</string>
     <string name="menu_delete_folder">Mappa törlése</string>
     <string name="dialog_delete_folder_title">Mappa törlése?</string>
     <string name="dialog_delete_folder_msg">A benne található összes lejátszási lista és mappa átkerül a könyvtárba.</string>
@@ -4169,6 +4173,27 @@
         <item quantity="other">Ez a lejátszási lista megtelt: a SoundCloud listánként legfeljebb 500 számot tárol, ezért %1$d szám nem lett hozzáadva.</item>
     </plurals>
     <string name="playlist_sync_failed">Nem sikerült frissíteni a lejátszási listát a SoundCloudon. A módosítás visszavonva, próbáld újra.</string>
+    <string name="settings_experimental_title">Kísérleti</string>
+    <string name="pref_playlist_overflow_parts">500-nál több számos lejátszási listák</string>
+    <string name="pref_playlist_overflow_parts_sub">500 szám felett a többi egy kapcsolt „Cím (2)” listába kerül, amit a KittyTune egy listaként mutat</string>
+    <plurals name="playlist_full_enable_parts">
+        <item quantity="one">Ez a lista megtelt: a SoundCloud 500 számot tart meg, ezért %1$d szám nem került hozzáadásra. Kapcsold be az 500-nál több számos listákat a folytatáshoz.</item>
+        <item quantity="other">Ez a lista megtelt: a SoundCloud 500 számot tart meg, ezért %1$d szám nem került hozzáadásra. Kapcsold be az 500-nál több számos listákat a folytatáshoz.</item>
+    </plurals>
+    <string name="playlist_full_enable_parts_action">Bekapcsolás</string>
+    <string name="playlist_spilled_to_part">Hozzáadva ehhez a SoundCloudon: „%1$s”</string>
+    <string name="linked_playlists_title">Kapcsolt listák</string>
+    <string name="linked_playlists_desc">A kapcsolt listák itt és a KittyTune Desktopon egyként jelennek meg. A SoundCloudon külön maradnak, és a megosztási link az elsőt nyitja meg.</string>
+    <string name="linked_playlists_failed">A SoundCloud nem fogadta el a módosítást. Próbáld újra.</string>
+    <string name="linked_playlists_parts">A lista részei</string>
+    <string name="linked_playlists_add">Lista kapcsolása következő részként</string>
+    <string name="linked_playlists_none">Egyik másik listád sem kapcsolható.</string>
+    <string name="linked_playlists_unlink">Leválasztás</string>
+    <string name="linked_playlists_link">Kapcsolás</string>
+    <plurals name="linked_playlists_track_count">
+        <item quantity="one">%1$d szám</item>
+        <item quantity="other">%1$d szám</item>
+    </plurals>
     <string name="pref_lyrics_hide_section_tags">Szakaszjelölések elrejtése</string>
     <string name="pref_lyrics_hide_section_tags_sub">Az [Intro], [Verse], [Chorus] címkék eltávolítása szinkronizálatlan szövegből</string>
     <string name="pref_lyrics_one_line_idle_note">Hangjegy ikon szünetekben</string>
@@ -4188,6 +4213,10 @@
     <string name="btn_playing">Lejátszás</string>
     <string name="btn_resume">Folytatás</string>
     <string name="btn_shuffling">Keverve</string>
+    <string name="search_liked_tracks_hint">Keresés a kedvelt számok között</string>
+    <string name="playlist_add_done">„%1$s” hozzáadva ide: %2$s</string>
+    <string name="playlist_add_already_there">„%1$s” már benne van itt: %2$s</string>
+    <string name="playlist_add_change">Módosítás</string>
     <string name="lib_hide">Elrejtés a könyvtárból</string>
     <string name="lib_hidden_title">Elrejtett elemek</string>
     <string name="lib_hidden_desc">Amit elrejtettél a könyvtáradból. Minden kedvelt, a mappájában és letöltve marad; innen bármit visszahozhatsz.</string>
@@ -4321,6 +4350,15 @@
 <string name="wallpaper_title">Háttérkép</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <plurals name="playlist_likes_count">
+        <item quantity="one">%1$s lájk</item>
+        <item quantity="other">%1$s lájk</item>
+    </plurals>
+    <plurals name="playlist_reposts_count">
+        <item quantity="one">%1$s megosztás</item>
+        <item quantity="other">%1$s megosztás</item>
+    </plurals>
+    <string name="playlist_updated">Frissítve %1$s ezelőtt</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

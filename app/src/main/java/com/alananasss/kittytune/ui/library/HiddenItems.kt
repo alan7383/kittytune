@@ -106,8 +106,16 @@ internal fun HiddenItemsSheet(onDismiss: () -> Unit) {
                     items(list, key = { it.key }) { entry ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                             Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(scheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-                                if (!entry.artworkUrl.isNullOrBlank()) {
-                                    AsyncImage(model = entry.artworkUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(48.dp))
+                                val coverModel: Any? = remember(entry.artworkUrl) {
+                                    val url = entry.artworkUrl
+                                    when {
+                                        url.isNullOrBlank() -> null
+                                        url.startsWith("/") -> java.io.File(url).takeIf { it.isFile }
+                                        else -> url
+                                    }
+                                }
+                                if (coverModel != null) {
+                                    AsyncImage(model = coverModel, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(48.dp))
                                 } else {
                                     Icon(
                                         when (entry.kind) {

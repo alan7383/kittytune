@@ -258,6 +258,10 @@
     <string name="toast_like_all_done">%1$d parça beğenildi</string>
     <string name="toast_like_all_nothing">Beğenilecek yeni parça yok</string>
     <string name="menu_rename_folder">Klasörü yeniden adlandır</string>
+    <string name="menu_folder_change_cover">Kapağı değiştir</string>
+    <string name="menu_folder_remove_cover">Kapağı kaldır</string>
+    <string name="folder_cover_invalid">Bu görsel kullanılamıyor (desteklenmeyen biçim veya çok büyük dosya).</string>
+    <string name="folder_crop_artwork_desc">Klasörünüz için görseli ayarlayın ve kırpın</string>
     <string name="menu_delete_folder">Klasörü sil</string>
     <string name="dialog_delete_folder_title">Klasör silinsin mi?</string>
     <string name="dialog_delete_folder_msg">İçindeki tüm çalma listeleri ve klasörler kitaplığınıza taşınacak.</string>
@@ -4162,6 +4166,27 @@
         <item quantity="other">Bu çalma listesi dolu: SoundCloud bir çalma listesinde en fazla 500 parça tutar, bu yüzden %1$d parça eklenmedi.</item>
     </plurals>
     <string name="playlist_sync_failed">Çalma listesi SoundCloud\'da güncellenemedi. Değişiklik geri alındı, tekrar deneyin.</string>
+    <string name="settings_experimental_title">Deneysel</string>
+    <string name="pref_playlist_overflow_parts">500\'den fazla parçalı çalma listeleri</string>
+    <string name="pref_playlist_overflow_parts_sub">500 parçadan sonrası, KittyTune\'un tek liste gibi gösterdiği bağlı bir \"Başlık (2)\" listesine gider</string>
+    <plurals name="playlist_full_enable_parts">
+        <item quantity="one">Bu çalma listesi dolu: SoundCloud 500 parça tutar, bu yüzden %1$d parça eklenmedi. Eklemeye devam etmek için 500\'den fazla parçalı listeleri aç.</item>
+        <item quantity="other">Bu çalma listesi dolu: SoundCloud 500 parça tutar, bu yüzden %1$d parça eklenmedi. Eklemeye devam etmek için 500\'den fazla parçalı listeleri aç.</item>
+    </plurals>
+    <string name="playlist_full_enable_parts_action">Aç</string>
+    <string name="playlist_spilled_to_part">SoundCloud\'da \"%1$s\" listesine eklendi</string>
+    <string name="linked_playlists_title">Bağlı çalma listeleri</string>
+    <string name="linked_playlists_desc">Bağlı listeler burada ve KittyTune Desktop\'ta tek liste gibi görünür. SoundCloud\'da ayrı kalırlar ve paylaşım bağlantısı ilkini açar.</string>
+    <string name="linked_playlists_failed">SoundCloud değişikliği kabul etmedi. Tekrar dene.</string>
+    <string name="linked_playlists_parts">Bu listenin parçaları</string>
+    <string name="linked_playlists_add">Bir listeyi sonraki parça olarak bağla</string>
+    <string name="linked_playlists_none">Diğer listelerinden hiçbiri bağlanamaz.</string>
+    <string name="linked_playlists_unlink">Bağlantıyı kaldır</string>
+    <string name="linked_playlists_link">Bağla</string>
+    <plurals name="linked_playlists_track_count">
+        <item quantity="one">%1$d parça</item>
+        <item quantity="other">%1$d parça</item>
+    </plurals>
     <string name="pref_lyrics_hide_section_tags">Bölüm etiketlerini gizle</string>
     <string name="pref_lyrics_hide_section_tags_sub">Senkronize olmayan sözlerden [Intro], [Verse], [Nakarat] etiketlerini kaldır</string>
     <string name="pref_lyrics_one_line_idle_note">Aralarda nota simgesi</string>
@@ -4181,6 +4206,10 @@
     <string name="btn_playing">Çalınıyor</string>
     <string name="btn_resume">Devam et</string>
     <string name="btn_shuffling">Karıştırılıyor</string>
+    <string name="search_liked_tracks_hint">Beğenilen parçalarda ara</string>
+    <string name="playlist_add_done">“%1$s”, %2$s listesine eklendi</string>
+    <string name="playlist_add_already_there">“%1$s” zaten %2$s listesinde</string>
+    <string name="playlist_add_change">Değiştir</string>
     <string name="lib_hide">Kitaplıktan gizle</string>
     <string name="lib_hidden_title">Gizli öğeler</string>
     <string name="lib_hidden_desc">Kitaplığından gizlediklerin. Hepsi beğenilmiş, klasörlerinde ve indirilmiş olarak kalır; buradan geri getirebilirsin.</string>
@@ -4314,6 +4343,15 @@
 <string name="wallpaper_title">Duvar kâğıdı</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <plurals name="playlist_likes_count">
+        <item quantity="one">%1$s beğeni</item>
+        <item quantity="other">%1$s beğeni</item>
+    </plurals>
+    <plurals name="playlist_reposts_count">
+        <item quantity="one">%1$s paylaşım</item>
+        <item quantity="other">%1$s paylaşım</item>
+    </plurals>
+    <string name="playlist_updated">%1$s önce güncellendi</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

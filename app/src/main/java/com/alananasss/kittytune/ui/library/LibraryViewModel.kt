@@ -21,18 +21,24 @@ import com.alananasss.kittytune.data.local.AppDatabase
 import com.alananasss.kittytune.data.local.LocalArtist
 import com.alananasss.kittytune.data.local.LocalPlaylist
 import com.alananasss.kittytune.data.local.PlayerPreferences
+import com.alananasss.kittytune.data.network.MyPlaylistsAndReposts
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.TimedPlaylist
+import com.alananasss.kittytune.data.network.fetchMyLikedPlaylistsMobile
+import com.alananasss.kittytune.data.network.fetchMyPlaylistsAndRepostsMobile
+import com.alananasss.kittytune.data.network.getMePreferMobile
+import com.alananasss.kittytune.data.network.parseSoundCloudTimestampMs
+import com.alananasss.kittytune.data.network.parseSoundCloudUrnId
 import com.alananasss.kittytune.domain.GraphQlFollowsInput
 import com.alananasss.kittytune.domain.GraphQlFollowsRequest
 import com.alananasss.kittytune.domain.GraphQlFollowsVariables
 import com.alananasss.kittytune.domain.Playlist
-import com.alananasss.kittytune.domain.PlaylistLikeItem
-import com.alananasss.kittytune.domain.StationLibraryItem
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
 import com.alananasss.kittytune.utils.NetworkUtils
 import com.alananasss.kittytune.data.SessionManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -90,6 +96,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
 
     private var _allItems by mutableStateOf<List<LibraryItem>>(emptyList(), referentialEqualityPolicy())
+    private var lastFullLoadMs: Long = 0L
+    private var loadJob: Job? = null
 
     var currentFolderId by mutableStateOf<Long?>(null)
 
@@ -178,7 +186,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     tracks = vkTracks.toList(),
                     permalinkUrl = "vk_likes"
                 )
-                vkItems.add(LibraryItem.PlaylistItem(vkSavedTracks, System.currentTimeMillis(), "vk_likes", false))
+                vkItems.add(LibraryItem.PlaylistItem(vkSavedTracks, System.currentTimeMillis(), "vk_likes", false, isOwn = true))
 
                 vkPlaylists.forEach { pl ->
                     val p = Playlist(
@@ -191,7 +199,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         tracks = null,
                         permalinkUrl = "vk_playlist:${pl.ownerId}_${pl.id}_${pl.accessHash ?: ""}"
                     )
-                    vkItems.add(LibraryItem.PlaylistItem(p, System.currentTimeMillis(), "vk_playlist:${pl.id}", false))
+                    vkItems.add(LibraryItem.PlaylistItem(p, System.currentTimeMillis(), "vk_playlist:${pl.id}", false, isOwn = true))
                 }
 
                 return if (searchQuery.isBlank()) {
@@ -382,6 +390,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
 
         viewModelScope.launch {
+            combine(LikeRepository.recentPlaylistLikesFlow, LikeRepository.likedPlaylists) { _, _ -> }.collect {
+                rebuildAllItems()
+            }
+        }
+
+        viewModelScope.launch {
+            com.alananasss.kittytune.data.PlaylistPartsStore.chains.collect { rebuildAllItems() }
+        }
+
+        viewModelScope.launch {
             DownloadManager.deletedPlaylistIds.collect {
                 rebuildAllItems()
             }
@@ -454,7 +472,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         val key = LibraryItem.getPlaylistCanonicalKey(p)
                         val meta = metas[key]
                         val isPinned = if (meta?.folderId == null) (meta?.isPinned == true) else false
-                        LibraryItem.PlaylistItem(p, local.addedAt, key, isPinned)
+                        LibraryItem.PlaylistItem(p, local.addedAt, key, isPinned, isOwn = local.isUserCreated)
                     }
                 }
                 rebuildAllItems()
@@ -472,10 +490,39 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun rebuildAllItems() {
-        val request = LibraryBuildRequest(onlineItemsCache, localItemsCache, savedArtistsCache,
+        val justLiked = LikeRepository.recentPlaylistLikes.map { LibraryItem.PlaylistItem(it.playlist, it.likedAt) }
+        val onlineCounts = onlineItemsCache.mapNotNull { (it as? LibraryItem.PlaylistItem)?.playlist }
+            .associate { it.id to (it.trackCount ?: 0) }
+        val request = LibraryBuildRequest(withPlaylistChains(withRecentLikes(onlineItemsCache, justLiked), onlineCounts),
+            withPlaylistChains(localItemsCache, onlineCounts), savedArtistsCache,
             allFoldersCache, allItemMetasCache, DownloadManager.deletedPlaylistIds.value)
         currentBuild = request
         rebuildRequests.trySend(request)
+    }
+
+    /**
+     * The library as it should read with long playlists joined (issue #128): a part is not listed on its own,
+     * it is the rest of its head, and the head counts the whole chain.
+     *
+     * The count comes from SoundCloud's counts of the head and each part ([onlineCounts]): this device's copy of
+     * a head can be reset to the head's own 500 by a metadata sync, so for it the larger of the two is kept.
+     */
+    private fun withPlaylistChains(items: List<LibraryItem>, onlineCounts: Map<Long, Int>): List<LibraryItem> {
+        val chains = com.alananasss.kittytune.data.PlaylistPartsStore.chains.value
+        if (chains.isEmpty()) return items
+        val parts = chains.values.flatten().toHashSet()
+        return items.mapNotNull { item ->
+            val playlist = (item as? LibraryItem.PlaylistItem)?.playlist ?: return@mapNotNull item
+            val chain = chains[playlist.id]
+            when {
+                playlist.id in parts -> null
+                chain != null -> {
+                    val chainCount = (onlineCounts[playlist.id] ?: 0) + chain.sumOf { onlineCounts[it] ?: 0 }
+                    item.copy(playlist = playlist.copy(trackCount = maxOf(playlist.trackCount ?: 0, chainCount)))
+                }
+                else -> item
+            }
+        }
     }
 
     private fun displayRequest() = LibraryDisplayRequest(_allItems, allItemMetasCache,
@@ -518,8 +565,42 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun setFolderCover(folderId: Long, bitmap: android.graphics.Bitmap, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val savedPath = com.alananasss.kittytune.data.local.FolderCovers.saveBitmap(app, folderId, bitmap)
+            if (savedPath != null) {
+                folderDao.updateFolderCover(folderId, savedPath)
+            }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                onResult(savedPath != null)
+            }
+        }
+    }
+
+    fun setFolderGifCover(folderId: Long, uri: android.net.Uri, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val savedPath = com.alananasss.kittytune.data.local.FolderCovers.saveGif(app, folderId, uri)
+            if (savedPath != null) {
+                folderDao.updateFolderCover(folderId, savedPath)
+            }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                onResult(savedPath != null)
+            }
+        }
+    }
+
+    fun removeFolderCover(folderId: Long) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.alananasss.kittytune.data.local.FolderCovers.clear(app, folderId)
+            folderDao.updateFolderCover(folderId, null)
+        }
+    }
+
     fun deleteFolder(folder: LibraryFolder) {
         viewModelScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.alananasss.kittytune.data.local.FolderCovers.clear(app, folder.id)
+            }
             folderDao.deleteFolderSafely(folder.id)
             if (currentFolderId == folder.id) {
                 navigateUp()
@@ -692,7 +773,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         )
                     } else if (playlist.id > 0) {
                         try {
-                            val online = RetrofitClient.create(getApplication()).getPlaylist(playlist.id)
+                            com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.rememberFromPlaylist(playlist)
+                            val online = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher.fetchPlaylistResult(
+                                RetrofitClient.create(getApplication()),
+                                com.alananasss.kittytune.data.network.playlistUrnForId(playlist.id),
+                                playlist.secretToken,
+                            ).playlist
                             if (!online.tracks.isNullOrEmpty()) {
                                 val hydrated = com.alananasss.kittytune.data.DownloadManager.hydrateTracksIfNeeded(online.tracks!!)
                                 allTracks.addAll(hydrated)
@@ -713,7 +799,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun loadData(forceRefresh: Boolean = false) {
-        if (isLoading && !forceRefresh && userProfile != null) return
+        val now = System.currentTimeMillis()
+        if (!forceRefresh && userProfile != null && (now - lastFullLoadMs) < 2 * 60 * 1000L) return
+        if (loadJob?.isActive == true && !forceRefresh) return
 
         val playerPrefs = PlayerPreferences(getApplication<Application>())
         showLocalMedia = playerPrefs.getLocalMediaEnabled()
@@ -735,18 +823,24 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             return
         }
 
-        viewModelScope.launch {
+        val previousLoad = loadJob
+        previousLoad?.cancel()
+        loadJob = viewModelScope.launch {
+            previousLoad?.join()
             isLoading = true
             if (NetworkUtils.isInternetAvailable(getApplication())) {
                 try {
                     isOfflineMode = false
-                    val user = api.getMe()
+                    val user = api.getMePreferMobile()
                     userProfile = user
                     val pPrefs = com.alananasss.kittytune.data.local.PlayerPreferences(app)
                     pPrefs.setCachedUserId(user.id)
                     pPrefs.setCachedUsername(user.username)
-                    pPrefs.rememberSoundCloudTier(user)
-                    loadOnlineData(user)
+                    if (user.consumerPlanTitle != null) {
+                        pPrefs.rememberSoundCloudTier(user)
+                    }
+                    lastFullLoadMs = System.currentTimeMillis()
+                    loadOnlineData(user, forceRefresh = forceRefresh)
                 } catch (e: Exception) {
                     Log.e("LibraryVM", "online error or not connected", e)
                     isLoading = false
@@ -758,43 +852,29 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun loadOnlineData(user: User) {
+    private fun loadOnlineData(user: User, forceRefresh: Boolean = false) {
+        DownloadManager.refreshFollowings(force = forceRefresh)
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    val isoParser = libraryUtcParser()
                     val likedPlaylistsDeferred = async {
-                        val allLiked = mutableListOf<PlaylistLikeItem>()
                         try {
-                            var resp = api.getUserPlaylistLikes(user.id)
-                            allLiked.addAll(resp.collection)
-                            while (!resp.next_href.isNullOrEmpty()) {
-                                resp = api.getPlaylistLikesNextPage(resp.next_href!!)
-                                allLiked.addAll(resp.collection)
-                            }
+                            api.fetchMyLikedPlaylistsMobile() to true
                         } catch (e: Exception) {
                             currentCoroutineContext().ensureActive()
                             Log.e("LibraryVM", "Failed to fetch playlist likes", e)
-                            return@async allLiked to false
+                            emptyList<TimedPlaylist>() to false
                         }
-                        allLiked to true
                     }
-                    val createdPlaylistsDeferred = async {
-                        val allCreated = mutableListOf<Playlist>()
+                    val myPostsDeferred = async {
                         try {
-                            var resp = api.getUserCreatedPlaylists(user.id)
-                            allCreated.addAll(resp.collection)
-                            while (!resp.next_href.isNullOrEmpty()) {
-                                resp = api.getSearchPlaylistsNextPage(resp.next_href!!)
-                                allCreated.addAll(resp.collection)
-                            }
+                            api.fetchMyPlaylistsAndRepostsMobile() to true
                         } catch (e: Exception) {
                             currentCoroutineContext().ensureActive()
-                            Log.e("LibraryVM", "Failed to fetch created playlists", e)
+                            Log.e("LibraryVM", "Failed to fetch created and reposted playlists", e)
+                            MyPlaylistsAndReposts() to false
                         }
-                        allCreated
                     }
-                    val repostedPlaylistsDeferred = async { api.getMyPlaylistPosts() }
                     val uploadedTracksDeferred = async {
                         val tracks = mutableListOf<Track>()
                         try {
@@ -814,107 +894,15 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         }
                         tracks
                     }
-                    val libraryAllDeferred = async {
-                        val allLibraryItems = mutableListOf<StationLibraryItem>()
-                        val complete: Boolean
-                        try {
-                            var resp = api.getMyLibraryAll(limit = 200)
-                            allLibraryItems.addAll(resp.collection)
-                            var pageCount = 0
-                            while (!resp.next_href.isNullOrEmpty() && pageCount < 10) {
-                                resp = api.getStationLibraryNextPage(resp.next_href!!)
-                                allLibraryItems.addAll(resp.collection)
-                                pageCount++
-                            }
-                            complete = resp.next_href.isNullOrEmpty()
-                        } catch (e: Exception) {
-                            currentCoroutineContext().ensureActive()
-                            Log.e("LibraryVM", "Failed to fetch library/all", e)
-                            return@async allLibraryItems to false
-                        }
-                        allLibraryItems to complete
-                    }
-                    val followedArtistsDeferred = async {
-                        val allArtists = mutableListOf<User>()
-                        try {
-                            var resp = api.getUserFollowings(user.id, limit = 50)
-                            allArtists.addAll(resp.collection)
-                            var pageCount = 0
-                            while (!resp.next_href.isNullOrEmpty() && pageCount < 20) {
-                                resp = api.getUserCollectionNextPage(resp.next_href!!)
-                                allArtists.addAll(resp.collection)
-                                pageCount++
-                            }
-                        } catch (e: Exception) {
-                            currentCoroutineContext().ensureActive()
-                            Log.w("LibraryVM", "REST followings failed, trying GraphQL", e)
-                        }
-
-                        if (allArtists.isEmpty()) {
-                            try {
-                                val userSchema =
-                                    "urn permalink username avatarUrl firstName lastName city country countryCode tracksCount playlistCount followersCount followingsCount verified isPro description userAvatarUrlTemplate visualUrlTemplate stationUrns createdAt badges"
-                                val followingsQuery =
-                                    "query UserFollowingsQuery(\$input: UserFollowsInput!) { userFollowings(input: \$input) { pageInfo { endCursor } items { user { $userSchema } } } }"
-                                var nextCursor: String? = null
-                                var safetyCount = 0
-                                do {
-                                    val req = GraphQlFollowsRequest(
-                                        operationName = "UserFollowingsQuery",
-                                        query = followingsQuery,
-                                        variables = GraphQlFollowsVariables(
-                                            input = GraphQlFollowsInput(
-                                                urn = "soundcloud:users:${user.id}",
-                                                first = 50,
-                                                after = nextCursor
-                                            )
-                                        )
-                                    )
-                                    val page = api.getUserFollowingsGraphQL(req)
-                                    val result = page.data?.userFollowings
-                                    result?.items?.forEach { it.user?.let { u -> allArtists.add(u) } }
-                                    nextCursor = result?.pageInfo?.endCursor
-                                    safetyCount++
-                                } while (nextCursor != null && safetyCount < 20)
-                            } catch (e2: Exception) {
-                                currentCoroutineContext().ensureActive()
-                                Log.e("LibraryVM", "Failed to fetch followings via GraphQL", e2)
-                            }
-                        }
-                        allArtists
-                    }
-
                     val (likedResponse, likesComplete) = likedPlaylistsDeferred.await()
-                    val createdResponse = createdPlaylistsDeferred.await()
-                    val repostedResponse = repostedPlaylistsDeferred.await()
-                    val (libraryAllResponse, libraryComplete) = libraryAllDeferred.await()
-                    val followingsResponse = followedArtistsDeferred.await()
+                    val (postsResponse, postsComplete) = myPostsDeferred.await()
+                    val createdResponse = postsResponse.created.map { it.playlist }
                     val uploadedResponse = uploadedTracksDeferred.await()
                     withContext(Dispatchers.Main) {
                         uploadsState.replace(uploadedResponse)
                         publishUploads()
                     }
-                    Log.d("LibraryVM", "Followings fetched count: ${followingsResponse.size}, Uploaded tracks count: ${uploadedResponse.size}")
-
-                    if (followingsResponse.isNotEmpty()) {
-                        try {
-                            val validArtists = followingsResponse.filter { it.numericId != 0L }
-                            val now = System.currentTimeMillis()
-                            val localArtists = validArtists.mapIndexed { index, u ->
-                                LocalArtist(
-                                    id = u.numericId,
-                                    username = u.username ?: "Artist",
-                                    avatarUrl = u.avatarUrl ?: "",
-                                    trackCount = u.trackCount,
-                                    savedAt = now - (index * 1000L)
-                                )
-                            }
-                            db.insertArtists(localArtists)
-                        } catch (e: Exception) {
-                            currentCoroutineContext().ensureActive()
-                            Log.e("LibraryVM", "Failed to save artists to DB", e)
-                        }
-                    }
+                    Log.d("LibraryVM", "Uploaded tracks count: ${uploadedResponse.size}")
 
                     // Resolve local cover overrides from one Room snapshot, not one query per card.
                     val localPlaylistsById = try {
@@ -925,82 +913,70 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         emptyMap()
                     }
 
+                    fun applyLocalCover(playlist: Playlist): Playlist {
+                        val localCoverFile = java.io.File(app.filesDir, "playlist_cover_${playlist.id}.jpg")
+                        val localInDb = localPlaylistsById[playlist.id]
+                        val effectiveCover = localInDb?.localCoverPath ?: if (localCoverFile.exists()) localCoverFile.absolutePath else null
+                        return if (!effectiveCover.isNullOrEmpty()) playlist.copy(artworkUrl = effectiveCover) else playlist
+                    }
+
                     val newOnlineItems = mutableListOf<LibraryItem>()
                     val addedPlaylistIds = mutableSetOf<Long>()
                     val trulyLikedIds = mutableSetOf<Long>()
 
                     likedResponse.forEach { item ->
                         val pl = item.playlist
-                        val sp = item.systemPlaylist
-
-                        if (pl != null && addedPlaylistIds.add(pl.id)) {
-                            trulyLikedIds.add(pl.id)
-                            val date = try {
-                                item.likedAt?.let { isoParser.parse(it)?.time } ?: 0L
-                            } catch (e: Exception) {
-                                currentCoroutineContext().ensureActive()
-                                0L
+                        if (!item.isSystemPlaylist) {
+                            if (pl.id != 0L && addedPlaylistIds.add(pl.id)) {
+                                trulyLikedIds.add(pl.id)
+                                newOnlineItems.add(LibraryItem.PlaylistItem(applyLocalCover(pl), item.timestampMs))
                             }
-                            val localCoverFile = java.io.File(app.filesDir, "playlist_cover_${pl.id}.jpg")
-                            val localInDb = localPlaylistsById[pl.id]
-                            val effectiveCover = localInDb?.localCoverPath ?: if (localCoverFile.exists()) localCoverFile.absolutePath else null
-                            val adjustedPlaylist = if (!effectiveCover.isNullOrEmpty()) {
-                                pl.copy(artworkUrl = effectiveCover)
-                            } else {
-                                pl
-                            }
-                            newOnlineItems.add(LibraryItem.PlaylistItem(adjustedPlaylist, date))
-                        } else if (sp != null) {
-                            val numId = sp.urn?.let { kotlin.math.abs(it.hashCode().toLong()) } ?: sp.numericId
+                        } else {
+                            val numericSuffix = parseSoundCloudUrnId(item.urn)
+                            val numId = kotlin.math.abs(item.urn.hashCode().toLong()).takeIf { it != 0L } ?: numericSuffix
                             if (numId != 0L && addedPlaylistIds.add(numId)) {
                                 trulyLikedIds.add(numId)
-                                val stationPermalink = sp.permalinkUrl
-                                    ?: if (sp.isArtistStation) "https://soundcloud.com/discover/sets/artist-stations:${sp.numericId}" else "https://soundcloud.com/discover/sets/track-stations:${sp.numericId}"
-                                val fakePlaylist = Playlist(
+                                val stationPermalink = pl.permalinkUrl
+                                    ?: if (item.urn.contains("artist-stations")) "https://soundcloud.com/discover/sets/artist-stations:$numericSuffix" else "https://soundcloud.com/discover/sets/track-stations:$numericSuffix"
+                                val fakePlaylist = pl.copy(
                                     id = numId,
-                                    title = sp.title,
-                                    artworkUrl = sp.artworkUrl,
-                                    calculatedArtworkUrl = sp.calculatedArtworkUrl,
-                                    trackCount = sp.tracks?.size,
-                                    user = sp.user,
                                     tracks = null,
                                     permalinkUrl = stationPermalink,
-                                    urn = sp.urn
+                                    urn = item.urn
                                 )
-                                val date = try {
-                                    item.likedAt?.let { isoParser.parse(it)?.time } ?: 0L
-                                } catch (e: Exception) {
-                                    currentCoroutineContext().ensureActive()
-                                    0L
-                                }
-                                newOnlineItems.add(LibraryItem.PlaylistItem(fakePlaylist, date))
+                                newOnlineItems.add(LibraryItem.PlaylistItem(fakePlaylist, item.timestampMs))
                             }
                         }
                     }
 
-                    createdResponse.forEach { playlist ->
+                    postsResponse.created.forEach { item ->
+                        val playlist = item.playlist
                         if (addedPlaylistIds.add(playlist.id)) {
-                            val date = try {
-                                val dateStr = playlist.lastModified ?: playlist.createdAt
-                                dateStr?.let { isoParser.parse(it)?.time } ?: 0L
+                            val date = parseSoundCloudTimestampMs(playlist.lastModified).takeIf { it > 0L }
+                                ?: parseSoundCloudTimestampMs(playlist.createdAt).takeIf { it > 0L }
+                                ?: item.timestampMs
+                            newOnlineItems.add(LibraryItem.PlaylistItem(applyLocalCover(playlist), date))
+                        }
+                    }
+
+                    if (postsComplete) {
+                        // Which of the account's playlists are parts of a longer one (issue #128), and which copies
+                        // here are of playlists SoundCloud no longer has.
+                        launch(Dispatchers.IO) {
+                            try {
+                                DownloadManager.discoverPlaylistParts(createdResponse)
+                                DownloadManager.forgetPlaylistsGoneFromSoundCloud(createdResponse.map { it.id }.toSet())
                             } catch (e: Exception) {
                                 currentCoroutineContext().ensureActive()
-                                0L
+                                Log.w("LibraryVM", "Failed to read playlist parts", e)
                             }
-                            val localCoverFile = java.io.File(app.filesDir, "playlist_cover_${playlist.id}.jpg")
-                            val localInDb = localPlaylistsById[playlist.id]
-                            val effectiveCover = localInDb?.localCoverPath ?: if (localCoverFile.exists()) localCoverFile.absolutePath else null
-                            val adjustedPlaylist = if (!effectiveCover.isNullOrEmpty()) {
-                                playlist.copy(artworkUrl = effectiveCover)
-                            } else {
-                                playlist
-                            }
-                            newOnlineItems.add(LibraryItem.PlaylistItem(adjustedPlaylist, date))
                         }
                     }
-
                     launch(Dispatchers.IO) {
+                        // Deleted here a moment ago: the list SoundCloud sent may predate it, so no copy comes back.
+                        val justDeleted = DownloadManager.deletedPlaylistIds.value
                         createdResponse.forEach { playlist ->
+                            if (playlist.id in justDeleted) return@forEach
                             try {
                                 val localInDb = localPlaylistsById[playlist.id]
                                 if (localInDb == null) {
@@ -1029,116 +1005,31 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         }
                     }
 
-                    repostedResponse.collection.forEach { item ->
-                        val playlist = item.playlist ?: return@forEach
+                    postsResponse.reposted.forEach { item ->
+                        val playlist = item.playlist
                         if (addedPlaylistIds.add(playlist.id)) {
-                            val date = try {
-                                val dateStr = playlist.lastModified ?: playlist.createdAt
-                                dateStr?.let { isoParser.parse(it)?.time } ?: 0L
-                            } catch (e: Exception) {
-                                currentCoroutineContext().ensureActive()
-                                0L
-                            }
-                            val localCoverFile = java.io.File(app.filesDir, "playlist_cover_${playlist.id}.jpg")
-                            val localInDb = localPlaylistsById[playlist.id]
-                            val effectiveCover = localInDb?.localCoverPath ?: if (localCoverFile.exists()) localCoverFile.absolutePath else null
-                            val adjustedPlaylist = if (!effectiveCover.isNullOrEmpty()) {
-                                playlist.copy(artworkUrl = effectiveCover)
-                            } else {
-                                playlist
-                            }
-                            newOnlineItems.add(LibraryItem.PlaylistItem(adjustedPlaylist, date))
+                            val date = parseSoundCloudTimestampMs(playlist.lastModified).takeIf { it > 0L }
+                                ?: parseSoundCloudTimestampMs(playlist.createdAt).takeIf { it > 0L }
+                                ?: item.timestampMs
+                            newOnlineItems.add(LibraryItem.PlaylistItem(applyLocalCover(playlist), date))
                         }
                     }
 
-                    val libraryPlaylistsToCache = mutableListOf<Playlist>()
-                    libraryAllResponse.forEach { item ->
-                        val pl = item.playlist
-                        val sp = item.systemPlaylist
-
-                        if (pl != null && addedPlaylistIds.add(pl.id)) {
-                            libraryPlaylistsToCache.add(pl)
-                            val date = try {
-                                val dateStr = pl.lastModified ?: pl.createdAt ?: item.createdAt
-                                dateStr?.let { isoParser.parse(it)?.time } ?: 0L
-                            } catch (e: Exception) {
-                                currentCoroutineContext().ensureActive()
-                                0L
-                            }
-                            val localCoverFile = java.io.File(app.filesDir, "playlist_cover_${pl.id}.jpg")
-                            val localInDb = localPlaylistsById[pl.id]
-                            val effectiveCover = localInDb?.localCoverPath ?: if (localCoverFile.exists()) localCoverFile.absolutePath else null
-                            val adjustedPlaylist = if (!effectiveCover.isNullOrEmpty()) {
-                                pl.copy(artworkUrl = effectiveCover)
-                            } else {
-                                pl
-                            }
-                            newOnlineItems.add(LibraryItem.PlaylistItem(adjustedPlaylist, date))
-                        } else if (sp != null) {
-                            val numId = sp.urn?.let { kotlin.math.abs(it.hashCode().toLong()) } ?: sp.numericId
-                            if (numId != 0L && addedPlaylistIds.add(numId)) {
-                                trulyLikedIds.add(numId)
-                                val stationPermalink = sp.permalinkUrl
-                                    ?: if (sp.isArtistStation) "https://soundcloud.com/discover/sets/artist-stations:${sp.numericId}" else "https://soundcloud.com/discover/sets/track-stations:${sp.numericId}"
-                                val fakePlaylist = Playlist(
-                                    id = numId,
-                                    title = sp.title,
-                                    artworkUrl = sp.artworkUrl,
-                                    calculatedArtworkUrl = sp.calculatedArtworkUrl,
-                                    trackCount = sp.tracks?.size,
-                                    user = sp.user,
-                                    tracks = null,
-                                    permalinkUrl = stationPermalink,
-                                    urn = sp.urn
-                                )
-                                val date = try {
-                                    item.createdAt?.let { isoParser.parse(it)?.time } ?: 0L
-                                } catch (e: Exception) {
-                                    currentCoroutineContext().ensureActive()
-                                    0L
-                                }
-                                newOnlineItems.add(LibraryItem.PlaylistItem(fakePlaylist, date))
-                            }
-                        }
-                    }
-
-                    if (libraryPlaylistsToCache.isNotEmpty()) {
-                        launch(Dispatchers.IO) {
-                            libraryPlaylistsToCache.forEach { playlist ->
-                                try {
-                                    val localInDb = localPlaylistsById[playlist.id]
-                                    if (localInDb == null) {
-                                        db.cacheOnlinePlaylist(
-                                            LocalPlaylist(
-                                                id = playlist.id,
-                                                title = playlist.title ?: app.getString(R.string.untitled_track),
-                                                artist = playlist.user?.username ?: user.username ?: app.getString(R.string.unknown_artist),
-                                                artworkUrl = playlist.fullResArtwork,
-                                                localCoverPath = null,
-                                                trackCount = playlist.trackCount ?: playlist.tracks?.size ?: 0,
-                                                isUserCreated = playlist.user?.id == user.id,
-                                                permalinkUrl = playlist.permalinkUrl,
-                                                isAlbum = playlist.isRealAlbum,
-                                                isDownloaded = false
-                                            )
-                                        )
-                                    }
-                                    if (localInDb?.isUserCreated != true && playlist.user?.id == user.id) {
-                                        db.markPlaylistCreated(playlist.id)
-                                    }
-                                } catch (e: Exception) {
-                                    currentCoroutineContext().ensureActive()
-                                    e.printStackTrace()
-                                }
-                            }
-                        }
-                    }
-
-                    if (playlistRefreshComplete(likesComplete, libraryComplete)) {
+                    if (likesComplete) {
                         LikeRepository.setLikedPlaylists(trulyLikedIds)
                     } else {
                         // A partial page can prove membership, never removal.
                         LikeRepository.restorePlaylistLikes(trulyLikedIds)
+                    }
+                    if (likesComplete && postsComplete) {
+                        launch(Dispatchers.IO) {
+                            try {
+                                DownloadManager.dropNeedlessPlaylistCopies(addedPlaylistIds.toSet())
+                            } catch (e: Exception) {
+                                currentCoroutineContext().ensureActive()
+                                e.printStackTrace()
+                            }
+                        }
                     }
 
                     runLibraryHydration(
@@ -1160,42 +1051,65 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             LikeRepository.setSyncing(false)
                         },
                         work = {
-                            val isoParser = libraryUtcParser()
+                            LikeRepository.awaitReady()
+                            val slimmer = com.alananasss.kittytune.data.LibraryTrackSlimmer()
+                            val deltaOutcome = try {
+                                com.alananasss.kittytune.data.LikesDeltaSync.sync(
+                                    api = api,
+                                    localTracks = LikeRepository.likedTracks.value,
+                                    blacklist = LikeRepository.snapshotBlacklist(),
+                                    previousSyncedUserId = LikeRepository.lastSyncedUserId(),
+                                    currentUserId = user.id,
+                                    onSlimTrack = slimmer::slim,
+                                )
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Log.w("LibraryVM", "Mobile delta likes sync failed, falling back to api-v2", e)
+                                null
+                            }
+
+                            if (deltaOutcome != null) {
+                                Log.i(
+                                    "LibraryVM",
+                                    "Mobile delta likes sync (${if (deltaOutcome.usedPaginated) "v3" else "v2"}): " +
+                                        "+${deltaOutcome.addedTracks.size} added, " +
+                                        "~${deltaOutcome.updatedTimestamps.size} updated, " +
+                                        "-${deltaOutcome.removedIds.size} removed, " +
+                                        "${deltaOutcome.missingCount} unavailable in " +
+                                        "${deltaOutcome.deltaCalls} delta + ${deltaOutcome.fetchCalls} fetch call(s) " +
+                                        "(${deltaOutcome.elapsedMs}ms)",
+                                )
+                                LikeRepository.applyDeltaLikes(deltaOutcome, currentUserId = user.id)
+                                return@runLibraryHydration
+                            }
+
                             val allCollectedLikes = mutableListOf<Track>()
                             var nextUrl: String? = null
 
                             val firstPage = api.getUserTrackLikes(user.id, limit = 200)
-
-                            allCollectedLikes.addAll(firstPage.collection.map { item ->
-                                val time = try {
-                                    item.createdAt?.let { isoParser.parse(it)?.time }
-                                } catch (e: Exception) {
-                                    currentCoroutineContext().ensureActive()
-                                    0L
-                                }
-                                item.track.copy(likedAt = time)
+                            allCollectedLikes.addAll(firstPage.collection.mapNotNull { item ->
+                                val t: Track = item.track ?: return@mapNotNull null
+                                val time = com.alananasss.kittytune.data.LikesDeltaSync
+                                    .parseTimestamp(item.createdAt)
+                                    .takeIf { it > 0L }
+                                slimmer.slim(t.copy(likedAt = time))
                             })
 
                             nextUrl = firstPage.next_href
-
                             while (nextUrl != null) {
                                 val page = api.getTrackLikesNextPage(nextUrl!!)
-
-                                allCollectedLikes.addAll(page.collection.map { item ->
-                                    val time = try {
-                                        item.createdAt?.let { isoParser.parse(it)?.time }
-                                    } catch (e: Exception) {
-                                        currentCoroutineContext().ensureActive()
-                                        0L
-                                    }
-                                    item.track.copy(likedAt = time)
+                                allCollectedLikes.addAll(page.collection.mapNotNull { item ->
+                                    val t: Track = item.track ?: return@mapNotNull null
+                                    val time = com.alananasss.kittytune.data.LikesDeltaSync
+                                        .parseTimestamp(item.createdAt)
+                                        .takeIf { it > 0L }
+                                    slimmer.slim(t.copy(likedAt = time))
                                 })
-
                                 nextUrl = page.next_href
                             }
 
                             LikeRepository.replaceAllLikes(allCollectedLikes, currentUserId = user.id)
-
                         },
                     )
                 }

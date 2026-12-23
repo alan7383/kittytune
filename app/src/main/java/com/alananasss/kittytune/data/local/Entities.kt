@@ -160,7 +160,8 @@
         val name: String,
         val parentFolderId: Long? = null,
         val isPinned: Boolean = false,
-        val createdAt: Long = System.currentTimeMillis()
+        val createdAt: Long = System.currentTimeMillis(),
+        val localCoverPath: String? = null
     )
 
     @Entity(tableName = "library_item_meta")

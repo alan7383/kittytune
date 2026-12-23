@@ -265,8 +265,12 @@ fun PlaylistDetailsSheet(
                             }
                         }
 
-                        val dateStr = playlist.lastModified ?: playlist.createdAt
-                        if (dateStr != null) {
+                        val dateStr = com.alananasss.kittytune.data.network.resolvePlaylistUpdatedTimestamp(
+                            playlist.lastModified,
+                            playlist.createdAt,
+                        )
+                        val relativeTime = dateStr?.let { getRelativeTime(it, context) }.orEmpty()
+                        if (relativeTime.isNotEmpty()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     Icons.Rounded.CalendarToday,
@@ -276,7 +280,7 @@ fun PlaylistDetailsSheet(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "Updated ${getRelativeTime(dateStr, context)}",
+                                    text = "Updated $relativeTime",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -598,31 +602,27 @@ fun parseSoundCloudTags(tagList: String?): List<String> {
 }
 
 fun getRelativeTime(dateStr: String, context: Context): String {
-    try {
-        val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
-        val date = format.parse(dateStr) ?: return ""
-        val diff = System.currentTimeMillis() - date.time
+    val epochMs = com.alananasss.kittytune.data.network.parseSoundCloudTimestampMs(dateStr)
+    if (epochMs <= 0L) return ""
 
-        val seconds = diff / 1000
-        val minutes = seconds / 60
-        val hours = minutes / 60
-        val days = hours / 24
-        val weeks = days / 7
-        val months = days / 30
-        val years = days / 365
+    val diff = (System.currentTimeMillis() - epochMs).coerceAtLeast(0L)
+    val seconds = diff / 1000
+    val minutes = seconds / 60
+    val hours = minutes / 60
+    val days = hours / 24
+    val weeks = days / 7
+    val months = days / 30
+    val years = days / 365
 
-        return when {
-            seconds < 60 -> context.getString(R.string.time_now)
-            minutes < 60 -> context.getString(R.string.time_minutes_ago, minutes)
-            hours < 24 -> context.getString(R.string.time_hours_ago, hours)
-            days < 7 -> context.getString(R.string.time_days_ago, days)
-            weeks < 5 -> context.getString(R.string.time_weeks_ago, weeks)
-            months < 12 -> context.getString(R.string.time_months_ago, months)
-            years == 1L -> context.getString(R.string.time_one_year_ago)
-            else -> context.getString(R.string.time_years_ago, years)
-        }
-    } catch (e: Exception) {
-        return ""
+    return when {
+        seconds < 60 -> context.getString(R.string.time_now)
+        minutes < 60 -> context.getString(R.string.time_minutes_ago, minutes)
+        hours < 24 -> context.getString(R.string.time_hours_ago, hours)
+        days < 7 -> context.getString(R.string.time_days_ago, days)
+        weeks < 5 -> context.getString(R.string.time_weeks_ago, weeks)
+        months < 12 -> context.getString(R.string.time_months_ago, months)
+        years == 1L -> context.getString(R.string.time_one_year_ago)
+        else -> context.getString(R.string.time_years_ago, years)
     }
 }
 
