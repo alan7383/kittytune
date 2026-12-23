@@ -405,6 +405,7 @@ com/alananasss/kittytune/ui/common/WhatsNew.kt
 com/alananasss/kittytune/ui/common/WindowSizeUtils.kt
 com/alananasss/kittytune/ui/customize/CustomizeParts.kt
 com/alananasss/kittytune/ui/customize/MyThemesScreen.kt
+com/alananasss/kittytune/ui/customize/StyleTile.kt
 com/alananasss/kittytune/ui/customize/ThemeColorsScreen.kt
 com/alananasss/kittytune/ui/customize/ThemePreview.kt
 com/alananasss/kittytune/ui/customize/ThemeTile.kt
