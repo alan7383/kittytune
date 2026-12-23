@@ -33,6 +33,7 @@ import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.UpdateManager
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.theme.ThemeColors
+import com.alananasss.kittytune.data.zapret.ZapretManager
 import com.alananasss.kittytune.ui.MainScreen
 import com.alananasss.kittytune.ui.common.CoverViewerOverlay
 import com.alananasss.kittytune.ui.theme.ProvideWallpaper
@@ -40,6 +41,7 @@ import com.alananasss.kittytune.ui.theme.SoundTuneTheme
 import com.alananasss.kittytune.ui.theme.ThemeState
 import com.alananasss.kittytune.ui.theme.getDynamicTypography
 import com.zionhuang.innertube.YouTube
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -79,6 +81,8 @@ private fun Shown(preferences: PlayerPreferences) {
                 DownloadManager.refreshFollowings()
             }
             AchievementManager.checkDailyStreak()
+            // iOS may have closed the bypass while the app slept.
+            if (ZapretManager.isEnabled()) scope.launch { delay(1_000); ZapretManager.setEnabled(app, true) }
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }

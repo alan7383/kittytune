@@ -24,6 +24,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :ios:androidStrings
+          sh tools/ios/tflite.sh
           brew install xcodegen
           cd ios/app && xcodegen
       - name: Build the IPA
@@ -40,6 +41,15 @@ jobs:
       - name: Run the tests
         if: always() && steps.ipa.outcome != 'skipped'
         run: ./gradlew :ios:iosSimulatorArm64Test
+      - name: Run the AI model in the simulator
+        if: always() && steps.ipa.outcome == 'success'
+        run: |
+          curl -fsSL -o model.tflite "$(sed -n 's/.*URL_MODEL = "\(.*\)".*/\1/p' app/src/main/java/com/alananasss/kittytune/audio/ai/AiDetectionManager.kt)"
+          xcrun -sdk iphonesimulator swiftc -parse-as-library -target arm64-apple-ios16.0-simulator ios/app/LiteModel.swift tools/ios/model_check.swift \
+            -F ios/app/Frameworks/TensorFlowLiteC.xcframework/ios-arm64_x86_64-simulator -framework TensorFlowLiteC -lc++ -o model_check
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if 'iPhone' in d['name']][-1])")
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl spawn "$UDID" "$PWD/model_check" "$PWD/model.tflite"
       - name: Start it in the simulator
         if: always() && steps.ipa.outcome == 'success'
         run: |
@@ -48,7 +58,7 @@ jobs:
           grep -E '^e: |error:|BUILD' simulator.log | head -40 || true
           grep -q 'BUILD SUCCEEDED' simulator.log
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if 'iPhone' in d['name']][-1])")
-          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl boot "$UDID" || true; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/xcode/Build/Products/Debug-iphonesimulator/KittyTune.app
           mkdir -p shots
           for language in en fr; do  # the first screen, then the home of someone who skipped the account

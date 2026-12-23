@@ -17,12 +17,23 @@ targets:
     sources:
       - KittyTuneApp.swift
       - RivePlayer.swift
+      - NativeLibraries.swift
+      - LiteModel.swift
+      - path: Native
+      # ByeDPI, the same sources as Android. Its own main() must not become the app's.
+      - path: ../../app/src/main/cpp/byedpi
+        name: ByeDPI
+        excludes: [native-lib.c, byedpi/win_service.c, "**/*.md", "**/LICENSE"]
+        compilerFlags: [-Dmain=byedpi_main, -w]
       - Assets.xcassets
       - path: ../build/generated/strings/bundle
         type: folder
         buildPhase: none
     dependencies:
       - package: RiveRuntime
+      # Fetched by tools/ios/tflite.sh.
+      - framework: Frameworks/TensorFlowLiteC.xcframework
+        embed: false
     info:
       path: Info.plist
       properties:
@@ -59,7 +70,10 @@ targets:
         # One per icon of the settings, all made by tools/ios/icons.py.
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../framework/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
-        OTHER_LDFLAGS: [-framework, KittyTuneKit, -lsqlite3]
+        OTHER_LDFLAGS: [-framework, KittyTuneKit, -lsqlite3, -lc++]
+        SWIFT_OBJC_BRIDGING_HEADER: Native/Bridging.h
+        HEADER_SEARCH_PATHS: [$(SRCROOT)/../../app/src/main/cpp/byedpi, $(SRCROOT)/../../app/src/main/cpp/byedpi/byedpi]
+        GCC_C_LANGUAGE_STANDARD: gnu11
     preBuildScripts:
       - name: Kotlin framework
         basedOnDependencyAnalysis: false

@@ -37,6 +37,7 @@ class KittyTuneApp private constructor() : Application() {
         if (started) return
         started = true
         android.Manifest.refresh()
+        com.alananasss.kittytune.utils.AppLogManager.init(this)
         androidx.activity.result.contract.Folders.reopen()
         com.alananasss.kittytune.audio.haptics.HapticUtil.initialize(this)
         LocaleUtils.applyAppLanguage(this)
@@ -45,6 +46,8 @@ class KittyTuneApp private constructor() : Application() {
         YouTube.locale = YouTubeLocale(gl = locale.country.ifBlank { "US" }, hl = locale.language.ifBlank { "en" })
         com.alananasss.kittytune.data.network.ProxyManager.init(this)
         com.alananasss.kittytune.data.SessionManager.start(this)
+        com.alananasss.kittytune.data.zapret.ZapretManager.init(this)
+        CoroutineScope(Dispatchers.Default).launch { runCatching { com.alananasss.kittytune.data.zapret.ZapretManager.autoConfigureOnce(this@KittyTuneApp) } }
         coil3.SingletonImageLoader.setSafe { artworkLoader(this) }
         YouTube.okHttpClient = com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient(this)
         if (!com.alananasss.kittytune.data.sync.SyncPeers.isEmpty()) {

@@ -45,3 +45,5 @@ app/.cxx/
 ios/app/KittyTune.xcodeproj/
 ios/app/Info.plist
 !/ios/ported.txt
+
+ios/app/Frameworks/
