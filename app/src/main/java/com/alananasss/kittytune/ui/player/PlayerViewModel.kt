@@ -2086,7 +2086,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         MusicManager.init(context)
         BlockManager.init(context)
         com.alananasss.kittytune.data.audio.HeadphoneDetector.start(context)
-        followLyricsForTranslation()
         viewModelScope.launch {
             com.alananasss.kittytune.data.audio.HeadphoneDetector.device.collect { device ->
                 maybeRestoreAutoEq(device)
@@ -10370,6 +10369,15 @@ query CommentsWithReactions(
         }
 
         return builder.build()
+    }
+
+    // Start following the lyrics for translation at the very end of construction, once every
+    // property it reads (translationConfig in particular, declared far below the first init
+    // block) is initialized. In the top init block this crashed: viewModelScope runs on
+    // Dispatchers.Main.immediate, so the StateFlow collector emitted at once and wrote
+    // translationConfig before its backing MutableState existed (NPE on launch).
+    init {
+        followLyricsForTranslation()
     }
 }
 
