@@ -383,6 +383,50 @@ class TranslationLayerTest {
     }
 
     @Test
+    fun `DeepL without a key splits an overlong text at sentence boundaries and rebuilds it`() = runBlocking {
+        val sentence = "The night is long and full of stars."
+        val long = List(80) { sentence }.joinToString("\n")
+        config = TranslationConfig(TranslationProvider.DEEPL_FREE)
+        service = { request ->
+            val parts = request.json.getAsJsonArray("text").map { it.asString }
+            Answer(200, JsonObject().apply {
+                add("translations", JsonArray().apply {
+                    parts.forEach { part -> add(JsonObject().apply { addProperty("text", part.uppercase()) }) }
+                })
+            }.toString())
+        }
+
+        val out = engine.translate(listOf(long), "en")
+        val requested = sent.flatMap { request -> request.json.getAsJsonArray("text").map { it.asString } }
+        assertTrue("an overlong text needs more than one request", sent.size >= 2)
+        assertTrue("every request stays below the anonymous cap", requested.all { it.length <= 1_400 })
+        assertTrue("whole sentences are kept together", requested.dropLast(1).all { it.endsWith(".") })
+        assertEquals("the newlines and every translated sentence are rebuilt in order", long.uppercase(), out.lines[long])
+    }
+
+    @Test
+    fun `DeepL without a key never splits a surrogate pair in an overlong text`() = runBlocking {
+        val long = "a" + "😀".repeat(900) + "z"
+        config = TranslationConfig(TranslationProvider.DEEPL_FREE)
+        service = { request ->
+            val parts = request.json.getAsJsonArray("text").map { it.asString }
+            Answer(200, JsonObject().apply {
+                add("translations", JsonArray().apply {
+                    parts.forEach { part -> add(JsonObject().apply { addProperty("text", part) }) }
+                })
+            }.toString())
+        }
+
+        val out = engine.translate(listOf(long), "en")
+        val requested = sent.flatMap { request -> request.json.getAsJsonArray("text").map { it.asString } }
+        assertTrue(requested.size >= 2)
+        assertTrue(requested.all { it.length <= 1_400 })
+        assertTrue(requested.none { it.isNotEmpty() && Character.isHighSurrogate(it.last()) })
+        assertTrue(requested.none { it.isNotEmpty() && Character.isLowSurrogate(it.first()) })
+        assertEquals("the emoji survive the round trip", long, out.lines[long])
+    }
+
+    @Test
     fun `Yandex signs its own device id and reports its own refusals`() = runBlocking {
         config = TranslationConfig(TranslationProvider.YANDEX)
         service = { Answer(200, """{"code":200,"lang":"ru-fr","text":["Salut","Je rentre"]}""") }

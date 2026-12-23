@@ -72,7 +72,7 @@ internal class TranslationClient(
             TranslationProvider.DEEPL -> batches(texts, 60_000, maxLines = 50) { batch ->
                 onBatch(withRetry { deepL(batch, target, config) })
             }
-            TranslationProvider.DEEPL_FREE -> batches(texts, 1_400, maxLines = 50) { batch ->
+            TranslationProvider.DEEPL_FREE -> batches(texts, KEYLESS_BATCH_CHARS, maxLines = 50) { batch ->
                 onBatch(withRetry { deepLKeyless(batch, target, config) })
             }
             TranslationProvider.YANDEX -> batches(texts, 9_000, maxLines = 50) { batch ->
@@ -176,6 +176,111 @@ internal class TranslationClient(
      * at any time.
      */
     private suspend fun deepLKeyless(texts: List<String>, target: String, config: TranslationConfig): Map<String, String> {
+        val answers = LinkedHashMap<String, String>()
+        val short = ArrayList<String>()
+
+        suspend fun sendShort() {
+            if (short.isEmpty()) return
+            batches(short, KEYLESS_BATCH_CHARS, maxLines = 50) { batch ->
+                answers.putAll(deepLKeylessBatch(batch, target, config))
+            }
+            short.clear()
+        }
+
+        for (text in texts) {
+            if (text.length <= KEYLESS_BATCH_CHARS) {
+                short += text
+            } else {
+                sendShort()
+                answers[text] = deepLKeylessLong(text, target, config)
+            }
+        }
+        sendShort()
+        return answers
+    }
+
+    /**
+     * The anonymous endpoint caps one request at about 1,500 UTF-16 code units. A single comment or lyric line can be
+     * longer, so split it at natural boundaries and put the separately translated parts back together.
+     */
+    private suspend fun deepLKeylessLong(text: String, target: String, config: TranslationConfig): String {
+        val parts = splitKeyless(text, KEYLESS_BATCH_CHARS)
+        val unique = parts.map { it.text }.distinct()
+        val translated = LinkedHashMap<String, String>()
+        batches(unique, KEYLESS_BATCH_CHARS, maxLines = 50) { batch ->
+            translated.putAll(deepLKeylessBatch(batch, target, config))
+        }
+        return buildString {
+            parts.forEachIndexed { index, part ->
+                append(
+                    translated[part.text]
+                        ?: throw TranslationException(TranslationFailure.INVALID_RESPONSE, "DeepL lost part of a long text"),
+                )
+                if (index != parts.lastIndex) append(part.separator)
+            }
+        }
+    }
+
+    private fun splitKeyless(text: String, limit: Int): List<KeylessPart> {
+        val parts = ArrayList<KeylessPart>()
+        var start = 0
+        while (start < text.length) {
+            if (text.length - start <= limit) {
+                parts += KeylessPart(text.substring(start), "")
+                break
+            }
+
+            var end = start + limit
+            // Never cut a surrogate pair in half: both halves must travel in the same request.
+            if (Character.isHighSurrogate(text[end - 1])) end--
+            var contentEnd = -1
+            var next = -1
+            val from = start + limit / 2
+
+            // Prefer ending after a sentence, then after any whitespace, then after smaller punctuation.
+            for (index in end - 1 downTo from) {
+                if (text[index] in KEYLESS_SENTENCE_ENDS && (index + 1 >= text.length || text[index + 1].isWhitespace())) {
+                    contentEnd = index + 1
+                    next = contentEnd
+                    while (next < text.length && text[next].isWhitespace()) next++
+                    break
+                }
+            }
+            if (contentEnd < 0) {
+                for (index in end - 1 downTo from) {
+                    if (text[index].isWhitespace()) {
+                        contentEnd = index
+                        next = index
+                        while (next < text.length && text[next].isWhitespace()) next++
+                        break
+                    }
+                }
+            }
+            if (contentEnd < 0) {
+                for (index in end - 1 downTo from) {
+                    if (text[index] in KEYLESS_SENTENCE_ENDS || text[index] in KEYLESS_CLAUSE_ENDS) {
+                        contentEnd = index + 1
+                        next = contentEnd
+                        break
+                    }
+                }
+            }
+
+            if (contentEnd <= start || next <= start) {
+                // One enormous word or token: this is the only case where there is no natural boundary to use.
+                val separator = if (text[end - 1].isLetter() && text[end].isLetter()) " " else ""
+                parts += KeylessPart(text.substring(start, end), separator)
+                start = end
+            } else {
+                parts += KeylessPart(text.substring(start, contentEnd), text.substring(contentEnd, next))
+                start = next
+            }
+        }
+        return parts
+    }
+
+    /** One request of the anonymous DeepL DTO; every text must fit in a single anonymous allowance. */
+    private suspend fun deepLKeylessBatch(texts: List<String>, target: String, config: TranslationConfig): Map<String, String> {
         val profile = keyless
         val body = com.google.gson.JsonObject().apply {
             add("text", jsonStrings(texts))
@@ -198,6 +303,8 @@ internal class TranslationClient(
             .post(TranslationHttp.jsonBody(body)).build()
         return deepLAnswer(texts, http.send(request, timeoutSeconds = 30), badKeyStatus = null)
     }
+
+    private data class KeylessPart(val text: String, val separator: String)
 
     private fun deepLAnswer(texts: List<String>, reply: HttpReply, badKeyStatus: Int?): Map<String, String> {
         if (!reply.isSuccess) {
@@ -338,6 +445,10 @@ internal class TranslationClient(
     private companion object {
         /** Its limit is 5,000. Most songs fit in one request, and fewer requests is what keeps it answering. */
         const val GOOGLE_BATCH_CHARS = 4_000
+        /** The anonymous DeepL cap is about 1,500 UTF-16 units; leave room for the formatting around it. */
+        const val KEYLESS_BATCH_CHARS = 1_400
+        const val KEYLESS_SENTENCE_ENDS = ".!?;…。！？；"
+        const val KEYLESS_CLAUSE_ENDS = ",，、:："
         const val AI_BATCH_CHARS = 6_000
         const val AI_BATCH_LINES = 80
         const val RETRY_DELAY_MS = 1_000L
