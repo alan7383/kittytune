@@ -6,7 +6,7 @@ internal class ArtistCoverIndex(tracks: List<Pair<Long, String?>>) {
     private val byId = HashMap<Long, Cover>(tracks.size)
 
     init {
-        tracks.forEachIndexed { rank, (id, url) -> byId.putIfAbsent(id, Cover(rank, url)) }
+        tracks.forEachIndexed { rank, (id, url) -> byId.getOrPut(id) { Cover(rank, url) } }
     }
 
     fun coverFor(creditedTrackIds: Iterable<Long>): String? {

@@ -1,0 +1,43 @@
+package java.util
+
+import platform.Foundation.NSLocale
+import platform.Foundation.countryCode
+import platform.Foundation.currentLocale
+import platform.Foundation.languageCode
+import platform.Foundation.localizedStringForCountryCode
+import platform.Foundation.localizedStringForLanguageCode
+import platform.Foundation.preferredLanguages
+
+class Locale(val language: String, val country: String = "") {
+    fun toLanguageTag(): String = if (country.isEmpty()) language.ifEmpty { "und" } else "$language-$country"
+    fun getDisplayLanguage(inLocale: Locale = getDefault()): String =
+        NSLocale(inLocale.toLanguageTag()).localizedStringForLanguageCode(language) ?: language
+    fun getDisplayCountry(inLocale: Locale = getDefault()): String =
+        NSLocale(inLocale.toLanguageTag()).localizedStringForCountryCode(country) ?: country
+    val displayLanguage: String get() = getDisplayLanguage()
+    val displayCountry: String get() = getDisplayCountry()
+    override fun equals(other: Any?) = other is Locale && other.language == language && other.country == country
+    override fun hashCode() = toLanguageTag().hashCode()
+    override fun toString() = if (country.isEmpty()) language else "${language}_$country"
+
+    companion object {
+        val ROOT = Locale("")
+        val ENGLISH = Locale("en")
+        val US = Locale("en", "US")
+        val UK = Locale("en", "GB")
+        val FRANCE = Locale("fr", "FR")
+        val FRENCH = Locale("fr")
+        val JAPANESE = Locale("ja")
+        val KOREAN = Locale("ko")
+        val CHINESE = Locale("zh")
+
+        fun getDefault(): Locale {
+            val tag = NSLocale.preferredLanguages.firstOrNull() as? String ?: return ENGLISH
+            return forLanguageTag(tag).let { if (it.country.isEmpty()) Locale(it.language, NSLocale.currentLocale.countryCode.orEmpty()) else it }
+        }
+
+        fun forLanguageTag(tag: String): Locale = tag.split('-', '_').let { parts ->
+            Locale(parts[0].lowercase(), parts.drop(1).firstOrNull { it.length == 2 }.orEmpty().uppercase())
+        }
+    }
+}

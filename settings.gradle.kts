@@ -28,3 +28,4 @@
     include(":kugou")
     include(":wear-common")
     include(":wear")
+include(":ios")
