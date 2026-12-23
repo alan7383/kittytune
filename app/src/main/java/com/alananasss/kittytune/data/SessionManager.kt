@@ -20,7 +20,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 @SuppressLint("StaticFieldLeak")
@@ -138,11 +137,6 @@ object SessionManager {
         }
     }
 
-    @Suppress("UNUSED_PARAMETER")
-    fun reloadSession(forceRefresh: Boolean = false) {
-        // No-op: ghost WebView removed.
-    }
-
     /**
      * [staleToken] is the token the server just refused, when there is one. The refresh runs in
      * [scope], so a caller's timeout only stops the wait: a rotated token still gets saved.
@@ -185,33 +179,6 @@ object SessionManager {
             timeoutMs = timeoutMs
         )
     }
-
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun awaitDataDomeChallenge(
-        context: Context,
-        captchaUrl: String,
-        requestUrl: String? = null,
-        timeoutMs: Long = 120_000L
-    ): Boolean = false
-
-    fun extractDataDomeCaptchaUrl(body: String?): String? {
-        if (body.isNullOrBlank()) return null
-
-        val jsonUrl = runCatching {
-            JSONObject(body).optString("url")
-        }.getOrNull()
-
-        return jsonUrl
-            ?.takeIf { it.contains("captcha-delivery.com") }
-            ?: Regex("\"url\"\\s*:\\s*\"([^\"]+)\"")
-                .find(body)
-                ?.groupValues
-                ?.getOrNull(1)
-                ?.replace("\\/", "/")
-                ?.takeIf { it.contains("captcha-delivery.com") }
-    }
-
-
 
     private suspend fun refreshAccessTokenFromApi(context: Context, staleToken: String? = null): String? {
         val safeContext = context.applicationContext

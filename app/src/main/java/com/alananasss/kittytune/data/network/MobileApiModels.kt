@@ -492,3 +492,148 @@ data class MobileDeltaSyncResponse(
     @SerializedName("meta") val meta: MobileDeltaMeta? = null,
     @SerializedName("cursor") val cursor: MobileDeltaSyncCursors? = null,
 )
+
+/**
+ * SoundCloud Android (`CommentsViewModel$onCommentValueChange$1`) caps comments at 1000 chars
+ * and replaces newlines with spaces.
+ */
+const val MAX_SOUNDCLOUD_COMMENT_LENGTH = 1000
+
+fun normalizeMobileCommentBody(raw: String): String =
+    raw.replace('\r', ' ').replace('\n', ' ').trim()
+
+fun sanitizeCommentInput(input: String, maxLength: Int = MAX_SOUNDCLOUD_COMMENT_LENGTH): String =
+    input.replace('\r', ' ').replace('\n', ' ').take(maxLength)
+
+/**
+ * SoundCloud Android (`CommentsRepository.a`) converts a `0L` timestamp into a random `1..999` ms
+ * offset when creating comments via `api-mobile.soundcloud.com`.
+ */
+fun resolveMobileCommentTrackTime(
+    rawTimestampMs: Long,
+    randomProvider: () -> Long = { kotlin.random.Random.nextLong(1L, 1000L) },
+): Long = if (rawTimestampMs > 0L) rawTimestampMs else randomProvider().coerceIn(1L, 999L)
+
+/**
+ * SoundCloud mobile relies on an `@username ` prefix rather than a `parent_id` parameter to thread
+ * replies server-side.
+ */
+fun ensureReplyMention(body: String, parentComment: com.alananasss.kittytune.domain.Comment?): String {
+    val trimmed = normalizeMobileCommentBody(body)
+    val parentUsername = parentComment?.user?.username?.trim()?.takeIf { it.isNotEmpty() } ?: return trimmed
+    val handle = "@$parentUsername"
+    if (trimmed.startsWith(handle, ignoreCase = true)) {
+        val next = trimmed.getOrNull(handle.length)
+        if (next == null || next.isWhitespace() || next == ':') {
+            val rest = trimmed.substring(handle.length).removePrefix(":").trimStart()
+            return if (rest.isEmpty()) handle else "$handle $rest"
+        }
+    }
+    return "$handle $trimmed"
+}
+
+/**
+ * Mirrors SoundCloud Android `AddCommentResult` + `ApiResponse` status classification (`401`,
+ * `403`, `429`, `400/422`, `IOException`, `5xx`).
+ */
+sealed interface SoundCloudCommentError {
+    data object Network : SoundCloudCommentError
+    data object Disabled : SoundCloudCommentError
+    data object NotAllowed : SoundCloudCommentError
+    /** DataDome refused the write even after a fresh cookie could be obtained. */
+    data object SecurityCheck : SoundCloudCommentError
+    data object RateLimited : SoundCloudCommentError
+    data object TooLong : SoundCloudCommentError
+    data object Unauthorized : SoundCloudCommentError
+    data object Server : SoundCloudCommentError
+}
+
+fun classifySoundCloudCommentError(
+    throwable: Throwable,
+    track: com.alananasss.kittytune.domain.Track? = null,
+): SoundCloudCommentError {
+    if (throwable is java.io.IOException) return SoundCloudCommentError.Network
+    if (throwable is retrofit2.HttpException) {
+        val code = throwable.code()
+        val bodyText = runCatching { throwable.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+        val normalizedBody = bodyText.lowercase(java.util.Locale.US)
+        // DataDome answers 403 too; that refusal must not be shown as "verify your e-mail" to
+        // someone whose e-mail is already verified. See DataDomeCookie.isChallenge.
+        if (DataDomeCookie.isChallenge(
+                code = code,
+                xDdB = throwable.response()?.headers()?.get("X-DD-B")
+                    ?: throwable.response()?.headers()?.get("X-SF-CC-X-dd-b"),
+                xDatadomeCid = throwable.response()?.headers()?.get("X-DataDome-Cid"),
+                body = bodyText,
+            )
+        ) return SoundCloudCommentError.SecurityCheck
+        return when (code) {
+            401 -> SoundCloudCommentError.Unauthorized
+            429 -> SoundCloudCommentError.RateLimited
+            403 -> if (track?.commentable == false || normalizedBody.contains("disabled")) {
+                SoundCloudCommentError.Disabled
+            } else {
+                SoundCloudCommentError.NotAllowed
+            }
+            400, 422 -> when {
+                normalizedBody.contains("too_long") ||
+                    normalizedBody.contains("too long") ||
+                    normalizedBody.contains("max length") ||
+                    normalizedBody.contains("1000") -> SoundCloudCommentError.TooLong
+                normalizedBody.contains("rate") -> SoundCloudCommentError.RateLimited
+                normalizedBody.contains("disabled") -> SoundCloudCommentError.Disabled
+                else -> SoundCloudCommentError.Server
+            }
+            else -> SoundCloudCommentError.Server
+        }
+    }
+    val msg = throwable.message.orEmpty().lowercase(java.util.Locale.US)
+    if (msg.contains("login_required") || msg.contains("unauthenticated") || msg.contains("401")) {
+        return SoundCloudCommentError.Unauthorized
+    }
+    return SoundCloudCommentError.Server
+}
+
+/** Marks a comment as spam; the track's artist can have it removed at the same time. */
+data class ReportCommentRequest(
+    @SerializedName("comment_urn") val commentUrn: String,
+    @SerializedName("should_delete") val shouldDelete: Boolean,
+)
+
+data class MobileCreateCommentRequest(
+    @SerializedName("body") val body: String,
+    @SerializedName("track_time") val trackTime: Long,
+)
+
+data class MobileApiComment(
+    @SerializedName("urn") val urn: String? = null,
+    @SerializedName("id") val id: Long? = null,
+    @SerializedName("body") val body: String? = null,
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("track_time", alternate = ["timestamp"]) val trackTime: Long? = null,
+    @SerializedName("commenter", alternate = ["user"]) val commenter: MobileApiUser? = null,
+) {
+    fun toDomainComment(
+        sentTrackTimeMs: Long,
+        fallbackUser: com.alananasss.kittytune.domain.User? = null,
+    ): com.alananasss.kittytune.domain.Comment? {
+        val resolvedId = (id?.takeIf { it > 0L } ?: parseSoundCloudUrnId(urn)).takeIf { it > 0L } ?: return null
+        val parsedMs = parseSoundCloudTimestampMs(createdAt)
+        val normalizedCreatedAt = when {
+            parsedMs > 0L -> java.time.Instant.ofEpochMilli(parsedMs).toString()
+            !createdAt.isNullOrBlank() -> createdAt.trim()
+            else -> java.time.Instant.now().toString()
+        }
+        val resolvedTimestamp = (trackTime ?: sentTrackTimeMs).takeIf { it > 0L }
+        return com.alananasss.kittytune.domain.Comment(
+            id = resolvedId,
+            body = body.orEmpty(),
+            createdAt = normalizedCreatedAt,
+            trackTimestamp = resolvedTimestamp,
+            user = commenter?.toDomainUser(fallback = fallbackUser) ?: fallbackUser,
+            _likesCount = 0,
+            isLiked = false,
+            replies = emptyList(),
+        )
+    }
+}

@@ -1,11 +1,23 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources xmlns:ns0="http://schemas.android.com/tools" ns0:ignore="Typos,Grammar,TypographyDashes">
     <string name="app_name">KittyTune</string>
-    <string name="msg_retrying">Yeniden deneniyor…</string>
     <string name="success_generic">Başarılı</string>
     <string name="error_generic">Bir sorun oluştu</string>
-    <string name="error_security_check">Güvenlik kontrolü gerekli</string>
-    <string name="security_check">Güvenlik Kontrolü</string>
+    <string name="error_comment_not_allowed">Yorum yapmak için e-postanızı doğrulayın veya yorumlar kısıtlanmış</string>
+    <string name="error_comment_security_check">SoundCloud güvenlik denetimi tamamlanamadı. Lütfen birazdan tekrar deneyin.</string>
+    <string name="error_comments_disabled">Bu parça için yorumlar devre dışı</string>
+    <string name="error_comment_rate_limited">Çok hızlı yorum yapıyorsunuz. Lütfen biraz bekleyin.</string>
+    <string name="error_comment_too_long">Yorum çok uzun (en fazla 1000 karakter)</string>
+    <string name="error_comment_network">İnternet bağlantısı yok. Bağlanıp tekrar deneyin.</string>
+    <string name="error_comment_auth">Oturum süresi doldu. Lütfen tekrar giriş yapın.</string>
+    <string name="comments_disabled">Yorumlar devre dışı</string>
+    <string name="comments_disabled_sub">Ne yazık ki kullanıcı bu parça için yorumları devre dışı bıraktı.</string>
+    <string name="comments_private">Yorumlar yalnızca sanatçıya görünür</string>
+    <string name="confirm_primary_email_title">E-posta adresinizi doğrulayın</string>
+    <string name="confirm_primary_email_body">Kayıt olduğunuz adrese hesap doğrulama e-postası gönderildi. Yorum yapabilmek için bu e-postadaki bağlantıya tıklayın.</string>
+    <string name="btn_resend_email_confirmation">E-postayı yeniden gönder</string>
+    <string name="confirm_primary_email_sent">Doğrulama e-postası gönderildi.</string>
+    <string name="confirm_primary_email_error">E-posta gönderilemedi. Daha sonra tekrar deneyin.</string>
     <string name="no_results">Sonuç bulunamadı</string>
     <string name="unknown">Bilinmiyor</string>
     <string name="btn_ok">Tamam</string>
@@ -4787,4 +4799,22 @@
     <string name="settings_page_general">Dil ve güncellemeler</string>
     <string name="settings_page_general_sub">Uygulama dili, güncellemeler, başarımlar ve deneyler</string>
     <string name="settings_group_interruptions">Kesintiler ve kulaklık</string>
+    <string name="comment_menu">Yorum seçenekleri</string>
+    <string name="comment_play_from">%1$s konumundan çal</string>
+    <string name="comment_copy">Metni kopyala</string>
+    <string name="comment_copied">Yorum kopyalandı</string>
+    <string name="comment_report">Şikayet et</string>
+    <string name="comment_report_spam">Spam olarak bildir</string>
+    <string name="comment_report_spam_msg">Bu yorum SoundCloud\'a spam olarak bildirilecek.</string>
+    <string name="comment_report_delete">Bildir ve sil</string>
+    <string name="comment_report_delete_msg">Bu yorum spam olarak bildirilecek ve parçandan kaldırılacak.</string>
+    <string name="comment_block_user">Kullanıcıyı engelle</string>
+    <string name="comment_unblock_user">Engeli kaldır</string>
+    <string name="comment_block_title">%1$s engellensin mi?</string>
+    <string name="comment_block_msg">Bu kişi SoundCloud\'da artık seni takip edemeyecek ve seninle etkileşime geçemeyecek.</string>
+    <string name="comment_deleted">Bu yorumu sildin</string>
+    <string name="comment_reported">Bu yorumu bildirdin</string>
+    <string name="comment_user_blocked">Bu kullanıcıyı engelledin</string>
+    <string name="comment_user_unblocked">Kullanıcının engeli kaldırıldı</string>
+    <string name="comment_more_replies">Daha fazla yanıt göster (%1$d)</string>
 </resources>

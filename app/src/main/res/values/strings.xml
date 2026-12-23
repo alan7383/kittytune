@@ -1,11 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <string name="app_name">KittyTune</string>
-<string name="msg_retrying">Retrying&#8230;</string>
 <string name="success_generic">Success</string>
 <string name="error_generic">Something went wrong</string>
-<string name="error_security_check">Security check required</string>
-<string name="security_check">Security Check</string>
+<string name="error_comment_not_allowed">Verify your e-mail address to comment, or commenting is restricted</string>
+<string name="error_comment_security_check">SoundCloud\'s security check didn\'t pass. Please try again in a moment.</string>
+<string name="error_comments_disabled">Comments are disabled on this track</string>
+<string name="error_comment_rate_limited">You are commenting too fast. Please wait a moment.</string>
+<string name="error_comment_too_long">Comment is too long (max 1000 characters)</string>
+<string name="error_comment_network">No internet connection. Reconnect and try again.</string>
+<string name="error_comment_auth">Session expired. Please sign in again.</string>
+<string name="comments_disabled">Comments are disabled</string>
+<string name="comments_disabled_sub">Unfortunately the user has disabled comments on this track.</string>
+<string name="comments_private">Comments are only visible to the artist</string>
+<string name="confirm_primary_email_title">Verify your e-mail address</string>
+<string name="confirm_primary_email_body">An account verification e-mail was sent to the address you signed up with. Please click the link in this e-mail to make comments.</string>
+<string name="btn_resend_email_confirmation">Resend e-mail</string>
+<string name="confirm_primary_email_sent">Verification e-mail sent.</string>
+<string name="confirm_primary_email_error">Oops… failed to send e-mail. Try again later.</string>
 <string name="no_results">No results found</string>
 <string name="unknown">Unknown</string>
 <string name="btn_ok">OK</string>
@@ -4810,4 +4822,22 @@
     <string name="settings_page_general">Language and updates</string>
     <string name="settings_page_general_sub">App language, updates, achievements and experiments</string>
     <string name="settings_group_interruptions">Interruptions and headphones</string>
+    <string name="comment_menu">Comment options</string>
+    <string name="comment_play_from">Play from %1$s</string>
+    <string name="comment_copy">Copy text</string>
+    <string name="comment_copied">Comment copied</string>
+    <string name="comment_report">Report</string>
+    <string name="comment_report_spam">Report as spam</string>
+    <string name="comment_report_spam_msg">SoundCloud will be told that this comment is spam.</string>
+    <string name="comment_report_delete">Report and delete</string>
+    <string name="comment_report_delete_msg">This comment will be reported as spam and removed from your track.</string>
+    <string name="comment_block_user">Block user</string>
+    <string name="comment_unblock_user">Unblock</string>
+    <string name="comment_block_title">Block %1$s?</string>
+    <string name="comment_block_msg">On SoundCloud, this person will no longer be able to follow you or interact with you.</string>
+    <string name="comment_deleted">You deleted this comment</string>
+    <string name="comment_reported">You reported this comment</string>
+    <string name="comment_user_blocked">You blocked this user</string>
+    <string name="comment_user_unblocked">User unblocked</string>
+    <string name="comment_more_replies">Show more replies (%1$d)</string>
 </resources>

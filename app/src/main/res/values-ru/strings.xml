@@ -1,11 +1,23 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="app_name">KittyTune</string>
-    <string name="msg_retrying">Повторная попытка…</string>
     <string name="success_generic">Успешно</string>
     <string name="error_generic">Что-то пошло не так</string>
-    <string name="error_security_check">Требуется проверка безопасности</string>
-    <string name="security_check">Проверка безопасности</string>
+    <string name="error_comment_not_allowed">Подтвердите адрес эл. почты для комментариев или доступ ограничен</string>
+    <string name="error_comment_security_check">Проверка безопасности SoundCloud не пройдена. Попробуйте ещё раз через мгновение.</string>
+    <string name="error_comments_disabled">Комментарии к этому треку отключены</string>
+    <string name="error_comment_rate_limited">Слишком много комментариев. Подождите немного.</string>
+    <string name="error_comment_too_long">Комментарий слишком длинный (макс. 1000 символов)</string>
+    <string name="error_comment_network">Нет подключения к интернету. Повторите попытку позже.</string>
+    <string name="error_comment_auth">Сеанс истёк. Войдите снова.</string>
+    <string name="comments_disabled">Комментарии отключены</string>
+    <string name="comments_disabled_sub">К сожалению, пользователь отключил комментарии к этому треку.</string>
+    <string name="comments_private">Комментарии видны только автору</string>
+    <string name="confirm_primary_email_title">Подтвердите адрес эл. почты</string>
+    <string name="confirm_primary_email_body">Письмо для подтверждения аккаунта отправлено на адрес, указанный при регистрации. Перейдите по ссылке в письме, чтобы оставлять комментарии.</string>
+    <string name="btn_resend_email_confirmation">Отправить повторно</string>
+    <string name="confirm_primary_email_sent">Письмо с подтверждением отправлено.</string>
+    <string name="confirm_primary_email_error">Не удалось отправить письмо. Повторите попытку позже.</string>
     <string name="no_results">Ничего не найдено</string>
     <string name="unknown">Неизвестно</string>
     <string name="btn_ok">Ок</string>
@@ -4846,4 +4858,22 @@
     <string name="settings_page_general">Язык и обновления</string>
     <string name="settings_page_general_sub">Язык приложения, обновления, достижения и эксперименты</string>
     <string name="settings_group_interruptions">Прерывания и наушники</string>
+    <string name="comment_menu">Действия с комментарием</string>
+    <string name="comment_play_from">Слушать с %1$s</string>
+    <string name="comment_copy">Копировать текст</string>
+    <string name="comment_copied">Комментарий скопирован</string>
+    <string name="comment_report">Пожаловаться</string>
+    <string name="comment_report_spam">Пожаловаться на спам</string>
+    <string name="comment_report_spam_msg">SoundCloud получит жалобу на спам в этом комментарии.</string>
+    <string name="comment_report_delete">Пожаловаться и удалить</string>
+    <string name="comment_report_delete_msg">Комментарий будет отмечен как спам и удалён с вашего трека.</string>
+    <string name="comment_block_user">Заблокировать пользователя</string>
+    <string name="comment_unblock_user">Разблокировать</string>
+    <string name="comment_block_title">Заблокировать %1$s?</string>
+    <string name="comment_block_msg">В SoundCloud этот человек больше не сможет подписаться на вас и взаимодействовать с вами.</string>
+    <string name="comment_deleted">Вы удалили этот комментарий</string>
+    <string name="comment_reported">Вы пожаловались на этот комментарий</string>
+    <string name="comment_user_blocked">Вы заблокировали этого пользователя</string>
+    <string name="comment_user_unblocked">Пользователь разблокирован</string>
+    <string name="comment_more_replies">Показать ещё ответы (%1$d)</string>
 </resources>

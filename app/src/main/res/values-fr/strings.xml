@@ -1,11 +1,23 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources xmlns:ns0="http://schemas.android.com/tools" ns0:ignore="Grammar">
     <string name="app_name">KittyTune</string>
-    <string name="msg_retrying">Nouvelle tentative…</string>
     <string name="success_generic">Opération réussie</string>
     <string name="error_generic">Une erreur est survenue</string>
-    <string name="error_security_check">Vérification de sécurité requise</string>
-    <string name="security_check">Vérification de sécurité</string>
+    <string name="error_comment_not_allowed">Vérifiez votre adresse e-mail pour commenter, ou les commentaires sont restreints</string>
+    <string name="error_comment_security_check">La vérification de sécurité de SoundCloud n\'a pas abouti. Réessayez dans un instant.</string>
+    <string name="error_comments_disabled">Les commentaires sont désactivés pour ce titre</string>
+    <string name="error_comment_rate_limited">Vous commentez trop vite. Patientez un instant.</string>
+    <string name="error_comment_too_long">Commentaire trop long (1000 caractères max)</string>
+    <string name="error_comment_network">Aucune connexion Internet. Reconnectez-vous et réessayez.</string>
+    <string name="error_comment_auth">Session expirée. Veuillez vous reconnecter.</string>
+    <string name="comments_disabled">Les commentaires sont désactivés</string>
+    <string name="comments_disabled_sub">Malheureusement, l\'utilisateur a désactivé les commentaires pour ce titre.</string>
+    <string name="comments_private">Les commentaires sont uniquement visibles pour l\'artiste</string>
+    <string name="confirm_primary_email_title">Vérifier votre adresse e-mail</string>
+    <string name="confirm_primary_email_body">Un e-mail de vérification de compte a été envoyé à l\'adresse avec laquelle vous vous êtes inscrit. Veuillez cliquer sur le lien de cet e-mail pour tout commentaire.</string>
+    <string name="btn_resend_email_confirmation">Renvoyer l\'e-mail</string>
+    <string name="confirm_primary_email_sent">E-mail de vérification envoyé.</string>
+    <string name="confirm_primary_email_error">Oups... Impossible d\'envoyer l\'e-mail. Veuillez réessayer plus tard.</string>
     <string name="no_results">Aucun résultat</string>
     <string name="unknown">Inconnu</string>
     <string name="btn_ok">OK</string>
@@ -4800,4 +4812,22 @@
     <string name="settings_page_general">Langue et mises à jour</string>
     <string name="settings_page_general_sub">Langue de l\'appli, mises à jour, succès et expérimentations</string>
     <string name="settings_group_interruptions">Interruptions et casque</string>
+    <string name="comment_menu">Options du commentaire</string>
+    <string name="comment_play_from">Lire à partir de %1$s</string>
+    <string name="comment_copy">Copier le texte</string>
+    <string name="comment_copied">Commentaire copié</string>
+    <string name="comment_report">Signaler</string>
+    <string name="comment_report_spam">Signaler comme spam</string>
+    <string name="comment_report_spam_msg">Ce commentaire sera signalé à SoundCloud comme spam.</string>
+    <string name="comment_report_delete">Signaler et supprimer</string>
+    <string name="comment_report_delete_msg">Ce commentaire sera signalé comme spam et retiré de votre titre.</string>
+    <string name="comment_block_user">Bloquer l’utilisateur</string>
+    <string name="comment_unblock_user">Débloquer</string>
+    <string name="comment_block_title">Bloquer %1$s ?</string>
+    <string name="comment_block_msg">Sur SoundCloud, cette personne ne pourra plus vous suivre ni interagir avec vous.</string>
+    <string name="comment_deleted">Vous avez supprimé ce commentaire</string>
+    <string name="comment_reported">Vous avez signalé ce commentaire</string>
+    <string name="comment_user_blocked">Vous avez bloqué cet utilisateur</string>
+    <string name="comment_user_unblocked">Utilisateur débloqué</string>
+    <string name="comment_more_replies">Afficher plus de réponses (%1$d)</string>
 </resources>

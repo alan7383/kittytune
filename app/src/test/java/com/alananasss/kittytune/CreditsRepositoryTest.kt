@@ -56,7 +56,7 @@ class CreditsRepositoryTest {
         assertNotNull(all.firstOrNull { it.name.contains("jason-fastner007") })
         assertNotNull(all.firstOrNull { it.name.contains("mattdotcat") })
         assertEquals(
-            listOf("alananasss", "S3NS", "ilgiova237", "sneow"),
+            listOf("alananasss", "S3NS3", "ilgiova237", "sneow"),
             all.take(4).map { it.name }
         )
         assertEquals("about_role_right_hand", all[1].roleResKey)

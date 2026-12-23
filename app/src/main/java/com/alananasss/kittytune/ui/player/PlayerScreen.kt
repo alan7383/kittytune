@@ -2,6 +2,8 @@ package com.alananasss.kittytune.ui.player
 
 import androidx.compose.foundation.clickable
 import com.alananasss.kittytune.ui.player.lyrics.lyricsSwitchTransitionSpec
+import com.alananasss.kittytune.ui.common.EmojiImage
+import com.alananasss.kittytune.ui.common.EmojiText
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.rememberAppHaptics
@@ -4978,12 +4980,7 @@ private fun FloatingReactionParticle(
                 this.alpha = alpha
             }
     ) {
-        Text(
-            text = reaction.emoji,
-            fontSize = 28.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.align(Alignment.Center)
-        )
+        EmojiImage(reaction.emoji, 32.dp, Modifier.align(Alignment.Center))
         if (!reaction.avatarUrl.isNullOrBlank()) {
             AsyncImage(
                 model = reaction.avatarUrl.replace("large", "small"),
@@ -9662,7 +9659,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
         if (replyingTo != null) {
             val username = replyingTo.user?.username ?: ""
             if (username.isNotBlank() && !commentText.startsWith("@$username")) {
-                commentText = "@$username: "
+                commentText = com.alananasss.kittytune.data.network.sanitizeCommentInput("@$username ")
             }
         }
     }
@@ -9672,27 +9669,8 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
         commentRoots(comments)
     }
 
-    if (commentToDelete != null) {
-        AlertDialog(
-            onDismissRequest = { commentToDelete = null },
-            title = { Text(stringResource(R.string.dialog_delete_comment_title)) },
-            text = { Text(stringResource(R.string.dialog_delete_comment_msg)) },
-            confirmButton = {
-                TextButton(onClick = hapticAction(HapticKind.UI) {
-                    viewModel.deleteComment(commentToDelete!!); commentToDelete = null
-                }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                    Text(
-                        stringResource(R.string.btn_delete)
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = hapticAction(HapticKind.UI) {
-                    commentToDelete = null
-                }) { Text(stringResource(R.string.btn_cancel)) }
-            },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        )
+    commentToDelete?.let { comment ->
+        DeleteCommentDialog(onConfirm = { viewModel.deleteComment(comment) }, onClose = { commentToDelete = null })
     }
 
     if (isViewingReactions) {
@@ -9727,12 +9705,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                             Tab(
                                 selected = safeTabIndex == index,
                                 onClick = hapticAction(HapticKind.UI) { selectedReactionTabIndex = index },
-                                text = {
-                                    Text(
-                                        text = emoji,
-                                        fontSize = 22.sp
-                                    )
-                                }
+                                text = { EmojiImage(emoji, 24.dp) }
                             )
                         }
                     }
@@ -9877,8 +9850,9 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
+                    EmojiText(
                         text = stringResource(R.string.player_no_reactions_for_emoji, currentEmoji),
+                        emoji = currentEmoji,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -9935,72 +9909,92 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                     }
                 }
                 Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 16.dp, shadowElevation = 16.dp) {
-                    if (isGuest) {
-                        val loginToCommentMsg = stringResource(R.string.login_to_comment)
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp).height(56.dp).background(
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                RoundedCornerShape(24.dp)
-                            ).hapticClickable { Toast.makeText(context, loginToCommentMsg, Toast.LENGTH_SHORT).show() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = loginToCommentMsg,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.SemiBold
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        CommentActionErrorBanner(
+                            errorMessage = viewModel.commentsActionError,
+                            needsLogin = viewModel.commentsActionErrorNeedsLogin,
+                            onLoginClick = { viewModel.requestLogin() },
+                            onDismiss = { viewModel.clearCommentsActionError() },
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                        )
+                        if (isGuest) {
+                            CommentGuestLoginPill(
+                                onLoginClick = { viewModel.requestLogin() },
+                                modifier = Modifier.padding(16.dp),
                             )
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            TextField(
-                                value = commentText,
-                                onValueChange = { commentText = it },
-                                placeholder = { Text(if (replyingTo != null) "Write a reply..." else stringResource(R.string.add_comment_hint)) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(24.dp),
-                                colors = TextFieldDefaults.colors(
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent,
-                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        } else if (targetTrack?.commentable == false) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp).background(
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    RoundedCornerShape(24.dp)
                                 ),
-                                maxLines = 4,
-                                enabled = !isPosting,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                keyboardActions = KeyboardActions(onSend = {
-                                    val target = targetTrack
-                                    if (target != null) viewModel.postComment(commentText, null, target)
-                                })
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            IconButton(
-                                onClick = hapticAction(HapticKind.UI) {
-                                    val target = targetTrack
-                                    if (target != null) viewModel.postComment(commentText, null, target)
-                                },
-                                enabled = !isPosting && commentText.isNotBlank(),
-                                modifier = Modifier.size(48.dp).background(
-                                    if (commentText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                    CircleShape
-                                )
+                                contentAlignment = Alignment.Center
                             ) {
-                                if (isPosting) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(24.dp),
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        strokeWidth = 2.dp
+                                Text(
+                                    text = stringResource(R.string.comments_disabled),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        } else {
+                            CommentLengthIndicator(
+                                length = commentText.length,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                TextField(
+                                    value = commentText,
+                                    onValueChange = {
+                                        viewModel.clearCommentsActionError()
+                                        commentText = com.alananasss.kittytune.data.network.sanitizeCommentInput(it)
+                                    },
+                                    placeholder = { Text(if (replyingTo != null) "Write a reply..." else stringResource(R.string.add_comment_hint)) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = TextFieldDefaults.colors(
+                                        focusedIndicatorColor = Color.Transparent,
+                                        unfocusedIndicatorColor = Color.Transparent,
+                                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    ),
+                                    maxLines = 4,
+                                    enabled = !isPosting,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                    keyboardActions = KeyboardActions(onSend = {
+                                        val target = targetTrack
+                                        if (target != null) viewModel.postComment(commentText, null, target)
+                                    })
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                IconButton(
+                                    onClick = hapticAction(HapticKind.UI) {
+                                        val target = targetTrack
+                                        if (target != null) viewModel.postComment(commentText, null, target)
+                                    },
+                                    enabled = !isPosting && commentText.isNotBlank(),
+                                    modifier = Modifier.size(48.dp).background(
+                                        if (commentText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                        CircleShape
                                     )
-                                } else {
-                                    Icon(
-                                        Icons.AutoMirrored.Rounded.Send,
-                                        stringResource(R.string.comment_send_action),
-                                        tint = if (commentText.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 2.dp)
-                                    )
+                                ) {
+                                    if (isPosting) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(24.dp),
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Icon(
+                                            Icons.AutoMirrored.Rounded.Send,
+                                            stringResource(R.string.comment_send_action),
+                                            tint = if (commentText.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(start = 2.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -10016,20 +10010,59 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) { ContainedLoadingIndicator() }
         } else if (organizedComments.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    val emptyError = viewModel.commentsErrorMessage
+                    val emptyText = when {
+                        targetTrack?.commentable == false -> stringResource(R.string.comments_disabled)
+                        emptyError != null -> emptyError
+                        targetTrack?.revealComments == false -> stringResource(R.string.comments_private)
+                        else -> stringResource(R.string.comment_no_comments)
+                    }
                     Icon(
                         Icons.Rounded.ChatBubbleOutline,
                         null,
                         modifier = Modifier.size(80.dp),
                         tint = MaterialTheme.colorScheme.surfaceVariant
-                    ); Spacer(Modifier.height(16.dp)); Text(
-                    stringResource(R.string.comment_no_comments),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        emptyText,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    if (targetTrack?.commentable == false) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = stringResource(R.string.comments_disabled_sub),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    } else if (emptyError != null) {
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = hapticAction(HapticKind.UI) {
+                                    viewModel.loadComments(refresh = true, specificTrack = targetTrack)
+                                }
+                            ) {
+                                Text(stringResource(R.string.btn_retry))
+                            }
+                            if (viewModel.commentsErrorNeedsLogin) {
+                                Button(
+                                    onClick = hapticAction(HapticKind.UI) {
+                                        viewModel.requestLogin()
+                                    }
+                                ) {
+                                    Text(stringResource(R.string.nav_login))
+                                }
+                            }
+                        }
+                    }
                 }
             }
         } else {
@@ -10081,7 +10114,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Surface(
+                        if (totalReactionCount > 0) Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                             modifier = Modifier.hapticClickable { isViewingReactions = true }
@@ -10090,12 +10123,12 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
-                                Text(text = "🔥 👏 🥹", fontSize = 13.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    availableEmojis.forEach { EmojiImage(it, 16.dp) }
+                                }
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = if (totalReactionCount > 0) totalReactionCount.toString() else formatSoundCloudCount(
-                                        targetTrack?.commentCount ?: organizedComments.size
-                                    ),
+                                    text = totalReactionCount.toString(),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -10251,6 +10284,7 @@ private fun CommentThread(
     onDeleteComment: (Comment) -> Unit
 ) {
     val avatar = if (isReply) 26.dp else 38.dp
+    val folded = foldedComment(comment, viewModel)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val userId = comment.user?.id ?: 0L
@@ -10280,19 +10314,23 @@ private fun CommentThread(
             }
 
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                CommentHeader(comment = comment, viewModel = viewModel)
-                CommentContent(comment = comment, viewModel = viewModel)
-                CommentActions(
-                    comment = comment,
-                    viewModel = viewModel,
-                    myId = myId,
-                    isGuest = isGuest,
-                    onDelete = { onDeleteComment(comment) }
-                )
+                if (folded != null) {
+                    FoldedComment(folded, comment, viewModel)
+                } else {
+                    CommentHeader(comment = comment, viewModel = viewModel)
+                    CommentContent(comment = comment, viewModel = viewModel)
+                    CommentActions(
+                        comment = comment,
+                        viewModel = viewModel,
+                        myId = myId,
+                        isGuest = isGuest,
+                        onDelete = { onDeleteComment(comment) }
+                    )
+                }
             }
         }
 
-        if (!comment.replies.isNullOrEmpty()) {
+        if (!comment.replies.isNullOrEmpty() || comment.repliesCursor != null) {
             // The thread line runs under the comment's avatar, so the replies read as hanging off it.
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 Box(Modifier.width(avatar).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
@@ -10304,7 +10342,7 @@ private fun CommentThread(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    comment.replies.forEach { reply ->
+                    comment.replies.orEmpty().forEach { reply ->
                         CommentItemUI(
                             comment = reply,
                             viewModel = viewModel,
@@ -10314,6 +10352,7 @@ private fun CommentThread(
                             onDeleteComment = onDeleteComment
                         )
                     }
+                    MoreReplies(comment, viewModel)
                 }
             }
         }
@@ -10352,14 +10391,7 @@ private fun CommentHeader(comment: Comment, viewModel: PlayerViewModel) {
                 color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .clickable {
-                        val t = viewModel.commentPageTrack
-                        if (t != null && t.id != viewModel.uiCurrentTrack?.id) {
-                            viewModel.playTrackAtPosition(t, at)
-                        } else {
-                            viewModel.seekTo(at)
-                        }
-                    }
+                    .clickable { viewModel.playFromComment(at) }
             ) {
                 Text(
                     text = String.format(Locale.getDefault(), "%d:%02d", at / 60000, (at % 60000) / 1000),
@@ -10413,7 +10445,6 @@ private fun CommentActions(
     isGuest: Boolean,
     onDelete: () -> Unit
 ) {
-    val context = LocalContext.current
     val loginToInteractMsg = stringResource(R.string.login_to_interact)
     val isMine = myId != 0L && comment.user?.id == myId
     val liked = comment.isLiked
@@ -10424,7 +10455,7 @@ private fun CommentActions(
     ) {
         CommentActionPill(
             onClick = hapticAction(HapticKind.UI) {
-                if (isGuest) Toast.makeText(context, loginToInteractMsg, Toast.LENGTH_SHORT).show()
+                if (isGuest) viewModel.promptLoginForComment(loginToInteractMsg)
                 else viewModel.toggleCommentLike(comment)
             },
             tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.let {
@@ -10448,7 +10479,7 @@ private fun CommentActions(
 
         CommentActionPill(
             onClick = hapticAction(HapticKind.UI) {
-                if (isGuest) Toast.makeText(context, loginToInteractMsg, Toast.LENGTH_SHORT).show()
+                if (isGuest) viewModel.promptLoginForComment(loginToInteractMsg)
                 else viewModel.startReplying(comment)
             },
             tint = if (isGuest) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f) else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -10484,6 +10515,8 @@ private fun CommentActions(
                 )
             }
         }
+
+        CommentMenu(comment, viewModel, onDelete)
     }
 }
 
@@ -14742,9 +14775,9 @@ fun SoundCloudPlayerView(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     listOf("🔥", "👏", "🥹", "❤️").forEach { emoji ->
-                                        Text(
-                                            text = emoji,
-                                            fontSize = 19.sp,
+                                        EmojiImage(
+                                            emoji,
+                                            size = 22.dp,
                                             modifier = Modifier.clickable {
                                                 view.performAppHaptic(HapticFeedbackConstants.CLOCK_TICK)
                                                 viewModel.toggleQuickReaction(emoji, pageTrack)
