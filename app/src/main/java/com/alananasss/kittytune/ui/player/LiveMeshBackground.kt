@@ -78,6 +78,7 @@ fun LiveMeshBackground(
                         scaleX = 1.7f
                         scaleY = 1.7f
                     }
+                    .drawnSmaller(BLURRED_BACKGROUND_DOWNSCALE)
             ) {
                 val saturationMatrix = remember {
                     ColorMatrix().apply { setToSaturation(1.8f) }
@@ -97,7 +98,7 @@ fun LiveMeshBackground(
                     colorFilter = colorFilter,
                     modifier = Modifier
                         .fillMaxSize()
-                        .blur(100.dp)
+                        .blur(100.dp / BLURRED_BACKGROUND_DOWNSCALE)
                         .graphicsLayer { rotationZ = anchorRotation }
                 )
                 AsyncImage(
@@ -108,7 +109,7 @@ fun LiveMeshBackground(
                     alignment = Alignment.TopStart,
                     modifier = Modifier
                         .fillMaxSize()
-                        .blur(120.dp)
+                        .blur(120.dp / BLURRED_BACKGROUND_DOWNSCALE)
                         .graphicsLayer {
                             rotationZ = fastRotation
                             alpha = 0.6f
@@ -122,7 +123,7 @@ fun LiveMeshBackground(
                     alignment = Alignment.BottomEnd,
                     modifier = Modifier
                         .fillMaxSize()
-                        .blur(120.dp)
+                        .blur(120.dp / BLURRED_BACKGROUND_DOWNSCALE)
                         .graphicsLayer {
                             rotationZ = slowRotation
                             alpha = 0.5f

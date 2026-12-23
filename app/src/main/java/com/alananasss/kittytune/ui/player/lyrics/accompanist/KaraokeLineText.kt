@@ -45,12 +45,24 @@ import com.alananasss.kittytune.ui.player.lyrics.backingVocalRuns
 import com.alananasss.kittytune.ui.player.lyrics.isRtlText
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeAlignment
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
+import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeSyllable
 import kotlin.math.roundToInt
 
 private const val FixedSimpleAnimationDurationMs = 700f
 private const val MaxSimpleFloatOffsetY = 4f
 private val SimpleFloatEasing = CubicBezierEasing(0.0f, 0.0f, 0.2f, 1.0f)
 private val KaraokeLayerPaint = Paint()
+
+/**
+ * The times between which a line made of [syllables] looks different from one moment to the next: from just before
+ * its first syllable lights until its last one has finished rising into place.
+ */
+internal fun syllableDrawSpan(syllables: List<KaraokeSyllable>): IntRange {
+    if (syllables.isEmpty()) return 0..0
+    val first = syllables.minOf { it.start } - 1
+    val last = syllables.maxOf { maxOf(it.end, it.start + FixedSimpleAnimationDurationMs.toInt()) }
+    return first..last
+}
 
 // Keep the same quadratic curves as the previous renderer: dip at 0.5, swell at 0.5,
 // and the glow at full strength at 0.7. The closed forms avoid constructing an easing per word.
@@ -617,8 +629,16 @@ internal fun KaraokeLineText(
                 height
             }
 
+            // Read through the span in which the line can change, so a line that is not being sung keeps its drawing:
+            // reading the clock itself redrew, and blurred again, every visible line on every frame.
+            val drawSpan = remember(line.syllables) { syllableDrawSpan(line.syllables) }
+            val drawTime = remember(currentTimeProvider, drawSpan) {
+                derivedStateOf { currentTimeProvider().coerceIn(drawSpan) }
+            }
+
             Canvas(modifier = Modifier.size(maxWidth, (totalHeight.roundToInt() + 8).toDp())) {
-                val time = currentTimeProvider()
+                // Backing vocals fade in and out on a timeline of their own.
+                val time = if (backingVocalRun != null) currentTimeProvider() else drawTime.value
                 if (backingVocalRun != null) {
                     drawBackingVocalRun(rowRenderData, backingVocalRun, time, activeColor)
                 } else if (sweep != null) {
