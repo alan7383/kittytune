@@ -4346,6 +4346,14 @@
 <string name="wallpaper_title">Hình nền</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <string name="activity_commented">đã bình luận về %1$s</string>
+    <string name="activity_followed">đã theo dõi bạn</string>
+    <string name="activity_liked_playlist">đã thích danh sách %1$s của bạn</string>
+    <string name="activity_liked_track">đã thích bài %1$s của bạn</string>
+    <string name="activity_mentioned">đã nhắc đến bạn trong %1$s</string>
+    <string name="activity_reacted">đã thả %1$s vào %2$s</string>
+    <string name="activity_reposted_playlist">đã đăng lại danh sách %1$s của bạn</string>
+    <string name="activity_reposted_track">đã đăng lại bài %1$s của bạn</string>
     <string name="messages_all_read">Đã đọc hết</string>
     <string name="messages_button_sub">Các cuộc trò chuyện SoundCloud của bạn</string>
     <string name="messages_empty">Chưa có tin nhắn</string>
@@ -4396,6 +4404,46 @@
     <string name="messages_view_profile">Xem trang cá nhân</string>
     <string name="messages_yesterday">Hôm qua</string>
     <string name="messages_you_prefix">Bạn: %1$s</string>
+    <string name="notifications_all_seen">Bạn đã xem hết</string>
+    <string name="notifications_empty">Chưa có thông báo</string>
+    <string name="notifications_empty_sub">Lượt thích, đăng lại, theo dõi và bình luận trên bài của bạn sẽ hiện ở đây.</string>
+    <string name="notifications_filter_comments">Bình luận</string>
+    <string name="notifications_filter_follows">Theo dõi</string>
+    <string name="notifications_filter_likes">Lượt thích</string>
+    <string name="notifications_filter_reactions">Cảm xúc</string>
+    <string name="notifications_filter_reposts">Đăng lại</string>
+    <string name="notifications_follow_back">Theo dõi lại</string>
+    <string name="notifications_load_failed">Không tải được thông báo</string>
+    <plurals name="notifications_new_count">
+        <item quantity="one">%1$d mới</item>
+        <item quantity="other">%1$d mới</item>
+    </plurals>
+    <string name="notifications_older">Cũ hơn</string>
+    <string name="notifications_pref_comments">Bình luận</string>
+    <string name="notifications_pref_follows">Người theo dõi mới</string>
+    <string name="notifications_pref_likes">Lượt thích</string>
+    <string name="notifications_pref_messages">Tin nhắn</string>
+    <string name="notifications_pref_newContent">Bài mới từ người bạn theo dõi</string>
+    <string name="notifications_pref_newsletters">Bản tin</string>
+    <string name="notifications_pref_productUpdates">Cập nhật sản phẩm</string>
+    <string name="notifications_pref_recommendations">Đề xuất</string>
+    <string name="notifications_pref_reposts">Đăng lại</string>
+    <string name="notifications_pref_surveys">Khảo sát</string>
+    <string name="notifications_pref_tips">Mẹo</string>
+    <plurals name="notifications_reaction_count">
+        <item quantity="one">%1$d cảm xúc</item>
+        <item quantity="other">%1$d cảm xúc</item>
+    </plurals>
+    <string name="notifications_setting_system">Thông báo hệ thống</string>
+    <string name="notifications_setting_system_sub">Thông báo trên thiết bị cho mỗi hoạt động mới</string>
+    <string name="notifications_settings">Cài đặt thông báo</string>
+    <string name="notifications_settings_computer">Trên thiết bị này</string>
+    <string name="notifications_settings_mail">Email từ SoundCloud</string>
+    <string name="notifications_settings_phone">Ứng dụng SoundCloud trên điện thoại</string>
+    <string name="notifications_signed_out">Đăng nhập để xem thông báo</string>
+    <string name="notifications_signed_out_sub">Thông báo thuộc tài khoản SoundCloud của bạn: không dùng được ở chế độ khách.</string>
+    <string name="notifications_this_month">Tháng này</string>
+    <string name="notifications_this_week">Tuần này</string>
     <plurals name="playlist_likes_count">
         <item quantity="one">%1$s lượt thích</item>
         <item quantity="other">%1$s lượt thích</item>

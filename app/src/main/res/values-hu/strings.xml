@@ -4350,6 +4350,14 @@
 <string name="wallpaper_title">Háttérkép</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <string name="activity_commented">hozzászólt: %1$s</string>
+    <string name="activity_followed">követni kezdett</string>
+    <string name="activity_liked_playlist">lájkolta a lejátszási listádat: %1$s</string>
+    <string name="activity_liked_track">lájkolta a számodat: %1$s</string>
+    <string name="activity_mentioned">megemlített itt: %1$s</string>
+    <string name="activity_reacted">%1$s reakciót adott erre: %2$s</string>
+    <string name="activity_reposted_playlist">megosztotta a lejátszási listádat: %1$s</string>
+    <string name="activity_reposted_track">megosztotta a számodat: %1$s</string>
     <string name="messages_all_read">Minden elolvasva</string>
     <string name="messages_button_sub">A SoundCloud-beszélgetéseid</string>
     <string name="messages_empty">Még nincs üzenet</string>
@@ -4400,6 +4408,46 @@
     <string name="messages_view_profile">Profil megtekintése</string>
     <string name="messages_yesterday">Tegnap</string>
     <string name="messages_you_prefix">Te: %1$s</string>
+    <string name="notifications_all_seen">Minden naprakész</string>
+    <string name="notifications_empty">Még nincs értesítés</string>
+    <string name="notifications_empty_sub">A számaidra érkező lájkok, megosztások, követések és hozzászólások itt jelennek meg.</string>
+    <string name="notifications_filter_comments">Hozzászólások</string>
+    <string name="notifications_filter_follows">Követések</string>
+    <string name="notifications_filter_likes">Lájkok</string>
+    <string name="notifications_filter_reactions">Reakciók</string>
+    <string name="notifications_filter_reposts">Megosztások</string>
+    <string name="notifications_follow_back">Visszakövetés</string>
+    <string name="notifications_load_failed">Nem sikerült betölteni az értesítéseket</string>
+    <plurals name="notifications_new_count">
+        <item quantity="one">%1$d új</item>
+        <item quantity="other">%1$d új</item>
+    </plurals>
+    <string name="notifications_older">Régebbi</string>
+    <string name="notifications_pref_comments">Hozzászólások</string>
+    <string name="notifications_pref_follows">Új követők</string>
+    <string name="notifications_pref_likes">Lájkok</string>
+    <string name="notifications_pref_messages">Üzenetek</string>
+    <string name="notifications_pref_newContent">Új számok azoktól, akiket követsz</string>
+    <string name="notifications_pref_newsletters">Hírlevelek</string>
+    <string name="notifications_pref_productUpdates">Termékújdonságok</string>
+    <string name="notifications_pref_recommendations">Ajánlások</string>
+    <string name="notifications_pref_reposts">Megosztások</string>
+    <string name="notifications_pref_surveys">Kérdőívek</string>
+    <string name="notifications_pref_tips">Tippek</string>
+    <plurals name="notifications_reaction_count">
+        <item quantity="one">%1$d reakció</item>
+        <item quantity="other">%1$d reakció</item>
+    </plurals>
+    <string name="notifications_setting_system">Rendszerértesítések</string>
+    <string name="notifications_setting_system_sub">Értesítés az eszközön az új tevékenységekről</string>
+    <string name="notifications_settings">Értesítési beállítások</string>
+    <string name="notifications_settings_computer">Ezen az eszközön</string>
+    <string name="notifications_settings_mail">E-mailek a SoundCloudtól</string>
+    <string name="notifications_settings_phone">SoundCloud-app a telefonodon</string>
+    <string name="notifications_signed_out">Jelentkezz be az értesítéseidhez</string>
+    <string name="notifications_signed_out_sub">Az értesítések a SoundCloud-fiókodhoz tartoznak: vendég módban nem érhetők el.</string>
+    <string name="notifications_this_month">Ebben a hónapban</string>
+    <string name="notifications_this_week">Ezen a héten</string>
     <plurals name="playlist_likes_count">
         <item quantity="one">%1$s lájk</item>
         <item quantity="other">%1$s lájk</item>

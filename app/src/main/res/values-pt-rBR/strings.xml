@@ -4352,6 +4352,14 @@
 <string name="wallpaper_title">Papel de parede</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <string name="activity_commented">comentou em %1$s</string>
+    <string name="activity_followed">começou a seguir você</string>
+    <string name="activity_liked_playlist">curtiu sua playlist %1$s</string>
+    <string name="activity_liked_track">curtiu sua faixa %1$s</string>
+    <string name="activity_mentioned">mencionou você em %1$s</string>
+    <string name="activity_reacted">reagiu %1$s a %2$s</string>
+    <string name="activity_reposted_playlist">repostou sua playlist %1$s</string>
+    <string name="activity_reposted_track">repostou sua faixa %1$s</string>
     <string name="messages_all_read">Tudo lido</string>
     <string name="messages_button_sub">Suas conversas do SoundCloud</string>
     <string name="messages_empty">Nenhuma mensagem ainda</string>
@@ -4402,6 +4410,46 @@
     <string name="messages_view_profile">Ver perfil</string>
     <string name="messages_yesterday">Ontem</string>
     <string name="messages_you_prefix">Você: %1$s</string>
+    <string name="notifications_all_seen">Você está em dia</string>
+    <string name="notifications_empty">Nenhuma notificação ainda</string>
+    <string name="notifications_empty_sub">Curtidas, reposts, seguidores e comentários nas suas faixas aparecem aqui.</string>
+    <string name="notifications_filter_comments">Comentários</string>
+    <string name="notifications_filter_follows">Seguidores</string>
+    <string name="notifications_filter_likes">Curtidas</string>
+    <string name="notifications_filter_reactions">Reações</string>
+    <string name="notifications_filter_reposts">Reposts</string>
+    <string name="notifications_follow_back">Seguir de volta</string>
+    <string name="notifications_load_failed">Não foi possível carregar suas notificações</string>
+    <plurals name="notifications_new_count">
+        <item quantity="one">%1$d nova</item>
+        <item quantity="other">%1$d novas</item>
+    </plurals>
+    <string name="notifications_older">Mais antigas</string>
+    <string name="notifications_pref_comments">Comentários</string>
+    <string name="notifications_pref_follows">Novos seguidores</string>
+    <string name="notifications_pref_likes">Curtidas</string>
+    <string name="notifications_pref_messages">Mensagens</string>
+    <string name="notifications_pref_newContent">Novas faixas de quem você segue</string>
+    <string name="notifications_pref_newsletters">Newsletters</string>
+    <string name="notifications_pref_productUpdates">Novidades do produto</string>
+    <string name="notifications_pref_recommendations">Recomendações</string>
+    <string name="notifications_pref_reposts">Reposts</string>
+    <string name="notifications_pref_surveys">Pesquisas</string>
+    <string name="notifications_pref_tips">Dicas</string>
+    <plurals name="notifications_reaction_count">
+        <item quantity="one">%1$d reação</item>
+        <item quantity="other">%1$d reações</item>
+    </plurals>
+    <string name="notifications_setting_system">Notificações do sistema</string>
+    <string name="notifications_setting_system_sub">Uma notificação no seu dispositivo para cada nova atividade</string>
+    <string name="notifications_settings">Configurações de notificações</string>
+    <string name="notifications_settings_computer">Neste dispositivo</string>
+    <string name="notifications_settings_mail">E-mails do SoundCloud</string>
+    <string name="notifications_settings_phone">App do SoundCloud no celular</string>
+    <string name="notifications_signed_out">Entre para ver suas notificações</string>
+    <string name="notifications_signed_out_sub">As notificações são da sua conta do SoundCloud: não estão disponíveis no modo convidado.</string>
+    <string name="notifications_this_month">Este mês</string>
+    <string name="notifications_this_week">Esta semana</string>
     <plurals name="playlist_likes_count">
         <item quantity="one">%1$s curtida</item>
         <item quantity="other">%1$s curtidas</item>

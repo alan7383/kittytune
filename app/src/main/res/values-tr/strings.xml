@@ -4343,6 +4343,14 @@
 <string name="wallpaper_title">Duvar kâğıdı</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <string name="activity_commented">%1$s parçasına yorum yaptı</string>
+    <string name="activity_followed">seni takip etmeye başladı</string>
+    <string name="activity_liked_playlist">%1$s çalma listeni beğendi</string>
+    <string name="activity_liked_track">%1$s parçanı beğendi</string>
+    <string name="activity_mentioned">%1$s parçasında senden bahsetti</string>
+    <string name="activity_reacted">%2$s parçasına %1$s tepkisi verdi</string>
+    <string name="activity_reposted_playlist">%1$s çalma listeni paylaştı</string>
+    <string name="activity_reposted_track">%1$s parçanı paylaştı</string>
     <string name="messages_all_read">Hepsi okundu</string>
     <string name="messages_button_sub">SoundCloud sohbetlerin</string>
     <string name="messages_empty">Henüz mesaj yok</string>
@@ -4393,6 +4401,46 @@
     <string name="messages_view_profile">Profili gör</string>
     <string name="messages_yesterday">Dün</string>
     <string name="messages_you_prefix">Sen: %1$s</string>
+    <string name="notifications_all_seen">Her şeye baktın</string>
+    <string name="notifications_empty">Henüz bildirim yok</string>
+    <string name="notifications_empty_sub">Parçalarına gelen beğeniler, paylaşımlar, takipler ve yorumlar burada görünür.</string>
+    <string name="notifications_filter_comments">Yorumlar</string>
+    <string name="notifications_filter_follows">Takipler</string>
+    <string name="notifications_filter_likes">Beğeniler</string>
+    <string name="notifications_filter_reactions">Tepkiler</string>
+    <string name="notifications_filter_reposts">Paylaşımlar</string>
+    <string name="notifications_follow_back">Geri takip et</string>
+    <string name="notifications_load_failed">Bildirimler yüklenemedi</string>
+    <plurals name="notifications_new_count">
+        <item quantity="one">%1$d yeni</item>
+        <item quantity="other">%1$d yeni</item>
+    </plurals>
+    <string name="notifications_older">Daha eski</string>
+    <string name="notifications_pref_comments">Yorumlar</string>
+    <string name="notifications_pref_follows">Yeni takipçiler</string>
+    <string name="notifications_pref_likes">Beğeniler</string>
+    <string name="notifications_pref_messages">Mesajlar</string>
+    <string name="notifications_pref_newContent">Takip ettiklerinden yeni parçalar</string>
+    <string name="notifications_pref_newsletters">Bültenler</string>
+    <string name="notifications_pref_productUpdates">Ürün haberleri</string>
+    <string name="notifications_pref_recommendations">Öneriler</string>
+    <string name="notifications_pref_reposts">Paylaşımlar</string>
+    <string name="notifications_pref_surveys">Anketler</string>
+    <string name="notifications_pref_tips">İpuçları</string>
+    <plurals name="notifications_reaction_count">
+        <item quantity="one">%1$d tepki</item>
+        <item quantity="other">%1$d tepki</item>
+    </plurals>
+    <string name="notifications_setting_system">Sistem bildirimleri</string>
+    <string name="notifications_setting_system_sub">Her yeni etkinlik için cihazında bildirim</string>
+    <string name="notifications_settings">Bildirim ayarları</string>
+    <string name="notifications_settings_computer">Bu cihazda</string>
+    <string name="notifications_settings_mail">SoundCloud e-postaları</string>
+    <string name="notifications_settings_phone">Telefonundaki SoundCloud uygulaması</string>
+    <string name="notifications_signed_out">Bildirimlerini görmek için giriş yap</string>
+    <string name="notifications_signed_out_sub">Bildirimler SoundCloud hesabına ait: misafir modunda kullanılamaz.</string>
+    <string name="notifications_this_month">Bu ay</string>
+    <string name="notifications_this_week">Bu hafta</string>
     <plurals name="playlist_likes_count">
         <item quantity="one">%1$s beğeni</item>
         <item quantity="other">%1$s beğeni</item>

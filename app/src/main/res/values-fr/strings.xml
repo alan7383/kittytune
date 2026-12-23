@@ -4356,6 +4356,14 @@
 <string name="wallpaper_title">Fond d\'écran</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <string name="activity_commented">a commenté %1$s</string>
+    <string name="activity_followed">s\'est abonné à vous</string>
+    <string name="activity_liked_playlist">a liké votre playlist %1$s</string>
+    <string name="activity_liked_track">a liké votre titre %1$s</string>
+    <string name="activity_mentioned">vous a mentionné sur %1$s</string>
+    <string name="activity_reacted">a réagi %1$s à %2$s</string>
+    <string name="activity_reposted_playlist">a reposté votre playlist %1$s</string>
+    <string name="activity_reposted_track">a reposté votre titre %1$s</string>
     <string name="messages_all_read">Tout est lu</string>
     <string name="messages_button_sub">Vos conversations SoundCloud</string>
     <string name="messages_empty">Aucun message pour l\'instant</string>
@@ -4406,6 +4414,46 @@
     <string name="messages_view_profile">Voir le profil</string>
     <string name="messages_yesterday">Hier</string>
     <string name="messages_you_prefix">Vous : %1$s</string>
+    <string name="notifications_all_seen">Vous êtes à jour</string>
+    <string name="notifications_empty">Aucune notification pour l\'instant</string>
+    <string name="notifications_empty_sub">Les likes, reposts, abonnements et commentaires sur vos titres apparaîtront ici.</string>
+    <string name="notifications_filter_comments">Commentaires</string>
+    <string name="notifications_filter_follows">Abonnements</string>
+    <string name="notifications_filter_likes">Likes</string>
+    <string name="notifications_filter_reactions">Réactions</string>
+    <string name="notifications_filter_reposts">Republications</string>
+    <string name="notifications_follow_back">Suivre en retour</string>
+    <string name="notifications_load_failed">Impossible de charger vos notifications</string>
+    <plurals name="notifications_new_count">
+        <item quantity="one">%1$d nouvelle</item>
+        <item quantity="other">%1$d nouvelles</item>
+    </plurals>
+    <string name="notifications_older">Plus ancien</string>
+    <string name="notifications_pref_comments">Commentaires</string>
+    <string name="notifications_pref_follows">Nouveaux abonnés</string>
+    <string name="notifications_pref_likes">Likes</string>
+    <string name="notifications_pref_messages">Messages</string>
+    <string name="notifications_pref_newContent">Nouveaux titres des gens que vous suivez</string>
+    <string name="notifications_pref_newsletters">Newsletters</string>
+    <string name="notifications_pref_productUpdates">Nouveautés du produit</string>
+    <string name="notifications_pref_recommendations">Recommandations</string>
+    <string name="notifications_pref_reposts">Republications</string>
+    <string name="notifications_pref_surveys">Sondages</string>
+    <string name="notifications_pref_tips">Astuces</string>
+    <plurals name="notifications_reaction_count">
+        <item quantity="one">%1$d réaction</item>
+        <item quantity="other">%1$d réactions</item>
+    </plurals>
+    <string name="notifications_setting_system">Notifications système</string>
+    <string name="notifications_setting_system_sub">Une notification sur votre appareil pour chaque nouvelle activité</string>
+    <string name="notifications_settings">Réglages des notifications</string>
+    <string name="notifications_settings_computer">Sur cet appareil</string>
+    <string name="notifications_settings_mail">E-mails de SoundCloud</string>
+    <string name="notifications_settings_phone">Appli SoundCloud sur votre téléphone</string>
+    <string name="notifications_signed_out">Connectez-vous pour voir vos notifications</string>
+    <string name="notifications_signed_out_sub">Les notifications sont celles de votre compte SoundCloud : elles ne sont pas disponibles en mode invité.</string>
+    <string name="notifications_this_month">Ce mois-ci</string>
+    <string name="notifications_this_week">Cette semaine</string>
     <plurals name="playlist_likes_count">
         <item quantity="one">%1$s like</item>
         <item quantity="other">%1$s likes</item>

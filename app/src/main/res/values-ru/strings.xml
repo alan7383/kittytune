@@ -4390,6 +4390,14 @@
 <string name="wallpaper_title">Обои</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <string name="activity_commented">прокомментировал %1$s</string>
+    <string name="activity_followed">подписался на вас</string>
+    <string name="activity_liked_playlist">лайкнул ваш плейлист %1$s</string>
+    <string name="activity_liked_track">лайкнул ваш трек %1$s</string>
+    <string name="activity_mentioned">упомянул вас в %1$s</string>
+    <string name="activity_reacted">отреагировал %1$s на %2$s</string>
+    <string name="activity_reposted_playlist">репостнул ваш плейлист %1$s</string>
+    <string name="activity_reposted_track">репостнул ваш трек %1$s</string>
     <string name="messages_all_read">Всё прочитано</string>
     <string name="messages_button_sub">Ваши беседы в SoundCloud</string>
     <string name="messages_empty">Сообщений пока нет</string>
@@ -4442,6 +4450,50 @@
     <string name="messages_view_profile">Открыть профиль</string>
     <string name="messages_yesterday">Вчера</string>
     <string name="messages_you_prefix">Вы: %1$s</string>
+    <string name="notifications_all_seen">Всё просмотрено</string>
+    <string name="notifications_empty">Уведомлений пока нет</string>
+    <string name="notifications_empty_sub">Здесь появятся лайки, репосты, подписки и комментарии к вашим трекам.</string>
+    <string name="notifications_filter_comments">Комментарии</string>
+    <string name="notifications_filter_follows">Подписки</string>
+    <string name="notifications_filter_likes">Лайки</string>
+    <string name="notifications_filter_reactions">Реакции</string>
+    <string name="notifications_filter_reposts">Репосты</string>
+    <string name="notifications_follow_back">Подписаться в ответ</string>
+    <string name="notifications_load_failed">Не удалось загрузить уведомления</string>
+    <plurals name="notifications_new_count">
+        <item quantity="one">%1$d новое</item>
+        <item quantity="few">%1$d новых</item>
+        <item quantity="many">%1$d новых</item>
+        <item quantity="other">%1$d новых</item>
+    </plurals>
+    <string name="notifications_older">Ранее</string>
+    <string name="notifications_pref_comments">Комментарии</string>
+    <string name="notifications_pref_follows">Новые подписчики</string>
+    <string name="notifications_pref_likes">Лайки</string>
+    <string name="notifications_pref_messages">Сообщения</string>
+    <string name="notifications_pref_newContent">Новые треки тех, на кого вы подписаны</string>
+    <string name="notifications_pref_newsletters">Рассылки</string>
+    <string name="notifications_pref_productUpdates">Новости продукта</string>
+    <string name="notifications_pref_recommendations">Рекомендации</string>
+    <string name="notifications_pref_reposts">Репосты</string>
+    <string name="notifications_pref_surveys">Опросы</string>
+    <string name="notifications_pref_tips">Советы</string>
+    <plurals name="notifications_reaction_count">
+        <item quantity="one">%1$d реакция</item>
+        <item quantity="few">%1$d реакций</item>
+        <item quantity="many">%1$d реакций</item>
+        <item quantity="other">%1$d реакций</item>
+    </plurals>
+    <string name="notifications_setting_system">Системные уведомления</string>
+    <string name="notifications_setting_system_sub">Уведомление на устройстве о новой активности</string>
+    <string name="notifications_settings">Настройки уведомлений</string>
+    <string name="notifications_settings_computer">На этом устройстве</string>
+    <string name="notifications_settings_mail">Письма от SoundCloud</string>
+    <string name="notifications_settings_phone">Приложение SoundCloud на телефоне</string>
+    <string name="notifications_signed_out">Войдите, чтобы видеть уведомления</string>
+    <string name="notifications_signed_out_sub">Уведомления принадлежат вашему аккаунту SoundCloud: в гостевом режиме их нет.</string>
+    <string name="notifications_this_month">В этом месяце</string>
+    <string name="notifications_this_week">На этой неделе</string>
     <plurals name="playlist_likes_count">
         <item quantity="one">%1$s лайк</item>
         <item quantity="few">%1$s лайков</item>

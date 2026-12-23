@@ -4366,6 +4366,14 @@
 <string name="wallpaper_title">Wallpaper</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <string name="activity_commented">commented on %1$s</string>
+    <string name="activity_followed">started following you</string>
+    <string name="activity_liked_playlist">liked your playlist %1$s</string>
+    <string name="activity_liked_track">liked your track %1$s</string>
+    <string name="activity_mentioned">mentioned you on %1$s</string>
+    <string name="activity_reacted">reacted %1$s to %2$s</string>
+    <string name="activity_reposted_playlist">reposted your playlist %1$s</string>
+    <string name="activity_reposted_track">reposted your track %1$s</string>
     <string name="messages_all_read">Everything is read</string>
     <string name="messages_button_sub">Your SoundCloud conversations</string>
     <string name="messages_empty">No messages yet</string>
@@ -4416,6 +4424,46 @@
     <string name="messages_view_profile">View profile</string>
     <string name="messages_yesterday">Yesterday</string>
     <string name="messages_you_prefix">You: %1$s</string>
+    <string name="notifications_all_seen">You\'re all caught up</string>
+    <string name="notifications_empty">No notifications yet</string>
+    <string name="notifications_empty_sub">Likes, reposts, follows and comments on your tracks will show up here.</string>
+    <string name="notifications_filter_comments">Comments</string>
+    <string name="notifications_filter_follows">Follows</string>
+    <string name="notifications_filter_likes">Likes</string>
+    <string name="notifications_filter_reactions">Reactions</string>
+    <string name="notifications_filter_reposts">Reposts</string>
+    <string name="notifications_follow_back">Follow back</string>
+    <string name="notifications_load_failed">Couldn\'t load your notifications</string>
+    <plurals name="notifications_new_count">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
+    </plurals>
+    <string name="notifications_older">Older</string>
+    <string name="notifications_pref_comments">Comments</string>
+    <string name="notifications_pref_follows">New followers</string>
+    <string name="notifications_pref_likes">Likes</string>
+    <string name="notifications_pref_messages">Messages</string>
+    <string name="notifications_pref_newContent">New tracks from people you follow</string>
+    <string name="notifications_pref_newsletters">Newsletters</string>
+    <string name="notifications_pref_productUpdates">Product updates</string>
+    <string name="notifications_pref_recommendations">Recommendations</string>
+    <string name="notifications_pref_reposts">Reposts</string>
+    <string name="notifications_pref_surveys">Surveys</string>
+    <string name="notifications_pref_tips">Tips</string>
+    <plurals name="notifications_reaction_count">
+        <item quantity="one">%1$d reaction</item>
+        <item quantity="other">%1$d reactions</item>
+    </plurals>
+    <string name="notifications_setting_system">System notifications</string>
+    <string name="notifications_setting_system_sub">A notification on your device for new activity</string>
+    <string name="notifications_settings">Notification settings</string>
+    <string name="notifications_settings_computer">On this device</string>
+    <string name="notifications_settings_mail">E-mails from SoundCloud</string>
+    <string name="notifications_settings_phone">SoundCloud app on your phone</string>
+    <string name="notifications_signed_out">Sign in to see your notifications</string>
+    <string name="notifications_signed_out_sub">Notifications belong to your SoundCloud account: they are not available in guest mode.</string>
+    <string name="notifications_this_month">This month</string>
+    <string name="notifications_this_week">This week</string>
     <plurals name="playlist_likes_count">
         <item quantity="one">%1$s like</item>
         <item quantity="other">%1$s likes</item>
