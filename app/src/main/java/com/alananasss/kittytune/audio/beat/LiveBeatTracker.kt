@@ -56,8 +56,15 @@ class LiveBeatTracker {
         private val HANN = FloatArray(FFT) { 0.5f - 0.5f * cos(2.0 * Math.PI * it / FFT).toFloat() }
     }
 
-    @Volatile var snapshot: Snapshot? = null
-        private set
+    @Volatile private var analyzedSnapshot: Snapshot? = null
+    @Volatile private var analysisEpoch = 0L
+
+    val snapshot: Snapshot?
+        get() {
+            val current = analyzedSnapshot
+            val epoch = analysisEpoch
+            return current.takeIf { epoch != 0L && epoch == LiveBeatDemand.shared.epoch }
+        }
 
     // ---- media time bookkeeping
     @Volatile private var originMs = 0.0
@@ -123,7 +130,22 @@ class LiveBeatTracker {
         prevMag.fill(0f)
         head = 0; filled = 0; sinceAnalysis = 0
         tempoFrames = 0.0; pendingFrames = 0.0; pendingVotes = 0
-        snapshot = null
+        analyzedSnapshot = null
+    }
+
+    /**
+     * Skip spectral work entirely without a consumer, but keep the decoded media clock moving.
+     * A new demand epoch (or returning from bit-perfect bypass) starts with clean FFT history.
+     */
+    internal fun beginPcmBuffer(frames: Int, epoch: Long): Boolean {
+        if (epoch != analysisEpoch) {
+            resetAnalysis()
+            analysisEpoch = epoch
+        }
+        if (epoch != 0L) return true
+        framesSinceFlush += frames
+        onBufferDone()
+        return false
     }
 
     /** One mono sample in [-1, 1], on the audio thread. */
@@ -241,7 +263,7 @@ class LiveBeatTracker {
         val i0 = beatPos.toInt(); val f = beatPos - i0
         val beatMs = times[idx(i0)] * (1 - f) + times[idx(min(i0 + 1, n - 1))] * f
         val periodMs = period * 1000.0 / frameRate
-        snapshot = Snapshot(
+        analyzedSnapshot = Snapshot(
             bpm = (60_000.0 / periodMs).toFloat(),
             periodMs = periodMs,
             beatMs = beatMs,
@@ -252,7 +274,7 @@ class LiveBeatTracker {
     }
 
     private fun publishQuiet(quiet: Boolean) {
-        snapshot = snapshot?.copy(quiet = quiet, madeAt = System.currentTimeMillis())
+        analyzedSnapshot = analyzedSnapshot?.copy(quiet = quiet, madeAt = System.currentTimeMillis())
     }
 
     /** Intro, break or outro: the last ~1.5 s are much calmer than the window. */

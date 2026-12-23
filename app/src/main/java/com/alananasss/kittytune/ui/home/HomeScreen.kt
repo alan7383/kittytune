@@ -91,6 +91,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.util.lerp
 import coil.compose.AsyncImage
 import com.alananasss.kittytune.R
+import com.alananasss.kittytune.data.isGeneratedMixHistory
 import com.alananasss.kittytune.data.DownloadManager
 import com.alananasss.kittytune.data.LikeRepository
 import com.alananasss.kittytune.data.SearchCategory
@@ -822,11 +823,7 @@ fun HomeContent(
         history.filter {
             it.id != "playlist:0" &&
                 !it.title.equals("history", ignoreCase = true) &&
-                !it.title.equals("MyWave", ignoreCase = true) &&
-                !it.title.contains("MyWave", ignoreCase = true) &&
-                !it.id.contains("my_wave", ignoreCase = true) &&
-                !it.id.contains("wave", ignoreCase = true) &&
-                it.originalUrl != "my_wave"
+                !it.isGeneratedMixHistory()
         }.distinctBy { it.id }
     }
     val gutter = homeGutter()

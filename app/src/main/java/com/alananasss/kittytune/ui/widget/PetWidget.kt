@@ -52,6 +52,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import com.alananasss.kittytune.audio.beat.LiveBeatDemand
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.data.LikeRepository
 import com.alananasss.kittytune.data.ListeningStatsRepository
@@ -133,6 +134,7 @@ class PetWidget : GlanceAppWidget() {
             val present = AppWidgetManager.getInstance(appContext).getAppWidgetIds(component).isNotEmpty()
             ConnectManager.setPetWidgetPresent(present)
             if (!present) {
+                stopBeatSync()
                 connectObserver?.cancel()
                 connectObserver = null
                 return
@@ -160,7 +162,10 @@ class PetWidget : GlanceAppWidget() {
         private suspend fun refreshNow(context: Context, force: Boolean, reroll: Boolean) {
             val appContext = context.applicationContext
             val ids = GlanceAppWidgetManager(appContext).getGlanceIds(PetWidget::class.java)
-            if (ids.isEmpty()) return
+            if (ids.isEmpty()) {
+                stopBeatSync()
+                return
+            }
 
             val deviceId = ConnectManager.selectedDevice.value
             val peer = deviceId?.let(ConnectManager.peers.value::get)
@@ -256,6 +261,7 @@ class PetWidget : GlanceAppWidget() {
             if (beatJob?.isActive == true && beatTrackId == trackId) return
             stopBeatSync()
             beatTrackId = trackId
+            val beatDemand = LiveBeatDemand.shared.acquire()
             beatJob = scope.launch {
                 var lastSyncAt = 0L
                 var lastBpm = -1f
@@ -313,6 +319,8 @@ class PetWidget : GlanceAppWidget() {
                     }
                     delay(CHECK_EVERY_MS)
                 }
+            }.also { job ->
+                job.invokeOnCompletion { beatDemand.close() }
             }
         }
 

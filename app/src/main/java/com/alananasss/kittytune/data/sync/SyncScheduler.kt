@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.data.sync
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,10 +59,23 @@ object SyncScheduler {
     private const val HEARTBEAT_MS = 10 * 60 * 1000L
 
     /**
-     * A moment after launch rather than immediately: the network stack is often not up yet when the app
-     * starts, and a failed first attempt would then wait a whole heartbeat.
+     * Retry once if the network or peer was not ready at the first lifecycle-triggered exchange.
+     * Without this retry a failed startup exchange can wait the whole heartbeat.
      */
-    private const val FIRST_RUN_DELAY_MS = 12_000L
+    private const val CATCH_UP_RETRY_MS = 12_000L
+
+    private val catchUp = SyncCatchUp(scope, SyncPeers::anyDialable, { delay(CATCH_UP_RETRY_MS) }) { reason ->
+        try {
+            syncAll(reason)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            NetLog.w("sync", "Catch-up failed: ${failure.javaClass.simpleName}")
+            0
+        }
+    }
+
+    fun requestCatchUp(reason: String) = catchUp.request(reason)
 
     /**
      * How long a request waits for company.
@@ -85,11 +99,8 @@ object SyncScheduler {
     @Synchronized
     fun start() {
         if (heartbeat != null) return
+        requestCatchUp("startup")
         heartbeat = scope.launch {
-            if (SyncPeers.anyDialable()) {
-                try { syncAll("startup") } catch (_: Throwable) {}
-            }
-            delay(FIRST_RUN_DELAY_MS)
             var lastPassAtMs = System.currentTimeMillis()
             var lastAddress = ""
             while (isActive) {
@@ -108,7 +119,8 @@ object SyncScheduler {
 
                 if (movedNetwork || now - lastPassAtMs >= HEARTBEAT_MS) {
                     lastPassAtMs = now
-                    try { syncAll(if (movedNetwork) "network changed" else "heartbeat") } catch (_: Throwable) {}
+                    if (movedNetwork) requestCatchUp("network changed")
+                    else try { syncAll("heartbeat") } catch (_: Throwable) {}
                 }
                 delay(TICK_MS)
             }
@@ -121,6 +133,7 @@ object SyncScheduler {
         heartbeat = null
         pending?.cancel()
         pending = null
+        catchUp.cancel()
     }
 
     /**

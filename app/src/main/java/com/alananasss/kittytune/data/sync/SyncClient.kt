@@ -67,6 +67,10 @@ object SyncClient {
             if (result is Result.Success) {
                 SyncService.isListenerEnabled = true
                 SyncScheduler.start()
+                if (result.receivedPageSize >= SyncMerge.MAX_EVENTS_PER_EXCHANGE ||
+                    result.sent >= SyncMerge.MAX_EVENTS_PER_EXCHANGE) {
+                    SyncScheduler.requestCatchUp("initial pairing backlog")
+                }
             }
             return result
         } finally {

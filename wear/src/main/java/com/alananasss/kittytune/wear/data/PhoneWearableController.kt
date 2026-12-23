@@ -20,6 +20,7 @@ import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.NodeClient
+import com.alananasss.kittytune.wear.common.isAtLeastAsRecentAs
 import com.google.android.gms.wearable.Wearable
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -44,8 +45,7 @@ import kotlinx.coroutines.withContext
  *   shows the real track immediately instead of "Nothing playing" until the phone publishes again.
  * - Keeps [connectionStatus] honest: a periodic node poll plus a capability listener flip the status
  *   when the phone disappears or comes back, instead of leaving it stuck on its first answer.
- * - Ignores out-of-order frames using the publisher timestamp, so a late duplicate can never rewind
- *   the watch UI to an older track or volume.
+ * - Drops older frames using the publisher’s monotonic order when available.
  */
 class PhoneWearableController(
     private val context: Context,
@@ -85,9 +85,8 @@ class PhoneWearableController(
     )
     override val availableTargets: StateFlow<List<TargetDeviceInfo>> = _availableTargets.asStateFlow()
 
-    /** Timestamp of the newest frame already merged, so stale duplicates are dropped. */
-    @Volatile
-    private var lastAppliedTimestamp: Long = 0L
+    private var lastPublisher: String? = null
+    private var lastLegacyTimestamp = 0L
 
     private var connectionPollJob: Job? = null
     private var listenerRegistered = false
@@ -139,7 +138,7 @@ class PhoneWearableController(
             try {
                 for (item in items) {
                     if (item.uri.path == WearConstants.PATH_PLAYBACK_STATE) {
-                        applyState(WearDataMapMapper.fromDataMapItem(DataMapItem.fromDataItem(item)))
+                        applyState(WearDataMapMapper.fromDataMapItem(DataMapItem.fromDataItem(item)), item.uri.host)
                     }
                 }
             } finally {
@@ -176,13 +175,17 @@ class PhoneWearableController(
     }
 
     /**
-     * Merges a frame from the phone. Frames older than the last applied one are dropped, which keeps
-     * the UI monotonic when two DataItem updates arrive out of order.
+     * Serializes merges from the Data Layer and command replies. Frame order is scoped to its
+     * issuing phone; older phone versions still use wall-clock ordering.
      */
-    private fun applyState(state: WearPlaybackState) {
-        val timestamp = state.timestamp
-        if (timestamp > 0L && timestamp < lastAppliedTimestamp) return
-        if (timestamp > 0L) lastAppliedTimestamp = timestamp
+    @Synchronized
+    private fun applyState(state: WearPlaybackState, publisher: String?) {
+        val previous = _playbackState.value
+        val samePublisher = publisher != null && publisher == lastPublisher
+        if (!state.isAtLeastAsRecentAs(previous.copy(timestamp = lastLegacyTimestamp), samePublisher)) return
+
+        lastPublisher = publisher
+        if (state.timestamp > 0L) lastLegacyTimestamp = state.timestamp
 
         _playbackState.value = state
         _availableTargets.value = state.availableTargets
@@ -192,7 +195,7 @@ class PhoneWearableController(
         for (event in dataEvents) {
             if (event.type == DataEvent.TYPE_CHANGED && event.dataItem.uri.path == WearConstants.PATH_PLAYBACK_STATE) {
                 try {
-                    applyState(WearDataMapMapper.fromDataMapItem(DataMapItem.fromDataItem(event.dataItem)))
+                    applyState(WearDataMapMapper.fromDataMapItem(DataMapItem.fromDataItem(event.dataItem)), event.dataItem.uri.host)
                 } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -236,7 +239,7 @@ class PhoneWearableController(
                 val bytes = Tasks.await(messageClient.sendRequest(node.id, action, payload), 15, TimeUnit.SECONDS)
                 val reply = WearCommandResult.decode(bytes)
                 check(reply.error == null) { reply.error ?: "Command failed" }
-                applyState(requireNotNull(reply.state) { "Phone returned no playback state" })
+                applyState(requireNotNull(reply.state) { "Phone returned no playback state" }, node.id)
                 _connectionStatus.value = ConnectionStatus.CONNECTED
                 Result.success(Unit)
             } catch (e: CancellationException) {

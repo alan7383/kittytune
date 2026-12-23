@@ -2,6 +2,8 @@ package com.alananasss.kittytune.wear
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
 import android.media.AudioManager
 import android.util.Log
 import androidx.annotation.VisibleForTesting
@@ -15,6 +17,7 @@ import com.alananasss.kittytune.wear.common.TargetDeviceInfo
 import com.alananasss.kittytune.wear.common.WearConstants
 import com.alananasss.kittytune.wear.common.WearDataMapMapper
 import com.alananasss.kittytune.wear.common.WearPlaybackState
+import com.alananasss.kittytune.wear.common.wearFrameOrder
 import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -293,11 +296,17 @@ object WearableStatePublisher {
 
     internal fun buildCurrentPlaybackState(appContext: Context?): WearPlaybackState {
         val availableTargets = buildAvailableTargets()
-        return if (desktopTargetId != null || activeTargetType == WearConstants.TARGET_TYPE_DESKTOP) {
+        val state = if (desktopTargetId != null || activeTargetType == WearConstants.TARGET_TYPE_DESKTOP) {
             buildDesktopPlaybackState(appContext, availableTargets)
         } else {
             buildPhonePlaybackState(appContext, availableTargets)
         }
+        val bootCount = appContext?.let {
+            runCatching { Settings.Global.getInt(it.contentResolver, Settings.Global.BOOT_COUNT, -1) }
+                .getOrDefault(-1)
+        } ?: -1
+        if (bootCount < 0) return state
+        return state.copy(frameOrder = wearFrameOrder(bootCount, SystemClock.elapsedRealtimeNanos() / 1_000L))
     }
 
     /**

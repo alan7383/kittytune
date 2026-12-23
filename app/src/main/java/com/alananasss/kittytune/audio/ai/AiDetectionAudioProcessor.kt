@@ -157,7 +157,8 @@ class AiDetectionAudioProcessor(
         val chunkSec = remaining.toDouble() / inputBytesPerSec
 
         if (!AiDetectionManager.isModelLoaded()) {
-            AiDetectionManager.ensureLoaded()
+            // Player initialization and model download completion load the interpreter.
+            // Never probe the filesystem from Media3's real-time render callback.
             synchronized(this) {
                 currentPositionSec += chunkSec
             }

@@ -24,6 +24,13 @@ object HistoryRoute {
     /** The prefix a trailer wraps the route it was started from with. */
     const val TRAILER_PREFIX = "trailer:"
 
+    // Reserved routes, not names/slugs a creator could choose for a real track or playlist.
+    const val YOUR_MIX_ID = "your_mix"
+    const val MY_WAVE_ID = "my_wave"
+    val generatedMixIds = listOf(YOUR_MIX_ID, MY_WAVE_ID)
+
+    fun isGeneratedMixId(value: String?): Boolean = value != null && value in generatedMixIds
+
     /**
      * The route a context is really about: a trailer is the page it was started from.
      */

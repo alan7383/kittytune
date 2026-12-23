@@ -4517,13 +4517,13 @@ fun WaveformPlayerProgress(
         )
     }
 
-    LaunchedEffect(displayedPositionBucket, sortedComments, showCommentsPopup, isDragging) {
+    LaunchedEffect(displayedPositionBucket, sortedComments, showCommentsPopup, isDragging, clip) {
         if (isDragging || !showCommentsPopup || sortedComments.isEmpty()) {
             displayedComment = null
             return@LaunchedEffect
         }
 
-        val currentMs = displayedPositionBucket * 200L
+        val currentMs = songOf(displayedPositionBucket * 200L)
         val current = displayedComment
 
         if (current != null) {
@@ -9620,13 +9620,12 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
     val myId = viewModel.currentUserId
     val isGuest = myId == 0L
     val replyingTo = viewModel.replyingToComment
-    var commentText by remember { mutableStateOf("") }
+    val targetTrack = viewModel.selectedTrackForSheet ?: viewModel.uiCurrentTrack
+    var commentText by remember(targetTrack?.id) { viewModel.commentDraft(targetTrack?.id ?: 0L) }
     var commentToDelete by remember { mutableStateOf<Comment?>(null) }
     val commentSort = viewModel.commentSort
     val tabs = remember { CommentSort.values() }
     var isSortMenuExpanded by remember { mutableStateOf(false) }
-
-    val targetTrack = viewModel.selectedTrackForSheet ?: viewModel.uiCurrentTrack
 
     var isViewingReactions by remember { mutableStateOf(false) }
     var selectedReactionTabIndex by remember { mutableIntStateOf(0) }
@@ -9634,6 +9633,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
 
     LaunchedEffect(targetTrack?.id) {
         targetTrack?.let {
+            viewModel.bindCommentsComposer(it.id)
             viewModel.loadTrackReactions(it.id)
             viewModel.loadComments(refresh = true, specificTrack = it)
         }
@@ -9666,39 +9666,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
     val isPosting = viewModel.isPostingComment
 
     val organizedComments = remember(comments.toList()) {
-        val list = mutableListOf<Comment>()
-        val alreadyNestedIds = mutableSetOf<Long>()
-        for (c in comments) {
-            c.replies?.forEach { r -> if (r.id > 0) alreadyNestedIds.add(r.id) }
-        }
-        val mentionRegex = Regex("""^@([a-zA-Z0-9_\-\.]+):?""")
-        for (comment in comments) {
-            if (alreadyNestedIds.contains(comment.id)) {
-                continue
-            }
-            if (comment.body.trim().startsWith("@") && list.isNotEmpty()) {
-                val match = mentionRegex.find(comment.body.trim())
-                val targetUser = match?.groupValues?.getOrNull(1)
-                val parentIndex = list.indexOfLast {
-                    it.trackTimestamp == comment.trackTimestamp && (targetUser == null || it.user?.username.equals(targetUser, ignoreCase = true))
-                }.takeIf { it != -1 } ?: list.indexOfLast {
-                    it.trackTimestamp != null && it.trackTimestamp == comment.trackTimestamp
-                }.takeIf { it != -1 } ?: list.indexOfLast {
-                    targetUser != null && it.user?.username.equals(targetUser, ignoreCase = true)
-                }
-
-                if (parentIndex != -1) {
-                    val parent = list[parentIndex]
-                    val existingReplies = parent.replies ?: emptyList()
-                    if (existingReplies.none { it.id == comment.id }) {
-                        list[parentIndex] = parent.copy(replies = existingReplies + comment)
-                    }
-                    continue
-                }
-            }
-            list.add(comment)
-        }
-        list
+        commentRoots(comments)
     }
 
     if (commentToDelete != null) {
@@ -9796,7 +9764,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                                 .fillMaxWidth()
                                 .clickable {
                                     val ts = item.timestampSeconds
-                                    val t = viewModel.selectedTrackForSheet
+                                    val t = viewModel.commentPageTrack
                                     if (t != null && t.id != viewModel.uiCurrentTrack?.id) {
                                         viewModel.playTrackAtPosition(t, ts)
                                     } else {
@@ -10001,17 +9969,15 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                                 enabled = !isPosting,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                                 keyboardActions = KeyboardActions(onSend = {
-                                    if (commentText.isNotBlank()) {
-                                        viewModel.postComment(commentText, null); commentText = ""
-                                    }
+                                    val target = targetTrack
+                                    if (target != null) viewModel.postComment(commentText, null, target)
                                 })
                             )
                             Spacer(Modifier.width(8.dp))
                             IconButton(
                                 onClick = hapticAction(HapticKind.UI) {
-                                    if (commentText.isNotBlank()) {
-                                        viewModel.postComment(commentText, null); commentText = ""
-                                    }
+                                    val target = targetTrack
+                                    if (target != null) viewModel.postComment(commentText, null, target)
                                 },
                                 enabled = !isPosting && commentText.isNotBlank(),
                                 modifier = Modifier.size(48.dp).background(
@@ -10384,7 +10350,7 @@ private fun CommentHeader(comment: Comment, viewModel: PlayerViewModel) {
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .clickable {
-                        val t = viewModel.selectedTrackForSheet
+                        val t = viewModel.commentPageTrack
                         if (t != null && t.id != viewModel.uiCurrentTrack?.id) {
                             viewModel.playTrackAtPosition(t, at)
                         } else {

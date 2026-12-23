@@ -11,10 +11,13 @@ import com.google.android.gms.wearable.PutDataRequest
  */
 object WearDataMapMapper {
 
+    private const val KEY_FRAME_ORDER = "frameOrder"
+
     /**
      * Populates a [DataMap] with values from a [WearPlaybackState].
      */
     fun writeToDataMap(state: WearPlaybackState, dataMap: DataMap) {
+        dataMap.putLong(KEY_FRAME_ORDER, state.frameOrder)
         dataMap.putLong(WearConstants.KEY_TRACK_ID, state.trackId)
         dataMap.putString(WearConstants.KEY_TITLE, state.title)
         dataMap.putString(WearConstants.KEY_ARTIST, state.artist)
@@ -71,6 +74,7 @@ object WearDataMapMapper {
             repeatMode = dataMap.getString(WearConstants.KEY_REPEAT_MODE, WearConstants.REPEAT_MODE_NONE),
             availableTargets = WearCodecs.decodeTargetsList(rawTargets),
             timestamp = dataMap.getLong(WearConstants.KEY_TIMESTAMP, 0L),
+            frameOrder = dataMap.getLong(KEY_FRAME_ORDER, 0L),
         )
     }
 
