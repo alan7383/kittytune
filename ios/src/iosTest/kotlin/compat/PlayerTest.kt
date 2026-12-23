@@ -1,0 +1,61 @@
+package compat
+
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.HandlerThread
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import java.io.File
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The player reading real files, on a thread of its own as the tests hold the main one. */
+class PlayerTest {
+    private val thread = HandlerThread("player").apply { start() }
+    private val handler = Handler(thread.looper)
+    private fun <T> on(work: () -> T): T { val out = kotlinx.coroutines.CompletableDeferred<T>(); handler.post { try { out.complete(work()) } catch (e: Throwable) { out.completeExceptionally(e) } }; return kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(10_000) { out.await() } } }
+    private fun until(what: String, seconds: Int = 15, test: () -> Boolean) { repeat(seconds * 20) { if (on(test)) return; Thread.sleep(50) }; error("Waited for: $what") }
+
+    private fun wav(name: String, seconds: Int, hz: Double): Uri {
+        val rate = 44100; val n = rate * seconds
+        val b = java.nio.ByteBuffer.allocate(44 + n * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        b.put("RIFF".encodeToByteArray()).putInt(36 + n * 4); b.put("WAVEfmt ".encodeToByteArray()).putInt(16); b.putShort(1); b.putShort(2); b.putInt(rate); b.putInt(rate * 4); b.putShort(4); b.putShort(16)
+        b.put("data".encodeToByteArray()).putInt(n * 4)
+        for (i in 0 until n) { val v = (sin(2 * PI * hz * i / rate) * 3000).toInt().toShort(); b.putShort(v); b.putShort(v) }
+        val out = ByteArray(44 + n * 4); b.flip(); b.get(out)
+        return Uri.fromFile(File(Context.app.cacheDir, name).apply { writeBytes(out) })
+    }
+
+    @Test fun playsSeeksAndMovesOn() {
+        var error: PlaybackException? = null; var moved = 0
+        val player = on { ExoPlayer.Builder(Context.app).setLooper(thread.looper).build().also { it.addListener(object : Player.Listener {
+            override fun onPlayerError(e: PlaybackException) { error = e }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) moved++ }
+        }) } }
+        try {
+            on { player.setMediaItems(listOf(MediaItem.fromUri(wav("one.wav", 3, 440.0)), MediaItem.fromUri(wav("two.wav", 2, 660.0)))); player.prepare(); player.playWhenReady = true }
+            until("ready") { error != null || player.playbackState == Player.STATE_READY }
+            assertNull(error)
+            assertEquals(3000L, on { player.duration })
+            until("the position to move") { player.currentPosition > 400 }
+            on { player.seekTo(2500) }
+            assertTrue(on { player.currentPosition } >= 2500)
+            until("the next song") { player.currentMediaItemIndex == 1 }
+            until("the end") { player.playbackState == Player.STATE_ENDED }
+            assertEquals(1, moved); assertNull(error)
+        } finally { on { player.release() } }
+    }
+
+    @Test fun reportsAMissingFile() {
+        var error: PlaybackException? = null
+        val player = on { ExoPlayer.Builder(Context.app).setLooper(thread.looper).build().also { it.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) { error = e } }) } }
+        try { on { player.setMediaItem(MediaItem.fromUri("file:///nowhere.mp3")); player.prepare() }; until("the error") { error != null } } finally { on { player.release() } }
+    }
+}

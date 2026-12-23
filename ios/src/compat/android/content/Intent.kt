@@ -47,7 +47,7 @@ class Intent(var action: String? = null, var data: Uri? = null) {
     }
 }
 
-fun Context.startActivity(intent: Intent) {
+internal fun open(intent: Intent) {
     val i = intent.target ?: intent
     if (i.action == Intent.ACTION_SEND || i.action == Intent.ACTION_SEND_MULTIPLE) {
         val items = listOfNotNull(i.extras[Intent.EXTRA_TEXT]) + when (val s = i.extras[Intent.EXTRA_STREAM]) { is List<*> -> s; null -> emptyList(); else -> listOf(s) }
@@ -55,7 +55,7 @@ fun Context.startActivity(intent: Intent) {
         dispatch_async(dispatch_get_main_queue()) { share(items) }
         return
     }
-    val url = i.data?.let { NSURL.URLWithString(it.toString()) } ?: throw ActivityNotFoundException("Nothing opens ${i.action}")
+    val url = if (i.action.orEmpty().startsWith("android.settings.")) NSURL.URLWithString(platform.UIKit.UIApplicationOpenSettingsURLString)!! else i.data?.let { NSURL.URLWithString(it.toString()) } ?: throw ActivityNotFoundException("Nothing opens ${i.action}")
     dispatch_async(dispatch_get_main_queue()) { UIApplication.sharedApplication.openURL(url, emptyMap<Any?, Any>(), null) }
 }
 

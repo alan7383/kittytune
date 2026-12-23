@@ -23,5 +23,6 @@ abstract class Stream(val content: String, val format: MediaFormat?, val codec: 
 class AudioStream(content: String, format: MediaFormat?, codec: String?, bitrate: Int, val averageBitrate: Int, val audioTrackType: AudioTrackType?) : Stream(content, format, codec, bitrate)
 class VideoStream(content: String, format: MediaFormat?, codec: String?, bitrate: Int, private val quality: String, private val videoOnly: Boolean) : Stream(content, format, codec, bitrate) {
     val resolution: String get() = quality
+    fun getResolution() = quality
     fun isVideoOnly() = videoOnly
 }

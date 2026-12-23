@@ -20,6 +20,7 @@ class MediaMetadata private constructor(val title: CharSequence?, val artist: Ch
         fun setMediaType(v: Int?) = apply { type = v }
         fun setUserRating(v: Rating?) = apply { rating = v }
         fun setExtras(v: android.os.Bundle?) = apply { extras = v }
+        fun setDurationMs(v: Long?) = this
         fun build() = MediaMetadata(title, artist, album, art, data, playable, browsable, type, extras, subtitle, rating)
     }
     companion object {
@@ -32,8 +33,7 @@ class HeartRating(val isHeart: Boolean = false) : Rating()
 
 class MediaItem private constructor(val mediaId: String, val localConfiguration: LocalConfiguration?, val mediaMetadata: MediaMetadata, val clippingConfiguration: ClippingConfiguration) {
     class LocalConfiguration(val uri: Uri, val mimeType: String?, val drmConfiguration: DrmConfiguration?, val tag: Any?, val customCacheKey: String?)
-    class DrmConfiguration private constructor(val scheme: UUID, val licenseUri: Uri?, private val keySetId: ByteArray?, val multiSession: Boolean) {
-        fun getKeySetId() = keySetId
+    class DrmConfiguration private constructor(val scheme: UUID, val licenseUri: Uri?, val keySetId: ByteArray?, val multiSession: Boolean) {
         class Builder(private val scheme: UUID) {
             private var license: Uri? = null; private var keySetId: ByteArray? = null; private var multi = false
             fun setLicenseUri(v: String?) = apply { license = v?.let(Uri::parse) }
@@ -50,6 +50,9 @@ class MediaItem private constructor(val mediaId: String, val localConfiguration:
             fun build() = ClippingConfiguration(start, end) }
         companion object { val UNSET = Builder().build() }
     }
+    /** What a controller in another process asked for; there is none here. */
+    val requestMetadata: RequestMetadata get() = RequestMetadata(null)
+    class RequestMetadata(val mediaUri: Uri?)
     fun buildUpon() = Builder().also { b -> b.id = mediaId; b.metadata = mediaMetadata; b.clip = clippingConfiguration
         localConfiguration?.let { c -> b.uri = c.uri; b.mime = c.mimeType; b.drm = c.drmConfiguration; b.tag = c.tag; b.key = c.customCacheKey } }
     override fun equals(other: Any?) = this === other || other is MediaItem && other.mediaId == mediaId && other.localConfiguration?.uri?.toString() == localConfiguration?.uri?.toString()

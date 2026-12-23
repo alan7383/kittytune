@@ -103,13 +103,20 @@ object Base64 {
     fun getUrlDecoder() = Decoder(kotlin.io.encoding.Base64.UrlSafe)
 }
 
-class Random(private val r: kotlin.random.Random) {
-    constructor() : this(kotlin.random.Random.Default)
-    constructor(seed: Long) : this(kotlin.random.Random(seed))
-    fun nextInt() = r.nextInt()
-    fun nextInt(bound: Int) = r.nextInt(bound)
-    fun nextFloat() = r.nextFloat()
-    fun nextDouble() = r.nextDouble()
-    fun nextBoolean() = r.nextBoolean()
-    fun nextLong() = r.nextLong()
+/** The JVM's own generator, number for number: a seeded shuffle gives the same order as on Android. */
+class Random(seed: Long) : kotlin.random.Random() {
+    constructor() : this(Default.nextLong())
+    private var state = (seed xor 0x5DEECE66DL) and MASK
+    override fun nextBits(bitCount: Int): Int { state = (state * 0x5DEECE66DL + 0xB) and MASK; return (state ushr (48 - bitCount)).toInt() }
+    override fun nextInt() = nextBits(32)
+    override fun nextInt(until: Int): Int {
+        require(until > 0)
+        if (until and -until == until) return ((until * nextBits(31).toLong()) shr 31).toInt()
+        while (true) { val bits = nextBits(31); val v = bits % until; if (bits - v + (until - 1) >= 0) return v }
+    }
+    override fun nextLong() = (nextBits(32).toLong() shl 32) + nextBits(32)
+    override fun nextBoolean() = nextBits(1) != 0
+    override fun nextFloat() = nextBits(24) / (1 shl 24).toFloat()
+    override fun nextDouble() = ((nextBits(26).toLong() shl 27) + nextBits(27)) / (1L shl 53).toDouble()
+    private companion object { const val MASK = (1L shl 48) - 1 }
 }

@@ -33,7 +33,7 @@ abstract class Buffer<Self : Buffer<Self>>(protected val capacity: Int) {
     protected fun check(index: Int, n: Int): Int { if (index < 0 || index + n > end) throw IndexOutOfBoundsException("$index of $end"); return index }
 }
 
-class ByteBuffer internal constructor(private val data: ByteArray, private val offset: Int, size: Int, private val readOnly: Boolean = false) : Buffer<ByteBuffer>(size) {
+class ByteBuffer internal constructor(internal val data: ByteArray, internal val offset: Int, size: Int, private val readOnly: Boolean = false) : Buffer<ByteBuffer>(size) {
     private var little = false
     val isDirect get() = true
     val isReadOnly get() = readOnly
@@ -63,6 +63,7 @@ class ByteBuffer internal constructor(private val data: ByteArray, private val o
     fun getInt() = load(take(4), 4).toInt()
     fun getInt(index: Int) = load(check(index, 4), 4).toInt()
     fun getLong() = load(take(8), 8)
+    fun getLong(index: Int) = load(check(index, 8), 8)
     fun getFloat() = Float.fromBits(getInt())
     fun getFloat(index: Int) = Float.fromBits(getInt(index))
     val short get() = getShort()
@@ -79,6 +80,7 @@ class ByteBuffer internal constructor(private val data: ByteArray, private val o
     fun putInt(v: Int) = store(room(4), 4, v.toLong())
     fun putInt(index: Int, v: Int) = store(check(index, 4), 4, v.toLong())
     fun putLong(v: Long) = store(room(8), 8, v)
+    fun putLong(index: Int, v: Long) = store(check(index, 8), 8, v)
     fun putFloat(v: Float) = putInt(v.toRawBits())
     fun putFloat(index: Int, v: Float) = putInt(index, v.toRawBits())
 

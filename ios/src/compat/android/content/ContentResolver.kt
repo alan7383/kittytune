@@ -11,6 +11,8 @@ object ContentResolver {
     fun openOutputStream(uri: Uri, mode: String = "w"): OutputStream? = file(uri)?.outputStream()
     fun openAssetFileDescriptor(uri: Uri, mode: String): AssetFileDescriptor? = file(uri)?.takeIf { it.exists() }?.let { AssetFileDescriptor(it.length()) }
     fun takePersistableUriPermission(uri: Uri, flags: Int) = Unit
+    fun delete(uri: Uri, where: String?, args: Array<String>?): Int = if (file(uri)?.delete() == true) 1 else 0
+    fun query(uri: Uri, projection: Array<String>?, where: String?, args: Array<String>?, order: String?): android.database.Cursor? = null
     fun getType(uri: Uri): String? = when (uri.toString().substringAfterLast('.').lowercase()) {
         "png" -> "image/png"; "jpg", "jpeg" -> "image/jpeg"; "webp" -> "image/webp"; "gif" -> "image/gif"; "heic" -> "image/heic"
         "mp3" -> "audio/mpeg"; "m4a" -> "audio/mp4"; "flac" -> "audio/flac"; "wav" -> "audio/wav"; "ogg" -> "audio/ogg"; "json" -> "application/json"

@@ -17,6 +17,8 @@ object System {
     fun setProperty(name: String, value: String): String? = properties.put(name, value)
     fun clearProperty(name: String): String? = properties.remove(name)
     fun gc() = Unit
+    /** Nothing to load: what the Android library holds is part of the app here. */
+    fun loadLibrary(name: String) = Unit
     fun currentTimeMillis(): Long = Clock.System.now().toEpochMilliseconds()
     fun nanoTime(): Long = start.elapsedNow().inWholeNanoseconds
     fun identityHashCode(value: Any?): Int = value?.identityHashCode() ?: 0

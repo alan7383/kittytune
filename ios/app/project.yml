@@ -26,7 +26,16 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, fr, de, hu, pt-BR, ru, tr, vi]
         CADisableMinimumFrameDurationOnPhone: true
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         UIBackgroundModes: [audio]
+        # Downloads the system has to unlock are served to it from the phone itself.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true, NSAllowsArbitraryLoads: true }
+        NSLocalNetworkUsageDescription: KittyTune finds and controls your other devices on this network.
+        NSMicrophoneUsageDescription: KittyTune listens for a few seconds to recognise the music around you.
+        NSCameraUsageDescription: KittyTune uses the camera to scan pairing codes and take pictures for your profile and pet.
+        NSPhotoLibraryAddUsageDescription: KittyTune saves the pictures you export.
+        NSBonjourServices: [_kittytune._tcp]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]

@@ -57,6 +57,7 @@ class SimpleCache(private val directory: File, private val evictor: CacheEvictor
 
 class CacheDataSource private constructor(private val cache: SimpleCache, private val upstream: DataSource?, private val writes: Boolean) : BaseDataSource(true) {
     private var active: DataSource? = null
+    private var kept: Uri? = null
     private var part: File? = null
     private var out: FileOutputStream? = null
     private var key = ""
@@ -65,7 +66,7 @@ class CacheDataSource private constructor(private val cache: SimpleCache, privat
 
     override fun open(dataSpec: DataSpec): Long {
         key = dataSpec.key ?: dataSpec.uri.toString()
-        cache.file(key)?.let { file -> return FileDataSource().also { active = it }.open(DataSpec(Uri.fromFile(file), dataSpec.position, dataSpec.length)) }
+        cache.file(key)?.let { file -> kept = dataSpec.uri; return FileDataSource().also { active = it }.open(DataSpec(Uri.fromFile(file), dataSpec.position, dataSpec.length)) }
         val network = upstream ?: throw IOException("Not in the cache: $key")
         active = network
         val length = network.open(dataSpec)
@@ -88,9 +89,10 @@ class CacheDataSource private constructor(private val cache: SimpleCache, privat
         part?.let { file -> if (complete) runCatching { cache.commit(key, file) }.onFailure { file.delete() } else file.delete() }
         part = null
     }
-    override fun getUri() = active?.getUri()
+    // The address, not the file behind it: a playlist names its segments relative to that.
+    override fun getUri() = kept ?: active?.getUri()
     override fun getResponseHeaders() = active?.getResponseHeaders().orEmpty()
-    override fun close() { finish(false); active?.close(); active = null }
+    override fun close() { finish(false); active?.close(); active = null; kept = null }
 
     class Factory : DataSource.Factory {
         private var cache: SimpleCache? = null

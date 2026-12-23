@@ -13,6 +13,8 @@ class HttpUrl internal constructor(
     val encodedPathSegments: List<String>,
     private val pairs: List<Pair<String, String?>>?,
     val encodedFragment: String?,
+    val username: String = "",
+    val password: String = "",
 ) {
     val isHttps get() = scheme == "https"
     val pathSegments: List<String> get() = encodedPathSegments.map(Uri::decode)
@@ -84,6 +86,7 @@ class HttpUrl internal constructor(
             val scheme = text.substringBefore(':', "").lowercase()
             if (scheme != "http" && scheme != "https") return null
             val rest = text.substring(scheme.length + 1).trimStart('/')
+            val login = rest.takeWhile { it != '/' && it != '?' && it != '#' }.substringBeforeLast('@', "")
             val authority = rest.takeWhile { it != '/' && it != '?' && it != '#' }.substringAfterLast('@')
             val host = authority.substringBefore(':').lowercase()
             if (host.isEmpty() || host.any { it.isWhitespace() }) return null
@@ -101,7 +104,7 @@ class HttpUrl internal constructor(
                     else -> path += keepEncoded(s, PATH_SAFE)
                 }
             }
-            return HttpUrl(scheme, host, port, path, query?.let { parsePairs(keepEncoded(it, "$QUERY_SAFE&=+")) }, fragment)
+            return HttpUrl(scheme, host, port, path, query?.let { parsePairs(keepEncoded(it, "$QUERY_SAFE&=+")) }, fragment, Uri.decode(login.substringBefore(':')), Uri.decode(login.substringAfter(':', "")))
         }
 
         private fun defaultPort(scheme: String) = if (scheme == "http") 80 else 443

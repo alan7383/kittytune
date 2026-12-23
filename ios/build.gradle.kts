@@ -34,6 +34,17 @@ abstract class PortedSources : DefaultTask() {
             .replace(Regex("""(fun removeEldestEntry\(eldest: )(?:Mutable)?Map\.(?:Mutable)?Entry<(.*)>\??\)"""), "$1MutableMap.MutableEntry<$2>)")
             .replace(Regex("""\bArray<(\w+)>::class\.java"""), "com.google.gson.reflect.arrayClass<$1>()")
             .replace(Regex("""\bString\(Character\.toChars\((\w+)\)\)"""), "Character.toChars($1).concatToString()")
+            // The C++ library's functions, written again in Kotlin.
+            .let { t -> Regex("""\b(?:class|object)\s+(\w+)""").find(t)?.groupValues?.get(1).let { owner -> t.replace(Regex("""\bexternal (fun (native\w+)\(([^)]*)\)(?::\s*\w+)?)""")) { m ->
+                "${m.groupValues[1]} = com.alananasss.kittytune.audio.dsp.${owner}Natives.${m.groupValues[2]}(${Regex("""(\w+)\s*:""").findAll(m.groupValues[3]).joinToString { it.groupValues[1] }})" } } }
+            .replace(Regex("""\.parse\((\w+), Instant::from\)"""), ".parseInstant($1)")
+            .replace(Regex("""(onAudioDevices(?:Added|Removed)\(\w+: Array<out AudioDeviceInfo>)\?"""), "$1")
+            .replace(Regex("""@(?:kotlin\.)?(?:jvm\.)?Throws\([^)]*\)"""), "")
+            .replace(Regex("""(fun onReceive\(\w+: Context)\?(, \w+: [\w.]*Intent)\?"""), "$1$2")
+            .replace("effect.output", "effect.getOutput()")
+            // Items reached by reflection on the JVM share a parent here.
+            .replace(Regex("""it\.javaClass\.getMethod\("get(\w)(\w+)"\)\.invoke\(it\)""")) { "(it as? com.zionhuang.innertube.models.YTItem)?.${it.groupValues[1].lowercase()}${it.groupValues[2]}" }
+            .replace(Regex("""@get:Synchronized(\s+)(va[lr] [^\n]+\n\s*)get\(\)"""), "$1$2@Synchronized get()")
             .replace("@JvmInline", "@kotlin.jvm.JvmInline")
             // Gson's callbacks: the JVM leaves their nullability open, here they are never null.
             .replace(Regex("""\b(json: [\w.]*JsonElement)\?(,\s*typeOfT)"""), "$1$2")
@@ -42,7 +53,7 @@ abstract class PortedSources : DefaultTask() {
             .replace(Regex("""\b(context: [\w.]*Json(?:Des|S)erializationContext)\?"""), "$1")
             .replace("LocalOverscrollConfiguration", "LocalOverscrollFactory")
             // Java getters of the media3 interface, which Kotlin only turns into properties on the JVM.
-            .replace("active.uri", "active.getUri()").replace("active.responseHeaders", "active.getResponseHeaders()")
+            .replace("active.uri", "active.getUri()").replace("active?.uri", "active?.getUri()").replace("active?.responseHeaders", "active?.getResponseHeaders()").replace("active.responseHeaders", "active.getResponseHeaders()")
             // iPhones open SoundCloud's FairPlay rendition, Android phones the Widevine one.
             .replace("\"ctr-encrypted-hls\"", "\"cbc-encrypted-hls\"")
             .replace("import java.util.logging.Level.INFO", "import java.util.logging.INFO")
@@ -61,7 +72,7 @@ abstract class PortedSources : DefaultTask() {
             lines[i] = lines[i].replace(Regex("""@Synchronized\s?"""), "")
             val margin = lines[i].takeWhile { it == ' ' }.length
             var head = i
-            while (!Regex("""\bfun\b""").containsMatchIn(lines[head])) head++
+            while (!Regex("""\bfun\b|\bget\(\)""").containsMatchIn(lines[head])) head++
             val indent = lines[head].takeWhile { it == ' ' }.length.coerceAtLeast(margin.takeIf { head == i } ?: 0)
             // The signature ends where its parentheses close; the body starts at the next { or =.
             var depth = 0; var opened = false; var row = head; var column = -1
@@ -108,6 +119,8 @@ val portedSources = tasks.register<PortedSources>("portedSources") {
 @CacheableTask
 abstract class AndroidStrings : DefaultTask() {
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val res: DirectoryProperty
+    /** Raw files only the iOS app has. */
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val extra: DirectoryProperty
     @get:OutputDirectory abstract val kotlinOut: DirectoryProperty
     @get:OutputDirectory abstract val bundleOut: DirectoryProperty
 
@@ -169,6 +182,7 @@ abstract class AndroidStrings : DefaultTask() {
         val pkg = kotlinOut.get().dir("com/alananasss/kittytune").asFile.apply { deleteRecursively(); mkdirs() }
         val out = bundleOut.get().asFile.apply { deleteRecursively() }
         val pictures = drawables(out.resolve("drawable"))
+        val raw = listOf(res.get().dir("raw").asFile, extra.get().asFile).flatMap { it.listFiles().orEmpty().toList() }.filter { it.extension != "xml" }.sortedBy { it.name }.map { it.copyTo(out.resolve("raw/${it.name}"), true).name }
         pkg.resolve("R.kt").writeText(buildString {
             appendLine("package com.alananasss.kittytune\n\nobject R {\n    object string {")
             names.forEachIndexed { i, n -> appendLine("        const val `$n` = $i") }
@@ -176,7 +190,10 @@ abstract class AndroidStrings : DefaultTask() {
             plurals.forEachIndexed { i, n -> appendLine("        const val `$n` = ${0x10000 + i}") }
             appendLine("    }\n    object drawable {")
             pictures.forEachIndexed { i, n -> appendLine("        const val `${n.substringBeforeLast('.')}` = ${0x20000 + i}") }
+            appendLine("    }\n    object raw {")
+            raw.forEachIndexed { i, n -> appendLine("        const val `${n.substringBeforeLast('.')}` = ${0x30000 + i}") }
             appendLine("    }\n}\n")
+            appendLine("internal val rawResourceNames: List<String> = listOf(${raw.joinToString { "\"$it\"" }})")
             appendLine("internal val pluralResourceNames: List<String> = \"\"\"\n${plurals.joinToString("\n")}\n\"\"\".trim().lines()")
             appendLine("internal val drawableResourceNames: List<String> = \"\"\"\n${pictures.joinToString("\n")}\n\"\"\".trim().lines()")
             appendLine("internal val stringResourceNames: List<String> = \"\"\"\n${names.joinToString("\n")}\n\"\"\".trim().lines()")
@@ -193,6 +210,7 @@ abstract class AndroidStrings : DefaultTask() {
 
 val androidStrings = tasks.register<AndroidStrings>("androidStrings") {
     res = rootProject.file("app/src/main/res")
+    extra = file("raw")
     kotlinOut = layout.buildDirectory.dir("generated/strings/kotlin")
     bundleOut = layout.buildDirectory.dir("generated/strings/bundle")
 }.map { it.kotlinOut }
@@ -243,6 +261,7 @@ kotlin {
                 implementation(libs.androidx.room.runtime)
                 implementation("androidx.sqlite:sqlite-bundled:2.6.2")
                 implementation(libs.reorderable)
+                implementation(libs.aboutlibraries.core)
                 implementation(libs.material.kolor)
                 implementation("org.jetbrains.kotlinx:atomicfu:0.29.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")

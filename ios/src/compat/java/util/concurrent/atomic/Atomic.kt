@@ -47,6 +47,8 @@ class AtomicBoolean(value: Boolean = false) {
 class AtomicReference<T>(value: T) {
     private val v = KReference(value)
     fun get(): T = v.load()
+    fun updateAndGet(change: (T) -> T): T { while (true) { val old = v.load(); val new = change(old); if (v.compareAndSet(old, new)) return new } }
+    fun getAndUpdate(change: (T) -> T): T { while (true) { val old = v.load(); if (v.compareAndSet(old, change(old))) return old } }
     fun set(value: T) = v.store(value)
     fun getAndSet(value: T): T = v.exchange(value)
     fun compareAndSet(expected: T, value: T) = v.compareAndSet(expected, value)

@@ -14,7 +14,7 @@ open class HttpDataSource private constructor() {
     class InvalidResponseCodeException(val responseCode: Int, dataSpec: DataSpec) : HttpDataSourceException("Response code: $responseCode", null, dataSpec)
 }
 
-class DefaultHttpDataSource private constructor(private val client: OkHttpClient, private val headers: Map<String, String>) : BaseDataSource(true) {
+class DefaultHttpDataSource internal constructor(private val client: OkHttpClient, private val headers: Map<String, String>) : BaseDataSource(true) {
     private var response: Response? = null
     private var input: InputStream? = null
     private var uri: Uri? = null
@@ -76,7 +76,12 @@ class FileDataSource : BaseDataSource(false) {
 /** Files by themselves, the rest through the factory given. */
 class DefaultDataSource private constructor(private val network: DataSource) : BaseDataSource(true) {
     private var active: DataSource? = null
-    override fun open(dataSpec: DataSpec): Long = (if (dataSpec.uri.scheme in listOf(null, "file", "content")) FileDataSource() else network).also { active = it }.open(dataSpec)
+    override fun open(dataSpec: DataSpec): Long = when (dataSpec.uri.scheme) {
+        null, "file", "content" -> FileDataSource().also { active = it }.open(dataSpec)
+        // Android's raw resources are plain files in the bundle.
+        "android.resource" -> FileDataSource().also { active = it }.open(dataSpec.buildUpon().setUri(Uri.fromFile(File("${platform.Foundation.NSBundle.mainBundle.resourcePath}/raw/" + com.alananasss.kittytune.rawResourceNames[dataSpec.uri.lastPathSegment!!.toInt() - 0x30000]))).build())
+        else -> network.also { active = it }.open(dataSpec)
+    }
     override fun read(buffer: ByteArray, offset: Int, length: Int) = active!!.read(buffer, offset, length)
     override fun getUri() = active?.getUri()
     override fun getResponseHeaders() = active?.getResponseHeaders().orEmpty()

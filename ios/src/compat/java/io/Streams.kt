@@ -27,6 +27,7 @@ abstract class InputStream : Closeable {
 }
 
 class ByteArrayInputStream(private val data: ByteArray) : InputStream() {
+    constructor(data: ByteArray, offset: Int, length: Int) : this(data.copyOfRange(offset, offset + length))
     private var at = 0
     override fun read() = if (at < data.size) data[at++].toInt() and 0xff else -1
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {

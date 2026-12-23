@@ -68,6 +68,7 @@ class Cipher private constructor(private val name: String) {
     }
     fun updateAAD(data: ByteArray) { extra.write(data) }
 
+    fun doFinal(data: ByteArray, offset: Int, length: Int, output: ByteArray, at: Int = 0): Int = doFinal(data, offset, length).let { it.copyInto(output, at); it.size }
     fun doFinal(data: ByteArray, offset: Int, length: Int): ByteArray = doFinal(data.copyOfRange(offset, offset + length))
     fun doFinal(data: ByteArray): ByteArray = when (name) {
         "AES/GCM/NoPadding" -> gcm(data)

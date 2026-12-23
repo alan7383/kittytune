@@ -31,6 +31,10 @@ class Uri private constructor(private val text: String) {
     override fun hashCode() = text.hashCode()
 
     class Builder internal constructor(private var text: String) {
+        constructor() : this("")
+        fun scheme(value: String) = apply { text = value + ":" + text.substringAfter(':') }
+        fun authority(value: String) = apply { val rest = text.substringAfter(':'); text = text.substringBefore(':') + "://" + value + (if (rest.startsWith("//")) rest.drop(2).let { it.drop(it.indexOfAny(charArrayOf('/', '?', '#')).let { i -> if (i < 0) it.length else i }) } else rest) }
+        fun path(value: String) = apply { insert { it.replace(Regex("^([^:]+://[^/]*).*"), "$1") + (if (value.startsWith("/")) "" else "/") + encode(value, "/") } }
         fun appendPath(segment: String) = apply { insert { it.trimEnd('/') + "/" + encode(segment) } }
         fun appendQueryParameter(key: String, value: String?) = apply {
             val hash = text.indexOf('#').let { if (it < 0) text.length else it }

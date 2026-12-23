@@ -22,6 +22,8 @@ object Resources {
     fun getString(id: Int, vararg args: Any?): String = Strings.text(id).format(*args)
     fun getQuantityString(id: Int, count: Int, vararg args: Any?): String = Strings.plural(id, count).format(*args)
 
+    fun openRawResource(id: Int): java.io.InputStream = java.io.File("${platform.Foundation.NSBundle.mainBundle.resourcePath}/raw/${com.alananasss.kittytune.rawResourceNames[id - 0x30000]}").inputStream()
+
     /** By name, as the achievements and app icons look theirs up; 0 when there is none. */
     fun getIdentifier(name: String, type: String, packageName: String?): Int = when (type) {
         "string" -> Strings.id(name)

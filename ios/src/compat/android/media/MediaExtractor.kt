@@ -17,7 +17,9 @@ class AudioFormat { companion object {
     const val CHANNEL_OUT_MONO = 4; const val CHANNEL_OUT_STEREO = 12
 } }
 
-class MediaFormat internal constructor(private val values: Map<String, Any>) {
+class MediaFormat internal constructor(values: Map<String, Any>) {
+    private val values = values.toMutableMap()
+    fun setInteger(key: String, value: Int) { values[key] = value }
     fun containsKey(key: String) = key in values
     fun getString(key: String): String? = values[key] as? String
     fun getInteger(key: String): Int = values[key] as? Int ?: throw NullPointerException(key)
@@ -38,6 +40,7 @@ class MediaExtractor {
         if (uri.scheme == "http" || uri.scheme == "https") throw IOException("Only files can be read")
         setDataSource(uri.path ?: throw IOException("No file: $uri"))
     }
+    fun setDataSource(path: String, headers: Map<String, String>?) { if (path.startsWith("http")) throw IOException("Only files can be read"); setDataSource(path) }
     fun setDataSource(path: String) {
         val opened = AVAudioFile(forReading = NSURL.fileURLWithPath(path.removePrefix("file://")), error = null)
         if (opened.length <= 0) throw IOException("No audio in $path")

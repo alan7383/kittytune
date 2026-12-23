@@ -146,6 +146,7 @@ class OkHttpClient internal constructor(private val b: Builder) : Call.Factory {
         fun connectTimeout(time: Long, unit: TimeUnit) = apply { connect = unit.toMillis(time) }
         fun readTimeout(time: Long, unit: TimeUnit) = apply { read = unit.toMillis(time) }
         fun writeTimeout(time: Long, unit: TimeUnit) = apply { write = unit.toMillis(time) }
+        fun callTimeout(time: java.time.Duration) = apply { call = time.toMillis() }
         fun callTimeout(time: Long, unit: TimeUnit) = apply { call = unit.toMillis(time) }
         fun pingInterval(time: Long, unit: TimeUnit) = this
         fun proxy(proxy: java.net.Proxy?) = apply { this.proxy = proxy }

@@ -12,6 +12,12 @@ import java.io.OutputStreamWriter
 import java.io.Reader
 import java.io.Writer
 
+/** A member of okio on the JVM. */
+fun okio.BufferedSource.inputStream(): java.io.InputStream { val source = this; return object : java.io.InputStream() {
+    override fun read() = if (source.exhausted()) -1 else source.readByte().toInt() and 0xff
+    override fun read(buffer: ByteArray, offset: Int, length: Int) = source.read(buffer, offset, length)
+    override fun close() = source.close()
+} }
 fun File.inputStream() = FileInputStream(this)
 fun File.outputStream() = FileOutputStream(this)
 fun InputStream.bufferedReader(charset: kotlin.text.Charset = Charsets.UTF_8) = BufferedReader(InputStreamReader(this))

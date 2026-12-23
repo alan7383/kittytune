@@ -1,0 +1,172 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
+package androidx.media3.exoplayer.audio
+
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.AuxEffectInfo
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.audio.AudioProcessor
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.log2
+import kotlinx.cinterop.get
+import kotlinx.cinterop.set
+import platform.AVFAudio.*
+import platform.Foundation.NSNotificationCenter
+
+/** The effects chain, then the system's own engine, which also does speed and pitch. */
+class DefaultAudioSink private constructor(private val chain: AudioProcessorChain) : AudioSink {
+    interface AudioProcessorChain { fun getAudioProcessors(): Array<AudioProcessor> }
+    open class DefaultAudioProcessorChain(vararg processors: AudioProcessor) : AudioProcessorChain {
+        private val all: Array<AudioProcessor> = arrayOf(*processors)
+        override fun getAudioProcessors(): Array<AudioProcessor> = all
+    }
+    class Builder(context: android.content.Context?) {
+        private var chain: AudioProcessorChain = DefaultAudioProcessorChain()
+        fun setAudioProcessorChain(value: AudioProcessorChain) = apply { chain = value }
+        fun setAudioProcessors(value: Array<AudioProcessor>) = apply { chain = DefaultAudioProcessorChain(*value) }
+        fun setEnableFloatOutput(value: Boolean) = this
+        fun setEnableAudioTrackPlaybackParams(value: Boolean) = this
+        fun build() = DefaultAudioSink(chain)
+    }
+
+    /** What the listener hears from frame [frame] of the output on. */
+    private class Mark(val frame: Long, val timeUs: Long, val frames: Long)
+
+    private val lock = Any()
+    private var listener: AudioSink.Listener? = null
+    private var engine: AVAudioEngine? = null
+    private var node = AVAudioPlayerNode()
+    private var pitch = AVAudioUnitTimePitch()
+    private var output: AVAudioFormat? = null
+    private var observer: Any? = null
+    private var active: List<AudioProcessor> = emptyList()
+    private var outFormat = AudioProcessor.AudioFormat.NOT_SET
+    private var input: AudioProcessor.AudioFormat? = null
+    private var parameters = PlaybackParameters.DEFAULT
+    private var skipSilence = false
+    private var volume = 1f
+    private var playing = false
+    private var queued = 0L
+    private var played = 0L
+    private var ended = false
+    private val marks = ArrayDeque<Mark>()
+    private var quiet = 0L
+
+    override fun setListener(listener: AudioSink.Listener) { this.listener = listener }
+    override fun supportsFormat(format: Format) = format.pcmEncoding == C.ENCODING_PCM_16BIT || format.pcmEncoding == Format.NO_VALUE
+    override fun getFormatSupport(format: Format) = if (supportsFormat(format)) AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY else AudioSink.SINK_FORMAT_UNSUPPORTED
+
+    override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) = synchronized(lock) {
+        val wanted = AudioProcessor.AudioFormat(inputFormat.sampleRate, inputFormat.channelCount, C.ENCODING_PCM_16BIT)
+        // The next song in the same format goes on in the same chain, so an echo's tail is not cut.
+        if (wanted == input && engine != null) return@synchronized
+        if (input != null) drain()
+        input = wanted
+        var format = wanted; val on = ArrayList<AudioProcessor>()
+        for (p in chain.getAudioProcessors()) { val out = p.configure(format); p.flush(); if (p.isActive()) { on += p; format = out } }
+        active = on
+        if (engine == null || format != outFormat) { outFormat = format; connect(AVAudioFormat(standardFormatWithSampleRate = format.sampleRate.toDouble(), channels = format.channelCount.toUInt())) }
+    }
+
+    private fun connect(format: AVAudioFormat) {
+        // What is still queued in the old format cannot follow: it is the last quarter second at most.
+        disconnect()
+        val made = AVAudioEngine(); node = AVAudioPlayerNode(); pitch = AVAudioUnitTimePitch()
+        made.attachNode(node); made.attachNode(pitch)
+        made.connect(node, pitch, format); made.connect(pitch, made.mainMixerNode, format)
+        engine = made; output = format; queued = 0; played = 0; marks.clear()
+        node.volume = volume; tune()
+        observer = NSNotificationCenter.defaultCenter.addObserverForName(AVAudioEngineConfigurationChangeNotification, made, null) { listener?.onOutputLost() }
+        listener?.onAudioTrackInitialized(AudioSink.AudioTrackConfig(C.ENCODING_PCM_FLOAT, outFormat.sampleRate, if (outFormat.channelCount == 1) 4 else 12))
+        if (playing) run()
+    }
+    private fun disconnect() { observer?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }; observer = null; engine?.let { node.stop(); it.stop() }; engine = null }
+    private fun tune() {
+        pitch.rate = parameters.speed.coerceIn(0.05f, 32f); pitch.pitch = (1200 * log2(parameters.pitch.coerceIn(0.25f, 4f))).coerceIn(-2400f, 2400f)
+        // At rest the stretcher would still colour the sound.
+        pitch.bypass = parameters.speed == 1f && parameters.pitch == 1f
+    }
+    private fun run() { val e = engine ?: return; if (!e.running) { e.prepare(); if (!e.startAndReturnError(null)) return }; node.play() }
+
+    /** Frames of the queue already heard. The node's clock runs on when the queue is empty, hence the clamp. */
+    private fun clock(): Long {
+        if (playing) node.lastRenderTime?.let { node.playerTimeForNodeTime(it) }?.let { if (it.sampleTimeValid) played = maxOf(played, it.sampleTime) }
+        return played
+    }
+
+    override fun play() = synchronized(lock) { playing = true; run() }
+    override fun pause() = synchronized(lock) { clock(); playing = false; node.pause(); engine?.pause(); Unit }
+
+    override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean = synchronized(lock) {
+        val format = input ?: return@synchronized true
+        if (queued - clock() > outFormat.sampleRate * AHEAD_MS / 1000) return@synchronized false
+        ended = false
+        val frames = (buffer.remaining() / format.bytesPerFrame).toLong(); val from = maxOf(queued, played)
+        val first = queued
+        push(0, buffer)
+        if (queued > first) marks += Mark(from, presentationTimeUs, frames)
+        while (marks.size > 2 && marks[1].frame <= played) marks.removeFirst()
+        true
+    }
+    private fun push(index: Int, data: ByteBuffer) {
+        if (index == active.size) return schedule(data)
+        val p = active[index]
+        while (true) {
+            val before = data.remaining()
+            if (before > 0) p.queueInput(data)
+            val out = p.getOutput()
+            if (out.hasRemaining()) push(index + 1, out) else if (data.remaining() == 0 || data.remaining() == before) return
+        }
+    }
+    private fun drain() { for (i in active.indices) { active[i].queueEndOfStream(); while (true) { val out = active[i].getOutput(); if (!out.hasRemaining()) break; push(i + 1, out) } } }
+
+    private fun schedule(data: ByteBuffer) {
+        val channels = outFormat.channelCount; val frames = data.remaining() / outFormat.bytesPerFrame
+        if (frames == 0) { data.position(data.limit()); return }
+        val buffer = AVAudioPCMBuffer(output!!, frames.toUInt()); val target = buffer.floatChannelData!!
+        data.order(ByteOrder.LITTLE_ENDIAN); val at = data.position(); var peak = 0f
+        for (c in 0 until channels) { val line = target[c]!!
+            if (outFormat.encoding == C.ENCODING_PCM_FLOAT) for (i in 0 until frames) { val v = data.getFloat(at + (i * channels + c) * 4); line[i] = v; if (v > peak) peak = v else if (-v > peak) peak = -v }
+            else for (i in 0 until frames) { val v = data.getShort(at + (i * channels + c) * 2) / 32768f; line[i] = v; if (v > peak) peak = v else if (-v > peak) peak = -v } }
+        data.position(data.limit())
+        // The same rule as media3: a silence is shortened once it has lasted.
+        quiet = if (peak < SILENCE) quiet + frames else 0
+        if (skipSilence && quiet > outFormat.sampleRate * SILENCE_MS / 1000) return
+        buffer.frameLength = frames.toUInt(); node.scheduleBuffer(buffer, completionHandler = null)
+        queued = maxOf(queued, played) + frames
+    }
+
+    override fun getCurrentPositionUs(sourceEnded: Boolean): Long = synchronized(lock) {
+        val now = clock(); val mark = marks.lastOrNull { it.frame <= now } ?: marks.firstOrNull() ?: return@synchronized AudioSink.CURRENT_POSITION_NOT_SET
+        val rate = input?.sampleRate ?: return@synchronized AudioSink.CURRENT_POSITION_NOT_SET
+        mark.timeUs + (now - mark.frame).coerceIn(0, mark.frames) * 1_000_000 / rate
+    }
+    override fun playToEndOfStream() = synchronized(lock) { if (!ended) { drain(); ended = true } }
+    override fun isEnded() = synchronized(lock) { ended && clock() >= queued }
+    override fun hasPendingData() = synchronized(lock) { queued > clock() }
+    override fun handleDiscontinuity() = Unit
+    override fun setPlaybackParameters(playbackParameters: PlaybackParameters) = synchronized(lock) { parameters = playbackParameters; tune() }
+    override fun getPlaybackParameters() = parameters
+    override fun setSkipSilenceEnabled(skipSilenceEnabled: Boolean) { skipSilence = skipSilenceEnabled }
+    override fun getSkipSilenceEnabled() = skipSilence
+    override fun setAudioAttributes(audioAttributes: AudioAttributes) = Unit
+    override fun getAudioAttributes(): AudioAttributes? = null
+    override fun setAudioSessionId(audioSessionId: Int) = Unit
+    override fun setAuxEffectInfo(auxEffectInfo: AuxEffectInfo) = Unit
+    override fun getAudioTrackBufferSizeUs() = AHEAD_MS * 1000L
+    override fun enableTunnelingV21() = Unit
+    override fun disableTunneling() = Unit
+    override fun setVolume(volume: Float) = synchronized(lock) { this.volume = volume; node.volume = volume }
+    override fun flush() = synchronized(lock) {
+        // A stopped node starts its clock again from zero.
+        node.stop(); queued = 0; played = 0; marks.clear(); ended = false; quiet = 0
+        active.forEach { it.flush() }
+        if (playing) run()
+    }
+    override fun reset() = synchronized(lock) { playing = false; disconnect(); chain.getAudioProcessors().forEach { it.reset() }; active = emptyList(); input = null; queued = 0; played = 0; marks.clear(); ended = false }
+    override fun release() = reset()
+    private companion object { const val AHEAD_MS = 250; const val SILENCE = 0.031f; const val SILENCE_MS = 150 }
+}

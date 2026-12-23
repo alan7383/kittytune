@@ -57,6 +57,7 @@ class DateTimeFormatter private constructor(private val pattern: String?, privat
         return native(if (t is LocalDate || t is LocalDateTime) ZoneOffset.UTC else zone ?: own).stringFromDate(NSDate.dateWithTimeIntervalSince1970(at.toEpochMilli() / 1000.0))
     }
 
+    fun parseInstant(text: CharSequence) = Instant(instant(text))
     internal fun instant(text: CharSequence): kotlin.time.Instant {
         if (pattern == null) return kotlin.time.Instant.parse(text)
         if (offset) Regex(" ([+-])(\\d{2}):?(\\d{2})$").find(text)?.let { m ->

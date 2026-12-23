@@ -24,7 +24,8 @@ interface AudioProcessor {
     fun queueEndOfStream()
     fun getOutput(): ByteBuffer
     fun isEnded(): Boolean
-    fun flush()
+    fun flush(streamMetadata: StreamMetadata) { flush() }
+    fun flush() { flush(StreamMetadata.DEFAULT) }
     fun reset()
     companion object { val EMPTY_BUFFER: ByteBuffer = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder()) }
 }
@@ -47,12 +48,13 @@ abstract class BaseAudioProcessor : AudioProcessor {
     override fun queueEndOfStream() { inputEnded = true; onQueueEndOfStream() }
     override fun getOutput(): ByteBuffer = output.also { output = AudioProcessor.EMPTY_BUFFER }
     override fun isEnded() = inputEnded && output === AudioProcessor.EMPTY_BUFFER
-    override fun flush() {
+    override fun flush() = flush(AudioProcessor.StreamMetadata.DEFAULT)
+    override fun flush(streamMetadata: AudioProcessor.StreamMetadata) {
         output = AudioProcessor.EMPTY_BUFFER
         inputEnded = false
         inputAudioFormat = pendingInput
         outputAudioFormat = pendingOutput
-        onFlush()
+        onFlush(streamMetadata)
     }
     override fun reset() {
         flush()
@@ -71,5 +73,6 @@ abstract class BaseAudioProcessor : AudioProcessor {
     protected open fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat = AudioProcessor.AudioFormat.NOT_SET
     protected open fun onQueueEndOfStream() = Unit
     protected open fun onFlush() = Unit
+    protected open fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) = onFlush()
     protected open fun onReset() = Unit
 }

@@ -33,8 +33,8 @@ class MqttConnectOptions {
     var connectionTimeout = 30
     var keepAliveInterval = 60
     var maxInflight = 10
-    internal var will: Pair<String, MqttMessage>? = null
-    fun setWill(topic: String, payload: ByteArray, qos: Int, retained: Boolean) { will = topic to MqttMessage(payload).also { it.qos = qos; it.isRetained = retained } }
+    internal var lastWill: Pair<String, MqttMessage>? = null
+    fun setWill(topic: String, payload: ByteArray, qos: Int, retained: Boolean) { lastWill = topic to MqttMessage(payload).also { it.qos = qos; it.isRetained = retained } }
 }
 
 interface IMqttToken { fun waitForCompletion(timeout: Long) }
@@ -77,7 +77,7 @@ class MqttAsyncClient(private val uri: String, private val clientId: String, per
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 val body = Buffer().text("MQTT").writeByte(4)
-                val will = options.will
+                val will = options.lastWill
                 body.writeByte((if (options.isCleanSession) 2 else 0) or (if (will != null) 4 or (will.second.qos shl 3) or (if (will.second.isRetained) 32 else 0) else 0))
                 body.writeShort(options.keepAliveInterval).text(clientId)
                 will?.let { (topic, message) -> body.text(topic).writeShort(message.payload.size).write(message.payload) }

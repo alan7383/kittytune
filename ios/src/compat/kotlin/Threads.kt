@@ -7,7 +7,8 @@ import kotlinx.coroutines.IO
 /** Reached through the source copy: Dispatchers.IO is a member on the JVM but an extension here. */
 val Dispatchers.ioPool: CoroutineDispatcher get() = IO
 
-class Thread(private val task: () -> Unit, var name: String = "") {
+class Thread(private val task: () -> Unit, var name: String) {
+    constructor(task: () -> Unit) : this(task, "")
     constructor(task: Runnable, name: String = "") : this({ task.run() }, name)
     var isDaemon = true
     var priority = 5

@@ -1,0 +1,48 @@
+package compat
+
+import com.alananasss.kittytune.audio.dsp.Limiter
+import com.alananasss.kittytune.audio.dsp.LoudnessMeter
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.log10
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class LoudnessTest {
+    private fun tone(rate: Int, seconds: Int, hz: Double, dbfs: Double, phase: Double = 0.0) = FloatArray(rate * seconds * 2) { (10.0.pow(dbfs / 20) * sin(2 * PI * hz * (it / 2) / rate + phase)).toFloat() }
+
+    /** EBU Tech 3341: a stereo 1 kHz sine at -23 dBFS reads -23 LUFS, at any sample rate. */
+    @Test fun readsTheReferenceTone() {
+        for (rate in listOf(44100, 48000)) {
+            val meter = LoudnessMeter(2, rate).apply { add(tone(rate, 5, 1000.0, -23.0), rate * 5) }
+            assertEquals(-23.0, meter.integrated, 0.1); assertEquals(-23.0, meter.momentary, 0.1); assertEquals(-23.0, meter.shortTerm, 0.1)
+        }
+    }
+
+    /** Tech 3341 case 3: the quiet ends fall under the relative gate. */
+    @Test fun gatesQuietPassages() {
+        val meter = LoudnessMeter(2, 48000)
+        for ((level, seconds) in listOf(-36.0 to 10, -23.0 to 60, -36.0 to 10)) tone(48000, seconds, 1000.0, level).let { meter.add(it, seconds * 48000) }
+        assertEquals(-23.0, meter.integrated, 0.1)
+    }
+
+    @Test fun silenceHasNoLoudness() { assertTrue(LoudnessMeter(2, 48000).apply { add(FloatArray(96000), 48000) }.integrated.isNaN()) }
+
+    /** Tech 3341 case 16: samples 3 dB under the real peak of the wave. */
+    @Test fun findsPeaksBetweenSamples() {
+        val meter = LoudnessMeter(2, 48000, truePeak = true).apply { add(tone(48000, 1, 12000.0, -6.0, PI / 4), 48000) }
+        assertEquals(-6.0, 20 * log10(meter.truePeakLinear.toDouble()), 0.4)
+    }
+
+    @Test fun limitsWithoutOvershoot() {
+        val f = FloatArray(9600) { if (it in 4000..5000) 1.6f else 0.4f }
+        val limiter = Limiter(2, 48000)
+        for (i in 0 until 4800) limiter.process(f, i * 2, true)
+        assertTrue(f.all { abs(it) <= 0.8912510f })
+        assertEquals(0.4f, f[2 * 1000], 1e-4f)
+        assertEquals(0f, f[2 * 100])
+    }
+}

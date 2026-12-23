@@ -1,8 +1,60 @@
 package com.alananasss.kittytune
 
 import android.app.Application
+import com.alananasss.kittytune.utils.Config
+import com.alananasss.kittytune.utils.LocaleUtils
+import com.zionhuang.innertube.YouTube
+import com.zionhuang.innertube.models.YouTubeLocale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** The process-wide object the shared code reaches for when it has no context at hand. */
 class KittyTuneApp private constructor() : Application() {
+    private val playerDependencies = com.alananasss.kittytune.core.ProcessInitializer()
+    internal val playerViewModel: Any get() = Unit
+
+    internal fun ensurePlayerDependencies() {
+        playerDependencies.initialize {
+            com.alananasss.kittytune.data.LikeRepository.init(this)
+            com.alananasss.kittytune.data.SocialProofRepository.init(this)
+            com.alananasss.kittytune.data.VibesRepository.init(this)
+            com.alananasss.kittytune.data.DownloadManager.init(this)
+            com.alananasss.kittytune.data.HistoryRepository.init(this)
+            com.alananasss.kittytune.data.RecognitionHistoryRepository.init(this)
+            com.alananasss.kittytune.data.QueueHistoryRepository.init(this)
+            com.alananasss.kittytune.data.ListeningStatsRepository.init(this)
+            com.alananasss.kittytune.data.AchievementManager.init(this)
+            com.alananasss.kittytune.data.RepostRepository.init(this)
+        }
+    }
+
+    private var started = false
+
+    /** What the Android application does before its first screen. */
+    fun start() {
+        if (started) return
+        started = true
+        android.Manifest.refresh()
+        androidx.activity.result.contract.Folders.reopen()
+        com.alananasss.kittytune.audio.haptics.HapticUtil.initialize(this)
+        LocaleUtils.applyAppLanguage(this)
+        Config.init(applicationContext)
+        val locale = LocaleUtils.getLocale(this)
+        YouTube.locale = YouTubeLocale(gl = locale.country.ifBlank { "US" }, hl = locale.language.ifBlank { "en" })
+        com.alananasss.kittytune.data.network.ProxyManager.init(this)
+        com.alananasss.kittytune.data.SessionManager.start(this)
+        coil3.SingletonImageLoader.setSafe { artworkLoader(this) }
+        YouTube.okHttpClient = com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient(this)
+        if (!com.alananasss.kittytune.data.sync.SyncPeers.isEmpty()) {
+            com.alananasss.kittytune.data.sync.SyncScheduler.start()
+            com.alananasss.kittytune.data.sync.SyncService.startIfWanted()
+        }
+        CoroutineScope(Dispatchers.Default).launch {
+            runCatching { com.alananasss.kittytune.data.sync.SyncApply.reconcile() }
+                .onFailure { android.util.Log.e("SyncApply", "Could not recover listening statistics", it) }
+        }
+    }
+
     companion object { val instance: KittyTuneApp by lazy { KittyTuneApp() } }
 }

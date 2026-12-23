@@ -31,6 +31,13 @@ open class Context {
     fun getString(id: Int): String = Strings.text(id)
     fun getString(id: Int, vararg args: Any?): String = Strings.text(id).format(*args)
 
+    fun startActivity(intent: Intent) = open(intent)
+    fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter, flags: Int = 0): Intent? = listen(receiver, filter, flags)
+    fun unregisterReceiver(receiver: BroadcastReceiver) = forget(receiver)
+    fun getExternalFilesDirs(type: String?): Array<File?> = arrayOf(getExternalFilesDir(type))
+    val externalCacheDirs: Array<File?> get() = arrayOf(cacheDir)
+    val packageManager: android.content.pm.PackageManager get() = android.content.pm.PackageManager
+
     fun getColor(id: Int): Int = error("No colour resources on iOS")
 
     fun getSystemService(name: String): Any? = when (name) {

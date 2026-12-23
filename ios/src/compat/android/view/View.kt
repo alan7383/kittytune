@@ -10,6 +10,7 @@ import platform.darwin.dispatch_get_main_queue
 
 object HapticFeedbackConstants {
     const val LONG_PRESS = 0
+    const val FLAG_IGNORE_GLOBAL_SETTING = 2
     const val VIRTUAL_KEY = 1
     const val KEYBOARD_TAP = 3
     const val CLOCK_TICK = 4
@@ -31,6 +32,8 @@ object HapticFeedbackConstants {
 /** Android's haptic constants, played by the closest iPhone feedback. */
 class View {
     var isHapticFeedbackEnabled = true
+    val isAttachedToWindow get() = true
+    fun post(task: () -> Unit): Boolean { dispatch_async(dispatch_get_main_queue(), task); return true }
 
     fun performHapticFeedback(constant: Int, flags: Int = 0): Boolean {
         if (!isHapticFeedbackEnabled) return false

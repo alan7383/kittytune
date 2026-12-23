@@ -5,6 +5,7 @@ import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 
 class AudioDeviceInfo internal constructor(val type: Int, val productName: CharSequence, val id: Int) {
+    val isSink get() = true
     override fun equals(other: Any?) = other is AudioDeviceInfo && other.type == type && other.productName == productName
     override fun hashCode() = type * 31 + productName.hashCode()
     companion object {
@@ -27,6 +28,8 @@ class AudioManager internal constructor() {
 
     /** Another app talking (a call, a voice message) is all the callers want to know. */
     val mode: Int get() = if (session.secondaryAudioShouldBeSilencedHint) MODE_IN_COMMUNICATION else MODE_NORMAL
+    fun getStreamMaxVolume(stream: Int) = 100
+    fun getStreamVolume(stream: Int) = (session.outputVolume * 100).toInt()
     val isMusicActive: Boolean get() = session.otherAudioPlaying
 
     fun getDevices(flags: Int): Array<AudioDeviceInfo> = (session.currentRoute.outputs as List<*>).filterIsInstance<AVAudioSessionPortDescription>().map { port ->
@@ -60,9 +63,38 @@ class AudioManager internal constructor() {
     }
     fun unregisterAudioDeviceCallback(callback: AudioDeviceCallback) { callback.token?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }; callback.token = null }
 
+    fun interface OnAudioFocusChangeListener { fun onAudioFocusChange(focusChange: Int) }
+    /** iOS gives the focus to whoever plays; what matters here is hearing about calls and other interruptions. */
+    fun requestAudioFocus(request: AudioFocusRequest): Int { abandonAudioFocusRequest(request)
+        request.token = NSNotificationCenter.defaultCenter.addObserverForName(AVAudioSessionInterruptionNotification, null, NSOperationQueue.mainQueue) { note ->
+            val began = (note?.userInfo?.get(AVAudioSessionInterruptionTypeKey) as? Number)?.toLong() == 1L
+            val resume = ((note?.userInfo?.get(AVAudioSessionInterruptionOptionKey) as? Number)?.toLong() ?: 0) and 1L != 0L
+            request.listener?.onAudioFocusChange(if (began) AUDIOFOCUS_LOSS_TRANSIENT else if (resume) AUDIOFOCUS_GAIN else AUDIOFOCUS_LOSS)
+        }
+        return AUDIOFOCUS_REQUEST_GRANTED }
+    fun abandonAudioFocusRequest(request: AudioFocusRequest): Int { request.token?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }; request.token = null; return AUDIOFOCUS_REQUEST_GRANTED }
+
     companion object {
+        const val AUDIOFOCUS_GAIN = 1; const val AUDIOFOCUS_LOSS = -1; const val AUDIOFOCUS_LOSS_TRANSIENT = -2; const val AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK = -3; const val AUDIOFOCUS_REQUEST_FAILED = 0; const val AUDIOFOCUS_REQUEST_GRANTED = 1
         const val GET_DEVICES_INPUTS = 1; const val GET_DEVICES_OUTPUTS = 2
         const val MODE_NORMAL = 0; const val MODE_RINGTONE = 1; const val MODE_IN_CALL = 2; const val MODE_IN_COMMUNICATION = 3
         const val STREAM_MUSIC = 3
     }
+}
+
+class AudioAttributes private constructor() {
+    class Builder { fun setUsage(v: Int) = this
+        fun setContentType(v: Int) = this
+        fun setFlags(v: Int) = this
+        fun build() = AudioAttributes() }
+    companion object { const val USAGE_MEDIA = 1; const val USAGE_ASSISTANCE_SONIFICATION = 13; const val CONTENT_TYPE_MUSIC = 2; const val CONTENT_TYPE_SONIFICATION = 4 }
+}
+class AudioFocusRequest private constructor(internal val listener: AudioManager.OnAudioFocusChangeListener?) {
+    internal var token: Any? = null
+    class Builder(gain: Int) { private var listener: AudioManager.OnAudioFocusChangeListener? = null
+        fun setAudioAttributes(v: AudioAttributes) = this
+        fun setAcceptsDelayedFocusGain(v: Boolean) = this
+        fun setWillPauseWhenDucked(v: Boolean) = this
+        fun setOnAudioFocusChangeListener(v: AudioManager.OnAudioFocusChangeListener) = apply { listener = v }
+        fun build() = AudioFocusRequest(listener) }
 }

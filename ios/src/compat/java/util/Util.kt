@@ -15,6 +15,8 @@ class UUID private constructor(private val value: Uuid) {
     override fun equals(other: Any?) = other is UUID && other.value == value
     override fun hashCode() = value.hashCode()
 
+    constructor(high: Long, low: Long) : this(Uuid.fromLongs(high, low))
+
     companion object {
         fun randomUUID() = UUID(Uuid.random())
         fun fromString(text: String) = UUID(Uuid.parse(text))

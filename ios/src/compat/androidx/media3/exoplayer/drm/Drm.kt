@@ -23,6 +23,7 @@ import platform.AVFoundation.AVContentKeyResponse
 import platform.AVFoundation.AVContentKeySession
 import platform.AVFoundation.AVContentKeySessionDelegateProtocol
 import platform.AVFoundation.AVContentKeySystemFairPlayStreaming
+import platform.AVFoundation.addContentKeyRecipient
 import platform.AVFoundation.AVPersistableContentKeyRequest
 import platform.Foundation.NSError
 import platform.darwin.NSObject
@@ -42,7 +43,14 @@ interface MediaDrmCallback {
 class MediaDrmCallbackException(val dataSpec: DataSpec, val uriAfterRedirects: Uri, val responseHeaders: Map<String, List<String>>, val bytesLoaded: Long, cause: Throwable) : IOException(cause.message, cause)
 
 object FrameworkMediaDrm { val DEFAULT_PROVIDER = Any() }
-interface DrmSessionManager
+interface DrmSessionManager { companion object { val DRM_UNSUPPORTED: DrmSessionManager = object : DrmSessionManager {} } }
+fun interface DrmSessionManagerProvider { fun get(mediaItem: androidx.media3.common.MediaItem): DrmSessionManager }
+class DefaultDrmSessionManagerProvider : DrmSessionManagerProvider { override fun get(mediaItem: androidx.media3.common.MediaItem) = DrmSessionManager.DRM_UNSUPPORTED }
+/** Playback with a key already on the device: there is nobody to ask. */
+class LocalMediaDrmCallback(response: ByteArray) : MediaDrmCallback {
+    override fun certificate(): ByteArray = throw IOException("This download has no key")
+    override fun executeKeyRequest(uuid: UUID, request: ExoMediaDrm.KeyRequest): MediaDrmCallback.Response = throw IOException("This download has no key")
+}
 class DefaultDrmSessionManager private constructor(internal val callback: MediaDrmCallback) : DrmSessionManager {
     internal var offlineKey: ByteArray? = null
     fun setMode(mode: Int, offlineLicenseKeySetId: ByteArray?) { offlineKey = offlineLicenseKeySetId }
@@ -116,4 +124,27 @@ internal fun answer(callback: MediaDrmCallback, request: AVContentKeyRequest, fa
             done(callback.executeKeyRequest(androidx.media3.common.C.WIDEVINE_UUID, ExoMediaDrm.KeyRequest(spc.toByteArray(), asset)).data)
         } catch (e: Exception) { failed(e) }
     }
+}
+
+/** Opens a stream's keys while it plays, from the server or from what was kept with the download. */
+internal class PlaybackKeys(private val manager: DefaultDrmSessionManager, private val failed: (Exception) -> Unit) : NSObject(), AVContentKeySessionDelegateProtocol {
+    private val session = AVContentKeySession.contentKeySessionWithKeySystem(AVContentKeySystemFairPlayStreaming)
+    private val queue = dispatch_queue_create("com.alananasss.kittytune.fairplay", null)
+    fun open(asset: platform.AVFoundation.AVURLAsset) { session.setDelegate(this, queue); session.addContentKeyRecipient(asset as platform.AVFoundation.AVContentKeyRecipientProtocol) }
+    fun close() { session.setDelegate(null, null); session.expire() }
+
+    private fun refuse(request: AVContentKeyRequest, e: Exception) { request.processContentKeyResponseError(NSError.errorWithDomain("KittyTuneFairPlay", 1, null)); failed(e) }
+    private fun serve(request: AVContentKeyRequest) {
+        if (manager.offlineKey != null) { if (!request.respondByRequestingPersistableContentKeyRequestAndReturnError(null)) refuse(request, IOException("No kept key can be used here")) }
+        else answer(manager.callback, request, { refuse(request, it) }) { request.processContentKeyResponse(AVContentKeyResponse.contentKeyResponseWithFairPlayStreamingKeyResponseData(it.toNSData())) }
+    }
+    @kotlinx.cinterop.ObjCSignatureOverride
+    override fun contentKeySession(session: AVContentKeySession, didProvideContentKeyRequest: AVContentKeyRequest) = serve(didProvideContentKeyRequest)
+    @kotlinx.cinterop.ObjCSignatureOverride
+    override fun contentKeySession(session: AVContentKeySession, didProvideRenewingContentKeyRequest: AVContentKeyRequest) = serve(didProvideRenewingContentKeyRequest)
+    override fun contentKeySession(session: AVContentKeySession, didProvidePersistableContentKeyRequest: AVPersistableContentKeyRequest) {
+        val key = manager.offlineKey?.let(FairPlayKeys::load) ?: return refuse(didProvidePersistableContentKeyRequest, IOException("The key is gone"))
+        didProvidePersistableContentKeyRequest.processContentKeyResponse(AVContentKeyResponse.contentKeyResponseWithFairPlayStreamingKeyResponseData(key.toNSData()))
+    }
+    override fun contentKeySession(session: AVContentKeySession, contentKeyRequest: AVContentKeyRequest, didFailWithError: NSError) = failed(IOException(didFailWithError.localizedDescription))
 }

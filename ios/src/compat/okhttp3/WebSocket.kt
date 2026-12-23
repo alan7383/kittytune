@@ -7,6 +7,7 @@ import platform.Foundation.*
 
 interface WebSocket {
     fun request(): Request
+    fun queueSize(): Long = 0
     fun send(text: String): Boolean
     fun send(bytes: ByteString): Boolean
     fun close(code: Int, reason: String?): Boolean
