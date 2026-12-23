@@ -52,9 +52,18 @@ jobs:
           xcrun simctl install "$UDID" build/xcode/Build/Products/Debug-iphonesimulator/KittyTune.app
           mkdir -p shots
           for language in en fr; do  # the first screen, then the home of someone who skipped the account
-            xcrun simctl launch --terminate-running-process "$UDID" com.alananasss.kittytune -AppleLanguages "($language)"
+            xcrun simctl launch --terminate-running-process --stdout="$PWD/shots/$language.out" --stderr="$PWD/shots/$language.err" \
+              "$UDID" com.alananasss.kittytune -AppleLanguages "($language)"
             sleep 12; xcrun simctl io "$UDID" screenshot shots/$language.png
+            sleep 25; xcrun simctl io "$UDID" screenshot shots/$language-later.png  # a cold runner may still be on the launch screen before
             xcrun simctl spawn "$UDID" launchctl list | grep -q com.alananasss.kittytune
+          done
+      - name: Keep what a crash left
+        if: failure()
+        run: |
+          mkdir -p shots; tail -n 60 shots/*.err shots/*.out 2>/dev/null || true
+          for report in ~/Library/Logs/DiagnosticReports/KittyTune*; do
+            if [ -f "$report" ]; then cp "$report" shots/; head -c 6000 "$report"; fi
           done
       - uses: actions/upload-artifact@v6
         if: always()
