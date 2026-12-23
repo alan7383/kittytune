@@ -4701,4 +4701,5 @@
     <string name="home_customizer_refresh">Atualizar</string>
     <string name="home_customizer_reset_title">Redefinir tela inicial?</string>
     <string name="home_customizer_reset_desc">Isso restaura o cabeçalho, a ordem das seções, os cartões visíveis e as opções padrão do feed.</string>
+    <string name="search_youtube_refused">O YouTube não está respondendo às buscas agora. Tente de novo mais tarde.</string>
 </resources>

@@ -2889,9 +2889,15 @@ fun SearchResultsList(
                 }
             }
             if (homeViewModel.searchResultsYoutube.isEmpty()) Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
                 contentAlignment = Alignment.Center
-            ) { Text(stringResource(R.string.no_results), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            ) {
+                Text(
+                    stringResource(if (homeViewModel.youtubeSearchFailed) R.string.search_youtube_refused else R.string.no_results),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
             else LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(bottom = 180.dp),

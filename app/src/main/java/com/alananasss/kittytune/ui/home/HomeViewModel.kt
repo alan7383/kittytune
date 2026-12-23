@@ -283,6 +283,9 @@ import kotlinx.coroutines.withContext
         var trackVerificationStatus by mutableStateOf(TrackVerification.Status.IDLE)
             private set
 
+        /** The last YouTube search failed (refused, offline...): not the same thing as finding nothing. */
+        var youtubeSearchFailed by mutableStateOf(false)
+            private set
         var searchCorrectedQuery by mutableStateOf<String?>(null)
         val recentSearches = mutableStateListOf<String>()
         val recentVisits = com.alananasss.kittytune.data.search.RecentVisits.visits
@@ -1017,6 +1020,7 @@ import kotlinx.coroutines.withContext
         private suspend fun performSearch(query: String) {
             isSearchLoading = true; clearSearchResults()
             searchCorrectedQuery = null
+            youtubeSearchFailed = false
             recordSearch(query)
             try {
                 val isOffline = !NetworkUtils.isInternetAvailable(getApplication())
@@ -1481,22 +1485,22 @@ import kotlinx.coroutines.withContext
                 try {
                     val hideVideos = playerPrefs.getHideVideoSongs()
                     val searchFilter = if (hideVideos) YouTube.SearchFilter.FILTER_SONG else YouTube.SearchFilter.FILTER_VIDEO
-                    val searchRes = YouTube.search(query, searchFilter).getOrNull()
+                    val searchRes = YouTube.search(query, searchFilter).getOrThrow()
                     // Separate "hide YouTube Shorts" filter: shorts surface in search
                     // results as SS-prefixed playlists.
                     val hideShorts = playerPrefs.getHideYoutubeShorts()
-                    val result = (if (searchRes != null && searchRes.items.isNotEmpty()) {
+                    val result = (if (searchRes.items.isNotEmpty()) {
                         searchRes
                     } else {
                         YouTube.search(query, YouTube.SearchFilter.FILTER_ALL).getOrNull() ?: searchRes
-                    })?.let { res ->
+                    }).let { res ->
                         if (hideShorts) res.copy(
                             items = res.items.filterNot { it is com.zionhuang.innertube.models.PlaylistItem && it.id.startsWith("SS") }
                         ) else res
                     }
-                    youtubeContinuation = result?.continuation
+                    youtubeContinuation = result.continuation
 
-                    val mappedTracks = result?.items?.mapNotNull { item ->
+                    val mappedTracks = result.items.mapNotNull { item ->
                         if (item is SongItem) {
                             val displayArtist = item.artists.joinToString(", ") { it.name }.ifEmpty { "YouTube Music" }
                             Track(
@@ -1536,14 +1540,17 @@ import kotlinx.coroutines.withContext
                                 null
                             }
                         }
-                    } ?: emptyList()
+                    }
 
                     withContext(Dispatchers.Main) {
                         searchResultsYoutube.clear()
                         searchResultsYoutube.addAll(BlockManager.filterBlocked(mappedTracks))
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     e.printStackTrace()
+                    youtubeSearchFailed = true
                 }
             }
         }

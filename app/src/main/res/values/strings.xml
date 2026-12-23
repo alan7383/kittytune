@@ -4715,4 +4715,5 @@
     <string name="home_customizer_refresh">Refresh</string>
     <string name="home_customizer_reset_title">Reset home screen?</string>
     <string name="home_customizer_reset_desc">This restores the default header style, section order, visible cards, and feed display options.</string>
+    <string name="search_youtube_refused">YouTube isn\'t answering searches right now. Try again a little later.</string>
 </resources>

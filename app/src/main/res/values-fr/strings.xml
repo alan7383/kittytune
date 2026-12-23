@@ -4705,4 +4705,5 @@
     <string name="home_customizer_refresh">Actualiser</string>
     <string name="home_customizer_reset_title">Réinitialiser l\'accueil ?</string>
     <string name="home_customizer_reset_desc">Cela rétablit le style d\'en-tête, l\'ordre des sections, les cartes affichées et les options du flux par défaut.</string>
+    <string name="search_youtube_refused">YouTube refuse les recherches pour le moment. Réessaie un peu plus tard.</string>
 </resources>
