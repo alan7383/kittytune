@@ -18,6 +18,9 @@ object Build {
     val DISPLAY: String get() = platform.Foundation.NSProcessInfo.processInfo.operatingSystemVersionString
     const val MANUFACTURER = "Apple"
     const val BRAND = "Apple"
+    // An iPhone has neither, and does not pass for an Android phone.
+    const val FINGERPRINT = ""
+    const val TAGS = ""
     val SUPPORTED_ABIS = arrayOf("arm64-v8a")
 
     object VERSION {

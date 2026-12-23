@@ -220,6 +220,7 @@ com/alananasss/kittytune/data/musicimport/MusicImportStorage.kt
 com/alananasss/kittytune/data/musicimport/PortablePlaylistImport.kt
 com/alananasss/kittytune/data/musicimport/PortableTrackResolver.kt
 com/alananasss/kittytune/data/musicimport/SoundCloudMusicImportRepository.kt
+com/alananasss/kittytune/data/network/DataDomeCookie.kt
 com/alananasss/kittytune/data/network/GeniusApi.kt
 com/alananasss/kittytune/data/network/GithubApi.kt
 com/alananasss/kittytune/data/network/LongIdAdapter.kt
@@ -229,6 +230,7 @@ com/alananasss/kittytune/data/network/MusixmatchApi.kt
 com/alananasss/kittytune/data/network/ProxyManager.kt
 com/alananasss/kittytune/data/network/RetrofitClient.kt
 com/alananasss/kittytune/data/network/SoundCloudApi.kt
+com/alananasss/kittytune/data/network/SoundCloudCookieStore.kt
 com/alananasss/kittytune/data/network/SoundCloudPlaylistRepository.kt
 com/alananasss/kittytune/data/network/SoundCloudTelemetryTracker.kt
 com/alananasss/kittytune/data/network/TelemetryJournal.kt
@@ -375,6 +377,7 @@ com/alananasss/kittytune/ui/common/ArtistListeners.kt
 com/alananasss/kittytune/ui/common/CommentTranslation.kt
 com/alananasss/kittytune/ui/common/CoverViewer.kt
 com/alananasss/kittytune/ui/common/DislikeFillIcon.kt
+com/alananasss/kittytune/ui/common/EmojiImage.kt
 com/alananasss/kittytune/ui/common/ExpressiveConnectedButtonGroup.kt
 com/alananasss/kittytune/ui/common/ExpressiveSlider.kt
 com/alananasss/kittytune/ui/common/Haptics.kt
@@ -524,8 +527,11 @@ com/alananasss/kittytune/ui/player/AudioPathDiagnosticSheet.kt
 com/alananasss/kittytune/ui/player/CamelotKey.kt
 com/alananasss/kittytune/ui/player/ClipWindow.kt
 com/alananasss/kittytune/ui/player/CodecBadge.kt
+com/alananasss/kittytune/ui/player/CommentFeedbackComponents.kt
+com/alananasss/kittytune/ui/player/CommentMenu.kt
 com/alananasss/kittytune/ui/player/CommentPageRequests.kt
 com/alananasss/kittytune/ui/player/CommentPostRequest.kt
+com/alananasss/kittytune/ui/player/CommentRules.kt
 com/alananasss/kittytune/ui/player/CommentThreadUpdates.kt
 com/alananasss/kittytune/ui/player/DjDevDebugSheet.kt
 com/alananasss/kittytune/ui/player/DjFlowController.kt

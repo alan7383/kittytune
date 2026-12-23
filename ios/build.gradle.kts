@@ -54,6 +54,8 @@ abstract class PortedSources : DefaultTask() {
             .replace("options = listOf(RecognitionAudioSource.MIC, RecognitionAudioSource.DEVICE)", "options = listOf(RecognitionAudioSource.MIC)")
             .replace("!locales.isEmpty &&", "!locales.isEmpty() &&")
             .replace("effect.output", "effect.getOutput()")
+            // The name of an Android version, looked up by reflection.
+            .replace("Build.VERSION_CODES::class.java.fields.getOrNull(Build.VERSION.SDK_INT)?.name", "(null as String?)")
             // Items reached by reflection on the JVM share a parent here.
             .replace(Regex("""it\.javaClass\.getMethod\("get(\w)(\w+)"\)\.invoke\(it\)""")) { "(it as? com.zionhuang.innertube.models.YTItem)?.${it.groupValues[1].lowercase()}${it.groupValues[2]}" }
             .replace(Regex("""@get:Synchronized(\s+)(va[lr] [^\n]+\n\s*)get\(\)"""), "$1$2@Synchronized get()")
