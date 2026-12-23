@@ -4343,6 +4343,56 @@
 <string name="wallpaper_title">Duvar kâğıdı</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <string name="messages_all_read">Hepsi okundu</string>
+    <string name="messages_button_sub">SoundCloud sohbetlerin</string>
+    <string name="messages_empty">Henüz mesaj yok</string>
+    <string name="messages_empty_sub">Bir sanatçıya sayfasından yaz: Takip Et\'in yanındaki konuşma balonu.</string>
+    <string name="messages_filter_all">Tümü</string>
+    <string name="messages_filter_unread">Okunmamış</string>
+    <string name="messages_kind_playlist">Çalma listesi</string>
+    <string name="messages_kind_profile">Profil</string>
+    <string name="messages_kind_track">Parça</string>
+    <string name="messages_load_failed">Mesajlar yüklenemedi</string>
+    <string name="messages_load_failed_sub">Bağlantını ve SoundCloud\'a giriş yaptığını kontrol et.</string>
+    <string name="messages_not_allowed">%1$s yalnızca takip ettiklerinden mesaj alıyor.</string>
+    <string name="messages_not_sent_retry">Gönderilmedi · Tekrar dene</string>
+    <string name="messages_nothing_found">Burada bir şey yok</string>
+    <string name="messages_notification_hidden">Yeni mesaj</string>
+    <string name="messages_refresh">Yenile</string>
+    <string name="messages_search_hint">Sohbetlerde ara</string>
+    <string name="messages_send_failed">Gönderilemedi</string>
+    <string name="messages_send_in_message">Mesajla gönder</string>
+    <string name="messages_send_to">%1$s kişisine mesaj gönder</string>
+    <string name="messages_send_to_count">%1$d kişiye gönder</string>
+    <string name="messages_send_to_hint">Henüz sohbet yok: başlatmak için @ ve bir isim yaz</string>
+    <string name="messages_send_to_new">Yeni sohbet</string>
+    <string name="messages_send_to_nobody">Bu isimde kimse bulunamadı</string>
+    <string name="messages_send_to_note">Birkaç kelime ekle (isteğe bağlı)</string>
+    <string name="messages_send_to_search">Ara, ya da yeni biri için @isim</string>
+    <string name="messages_send_to_title">Gönder…</string>
+    <string name="messages_sending">Gönderiliyor…</string>
+    <string name="messages_sent_to">Gönderildi: %1$s</string>
+    <string name="messages_setting_anyone">Herkesten mesaj</string>
+    <string name="messages_setting_anyone_sub">Kapalı: yalnızca takip ettiklerin sana yazabilir</string>
+    <string name="messages_setting_notify">Bildirimler</string>
+    <string name="messages_setting_notify_sub">Her yeni mesaj için sistem bildirimi</string>
+    <string name="messages_setting_preview">Mesajı göster</string>
+    <string name="messages_setting_preview_sub">Bildirimde, sadece göndereni değil</string>
+    <string name="messages_settings">Mesaj ayarları</string>
+    <string name="messages_share_now_playing">Çalanı paylaş</string>
+    <string name="messages_shared_link">Bir bağlantı paylaştı</string>
+    <string name="messages_signed_out">Mesajları kullanmak için giriş yap</string>
+    <string name="messages_signed_out_sub">Mesajlar SoundCloud hesabına ait: misafir modunda kullanılamaz.</string>
+    <string name="messages_start_hint">Merhaba de ya da bir parça paylaş.</string>
+    <string name="messages_today">Bugün</string>
+    <string name="messages_unknown_user">SoundCloud kullanıcısı</string>
+    <plurals name="messages_unread_count">
+        <item quantity="one">%1$d okunmamış sohbet</item>
+        <item quantity="other">%1$d okunmamış sohbet</item>
+    </plurals>
+    <string name="messages_view_profile">Profili gör</string>
+    <string name="messages_yesterday">Dün</string>
+    <string name="messages_you_prefix">Sen: %1$s</string>
     <plurals name="playlist_likes_count">
         <item quantity="one">%1$s beğeni</item>
         <item quantity="other">%1$s beğeni</item>
@@ -4352,6 +4402,7 @@
         <item quantity="other">%1$s paylaşım</item>
     </plurals>
     <string name="playlist_updated">%1$s önce güncellendi</string>
+    <string name="sc_reposted">yeniden paylaştı</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

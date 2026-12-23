@@ -4390,6 +4390,58 @@
 <string name="wallpaper_title">Обои</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <string name="messages_all_read">Всё прочитано</string>
+    <string name="messages_button_sub">Ваши беседы в SoundCloud</string>
+    <string name="messages_empty">Сообщений пока нет</string>
+    <string name="messages_empty_sub">Напишите артисту с его страницы: кнопка с облачком рядом с «Подписаться».</string>
+    <string name="messages_filter_all">Все</string>
+    <string name="messages_filter_unread">Непрочитанные</string>
+    <string name="messages_kind_playlist">Плейлист</string>
+    <string name="messages_kind_profile">Профиль</string>
+    <string name="messages_kind_track">Трек</string>
+    <string name="messages_load_failed">Не удалось загрузить сообщения</string>
+    <string name="messages_load_failed_sub">Проверьте подключение и вход в SoundCloud.</string>
+    <string name="messages_not_allowed">%1$s принимает сообщения только от тех, на кого подписан.</string>
+    <string name="messages_not_sent_retry">Не отправлено · Повторить</string>
+    <string name="messages_nothing_found">Ничего не найдено</string>
+    <string name="messages_notification_hidden">Новое сообщение</string>
+    <string name="messages_refresh">Обновить</string>
+    <string name="messages_search_hint">Поиск по беседам</string>
+    <string name="messages_send_failed">Не удалось отправить</string>
+    <string name="messages_send_in_message">Отправить в сообщении</string>
+    <string name="messages_send_to">Написать %1$s</string>
+    <string name="messages_send_to_count">Отправить (%1$d)</string>
+    <string name="messages_send_to_hint">Бесед пока нет: введите @ и имя, чтобы начать</string>
+    <string name="messages_send_to_new">Новая беседа</string>
+    <string name="messages_send_to_nobody">Никого с таким именем</string>
+    <string name="messages_send_to_note">Пара слов (необязательно)</string>
+    <string name="messages_send_to_search">Поиск или @имя для нового собеседника</string>
+    <string name="messages_send_to_title">Отправить…</string>
+    <string name="messages_sending">Отправка…</string>
+    <string name="messages_sent_to">Отправлено: %1$s</string>
+    <string name="messages_setting_anyone">Сообщения от всех</string>
+    <string name="messages_setting_anyone_sub">Выкл.: писать вам могут только те, на кого вы подписаны</string>
+    <string name="messages_setting_notify">Уведомления</string>
+    <string name="messages_setting_notify_sub">Системное уведомление о каждом новом сообщении</string>
+    <string name="messages_setting_preview">Показывать текст</string>
+    <string name="messages_setting_preview_sub">В уведомлении, а не только отправителя</string>
+    <string name="messages_settings">Настройки сообщений</string>
+    <string name="messages_share_now_playing">Поделиться тем, что играет</string>
+    <string name="messages_shared_link">Поделился ссылкой</string>
+    <string name="messages_signed_out">Войдите, чтобы пользоваться сообщениями</string>
+    <string name="messages_signed_out_sub">Сообщения принадлежат вашему аккаунту SoundCloud: в гостевом режиме их нет.</string>
+    <string name="messages_start_hint">Поздоровайтесь или поделитесь треком.</string>
+    <string name="messages_today">Сегодня</string>
+    <string name="messages_unknown_user">Пользователь SoundCloud</string>
+    <plurals name="messages_unread_count">
+        <item quantity="one">%1$d непрочитанная беседа</item>
+        <item quantity="few">%1$d непрочитанные беседы</item>
+        <item quantity="many">%1$d непрочитанных бесед</item>
+        <item quantity="other">%1$d непрочитанной беседы</item>
+    </plurals>
+    <string name="messages_view_profile">Открыть профиль</string>
+    <string name="messages_yesterday">Вчера</string>
+    <string name="messages_you_prefix">Вы: %1$s</string>
     <plurals name="playlist_likes_count">
         <item quantity="one">%1$s лайк</item>
         <item quantity="few">%1$s лайков</item>
@@ -4403,6 +4455,7 @@
         <item quantity="other">%1$s репостов</item>
     </plurals>
     <string name="playlist_updated">Обновлено %1$s назад</string>
+    <string name="sc_reposted">сделал(а) репост</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

@@ -4352,6 +4352,56 @@
 <string name="wallpaper_title">Papel de parede</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <string name="messages_all_read">Tudo lido</string>
+    <string name="messages_button_sub">Suas conversas do SoundCloud</string>
+    <string name="messages_empty">Nenhuma mensagem ainda</string>
+    <string name="messages_empty_sub">Escreva para um artista na página dele: o botão de balão ao lado de Seguir.</string>
+    <string name="messages_filter_all">Todas</string>
+    <string name="messages_filter_unread">Não lidas</string>
+    <string name="messages_kind_playlist">Playlist</string>
+    <string name="messages_kind_profile">Perfil</string>
+    <string name="messages_kind_track">Faixa</string>
+    <string name="messages_load_failed">Não foi possível carregar suas mensagens</string>
+    <string name="messages_load_failed_sub">Verifique sua conexão e se você está conectado ao SoundCloud.</string>
+    <string name="messages_not_allowed">%1$s só recebe mensagens de quem segue.</string>
+    <string name="messages_not_sent_retry">Não enviada · Tentar de novo</string>
+    <string name="messages_nothing_found">Nada aqui</string>
+    <string name="messages_notification_hidden">Nova mensagem</string>
+    <string name="messages_refresh">Atualizar</string>
+    <string name="messages_search_hint">Buscar conversas</string>
+    <string name="messages_send_failed">Não foi possível enviar</string>
+    <string name="messages_send_in_message">Enviar em mensagem</string>
+    <string name="messages_send_to">Enviar mensagem para %1$s</string>
+    <string name="messages_send_to_count">Enviar para %1$d</string>
+    <string name="messages_send_to_hint">Nenhuma conversa ainda: digite @ e um nome para começar</string>
+    <string name="messages_send_to_new">Nova conversa</string>
+    <string name="messages_send_to_nobody">Ninguém encontrado com esse nome</string>
+    <string name="messages_send_to_note">Algumas palavras (opcional)</string>
+    <string name="messages_send_to_search">Buscar, ou @nome para alguém novo</string>
+    <string name="messages_send_to_title">Enviar para…</string>
+    <string name="messages_sending">Enviando…</string>
+    <string name="messages_sent_to">Enviado para %1$s</string>
+    <string name="messages_setting_anyone">Mensagens de qualquer pessoa</string>
+    <string name="messages_setting_anyone_sub">Desligado: só quem você segue pode te escrever</string>
+    <string name="messages_setting_notify">Notificações</string>
+    <string name="messages_setting_notify_sub">Uma notificação do sistema a cada nova mensagem</string>
+    <string name="messages_setting_preview">Mostrar a mensagem</string>
+    <string name="messages_setting_preview_sub">Na notificação, não só quem escreveu</string>
+    <string name="messages_settings">Configurações de mensagens</string>
+    <string name="messages_share_now_playing">Compartilhar o que está tocando</string>
+    <string name="messages_shared_link">Compartilhou um link</string>
+    <string name="messages_signed_out">Entre para usar as mensagens</string>
+    <string name="messages_signed_out_sub">As mensagens são da sua conta do SoundCloud: não estão disponíveis no modo convidado.</string>
+    <string name="messages_start_hint">Diga oi ou compartilhe uma faixa.</string>
+    <string name="messages_today">Hoje</string>
+    <string name="messages_unknown_user">Usuário do SoundCloud</string>
+    <plurals name="messages_unread_count">
+        <item quantity="one">%1$d conversa não lida</item>
+        <item quantity="other">%1$d conversas não lidas</item>
+    </plurals>
+    <string name="messages_view_profile">Ver perfil</string>
+    <string name="messages_yesterday">Ontem</string>
+    <string name="messages_you_prefix">Você: %1$s</string>
     <plurals name="playlist_likes_count">
         <item quantity="one">%1$s curtida</item>
         <item quantity="other">%1$s curtidas</item>
@@ -4361,6 +4411,7 @@
         <item quantity="other">%1$s reposts</item>
     </plurals>
     <string name="playlist_updated">Atualizada há %1$s</string>
+    <string name="sc_reposted">repostou</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

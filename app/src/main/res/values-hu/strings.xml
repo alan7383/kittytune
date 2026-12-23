@@ -4350,6 +4350,56 @@
 <string name="wallpaper_title">Háttérkép</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <string name="messages_all_read">Minden elolvasva</string>
+    <string name="messages_button_sub">A SoundCloud-beszélgetéseid</string>
+    <string name="messages_empty">Még nincs üzenet</string>
+    <string name="messages_empty_sub">Írj egy előadónak az oldaláról: a szövegbuborék gomb a Követés mellett.</string>
+    <string name="messages_filter_all">Mind</string>
+    <string name="messages_filter_unread">Olvasatlan</string>
+    <string name="messages_kind_playlist">Lejátszási lista</string>
+    <string name="messages_kind_profile">Profil</string>
+    <string name="messages_kind_track">Szám</string>
+    <string name="messages_load_failed">Nem sikerült betölteni az üzeneteket</string>
+    <string name="messages_load_failed_sub">Ellenőrizd a kapcsolatot és hogy be vagy-e jelentkezve a SoundCloudba.</string>
+    <string name="messages_not_allowed">%1$s csak azoktól fogad üzenetet, akiket követ.</string>
+    <string name="messages_not_sent_retry">Nem ment el · Újra</string>
+    <string name="messages_nothing_found">Nincs találat</string>
+    <string name="messages_notification_hidden">Új üzenet</string>
+    <string name="messages_refresh">Frissítés</string>
+    <string name="messages_search_hint">Beszélgetések keresése</string>
+    <string name="messages_send_failed">Nem sikerült elküldeni</string>
+    <string name="messages_send_in_message">Küldés üzenetben</string>
+    <string name="messages_send_to">Üzenet küldése neki: %1$s</string>
+    <string name="messages_send_to_count">Küldés %1$d embernek</string>
+    <string name="messages_send_to_hint">Még nincs beszélgetés: írj @-ot és egy nevet</string>
+    <string name="messages_send_to_new">Új beszélgetés</string>
+    <string name="messages_send_to_nobody">Nincs ilyen nevű felhasználó</string>
+    <string name="messages_send_to_note">Pár szó hozzá (nem kötelező)</string>
+    <string name="messages_send_to_search">Keresés, vagy @név egy új emberhez</string>
+    <string name="messages_send_to_title">Küldés neki…</string>
+    <string name="messages_sending">Küldés…</string>
+    <string name="messages_sent_to">Elküldve: %1$s</string>
+    <string name="messages_setting_anyone">Üzenetek bárkitől</string>
+    <string name="messages_setting_anyone_sub">Ki: csak akiket követsz, írhatnak neked</string>
+    <string name="messages_setting_notify">Értesítések</string>
+    <string name="messages_setting_notify_sub">Rendszerértesítés minden új üzenetről</string>
+    <string name="messages_setting_preview">Üzenet megjelenítése</string>
+    <string name="messages_setting_preview_sub">Az értesítésben, ne csak a feladó</string>
+    <string name="messages_settings">Üzenetbeállítások</string>
+    <string name="messages_share_now_playing">Az éppen szóló megosztása</string>
+    <string name="messages_shared_link">Megosztott egy linket</string>
+    <string name="messages_signed_out">Jelentkezz be az üzenetekhez</string>
+    <string name="messages_signed_out_sub">Az üzenetek a SoundCloud-fiókodhoz tartoznak: vendég módban nem érhetők el.</string>
+    <string name="messages_start_hint">Köszönj, vagy ossz meg egy számot.</string>
+    <string name="messages_today">Ma</string>
+    <string name="messages_unknown_user">SoundCloud-felhasználó</string>
+    <plurals name="messages_unread_count">
+        <item quantity="one">%1$d olvasatlan beszélgetés</item>
+        <item quantity="other">%1$d olvasatlan beszélgetés</item>
+    </plurals>
+    <string name="messages_view_profile">Profil megtekintése</string>
+    <string name="messages_yesterday">Tegnap</string>
+    <string name="messages_you_prefix">Te: %1$s</string>
     <plurals name="playlist_likes_count">
         <item quantity="one">%1$s lájk</item>
         <item quantity="other">%1$s lájk</item>
@@ -4359,6 +4409,7 @@
         <item quantity="other">%1$s megosztás</item>
     </plurals>
     <string name="playlist_updated">Frissítve %1$s ezelőtt</string>
+    <string name="sc_reposted">megosztotta</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>

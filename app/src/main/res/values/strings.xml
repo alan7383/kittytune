@@ -4366,6 +4366,56 @@
 <string name="wallpaper_title">Wallpaper</string>
 
     <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <string name="messages_all_read">Everything is read</string>
+    <string name="messages_button_sub">Your SoundCloud conversations</string>
+    <string name="messages_empty">No messages yet</string>
+    <string name="messages_empty_sub">Write to an artist from their page: the speech-bubble button next to Follow.</string>
+    <string name="messages_filter_all">All</string>
+    <string name="messages_filter_unread">Unread</string>
+    <string name="messages_kind_playlist">Playlist</string>
+    <string name="messages_kind_profile">Profile</string>
+    <string name="messages_kind_track">Track</string>
+    <string name="messages_load_failed">Couldn\'t load your messages</string>
+    <string name="messages_load_failed_sub">Check your connection and that you\'re signed in to SoundCloud.</string>
+    <string name="messages_not_allowed">%1$s only receives messages from people they follow.</string>
+    <string name="messages_not_sent_retry">Not sent · Try again</string>
+    <string name="messages_nothing_found">Nothing here</string>
+    <string name="messages_notification_hidden">New message</string>
+    <string name="messages_refresh">Refresh</string>
+    <string name="messages_search_hint">Search conversations</string>
+    <string name="messages_send_failed">Couldn\'t send it</string>
+    <string name="messages_send_in_message">Send in a message</string>
+    <string name="messages_send_to">Send %1$s a message</string>
+    <string name="messages_send_to_count">Send to %1$d</string>
+    <string name="messages_send_to_hint">No conversation yet: type @ and a name to start one</string>
+    <string name="messages_send_to_new">New conversation</string>
+    <string name="messages_send_to_nobody">Nobody found with that name</string>
+    <string name="messages_send_to_note">Add a few words (optional)</string>
+    <string name="messages_send_to_search">Search, or @name for someone new</string>
+    <string name="messages_send_to_title">Send to…</string>
+    <string name="messages_sending">Sending…</string>
+    <string name="messages_sent_to">Sent to %1$s</string>
+    <string name="messages_setting_anyone">Messages from anyone</string>
+    <string name="messages_setting_anyone_sub">Off: only people you follow can write to you</string>
+    <string name="messages_setting_notify">Notifications</string>
+    <string name="messages_setting_notify_sub">A system notification for each new message</string>
+    <string name="messages_setting_preview">Show the message</string>
+    <string name="messages_setting_preview_sub">In the notification, not only who wrote</string>
+    <string name="messages_settings">Message settings</string>
+    <string name="messages_share_now_playing">Share what\'s playing</string>
+    <string name="messages_shared_link">Shared a link</string>
+    <string name="messages_signed_out">Sign in to use messages</string>
+    <string name="messages_signed_out_sub">Messages are your SoundCloud account\'s: they are not available in guest mode.</string>
+    <string name="messages_start_hint">Say hello, or share a track.</string>
+    <string name="messages_today">Today</string>
+    <string name="messages_unknown_user">SoundCloud user</string>
+    <plurals name="messages_unread_count">
+        <item quantity="one">%1$d unread conversation</item>
+        <item quantity="other">%1$d unread conversations</item>
+    </plurals>
+    <string name="messages_view_profile">View profile</string>
+    <string name="messages_yesterday">Yesterday</string>
+    <string name="messages_you_prefix">You: %1$s</string>
     <plurals name="playlist_likes_count">
         <item quantity="one">%1$s like</item>
         <item quantity="other">%1$s likes</item>
@@ -4375,6 +4425,7 @@
         <item quantity="other">%1$s reposts</item>
     </plurals>
     <string name="playlist_updated">Updated %1$s ago</string>
+    <string name="sc_reposted">reposted</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>
