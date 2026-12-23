@@ -21,6 +21,9 @@ jobs:
   release:
     name: Build & Publish Release
     runs-on: ubuntu-22.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      skip: ${{ steps.version.outputs.skip }}
 
     steps:
       # ── Checkout ────────────────────────────────────────────────────────────
@@ -229,3 +232,29 @@ jobs:
           except Exception as e:
               print("Failed to send Discord notification:", e)
           EOF
+
+  # The iPhone app needs a Mac and joins the release once built: a failure here leaves the rest published.
+  ios:
+    name: Add the iOS app
+    needs: release
+    if: needs.release.outputs.skip != 'true'
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/cache@v5
+        with: { path: ~/.konan, key: "konan-${{ hashFiles('gradle/libs.versions.toml') }}" }
+      - name: Build the IPA
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+        run: sh tools/ios/ipa.sh "${TAG#v}" ${{ github.run_number }}
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: gh release upload "$TAG" kittytune-ios.ipa --clobber

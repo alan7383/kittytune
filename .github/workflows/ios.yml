@@ -20,24 +20,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - uses: actions/cache@v5
         with: { path: ~/.konan, key: "konan-${{ hashFiles('gradle/libs.versions.toml') }}" }
-      - name: Create the Xcode project
-        run: |
-          chmod +x gradlew
-          ./gradlew :ios:androidStrings
-          sh tools/ios/tflite.sh
-          brew install xcodegen
-          cd ios/app && xcodegen
       - name: Build the IPA
         id: ipa
-        run: |
-          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
-          xcodebuild -project ios/app/KittyTune.xcodeproj -scheme KittyTune -configuration Release -sdk iphoneos \
-            -derivedDataPath build/xcode ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
-            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION=${{ github.run_number }} build > ipa.log 2>&1 || true
-          grep -E '^e: |error:|BUILD' ipa.log | head -40 || true
-          grep -q 'BUILD SUCCEEDED' ipa.log
-          mkdir -p Payload && cp -R build/xcode/Build/Products/Release-iphoneos/KittyTune.app Payload/
-          zip -qry kittytune-ios-unsigned.ipa Payload && ls -lh *.ipa
+        run: sh tools/ios/ipa.sh "$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)" ${{ github.run_number }}
       - name: Run the tests
         if: always() && steps.ipa.outcome != 'skipped'
         run: ./gradlew :ios:iosSimulatorArm64Test
