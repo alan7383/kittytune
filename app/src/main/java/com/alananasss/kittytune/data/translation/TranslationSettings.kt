@@ -10,7 +10,19 @@ enum class TranslationStyle { MEANING, PRONUNCIATION }
 
 enum class TranslationTrigger { AUTOMATIC, MANUAL }
 
-enum class Formality(val deepL: String?) { DEFAULT(null), MORE("prefer_more"), LESS("prefer_less") }
+enum class Formality(val deepL: String?) {
+    DEFAULT(null),
+    MORE("prefer_more"),
+    LESS("prefer_less");
+
+    /** The mobile oneshot request calls the same choices formal and informal. */
+    val deepLKeyless: String?
+        get() = when (this) {
+            DEFAULT -> null
+            MORE -> "formal"
+            LESS -> "informal"
+        }
+}
 
 /** Everything a request depends on, read in one go so a key can never travel with another service's address. */
 data class TranslationConfig(
@@ -34,7 +46,7 @@ data class TranslationConfig(
 
     /** What changes the words of a translation. Two configurations with the same one share their cached results. */
     fun fingerprint(kind: TranslationKind): String = when {
-        providerId == TranslationProvider.DEEPL -> "$providerId|$formality"
+        providerId == TranslationProvider.DEEPL || providerId == TranslationProvider.DEEPL_FREE -> "$providerId|$formality"
         !provider.isAi -> providerId
         else -> listOf(
             providerId,

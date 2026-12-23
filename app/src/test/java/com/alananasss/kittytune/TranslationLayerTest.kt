@@ -1,6 +1,8 @@
 package com.alananasss.kittytune
 
 import com.alananasss.kittytune.data.translation.AiModelCatalog
+import com.alananasss.kittytune.data.translation.DeepLKeylessProfile
+import com.alananasss.kittytune.data.translation.Formality
 import com.alananasss.kittytune.data.translation.LyricsToTranslate
 import com.alananasss.kittytune.data.translation.LyricsTranslation
 import com.alananasss.kittytune.data.translation.LyricsTranslationStatus
@@ -72,7 +74,19 @@ class TranslationLayerTest {
         }.build()
     }
     private val dir: File = Files.createTempDirectory("translations").toFile().apply { deleteOnExit() }
-    private fun newEngine() = TranslationEngine(TranslationClient(http, now = { clock }, pause = {}), TranslationCache { dir }, { config }, { clock })
+    private val keyless = DeepLKeylessProfile(
+        instanceId = "00000000-0000-4000-8000-000000000001",
+        sessionId = "00000000-0000-4000-8000-000000000002",
+        osVersion = "16",
+        deviceModel = "Pixel 9 Pro",
+        cpuAbi = "aarch64",
+    )
+    private fun newEngine() = TranslationEngine(
+        TranslationClient(http, now = { clock }, pause = {}, keylessProfile = { keyless }),
+        TranslationCache { dir },
+        { config },
+        { clock },
+    )
     private val engine = newEngine()
 
     // Google's answer: the translated text cut into segments that do not follow the lines.
@@ -308,13 +322,64 @@ class TranslationLayerTest {
     }
 
     @Test
-    fun `DeepL without a key sends none`() = runBlocking {
+    fun `DeepL without a key uses the Android app's anonymous one-shot request`() = runBlocking {
         config = TranslationConfig(TranslationProvider.DEEPL_FREE)
         service = { Answer(200, """{"translations":[{"text":"Hello"}]}""") }
         assertEquals("Hello", engine.translate(listOf("Привет"), "en").lines["Привет"])
-        assertEquals("None", sent[0].request.header("Authorization"))
+        val request = sent[0].request
+        assertEquals("https://oneshot-free.www.deepl.com/v1/translate", sent[0].url)
+        assertNull("an anonymous native request has no auth header", request.header("Authorization"))
+        assertNull("the browser-extension origin is gone", request.header("Origin"))
+        assertEquals("DeepL/26.51(294) Android 16 (Pixel 9 Pro;aarch64)", request.header("User-Agent"))
+        assertEquals("Android", request.header("x-app-os-name"))
+        assertEquals("16", request.header("x-app-os-version"))
+        assertEquals("26.51", request.header("x-app-version"))
+        assertEquals("294", request.header("x-app-build"))
+        assertEquals("Pixel 9 Pro", request.header("x-app-device"))
+        assertEquals("00000000-0000-4000-8000-000000000001", request.header("X-Instance"))
+        assertEquals("00000000-0000-4000-8000-000000000001", request.header("Client-Id"))
+        assertEquals("00000000-0000-4000-8000-000000000001", request.header("x-app-instance-id"))
+        assertEquals("00000000-0000-4000-8000-000000000002", request.header("x-app-session-id"))
+        assertEquals("*/*", request.header("Accept"))
+        assertEquals("en-US", sent[0].json.get("target_lang").asString)
+        assertEquals("translate", sent[0].json.get("usage_type").asString)
+        assertFalse("mobile identity travels in the headers, not the JSON", sent[0].json.has("app_information"))
+        assertFalse(sent[0].json.has("preserve_formatting"))
+        assertFalse(sent[0].json.has("formality"))
+
+        service = { Answer(200, """{"translations":[{"text":"World"}]}""") }
+        assertEquals("World", engine.translate(listOf("Мир"), "en").lines["Мир"])
+        assertEquals("the install id is reused", request.header("x-app-instance-id"), sent[1].request.header("x-app-instance-id"))
+        assertEquals("the session id is reused", request.header("x-app-session-id"), sent[1].request.header("x-app-session-id"))
+
         service = { Answer(403, "") }
         assertEquals(TranslationFailure.RATE_LIMIT, engine.translate(listOf("Другое"), "en").failure)
+    }
+
+    @Test
+    fun `DeepL without a key speaks the mobile app's language and formality codes`() = runBlocking {
+        config = TranslationConfig(TranslationProvider.DEEPL_FREE, formality = Formality.MORE)
+        service = { Answer(200, """{"translations":[{"text":"ok"}]}""") }
+
+        engine.translate(listOf("Привет"), "pt-BR")
+        assertEquals("pt-BR", sent[0].json.get("target_lang").asString)
+        assertEquals("formal", sent[0].json.get("formality").asString)
+
+        config = config.copy(formality = Formality.LESS)
+        engine.translate(listOf("Привет"), "pt-BR")
+        assertEquals("formal and informal do not share a cache entry", 2, sent.size)
+        assertEquals("informal", sent[1].json.get("formality").asString)
+
+        config = config.copy(formality = Formality.DEFAULT)
+        engine.translate(listOf("Привет"), "zh-CN")
+        assertEquals("zh-Hans", sent[2].json.get("target_lang").asString)
+        assertFalse(sent[2].json.has("formality"))
+
+        engine.translate(listOf("Привет"), "en-GB")
+        assertEquals("en-GB", sent[3].json.get("target_lang").asString)
+        assertEquals("es-419", TranslationLanguages.deepLKeyless("es-419"))
+        assertEquals("he", TranslationLanguages.deepLKeyless("iw"))
+        assertEquals("nb", TranslationLanguages.deepLKeyless("no"))
     }
 
     @Test

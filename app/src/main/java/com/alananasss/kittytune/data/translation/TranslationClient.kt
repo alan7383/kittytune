@@ -11,6 +11,25 @@ import okhttp3.MediaType.Companion.toMediaType
 /** What a text is, for the services that can be told. */
 enum class TranslationKind { LYRICS, TEXT }
 
+/**
+ * The Android app's anonymous oneshot identity. DeepL's app sends these values in headers; the JSON request itself
+ * carries no app information. The version and build match the DeepL 26.51(294) APK this profile was taken from.
+ */
+internal data class DeepLKeylessProfile(
+    val instanceId: String,
+    val sessionId: String,
+    val osVersion: String,
+    val deviceModel: String,
+    val cpuAbi: String,
+) {
+    val userAgent: String get() = "DeepL/$APP_VERSION($APP_BUILD) Android $osVersion ($deviceModel;$cpuAbi)"
+
+    companion object {
+        const val APP_VERSION = "26.51"
+        const val APP_BUILD = "294"
+    }
+}
+
 /** Where the services answer. Replaced by a local server in the tests. */
 internal data class ServiceUrls(
     val google: String = "https://translate.googleapis.com/translate_a/single",
@@ -33,8 +52,10 @@ internal class TranslationClient(
     private val urls: ServiceUrls = ServiceUrls(),
     private val now: () -> Long = System::currentTimeMillis,
     private val pause: suspend (Long) -> Unit = { delay(it) },
+    private val keylessProfile: () -> DeepLKeylessProfile = { TranslationPlatform.deepLKeylessProfile() },
 ) {
     private val ai = AiTranslationClient(http, now)
+    private val keyless by lazy(keylessProfile)
 
     suspend fun translate(
         texts: List<String>,
@@ -52,7 +73,7 @@ internal class TranslationClient(
                 onBatch(withRetry { deepL(batch, target, config) })
             }
             TranslationProvider.DEEPL_FREE -> batches(texts, 1_400, maxLines = 50) { batch ->
-                onBatch(withRetry { deepLKeyless(batch, target) })
+                onBatch(withRetry { deepLKeyless(batch, target, config) })
             }
             TranslationProvider.YANDEX -> batches(texts, 9_000, maxLines = 50) { batch ->
                 onBatch(withRetry { yandex(batch, target) })
@@ -148,25 +169,32 @@ internal class TranslationClient(
         return deepLAnswer(texts, http.send(request, timeoutSeconds = 30), badKeyStatus = 403)
     }
 
-    /** The service behind DeepL's own browser extension. Unofficial: DeepL can change or close it at any time. */
-    private suspend fun deepLKeyless(texts: List<String>, target: String): Map<String, String> {
+    /**
+     * The stateless request DeepL's Android app makes without an account. Unlike the browser-extension request this
+     * replaced, the identity is in the client headers and the body is OneShotTranslationRequestDto. The app does not
+     * send an Authorization header in the anonymous branch, so neither do we. Unofficial: DeepL can change or close it
+     * at any time.
+     */
+    private suspend fun deepLKeyless(texts: List<String>, target: String, config: TranslationConfig): Map<String, String> {
+        val profile = keyless
         val body = com.google.gson.JsonObject().apply {
             add("text", jsonStrings(texts))
-            addProperty("target_lang", TranslationLanguages.deepL(target).lowercase())
+            addProperty("target_lang", TranslationLanguages.deepLKeyless(target))
+            config.formality.deepLKeyless?.let { addProperty("formality", it) }
             addProperty("usage_type", "translate")
-            add("app_information", com.google.gson.JsonObject().apply {
-                addProperty("app_version", "1.59.0")
-                addProperty("app_build", "10059000")
-                addProperty("app_name", "chromeExtension")
-                addProperty("os", "macOS")
-                addProperty("os_version", "10.15.7")
-                addProperty("device", "MacIntel")
-                addProperty("instance_id", instanceId)
-            })
         }
         val request = Request.Builder().url(TranslationHttp.checkedUrl(urls.deepLKeyless))
-            .header("Origin", "chrome-extension://cofdbpoegempjloogbagkncekinflcnj")
-            .header("Authorization", "None")
+            .header("Accept", "*/*")
+            .header("X-Instance", profile.instanceId)
+            .header("Client-Id", profile.instanceId)
+            .header("User-Agent", profile.userAgent)
+            .header("x-app-os-name", "Android")
+            .header("x-app-os-version", profile.osVersion)
+            .header("x-app-version", DeepLKeylessProfile.APP_VERSION)
+            .header("x-app-build", DeepLKeylessProfile.APP_BUILD)
+            .header("x-app-device", profile.deviceModel)
+            .header("x-app-instance-id", profile.instanceId)
+            .header("x-app-session-id", profile.sessionId)
             .post(TranslationHttp.jsonBody(body)).build()
         return deepLAnswer(texts, http.send(request, timeoutSeconds = 30), badKeyStatus = null)
     }
@@ -189,8 +217,6 @@ internal class TranslationClient(
         }
         return texts.zip(answer).toMap()
     }
-
-    private val instanceId = java.util.UUID.randomUUID().toString()
 
     // --- Yandex -------------------------------------------------------------------------------------------------------
 

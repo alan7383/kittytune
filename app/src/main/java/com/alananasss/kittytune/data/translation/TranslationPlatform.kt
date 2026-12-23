@@ -1,6 +1,7 @@
 package com.alananasss.kittytune.data.translation
 
 import android.content.Context
+import android.os.Build
 import android.util.AtomicFile
 import com.alananasss.kittytune.KittyTuneApp
 import com.alananasss.kittytune.data.network.ProxyManager
@@ -8,6 +9,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import okhttp3.OkHttpClient
 import java.io.File
+import java.util.UUID
 
 /** What the translation layer needs from the app around it. The only file of this package that differs on desktop. */
 internal object TranslationPlatform {
@@ -51,4 +53,23 @@ internal object TranslationPlatform {
             secretsFile.failWrite(stream)
         }
     }
+
+    /**
+     * DeepL's Android app identifies itself with the install UUID, a per-process session UUID and the device's Build
+     * fields. The hidden endpoint receives these headers, not an app_information JSON object.
+     */
+    fun deepLKeylessProfile(): DeepLKeylessProfile {
+        val key = "deepl_keyless_instance_id"
+        val instance = read(key) ?: UUID.randomUUID().toString().also { write(key, it) }
+        return DeepLKeylessProfile(
+            instanceId = instance,
+            sessionId = UUID.randomUUID().toString(),
+            osVersion = headerValue(Build.VERSION.RELEASE, "16"),
+            deviceModel = headerValue(Build.MODEL, "Pixel 9 Pro"),
+            cpuAbi = headerValue(System.getProperty("os.arch"), "aarch64"),
+        )
+    }
+
+    private fun headerValue(value: String?, fallback: String): String =
+        value?.trim()?.takeIf { text -> text.isNotEmpty() && text.all { it.code in 0x20..0x7e } } ?: fallback
 }

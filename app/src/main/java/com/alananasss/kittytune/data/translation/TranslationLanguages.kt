@@ -77,10 +77,24 @@ object TranslationLanguages {
         "zh", "zh-cn", "zh-hans" -> "ZH-HANS"
         "zh-tw", "zh-hk", "zh-hant" -> "ZH-HANT"
         "en" -> "EN-US"
-        "en-gb", "en-us", "pt-br", "pt-pt" -> tag.uppercase()
+        "en-gb", "en-us", "fr-ca", "de-ch", "es-419", "pt-br", "pt-pt" -> tag.uppercase()
         "pt" -> "PT-PT"
         "no", "nn" -> "NB"
         "iw" -> "HE"
         else -> tag.substringBefore('-').uppercase()
+    }
+
+    /** The Android app's oneshot request keeps the region but uses BCP-47 casing ("en-US", "zh-Hans"). */
+    internal fun deepLKeyless(code: String): String = when (val tag = deepL(code)) {
+        "ZH-HANS" -> "zh-Hans"
+        "ZH-HANT" -> "zh-Hant"
+        "EN-US" -> "en-US"
+        "EN-GB" -> "en-GB"
+        "FR-CA" -> "fr-CA"
+        "DE-CH" -> "de-CH"
+        "ES-419" -> "es-419"
+        "PT-BR" -> "pt-BR"
+        "PT-PT" -> "pt-PT"
+        else -> tag.lowercase()
     }
 }

@@ -247,7 +247,7 @@ fun TranslationSettingsPage(playerViewModel: PlayerViewModel) {
                     highlightKey = "translation_prefer_source",
                 )
             }
-            if (provider.id == TranslationProvider.DEEPL) add { shape ->
+            if (provider.id == TranslationProvider.DEEPL || provider.id == TranslationProvider.DEEPL_FREE) add { shape ->
                 SettingsItem(
                     shape = shape,
                     title = str("translation_formality"),
