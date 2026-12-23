@@ -10,7 +10,10 @@ import platform.darwin.dispatch_get_main_queue
 
 object WebViewFeature {
     const val PROXY_OVERRIDE = "PROXY_OVERRIDE"
-    fun isFeatureSupported(feature: String) = platform.UIKit.UIDevice.currentDevice.systemVersion.substringBefore('.').toInt() >= 17
+    const val DOCUMENT_START_SCRIPT = "DOCUMENT_START_SCRIPT"
+    const val REQUESTED_WITH_HEADER_ALLOW_LIST = "REQUESTED_WITH_HEADER_ALLOW_LIST"
+    const val WEB_AUTHENTICATION = "WEB_AUTHENTICATION"
+    fun isFeatureSupported(feature: String) = if (feature != PROXY_OVERRIDE) feature == DOCUMENT_START_SCRIPT else platform.UIKit.UIDevice.currentDevice.systemVersion.substringBefore('.').toInt() >= 17
 }
 
 class ProxyConfig private constructor(internal val rule: String) {

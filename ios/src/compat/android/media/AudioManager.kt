@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package android.media
 
 import platform.AVFAudio.*
@@ -22,12 +24,23 @@ abstract class AudioDeviceCallback {
     open fun onAudioDevicesRemoved(devices: Array<out AudioDeviceInfo>) = Unit
 }
 
+class AudioMixerAttributes internal constructor(val format: AudioFormat)
+
 /** The audio session's current route, as Android lists its outputs. */
 class AudioManager internal constructor() {
     private val session get() = AVAudioSession.sharedInstance()
 
     /** Another app talking (a call, a voice message) is all the callers want to know. */
     val mode: Int get() = if (session.secondaryAudioShouldBeSilencedHint) MODE_IN_COMMUNICATION else MODE_NORMAL
+    /** Only the system's own slider may move the volume. */
+    fun setStreamVolume(stream: Int, volume: Int, flags: Int) = platform.darwin.dispatch_async(platform.darwin.dispatch_get_main_queue()) {
+        val slider = volumeView.subviews.firstOrNull { it is platform.UIKit.UISlider } as? platform.UIKit.UISlider
+        slider?.setValue((volume / 100f).coerceIn(0f, 1f), false); slider?.sendActionsForControlEvents(platform.UIKit.UIControlEventValueChanged)
+    }
+    private val volumeView by lazy { platform.MediaPlayer.MPVolumeView(platform.CoreGraphics.CGRectMake(-2000.0, -2000.0, 1.0, 1.0)).also { platform.UIKit.UIApplication.sharedApplication.keyWindow?.addSubview(it) } }
+    fun getProperty(name: String): String? = if (name == PROPERTY_OUTPUT_SAMPLE_RATE) session.sampleRate.toInt().toString() else null
+    /** iOS mixes at the rate of the session and offers no other. */
+    fun getSupportedMixerAttributes(device: AudioDeviceInfo): List<AudioMixerAttributes> = emptyList()
     fun getStreamMaxVolume(stream: Int) = 100
     fun getStreamVolume(stream: Int) = (session.outputVolume * 100).toInt()
     val isMusicActive: Boolean get() = session.otherAudioPlaying
@@ -75,6 +88,7 @@ class AudioManager internal constructor() {
     fun abandonAudioFocusRequest(request: AudioFocusRequest): Int { request.token?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }; request.token = null; return AUDIOFOCUS_REQUEST_GRANTED }
 
     companion object {
+        const val PROPERTY_OUTPUT_SAMPLE_RATE = "android.media.property.OUTPUT_SAMPLE_RATE"
         const val AUDIOFOCUS_GAIN = 1; const val AUDIOFOCUS_LOSS = -1; const val AUDIOFOCUS_LOSS_TRANSIENT = -2; const val AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK = -3; const val AUDIOFOCUS_REQUEST_FAILED = 0; const val AUDIOFOCUS_REQUEST_GRANTED = 1
         const val GET_DEVICES_INPUTS = 1; const val GET_DEVICES_OUTPUTS = 2
         const val MODE_NORMAL = 0; const val MODE_RINGTONE = 1; const val MODE_IN_CALL = 2; const val MODE_IN_COMMUNICATION = 3

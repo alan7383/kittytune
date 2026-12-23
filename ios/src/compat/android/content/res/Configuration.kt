@@ -6,6 +6,10 @@ data class Configuration(
     val fontScale: Float = 1f,
     val uiMode: Int = 0,
 ) {
+    constructor(from: Configuration) : this(from.screenWidthDp, from.screenHeightDp, from.fontScale, from.uiMode) { locale = from.locale }
+    private var locale: java.util.Locale? = null
+    fun setLocale(value: java.util.Locale?) { locale = value }
+    val locales: List<java.util.Locale> get() = listOf(locale ?: java.util.Locale.getDefault())
     val orientation: Int get() = if (screenWidthDp > screenHeightDp) ORIENTATION_LANDSCAPE else ORIENTATION_PORTRAIT
     val smallestScreenWidthDp: Int get() = minOf(screenWidthDp, screenHeightDp)
 

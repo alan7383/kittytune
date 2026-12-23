@@ -3,6 +3,8 @@ name: KittyTune
 options:
   bundleIdPrefix: com.alananasss
   deploymentTarget: { iOS: "16.0" }
+packages:
+  RiveRuntime: { url: https://github.com/rive-app/rive-ios, exactVersion: 6.32.1 }
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -14,10 +16,13 @@ targets:
     platform: iOS
     sources:
       - KittyTuneApp.swift
+      - RivePlayer.swift
       - Assets.xcassets
       - path: ../build/generated/strings/bundle
         type: folder
         buildPhase: none
+    dependencies:
+      - package: RiveRuntime
     info:
       path: Info.plist
       properties:
@@ -37,12 +42,22 @@ targets:
         NSPhotoLibraryAddUsageDescription: KittyTune saves the pictures you export.
         NSBonjourServices: [_kittytune._tcp]
         UILaunchScreen: {}
+        CFBundleURLTypes:
+          - { CFBundleURLName: com.alananasss.kittytune, CFBundleURLSchemes: [kittytune, sc, soundcloud] }
+        CFBundleDocumentTypes:
+          - { CFBundleTypeName: Audio, CFBundleTypeRole: Viewer, LSHandlerRank: Alternate, LSItemContentTypes: [public.audio] }
+        # The apps a story or a link can be shared to, asked for in PackageManager.
+        LSApplicationQueriesSchemes: [instagram-stories, facebook-stories, whatsapp, snapchat, twitter, tg, discord, sms]
+        # The app colours the status bar itself, screen by screen.
+        UIViewControllerBasedStatusBarAppearance: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.alananasss.kittytune
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # One per icon of the settings, all made by tools/ios/icons.py.
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../framework/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
         OTHER_LDFLAGS: [-framework, KittyTuneKit, -lsqlite3]
     preBuildScripts:

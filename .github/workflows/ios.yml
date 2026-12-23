@@ -51,7 +51,7 @@ jobs:
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/xcode/Build/Products/Debug-iphonesimulator/KittyTune.app
           mkdir -p shots
-          for language in en fr; do
+          for language in en fr; do  # the first screen, then the home of someone who skipped the account
             xcrun simctl launch --terminate-running-process "$UDID" com.alananasss.kittytune -AppleLanguages "($language)"
             sleep 12; xcrun simctl io "$UDID" screenshot shots/$language.png
             xcrun simctl spawn "$UDID" launchctl list | grep -q com.alananasss.kittytune

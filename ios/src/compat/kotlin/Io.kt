@@ -35,3 +35,7 @@ fun createTempFile(prefix: String = "tmp", suffix: String? = null, directory: Fi
 fun okio.Path.startsWith(other: okio.Path): Boolean = segments.size >= other.segments.size && root == other.root && segments.subList(0, other.segments.size) == other.segments
 fun java.io.InputStream.buffered(size: Int = 8192) = java.io.BufferedInputStream(this, size)
 fun java.io.OutputStream.buffered(size: Int = 8192): java.io.OutputStream = this
+
+fun File.walkTopDown(): Sequence<File> = sequence { yield(this@walkTopDown); if (isDirectory) listFiles().orEmpty().forEach { yieldAll(it.walkTopDown()) } }
+
+const val DEFAULT_BUFFER_SIZE = 8 * 1024

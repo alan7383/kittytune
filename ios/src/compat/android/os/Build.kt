@@ -14,6 +14,8 @@ object Build {
     val DEVICE: String get() = MODEL
     val PRODUCT: String get() = MODEL
     val BOARD: String get() = MODEL
+    val HARDWARE: String get() = MODEL
+    val DISPLAY: String get() = platform.Foundation.NSProcessInfo.processInfo.operatingSystemVersionString
     const val MANUFACTURER = "Apple"
     const val BRAND = "Apple"
     val SUPPORTED_ABIS = arrayOf("arm64-v8a")
@@ -21,10 +23,11 @@ object Build {
     object VERSION {
         const val SDK_INT = 35
         const val RELEASE = "15"
+        const val SECURITY_PATCH = "N/A"
     }
 
     object VERSION_CODES {
-        const val M = 23; const val N = 24; const val O = 26; const val O_MR1 = 27; const val P = 28; const val Q = 29; const val R = 30
+        const val LOLLIPOP = 21; const val M = 23; const val N = 24; const val O = 26; const val O_MR1 = 27; const val P = 28; const val Q = 29; const val R = 30
         const val S = 31; const val S_V2 = 32; const val TIRAMISU = 33; const val UPSIDE_DOWN_CAKE = 34; const val VANILLA_ICE_CREAM = 35; const val BAKLAVA = 36
     }
 }

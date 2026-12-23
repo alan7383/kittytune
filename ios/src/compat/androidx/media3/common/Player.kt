@@ -67,6 +67,8 @@ interface Player {
         fun onPositionDiscontinuity(oldPosition: PositionInfo, newPosition: PositionInfo, reason: Int) = Unit
         fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) = Unit
         fun onVolumeChanged(volume: Float) = Unit
+        fun onVideoSizeChanged(videoSize: VideoSize) = Unit
+        fun onRenderedFirstFrame() = Unit
     }
 
     val applicationLooper: android.os.Looper
@@ -122,3 +124,5 @@ interface Player {
         const val EVENT_IS_PLAYING_CHANGED = 7; const val EVENT_REPEAT_MODE_CHANGED = 8; const val EVENT_SHUFFLE_MODE_ENABLED_CHANGED = 9; const val EVENT_PLAYER_ERROR = 10; const val EVENT_POSITION_DISCONTINUITY = 11; const val EVENT_PLAYBACK_PARAMETERS_CHANGED = 12
     }
 }
+
+class VideoSize(val width: Int, val height: Int, val pixelWidthHeightRatio: Float = 1f) { companion object { val UNKNOWN = VideoSize(0, 0) } }

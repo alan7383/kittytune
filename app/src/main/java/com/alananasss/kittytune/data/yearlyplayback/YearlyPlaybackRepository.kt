@@ -125,7 +125,7 @@ class YearlyPlaybackRepository(private val context: Context) {
                 if (elem.isJsonObject) {
                     val bgTrackObj = elem.asJsonObject
                     val id = bgTrackObj.stringOrNull("backgroundTrackId")
-                    val trackObj = if (bgTrackObj.has("track") && !bgTrackObj.get("track").isJsonNull) {
+                    val trackObj = if (bgTrackObj.has("track") && !bgTrackObj.get("track")!!.isJsonNull) {
                         bgTrackObj.getAsJsonObject("track")
                     } else null
                     if (id != null && trackObj != null) {
@@ -149,8 +149,8 @@ class YearlyPlaybackRepository(private val context: Context) {
                 when (typeName) {
                     "ArtboardItem" -> {
                         val artboardId = item.stringOrNull("artboardId") ?: "Artboard_$index"
-                        val textRuns = if (item.has("textRuns") && !item.get("textRuns").isJsonNull && item.get("textRuns").isJsonArray) {
-                            item.getAsJsonArray("textRuns").mapNotNull { runElem ->
+                        val textRuns = if (item.has("textRuns") && !item.get("textRuns")!!.isJsonNull && item.get("textRuns")!!.isJsonArray) {
+                            item.getAsJsonArray("textRuns")!!.mapNotNull { runElem ->
                                 if (runElem.isJsonObject) {
                                     val r = runElem.asJsonObject
                                     val k = r.stringOrNull("key")
@@ -259,7 +259,7 @@ class YearlyPlaybackRepository(private val context: Context) {
         ): YearlyPlaybackData? {
             val dataObj = json.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
             val key = storyField(year, target) ?: return null
-            if (!dataObj.has(key) || dataObj.get(key).isJsonNull) return YearlyPlaybackData(emptyList())
+            if (!dataObj.has(key) || dataObj.get(key)!!.isJsonNull) return YearlyPlaybackData(emptyList())
 
             val playbackData = dataObj.get(key)?.takeIf { it.isJsonObject }?.asJsonObject ?: return YearlyPlaybackData(emptyList())
             val timelineArray = playbackData.get("timeline")?.takeIf { it.isJsonArray }?.asJsonArray ?: return YearlyPlaybackData(emptyList())

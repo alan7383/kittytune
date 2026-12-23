@@ -16,7 +16,8 @@ class CookieManager private constructor() {
     private val storage = NSHTTPCookieStorage.sharedHTTPCookieStorage
     fun setAcceptCookie(accept: Boolean) = Unit
     fun setAcceptThirdPartyCookies(view: Any?, accept: Boolean) = Unit
-    fun flush() = Unit
+    /** Logins are watched for by flushing and reading: the next read has what the web view knew here. */
+    fun flush() = syncFromWeb {}
 
     fun getCookie(url: String): String? = NSURL.URLWithString(url)?.let { storage.cookiesForURL(it) }.orEmpty()
         .filterIsInstance<NSHTTPCookie>().joinToString("; ") { "${it.name}=${it.value}" }.ifEmpty { null }

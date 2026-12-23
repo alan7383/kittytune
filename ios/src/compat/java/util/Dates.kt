@@ -52,6 +52,9 @@ class Calendar private constructor(var timeZone: TimeZone, private val locale: L
     fun set(year: Int, month: Int, day: Int) { set(DAY_OF_MONTH, 1); set(YEAR, year); set(MONTH, month); set(DAY_OF_MONTH, day) }
     fun set(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int = get(SECOND)) { set(year, month, day); set(HOUR_OF_DAY, hour); set(MINUTE, minute); set(SECOND, second) }
 
+    /** Midnight on 1 January 1970, whatever the time zone. */
+    fun clear() { timeInMillis = kotlinx.datetime.LocalDateTime(1970, 1, 1, 0, 0).toInstant(zone).toEpochMilliseconds() }
+
     fun add(field: Int, amount: Int) {
         val date = when (field) {
             YEAR -> now.date.plus(amount * 12, DateTimeUnit.MONTH)

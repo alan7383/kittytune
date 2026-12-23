@@ -12,7 +12,8 @@ import kotlinx.coroutines.launch
 /** The process-wide object the shared code reaches for when it has no context at hand. */
 class KittyTuneApp private constructor() : Application() {
     private val playerDependencies = com.alananasss.kittytune.core.ProcessInitializer()
-    internal val playerViewModel: Any get() = Unit
+    /** One player for every screen, made after what it reads is ready. */
+    internal val playerViewModel by lazy { ensurePlayerDependencies(); com.alananasss.kittytune.ui.player.PlayerViewModel(this) }
 
     internal fun ensurePlayerDependencies() {
         playerDependencies.initialize {
@@ -50,6 +51,8 @@ class KittyTuneApp private constructor() : Application() {
             com.alananasss.kittytune.data.sync.SyncScheduler.start()
             com.alananasss.kittytune.data.sync.SyncService.startIfWanted()
         }
+        com.alananasss.kittytune.data.PlaybackService.start(this)
+        com.alananasss.kittytune.data.LikeRepository.preload(applicationContext)
         CoroutineScope(Dispatchers.Default).launch {
             runCatching { com.alananasss.kittytune.data.sync.SyncApply.reconcile() }
                 .onFailure { android.util.Log.e("SyncApply", "Could not recover listening statistics", it) }

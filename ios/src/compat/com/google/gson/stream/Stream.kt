@@ -9,9 +9,18 @@ import com.google.gson.JsonPrimitive
 enum class JsonToken { BEGIN_ARRAY, END_ARRAY, BEGIN_OBJECT, END_OBJECT, NAME, STRING, NUMBER, BOOLEAN, NULL, END_DOCUMENT }
 
 /** One value at a time, for a TypeAdapter; the text itself has already been parsed. */
-class JsonReader internal constructor(private val value: JsonElement) {
+class JsonReader internal constructor(private var value: JsonElement) : AutoCloseable {
+    constructor(text: java.io.Reader) : this(com.google.gson.JsonParser.parseString(text.readText()))
     private var used = false
-    fun peek(): JsonToken = when {
+    // Only objects are walked through; what is inside one is handed out whole.
+    private var members: Iterator<Map.Entry<String, JsonElement>>? = null
+    fun beginObject() { members = take().asJsonObject.entrySet().iterator() }
+    fun hasNext() = members?.hasNext() ?: !used
+    fun nextName(): String = members!!.next().let { value = it.value; used = false; it.key }
+    fun endObject() { members = null; used = true }
+    internal fun nextElement(): JsonElement = take()
+    override fun close() = Unit
+    fun peek(): JsonToken { val value = value; return when {
         used -> JsonToken.END_DOCUMENT
         value is JsonNull -> JsonToken.NULL
         value is JsonObject -> JsonToken.BEGIN_OBJECT
@@ -19,7 +28,7 @@ class JsonReader internal constructor(private val value: JsonElement) {
         (value as JsonPrimitive).isString -> JsonToken.STRING
         value.isBoolean -> JsonToken.BOOLEAN
         else -> JsonToken.NUMBER
-    }
+    } }
     private fun take() = value.also { used = true }
     fun nextNull() { take() }
     fun nextLong(): Long = take().asLong

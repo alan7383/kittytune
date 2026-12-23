@@ -6,6 +6,7 @@ import kotlin.math.roundToInt
 object Color {
     const val BLACK = -0x1000000
     const val WHITE = -1
+    const val DKGRAY = 0xFF444444.toInt()
     const val TRANSPARENT = 0
     fun alpha(c: Int) = c ushr 24
     fun red(c: Int) = c shr 16 and 0xff

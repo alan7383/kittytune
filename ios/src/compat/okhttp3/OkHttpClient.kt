@@ -248,7 +248,8 @@ internal fun Request.toNative() = NSMutableURLRequest(NSURL(string = url.toStrin
     headers.names().forEach { native.setValue(headers.values(it).joinToString(if (it.equals("Cookie", true)) "; " else ", "), forHTTPHeaderField = it) }
     body?.let { body ->
         if (header("Content-Type") == null) body.contentType()?.let { native.setValue(it.toString(), forHTTPHeaderField = "Content-Type") }
-        native.setHTTPBody(body.bytes().toNSData())
+        if (body.streamed) { native.setValue(body.contentLength().toString(), forHTTPHeaderField = "Content-Length"); native.setHTTPBodyStream(body.stream()) }
+        else native.setHTTPBody(body.bytes().toNSData())
     }
 }
 

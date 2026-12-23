@@ -51,6 +51,8 @@ class CodePoints internal constructor(private val text: CharSequence) {
         override fun nextInt(): Int { val point = Character.codePointAt(text, at); at += Character.charCount(point); return point }
     }
     fun toArray(): IntArray = ArrayList<Int>().also { all -> iterator().forEach(all::add) }.toIntArray()
+    fun filter(test: (Int) -> Boolean) = toArray().filter(test).let { kept -> CodePoints(buildString { kept.forEach { append(String(intArrayOf(it), 0, 1)) } }) }
+    fun <T> mapToObj(change: (Int) -> T): List<T> = toArray().map(change)
     fun count(): Long = toArray().size.toLong()
     fun noneMatch(test: (Int) -> Boolean) = toArray().none(test)
     fun allMatch(test: (Int) -> Boolean) = toArray().all(test)
@@ -61,3 +63,7 @@ fun CharSequence.codePointBefore(index: Int): Int =
     if (index >= 2 && this[index - 1].isLowSurrogate() && this[index - 2].isHighSurrogate()) codePointAt(index - 2) else this[index - 1].code
 fun CharSequence.codePoints() = CodePoints(this)
 fun StringBuilder.appendCodePoint(point: Int): StringBuilder = append(Character.toChars(point).concatToString())
+
+fun String(codePoints: IntArray, offset: Int, count: Int): String = buildString { for (i in offset until offset + count) append(Character.toChars(codePoints[i]).concatToString()) }
+fun <T> List<T>.toArray(): List<T> = this
+fun <K, V> Map<out K, V>.toSortedMap(by: Comparator<in K>): Map<K, V> = LinkedHashMap<K, V>().also { sorted -> entries.sortedWith { a, b -> by.compare(a.key, b.key) }.forEach { sorted[it.key] = it.value } }

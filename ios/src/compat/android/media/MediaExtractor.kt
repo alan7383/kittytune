@@ -12,7 +12,7 @@ import platform.AVFAudio.AVAudioFile
 import platform.AVFAudio.AVAudioPCMBuffer
 import platform.Foundation.NSURL
 
-class AudioFormat { companion object {
+class AudioFormat internal constructor(val sampleRate: Int, val encoding: Int) { companion object {
     const val ENCODING_INVALID = 0; const val ENCODING_PCM_16BIT = 2; const val ENCODING_PCM_8BIT = 3; const val ENCODING_PCM_FLOAT = 4; const val ENCODING_PCM_24BIT_PACKED = 21; const val ENCODING_PCM_32BIT = 22
     const val CHANNEL_OUT_MONO = 4; const val CHANNEL_OUT_STEREO = 12
 } }

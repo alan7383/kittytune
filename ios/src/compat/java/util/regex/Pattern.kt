@@ -29,7 +29,8 @@ class Matcher internal constructor(private val regex: Regex, private val text: C
         return match != null
     }
     fun matches(): Boolean { match = regex.matchEntire(text); return match != null }
-    fun group(index: Int = 0): String? = current.groups[index]?.value
+    fun group(): String = current.value
+    fun group(index: Int): String? = current.groups[index]?.value
     fun group(name: String): String? = current.groups[name]?.value
     fun groupCount(): Int = current.groupValues.size - 1
     fun start() = current.range.first

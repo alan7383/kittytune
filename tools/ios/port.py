@@ -5,9 +5,9 @@ uses is tried too; the compiler then drops the ones that still fail. Prints what
 """
 import collections, glob, os, re, subprocess, sys, textwrap
 ROOT = 'app/src/main/java/'
-LIB = re.compile(r'(kotlin|androidx\.(graphics\.shapes|room)|kotlinx\.(coroutines|serialization|collections\.immutable)|androidx\.compose\.(runtime|foundation|animation|material3|ui|material\.icons)|androidx\.(lifecycle|navigation)|com\.materialkolor|sh\.calvin\.reorderable|io\.ktor|androidx\.annotation|androidx\.collection|com\.mocharealm\.accompanist|okio|com\.mikepenz\.aboutlibraries)(\.|$)')
-ANDROID_COMPOSE = re.compile(r'androidx\.compose\.ui\.(res\.(?!stringResource|pluralStringResource|painterResource|vectorResource)|viewinterop|tooling|text\.googlefonts|platform\.(LocalContext|LocalView|LocalConfiguration|ComposeView|AndroidUriHandler|ViewCompositionStrategy)|window\.DialogWindowProvider|graphics\.(asAndroid|asImageBitmap|toArgbX|nativeCanvas|asComposeRenderEffect|asComposePath)|input\.pointer\.(pointerInteropFilter|motionEventSpy))')
-BODY = re.compile(r'\b(java|javax|android|okhttp3|retrofit2|coil|androidx\.media3)\.(?!resource\b)[a-z]\w*\.?\w*|\bR\.(?:font|mipmap|array|id|layout|color|style|xml|dimen)\b')
+LIB = re.compile(r'(kotlin|androidx\.(graphics\.shapes|room)|kotlinx\.(coroutines|serialization|collections\.immutable)|androidx\.compose\.(runtime|foundation|animation|material3|ui|material\.icons)|androidx\.(lifecycle|navigation|navigationevent)|com\.materialkolor|sh\.calvin\.reorderable|io\.ktor|androidx\.annotation|androidx\.collection|com\.mocharealm\.accompanist|okio|com\.mikepenz\.aboutlibraries)(\.|$)')
+ANDROID_COMPOSE = re.compile(r'androidx\.compose\.ui\.(res\.(?!stringResource|pluralStringResource|painterResource|vectorResource)|viewinterop|tooling|text\.googlefonts|platform\.(LocalContext|LocalView|LocalConfiguration|ComposeView|AndroidUriHandler|ViewCompositionStrategy)|window\.DialogWindowProvider|graphics\.(asAndroid|asImageBitmap|toArgbX|asComposeRenderEffect|asComposePath)|input\.pointer\.(pointerInteropFilter|motionEventSpy))')
+BODY = re.compile(r'\b(java|javax|android|okhttp3|retrofit2|coil|androidx\.media3)\.(?!resource\b)[a-z]\w*\.?\w*|\bR\.(?:id|layout|color|style|xml|dimen)\b')
 DECL = re.compile(r'^(?:@[\w.()" ,=:]+\s+)*(?:(?:public|private|internal|data|sealed|enum|open|abstract|inline|value|annotation|suspend|const|lateinit|operator|infix|fun(?= interface))\s+)*(?:class|object|interface|fun|val|var|typealias)\s+(?:<[^>]*>\s*)?(?:[\w<>?.]+\.)?(\w+)', re.M)
 
 def strip(s):
@@ -23,6 +23,7 @@ MODULES = load(f.replace('\\', '/') for m in ('innertube', 'lrclib', 'kugou', 's
 own_ios = load(f.replace('\\', '/') for f in glob.glob('ios/src/compat/**/*.kt', recursive=True) + glob.glob('ios/src/iosMain/**/*.kt', recursive=True))
 package = lambda s: (re.search(r'^package\s+([\w.]+)', s, re.M) or ['', ''])[1]
 compat = {package(s) + '.' + m[1] for s in [*own_ios.values(), *MODULES.values()] for m in DECL.finditer(s)}
+compat |= {'android.webkit.JavascriptInterface', 'java.classLoader', 'java.getResourceAsStream'}  # rewritten by adapt(), or members of java.lang.Class
 compat_packages = {c.rsplit('.', 1)[0] for c in compat}
 decl = collections.defaultdict(set)
 for f, s in app.items():
@@ -30,6 +31,7 @@ for f, s in app.items():
     for m in DECL.finditer(s):
         if not re.search(r'\bprivate\b', m[0]): decl[m[1]].add(f)
 blocked, uses = {}, {}
+NO_WIDGETS = 'ui/widget/WidgetConfigActivity.kt'  # the settings of a home screen widget, which iOS does not have
 for f, s in app.items():
     imports = re.findall(r'^import\s+([\w.*`]+)', s, re.M); why = set()
     body = re.sub(r'^(import|package).*$', '', s, flags=re.M)
@@ -39,6 +41,7 @@ for f, s in app.items():
         if not LIB.match(i) or ANDROID_COMPOSE.match(i): why.add(i)
     for m in BODY.finditer(body):
         if not any(m[0] == c or c.startswith(m[0] + '.') for c in compat): why.add('body ' + m[0])
+    if f.endswith(NO_WIDGETS): why.add('widget')
     if why: blocked[f] = why
     names = {i for i in imports if i.startswith('com.alananasss')}
     near = {package(s)} | {i[:-2] for i in names if i.endswith('.*')}

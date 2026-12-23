@@ -41,6 +41,18 @@ abstract class PortedSources : DefaultTask() {
             .replace(Regex("""(onAudioDevices(?:Added|Removed)\(\w+: Array<out AudioDeviceInfo>)\?"""), "$1")
             .replace(Regex("""@(?:kotlin\.)?(?:jvm\.)?Throws\([^)]*\)"""), "")
             .replace(Regex("""(fun onReceive\(\w+: Context)\?(, \w+: [\w.]*Intent)\?"""), "$1$2")
+            .replace(Regex("""\bnativeCanvas\b"""), "androidCanvas")
+            .replace(Regex("""\bevent\.nativeKeyEvent\b"""), "event.androidKeyEvent").replace("import android.view.KeyEvent as AndroidKeyEvent", "import android.view.KeyEvent as AndroidKeyEvent")
+            .replace(Regex("""\.setCharAt\((\w+), (\w+)\)"""), "[$1] = $2").replace(Regex("""\breturn String\((\w+)\)"""), "return $1.concatToString()")
+            // What a web page calls is found by reflection on Android; here each method says its name.
+            .replace(Regex("""object(?: : Any\(\))? \{(\s+)@(?:android\.webkit\.)?JavascriptInterface"""), "object : android.webkit.JsBridge() {$1@JavascriptInterface")
+            .replace(Regex("""\n\) \{(\s+)@JavascriptInterface"""), "\n) : android.webkit.JsBridge() {$1@JavascriptInterface")
+            .replace(Regex("""@(?:android\.webkit\.)?JavascriptInterface(\s+)fun (\w+)\(\)"""), "init { listen(\"$2\") { $2() } }$1fun $2()")
+            .replace(Regex("""@(?:android\.webkit\.)?JavascriptInterface(\s+)fun (\w+)\((\w+: String\??)\)"""), "init { listen(\"$2\") { $2(it) } }$1fun $2($3)")
+            .let { text -> if ("import android.webkit.WebView" !in text) text else text.replace(Regex("""\b(view|v|window): WebView\?(?=[,)])"""), "$1: WebView") }
+            // iOS lets no app hear the others.
+            .replace("options = listOf(RecognitionAudioSource.MIC, RecognitionAudioSource.DEVICE)", "options = listOf(RecognitionAudioSource.MIC)")
+            .replace("!locales.isEmpty &&", "!locales.isEmpty() &&")
             .replace("effect.output", "effect.getOutput()")
             // Items reached by reflection on the JVM share a parent here.
             .replace(Regex("""it\.javaClass\.getMethod\("get(\w)(\w+)"\)\.invoke\(it\)""")) { "(it as? com.zionhuang.innertube.models.YTItem)?.${it.groupValues[1].lowercase()}${it.groupValues[2]}" }
@@ -59,6 +71,7 @@ abstract class PortedSources : DefaultTask() {
             .replace("import java.util.logging.Level.INFO", "import java.util.logging.INFO")
             .replace("import java.lang.Character.Unicode", "import kotlin.Character.Unicode")
             .replace(Regex("""\bDispatchers\.IO\b"""), "Dispatchers.ioPool")
+            .replace(Regex("""create\(modelClass: Class<T>\)"""), "create(modelClass: kotlin.reflect.KClass<T>, extras: androidx.lifecycle.viewmodel.CreationExtras)")
             .replace(Regex("""\s*decorFitsSystemWindows = false,?"""), "\n")
         return if ("@Synchronized" in s) locked(s) else s
     }
@@ -121,6 +134,8 @@ abstract class AndroidStrings : DefaultTask() {
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val res: DirectoryProperty
     /** Raw files only the iOS app has. */
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val extra: DirectoryProperty
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val icons: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val font: ConfigurableFileCollection
     @get:OutputDirectory abstract val kotlinOut: DirectoryProperty
     @get:OutputDirectory abstract val bundleOut: DirectoryProperty
 
@@ -143,7 +158,7 @@ abstract class AndroidStrings : DefaultTask() {
     /** Vectors keep their XML, with Android's own colours written out; what only widgets and launchers draw is left out. */
     private fun drawables(target: File): List<String> {
         target.apply { deleteRecursively(); mkdirs() }
-        return listOf("drawable", "drawable-nodpi").flatMap { res.get().dir(it).asFile.listFiles().orEmpty().toList() }.sortedBy { it.name }.mapNotNull { f ->
+        return (listOf("drawable", "drawable-nodpi").flatMap { res.get().dir(it).asFile.listFiles().orEmpty().toList() } + icons.get().asFile.listFiles().orEmpty()).sortedBy { it.name }.mapNotNull { f ->
             if (f.extension != "xml") { f.copyTo(target.resolve(f.name), true); return@mapNotNull f.name }
             val text = f.readText()
             if (!Regex("<vector[\\s>]").containsMatchIn(text)) return@mapNotNull null
@@ -183,6 +198,7 @@ abstract class AndroidStrings : DefaultTask() {
         val out = bundleOut.get().asFile.apply { deleteRecursively() }
         val pictures = drawables(out.resolve("drawable"))
         val raw = listOf(res.get().dir("raw").asFile, extra.get().asFile).flatMap { it.listFiles().orEmpty().toList() }.filter { it.extension != "xml" }.sortedBy { it.name }.map { it.copyTo(out.resolve("raw/${it.name}"), true).name }
+        val fonts = font.files.sortedBy { it.name }.map { it.copyTo(out.resolve("font/${it.name}"), true).name }
         pkg.resolve("R.kt").writeText(buildString {
             appendLine("package com.alananasss.kittytune\n\nobject R {\n    object string {")
             names.forEachIndexed { i, n -> appendLine("        const val `$n` = $i") }
@@ -190,10 +206,17 @@ abstract class AndroidStrings : DefaultTask() {
             plurals.forEachIndexed { i, n -> appendLine("        const val `$n` = ${0x10000 + i}") }
             appendLine("    }\n    object drawable {")
             pictures.forEachIndexed { i, n -> appendLine("        const val `${n.substringBeforeLast('.')}` = ${0x20000 + i}") }
+            // Launcher icons are adaptive on Android; ios/icons holds each of them drawn.
+            appendLine("    }\n    object mipmap {")
+            pictures.forEachIndexed { i, n -> if (n.startsWith("sc_ic_") || n.startsWith("ic_launcher.")) appendLine("        const val `${n.substringBeforeLast('.')}` = ${0x20000 + i}") }
+            appendLine("    }\n    object font {")
+            fonts.forEachIndexed { i, n -> appendLine("        const val `${n.substringBeforeLast('.')}` = ${0x40000 + i}") }
+            appendLine("    }\n    object array { const val com_google_android_gms_fonts_certs = 0")
             appendLine("    }\n    object raw {")
             raw.forEachIndexed { i, n -> appendLine("        const val `${n.substringBeforeLast('.')}` = ${0x30000 + i}") }
             appendLine("    }\n}\n")
             appendLine("internal val rawResourceNames: List<String> = listOf(${raw.joinToString { "\"$it\"" }})")
+            appendLine("internal val fontResourceNames: List<String> = listOf(${fonts.joinToString { "\"$it\"" }})")
             appendLine("internal val pluralResourceNames: List<String> = \"\"\"\n${plurals.joinToString("\n")}\n\"\"\".trim().lines()")
             appendLine("internal val drawableResourceNames: List<String> = \"\"\"\n${pictures.joinToString("\n")}\n\"\"\".trim().lines()")
             appendLine("internal val stringResourceNames: List<String> = \"\"\"\n${names.joinToString("\n")}\n\"\"\".trim().lines()")
@@ -211,6 +234,8 @@ abstract class AndroidStrings : DefaultTask() {
 val androidStrings = tasks.register<AndroidStrings>("androidStrings") {
     res = rootProject.file("app/src/main/res")
     extra = file("raw")
+    icons = file("icons")
+    font.from(rootProject.file("app/src/main/res/font/sfprodisplaybold.ttf"), rootProject.file("wear-common/src/main/res/font/kittytune_flex.ttf"))
     kotlinOut = layout.buildDirectory.dir("generated/strings/kotlin")
     bundleOut = layout.buildDirectory.dir("generated/strings/bundle")
 }.map { it.kotlinOut }
@@ -243,6 +268,7 @@ kotlin {
                 implementation("org.jetbrains.compose.foundation:foundation:$compose")
                 implementation("org.jetbrains.compose.material3:material3:$compose")
                 implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
+                implementation("org.jetbrains.skiko:skiko-skottie:0.156.1")
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)

@@ -269,7 +269,7 @@ fun HomeScreen(
     }
     val context = LocalContext.current
     DisposableEffect(context) {
-        val connectivityManager = context.getSystemService(ConnectivityManager::class.java)
+        val connectivityManager = context.getSystemService(ConnectivityManager::class.java)!!
         val networkCallback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 homeViewModel.isOfflineMode = false

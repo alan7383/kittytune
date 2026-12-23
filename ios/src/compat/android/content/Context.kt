@@ -18,6 +18,8 @@ open class Context {
     val noBackupFilesDir: File get() = filesDir
     val externalCacheDir: File? get() = cacheDir
     val packageCodePath: String get() = platform.Foundation.NSBundle.mainBundle.bundlePath
+    class ApplicationInfo internal constructor(val dataDir: String)
+    val applicationInfo get() = ApplicationInfo(platform.Foundation.NSHomeDirectory())
     val resources: Resources get() = Resources
     val contentResolver: ContentResolver get() = ContentResolver
     fun getDatabasePath(name: String): File = File(File(filesDir, "databases").apply { mkdirs() }, name)
@@ -28,10 +30,17 @@ open class Context {
         return try { preferences.getOrPut(name) { DefaultsPreferences(name) } } finally { lock.unlock() }
     }
 
-    fun getString(id: Int): String = Strings.text(id)
-    fun getString(id: Int, vararg args: Any?): String = Strings.text(id).format(*args)
+    open fun getString(id: Int): String = Strings.text(id)
+    fun getString(id: Int, vararg args: Any?): String = getString(id).format(*args)
+    /** The one other set of texts the app asks for: the English ones the settings search also knows. */
+    fun createConfigurationContext(configuration: android.content.res.Configuration): Context = if (configuration.locales[0].language == "en") object : Context() { override fun getString(id: Int) = Strings.englishText(id) } else this
+    val assets get() = Assets
 
     fun startActivity(intent: Intent) = open(intent)
+    /** The app says which services it has; an unknown one is one iOS has no use for. */
+    fun startService(intent: Intent): ComponentName? { services[intent.service]?.onStartCommand(intent, 0, 0); return null }
+    fun startForegroundService(intent: Intent) = startService(intent)
+    fun stopService(intent: Intent) = false
     fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter, flags: Int = 0): Intent? = listen(receiver, filter, flags)
     fun unregisterReceiver(receiver: BroadcastReceiver) = forget(receiver)
     fun getExternalFilesDirs(type: String?): Array<File?> = arrayOf(getExternalFilesDir(type))
@@ -44,6 +53,11 @@ open class Context {
         CLIPBOARD_SERVICE -> clipboard
         CONNECTIVITY_SERVICE -> connectivity
         AUDIO_SERVICE -> audio
+        SENSOR_SERVICE -> sensors
+        ACTIVITY_SERVICE -> android.app.ActivityManager
+        WINDOW_SERVICE -> windows
+        INPUT_METHOD_SERVICE -> keyboard
+        NOTIFICATION_SERVICE -> notices
         else -> null
     }
 
@@ -69,9 +83,24 @@ open class Context {
         const val VIBRATOR_MANAGER_SERVICE = "vibrator_manager"
         private val clipboard = ClipboardManager()
         private val audio by lazy { android.media.AudioManager() }
+        private val windows by lazy { android.view.WindowManager() }
+        private val keyboard by lazy { android.view.inputmethod.InputMethodManager() }
+        private val notices by lazy { android.app.NotificationManager() }
+        private val sensors by lazy { android.hardware.SensorManager() }
         private val connectivity by lazy { android.net.ConnectivityManager() }
+        internal val services = HashMap<String, android.app.Service>()
+        const val MEDIA_PROJECTION_SERVICE = "media_projection"
+        const val WINDOW_SERVICE = "window"
+        const val STORAGE_STATS_SERVICE = "storagestats"
+        const val STORAGE_SERVICE = "storage"
+        const val ACTIVITY_SERVICE = "activity"
+        const val SENSOR_SERVICE = "sensor"
+        const val INPUT_METHOD_SERVICE = "input_method"
         val app: Context = Context()
         private val lock = NSLock()
         private val preferences = HashMap<String, SharedPreferences>()
     }
 }
+
+/** The raw folder of the bundle holds what Android keeps in its assets. */
+object Assets { fun open(name: String): java.io.InputStream = java.io.File("${platform.Foundation.NSBundle.mainBundle.resourcePath}/raw/${name.substringAfterLast('/')}").inputStream() }

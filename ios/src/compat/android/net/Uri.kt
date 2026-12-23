@@ -7,6 +7,7 @@ class Uri private constructor(private val text: String) {
     private val afterScheme get() = if (scheme == null) text else text.substringAfter(':')
     private val hierarchical get() = afterScheme.substringBefore('#')
     val scheme: String? get() = text.substringBefore(':', "").takeIf { it.isNotEmpty() && it.all { c -> c.isLetterOrDigit() || c in "+-." } }
+    val isHierarchical: Boolean get() = scheme == null || afterScheme.startsWith("/")
     val encodedAuthority: String? get() = hierarchical.takeIf { it.startsWith("//") }?.drop(2)?.takeWhile { it != '/' && it != '?' }
     val authority: String? get() = encodedAuthority?.let(::decode)
     val host: String? get() = authority?.substringAfterLast('@')?.substringBefore(':')

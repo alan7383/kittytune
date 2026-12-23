@@ -17,6 +17,7 @@ object Strings {
     }
 
     fun text(id: Int): String = find(stringResourceNames[id])
+    internal fun englishText(id: Int): String = stringResourceNames[id].let { english?.localizedStringForKey(it, it, null) ?: it }
 
     fun plural(id: Int, count: Int): String {
         val name = pluralResourceNames[id - PLURALS]

@@ -13,6 +13,9 @@ object C {
     const val INDEX_UNSET = -1
     const val RESULT_END_OF_INPUT = -1
     const val TRACK_TYPE_AUDIO = 1
+    const val TRACK_TYPE_VIDEO = 2
+    const val VIDEO_SCALING_MODE_SCALE_TO_FIT = 1
+    const val VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING = 2
     const val WAKE_MODE_NONE = 0
     const val WAKE_MODE_LOCAL = 1
     const val WAKE_MODE_NETWORK = 2

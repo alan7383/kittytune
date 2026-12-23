@@ -53,6 +53,7 @@ open class DefaultRenderersFactory(private val context: Context) {
  */
 class ExoPlayer private constructor(b: Builder) : Player {
     class Builder(internal val context: Context) {
+        constructor(context: Context, factory: DefaultRenderersFactory) : this(context) { renderers = factory }
         internal var looper = Looper.getMainLooper(); internal var sources = DefaultMediaSourceFactory(context); internal var renderers = DefaultRenderersFactory(context); internal var noisy = false
         fun setLooper(v: Looper) = apply { looper = v }
         fun setMediaSourceFactory(v: DefaultMediaSourceFactory) = apply { sources = v }
@@ -60,6 +61,8 @@ class ExoPlayer private constructor(b: Builder) : Player {
         fun setAudioAttributes(v: AudioAttributes, handleAudioFocus: Boolean) = this
         fun setHandleAudioBecomingNoisy(v: Boolean) = apply { noisy = v }
         fun setWakeMode(v: Int) = this
+        fun setTrackSelector(v: androidx.media3.exoplayer.trackselection.DefaultTrackSelector) = this
+        fun setLoadControl(v: DefaultLoadControl) = this
         fun setSeekParameters(v: SeekParameters) = this
         fun build() = ExoPlayer(this)
     }
@@ -81,7 +84,8 @@ class ExoPlayer private constructor(b: Builder) : Player {
     private var entries: List<Entry> = emptyList()
     private var index = 0
     private var load: Load? = null
-    private var deck: ProtectedDeck? = null
+    private var deck: Deck? = null
+    private val pictures = b.renderers as? VideoRenderersFactory
     private var ticker: Job? = null
     private var prepared = false
     private var held = 0L
@@ -148,22 +152,9 @@ class ExoPlayer private constructor(b: Builder) : Player {
 
         private fun open(entry: Entry, startUs: Long): Reader? {
             val uri = entry.address ?: entry.item.localConfiguration?.uri ?: throw IOException("Nothing to play")
-            val made = Feed(data, uri).also { feed = it; it.open(0) }
-            try {
-                val head = made.peek(7)
-                val found = made.resolved ?: uri; entry.address = found
-                if (head.decodeToString() == "#EXTM3U") {
-                    val text = java.io.ByteArrayOutputStream(); while (true) text.write(made.some() ?: break); made.close()
-                    var list = HlsPlaylistParser().parse(found, java.io.ByteArrayInputStream(text.toByteArray())); var address = found
-                    if (list is HlsMultivariantPlaylist) { address = list.variants.maxByOrNull { it.bitrate }?.url ?: throw IOException("Empty playlist"); list = HlsPlaylistParser().parse(address, java.io.ByteArrayInputStream(data.all(address))) }
-                    list as HlsMediaPlaylist
-                    if (list.segments.any { it.drmInitData != null }) { protect(entry, address.toString(), startUs, list.segments.last().let { it.relativeStartTimeUs + it.durationUs }); return null }
-                    return HlsReader(data, list, startUs)
-                }
-                // The system reads every kind of file but Ogg.
-                if ((found.scheme == "file" || found.scheme == null) && !head.decodeToString().startsWith("OggS")) { made.close(); return FileReader(found.path ?: throw IOException("No file: $found"), startUs) }
-                return reader(made, startUs)
-            } catch (e: Throwable) { made.close(); throw e }
+            return openReader(data, uri, startUs, { feed = it }, { entry.address = it }) { address, list ->
+                protect(entry, address, startUs, list.segments.last().let { it.relativeStartTimeUs + it.durationUs }); null
+            }
         }
         private fun protect(entry: Entry, address: String, startUs: Long, lengthUs: Long) {
             if (!real) throw PlaybackException("Protected audio cannot be read", null, PlaybackException.ERROR_CODE_DRM_SCHEME_UNSUPPORTED)
@@ -238,7 +229,10 @@ class ExoPlayer private constructor(b: Builder) : Player {
         close()
         if (entry == null) return state(Player.STATE_ENDED)
         playerError = null
-        load = Load(entry, held).also { it.start() }
+        if (pictures != null) {
+            deckEntry = entry; shown = false
+            deck = VideoDeck(entry.item, pictures.headers, held).also { it.volume(volume); it.tune(playbackParameters); texture?.player = it.player }
+        } else load = Load(entry, held).also { it.start() }
         state(Player.STATE_BUFFERING)
         ticker = scope.launch { while (isActive) { tick(); delay(40) } }
     }
@@ -260,6 +254,7 @@ class ExoPlayer private constructor(b: Builder) : Player {
             d.tick(); d.error?.let { return fail(it) }
             if (d.ended) { val next = deckEntry?.let(::follower); if (next == null) return state(Player.STATE_ENDED); if (next === deckEntry) { advance(next); d.seek(0) } else { deck = null; d.close(); advance(next); begin(0) }; return flush() }
             if (d.durationUs > 0) deckEntry?.durationUs = d.durationUs
+            if (d is VideoDeck && d.ready && !shown) { shown = true; videoSize = d.size; listeners.toList().forEach { it.onVideoSizeChanged(videoSize); it.onRenderedFirstFrame() } }
             state(if (d.ready) Player.STATE_READY else Player.STATE_BUFFERING)
         } else if (l != null) {
             if (l.finished) return
@@ -280,6 +275,17 @@ class ExoPlayer private constructor(b: Builder) : Player {
         get() = field && load === drivenLoad
         set(value) { field = value; drivenLoad = load }
     private var drivenLoad: Load? = null
+    // endregion
+
+    // region pictures
+    private var shown = false
+    private var texture: android.view.TextureView? = null
+    var videoSize = VideoSize.UNKNOWN; private set
+    var videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
+    fun setVideoTextureView(view: android.view.TextureView?) { if (texture !== view) texture?.player = null; texture = view; view?.player = (deck as? VideoDeck)?.player }
+    fun clearVideoTextureView(view: android.view.TextureView?) { if (view === texture) { texture?.player = null; texture = null } }
+    fun setAudioAttributes(value: AudioAttributes, handleAudioFocus: Boolean) = Unit
+    fun setMediaSource(source: MediaSource, startPositionMs: Long = 0) = setMediaItem(source.item, startPositionMs)
     // endregion
 
     // region the list

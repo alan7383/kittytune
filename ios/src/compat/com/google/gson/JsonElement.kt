@@ -138,6 +138,8 @@ class JsonObject : JsonElement() {
 object JsonParser {
     private val json = Json { isLenient = true; allowTrailingComma = true }
 
+    fun parseReader(reader: com.google.gson.stream.JsonReader): JsonElement = reader.nextElement()
+
     fun parseString(text: String): JsonElement = try {
         if (text.isBlank()) JsonNull.INSTANCE else convert(json.parseToJsonElement(text))
     } catch (e: IllegalArgumentException) {

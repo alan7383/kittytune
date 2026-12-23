@@ -11,6 +11,7 @@ import okio.BufferedSource
 class MediaType private constructor(private val text: String) {
     val type: String get() = text.substringBefore('/').lowercase()
     val subtype: String get() = text.substringAfter('/').substringBefore(';').trim().lowercase()
+    fun charset(default: Charset? = null): Charset? = Regex("""charset="?([^;"\\s]+)""", RegexOption.IGNORE_CASE).find(text)?.let { Charset.forName(it.groupValues[1]) } ?: default
     override fun toString() = text
     override fun equals(other: Any?) = other is MediaType && other.text == text
     override fun hashCode() = text.hashCode()
@@ -42,6 +43,11 @@ class Headers internal constructor(internal val list: List<Pair<String, String>>
 }
 
 open class RequestBody internal constructor(private val type: MediaType?, private val data: () -> ByteArray) {
+    /** For a body that writes itself: it is sent as it is written, never held whole. */
+    constructor() : this(null, { throw IllegalStateException("Nothing to send") }) { streamed = true }
+    internal var streamed = false
+        private set
+    open fun writeTo(sink: okio.BufferedSink) { sink.write(bytes()) }
     open fun contentType(): MediaType? = type
     open fun contentLength(): Long = bytes().size.toLong()
     internal open fun bytes(): ByteArray = data()

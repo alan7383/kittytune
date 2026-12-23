@@ -130,6 +130,7 @@ class LocalDateTime internal constructor(internal val value: kotlinx.datetime.Lo
     val year get() = value.year
     val monthValue get() = value.month.number
     val dayOfMonth get() = value.day
+    val dayOfYear get() = value.date.dayOfYear
     val hour get() = value.hour
     val minute get() = value.minute
     val second get() = value.second
@@ -152,6 +153,8 @@ class LocalTime internal constructor(internal val value: kotlinx.datetime.LocalT
     val hour get() = value.hour
     val minute get() = value.minute
     val second get() = value.second
+    val nano get() = value.nanosecond
+    fun format(f: DateTimeFormatter) = f.format(LocalDate.now().atTime(this))
     fun toSecondOfDay() = value.toSecondOfDay()
     fun isBefore(other: LocalTime) = this < other
     fun isAfter(other: LocalTime) = this > other
@@ -175,6 +178,8 @@ class LocalDate internal constructor(internal val value: kotlinx.datetime.LocalD
     val dayOfYear get() = value.dayOfYear
     val dayOfWeek get() = DayOfWeek.of(value.dayOfWeek.isoDayNumber)
     fun lengthOfMonth() = YearMonth.from(this).lengthOfMonth()
+    fun atTime(time: LocalTime) = LocalDateTime(kotlinx.datetime.LocalDateTime(value, time.value))
+    fun lengthOfYear() = if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 366 else 365
     fun toEpochDay(): Long = value.toEpochDays().toLong()
     fun plusDays(n: Long) = LocalDate(value.plus(n, DateTimeUnit.DAY))
     fun plusWeeks(n: Long) = plusDays(n * 7)

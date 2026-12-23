@@ -44,4 +44,4 @@ fun ImageVector.Companion.vectorResource(id: Int): ImageVector {
     return remember(id) { vector(id, density) }
 }
 
-private fun vector(id: Int, density: Density) = vectors.getOrPut(id) { drawableFile(id).readBytes().decodeToImageVector(density) }
+internal fun vector(id: Int, density: Density = Density(1f)) = vectors.getOrPut(id) { drawableFile(id).readBytes().decodeToImageVector(density) }

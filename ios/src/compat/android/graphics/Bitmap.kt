@@ -58,6 +58,13 @@ class Bitmap internal constructor(val skia: org.jetbrains.skia.Bitmap) {
         fun createBitmap(width: Int, height: Int, config: Config = Config.ARGB_8888): Bitmap { require(width > 0 && height > 0) { "width and height must be > 0" }; return Bitmap(blank(width, height)) }
         fun createBitmap(pixels: IntArray, width: Int, height: Int, config: Config): Bitmap = createBitmap(width, height, config).also { it.setPixels(pixels, 0, width, 0, 0, width, height) }
         fun createBitmap(source: Bitmap, x: Int, y: Int, width: Int, height: Int): Bitmap = createBitmap(width, height).also { org.jetbrains.skia.Canvas(it.skia).drawImage(source.image(), -x.toFloat(), -y.toFloat()) }
+        fun createBitmap(source: Bitmap, x: Int, y: Int, width: Int, height: Int, matrix: Matrix?, filter: Boolean): Bitmap {
+            val cut = createBitmap(source, x, y, width, height); val m = matrix ?: return cut
+            val area = RectF(0f, 0f, width.toFloat(), height.toFloat()); m.mapRect(area)
+            return createBitmap(kotlin.math.round(area.width()).toInt().coerceAtLeast(1), kotlin.math.round(area.height()).toInt().coerceAtLeast(1)).also {
+                org.jetbrains.skia.Canvas(it.skia).run { translate(-area.left, -area.top); concat(m.m); drawImageRect(cut.image(), Rect.makeWH(width.toFloat(), height.toFloat()), Rect.makeWH(width.toFloat(), height.toFloat()), if (filter) SamplingMode.LINEAR else SamplingMode.DEFAULT, null, true) }
+            }
+        }
         fun createScaledBitmap(source: Bitmap, width: Int, height: Int, filter: Boolean): Bitmap = createBitmap(width, height).also {
             org.jetbrains.skia.Canvas(it.skia).drawImageRect(source.image(), Rect.makeWH(source.width.toFloat(), source.height.toFloat()), Rect.makeWH(width.toFloat(), height.toFloat()),
                 if (filter) FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR) else SamplingMode.DEFAULT, null, true)
@@ -77,6 +84,7 @@ object BitmapFactory {
         var outMimeType: String? = null
     }
     fun decodeFile(path: String, options: Options? = null): Bitmap? = java.io.File(path).takeIf { it.isFile }?.let { decode(it.readBytes(), options) }
+    fun decodeResource(resources: android.content.res.Resources, id: Int): Bitmap = decode(androidx.compose.ui.res.drawableFile(id).readBytes(), null) ?: throw IllegalArgumentException("Not a picture: $id")
     fun decodeStream(input: InputStream?): Bitmap? = input?.let { decode(it.readBytes(), null) }
     fun decodeStream(input: InputStream?, padding: Any?, options: Options?): Bitmap? = input?.let { decode(it.readBytes(), options) }
     fun decodeByteArray(data: ByteArray, offset: Int, length: Int, options: Options? = null): Bitmap? = decode(data.copyOfRange(offset, offset + length), options)

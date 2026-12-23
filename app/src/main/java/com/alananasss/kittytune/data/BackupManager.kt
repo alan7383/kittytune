@@ -105,8 +105,8 @@ object BackupManager {
             val root = com.google.gson.JsonParser.parseString(jsonString).asJsonObject
             validateBackupStructure(root)
             val data: FullBackupData = gson.fromJson(jsonString, FullBackupData::class.java)
-            val achievements = BackupPreferenceValues.decode("achievements_prefs", root.getAsJsonObject("achievements"), data.preferenceTypes?.get("achievements_prefs").orEmpty())
-            val playerPrefs = BackupPreferenceValues.decode("player_state", root.getAsJsonObject("playerPrefs"), data.preferenceTypes?.get("player_state").orEmpty())
+            val achievements = BackupPreferenceValues.decode("achievements_prefs", root.getAsJsonObject("achievements")!!, data.preferenceTypes?.get("achievements_prefs").orEmpty())
+            val playerPrefs = BackupPreferenceValues.decode("player_state", root.getAsJsonObject("playerPrefs")!!, data.preferenceTypes?.get("player_state").orEmpty())
 
             val statsChanged = database.withTransaction {
                 // Tracks
