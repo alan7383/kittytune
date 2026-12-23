@@ -211,8 +211,7 @@ object RetrofitClient {
     private fun isAuthFailure(code: Int): Boolean = code == 401
 
     internal fun isDataDomeBlock(response: okhttp3.Response): Boolean =
-        response.code == 403 &&
-            response.request.url.host.endsWith("soundcloud.com", ignoreCase = true) &&
+        response.request.url.host.endsWith("soundcloud.com", ignoreCase = true) &&
             runCatching {
                 DataDomeCookie.isChallenge(
                     code = response.code,

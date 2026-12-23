@@ -71,8 +71,9 @@ class DataDomeCookieTest {
         assertTrue(DataDomeCookie.isChallenge(403, "3", null, ""))
         assertTrue(DataDomeCookie.isChallenge(403, null, "cid", ""))
         assertTrue(DataDomeCookie.isChallenge(403, null, null, """{"url":"https://geo.captcha-delivery.com/interstitial/?x=1"}"""))
+        assertTrue(DataDomeCookie.isChallenge(200, "3", null, ""))
         assertFalse(DataDomeCookie.isChallenge(403, null, null, """{"reason":"confirm_email"}"""))
-        assertFalse(DataDomeCookie.isChallenge(404, "3", "cid", "captcha-delivery.com"))
+        assertFalse(DataDomeCookie.isChallenge(404, null, null, "captcha-delivery.com"))
         assertFalse(DataDomeCookie.isChallenge(429, null, null, "rate"))
     }
 }

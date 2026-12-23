@@ -175,12 +175,12 @@ object DataDomeCookie {
      * sends a captcha-delivery.com link; that distinction is what keeps a blocked write from
      * being reported as "verify your e-mail address".
      */
-    internal fun isChallenge(code: Int, xDdB: String?, xDatadomeCid: String?, body: String): Boolean =
-        code == 403 && (
-            !xDdB.isNullOrBlank() ||
-                !xDatadomeCid.isNullOrBlank() ||
-                body.contains("captcha-delivery.com")
-            )
+    internal fun isChallenge(code: Int, xDdB: String?, xDatadomeCid: String?, body: String): Boolean {
+        // The official SDK treats any response carrying X-DD-B / X-SF-CC-X-dd-b as a challenge,
+        // whatever its status; only a plain body has to be an actual 403 captcha answer.
+        if (!xDdB.isNullOrBlank() || !xDatadomeCid.isNullOrBlank()) return true
+        return code == 403 && body.contains("captcha-delivery.com")
+    }
 
     private fun client(): OkHttpClient = sdkClient ?: synchronized(this) {
         sdkClient ?: ProxyManager.configureOkHttpClient(
