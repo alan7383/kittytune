@@ -4662,4 +4662,5 @@
     <string name="home_customizer_refresh">Frissítés</string>
     <string name="home_customizer_reset_title">Kezdőlap visszaállítása?</string>
     <string name="home_customizer_reset_desc">Visszaállítja az alapértelmezett fejlécet, sorrendet, kártyákat és feed beállításokat.</string>
+    <string name="search_youtube_refused">A YouTube most nem válaszol a keresésekre. Próbáld újra kicsit később.</string>
 </resources>
