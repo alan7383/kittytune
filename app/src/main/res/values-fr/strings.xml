@@ -262,6 +262,10 @@
     <string name="toast_like_all_done">%1$d titres likés</string>
     <string name="toast_like_all_nothing">Aucun nouveau titre à liker</string>
     <string name="menu_rename_folder">Renommer le dossier</string>
+    <string name="menu_folder_change_cover">Changer la cover</string>
+    <string name="menu_folder_remove_cover">Retirer la cover</string>
+    <string name="folder_cover_invalid">Impossible d\'utiliser cette image (format non pris en charge ou fichier trop lourd).</string>
+    <string name="folder_crop_artwork_desc">Ajustez et recadrez l\'image pour votre dossier</string>
     <string name="menu_delete_folder">Supprimer le dossier</string>
     <string name="dialog_delete_folder_title">Supprimer le dossier ?</string>
     <string name="dialog_delete_folder_msg">L\'ensemble des playlists et des dossiers qui s\'y trouvent se mettront dans la bibliothèque.</string>
@@ -677,7 +681,7 @@
     <string name="login_to_comment">Connectez-vous pour commenter</string>
     <string name="dialog_delete_comment_title">Supprimer le commentaire ?</string>
     <string name="dialog_delete_comment_msg">Voulez-vous vraiment supprimer ce commentaire ?</string>
-    <string name="messages_title">Discussions</string>
+    <string name="messages_title">Messages</string>
     <string name="chat_hint">Écrire un message…</string>
     <string name="chat_send">Envoyer</string>
     <string name="notifications_title">Activité</string>
@@ -701,8 +705,6 @@
     <string name="settings_cat_interface">Interface</string>
     <string name="settings_cat_network">Réseau</string>
     <string name="settings_cat_misc">Divers</string>
-    <string name="settings_page_themes">Thèmes</string>
-    <string name="settings_page_themes_sub">Couleurs, fond et police</string>
     <string name="settings_page_player">Lecteur</string>
     <string name="settings_page_player_sub">Disposition et commandes</string>
     <string name="settings_page_lyrics_sub">Apparence et comportement des paroles</string>
@@ -717,29 +719,18 @@
     <string name="pref_privacy_subtitle">Gérez vos statistiques d\'écoute et votre historique</string>
     <string name="pref_privacy_tracking_title">Activer l\'historique d\'écoute</string>
     <string name="pref_privacy_tracking_subtitle">Gardez une trace de vos titres et artistes les plus écoutés.</string>
-    <string name="pref_appearance_title">Apparence</string>
-    <string name="pref_color_palette_title">Couleurs &amp; Thème</string>
-    <string name="pref_color_palette_subtitle">Personnaliser la palette et les couleurs</string>
-    <string name="color_palette_screen_title">Thème</string>
-    <string name="pref_color_style_title">Style de palette</string>
-    <string name="pref_color_spec_title">Spec couleur</string>
     <string name="pref_custom_seed_title">Seed personnalise</string>
     <string name="pref_color_generation_title">Moteur couleur</string>
     <string name="color_hex_label">Hex</string>
     <string name="color_hue_label">Teinte</string>
     <string name="color_saturation_label">Saturation</string>
     <string name="color_brightness_label">Luminosite</string>
-    <string name="theme_preset_accents_title">Nuances recommandées</string>
-    <string name="theme_preset_accents_subtitle">Sélections coordonnées prêtes à l\'emploi</string>
     <string name="color_hint_muted">Atténué</string>
     <string name="color_hint_balanced">Équilibré</string>
     <string name="color_hint_vivid">Vif</string>
     <string name="color_hint_dark">Sombre</string>
     <string name="color_hint_default">Défaut</string>
     <string name="color_hint_bright">Lumineux</string>
-    <string name="color_spec_2025_label">SPEC 2025 (M3)</string>
-    <string name="color_spec_2021_label">SPEC 2021 (Héritée)</string>
-    <string name="color_hex_copied">Code hex copié</string>
     <string name="color_palette_system_dynamic">Dynamique Système</string>
     <string name="color_seed_electric_blue">Bleu électrique</string>
     <string name="color_seed_cyan">Cyan</string>
@@ -2875,14 +2866,12 @@
     <string name="search_suggestion_no_match">Aucun résultat pour \"%1$s\"</string>
     <string name="settings_search_recent_header">Recherches récentes</string>
     <string name="settings_search_clear_recent">Effacer</string>
-    <string name="theme_presets_title">Thèmes prêts</string>
     <string name="theme_preset_ocean">Océan</string>
     <string name="theme_preset_forest">Forêt</string>
     <string name="theme_preset_sunset">Coucher de soleil</string>
     <string name="theme_preset_rose">Rose</string>
     <string name="theme_preset_lavender">Lavande</string>
     <string name="theme_preset_mint">Menthe</string>
-    <string name="theme_custom_short">Personnalisé</string>
     <string name="theme_amoled">AMOLED</string>
     <string name="logs_refresh">Actualiser</string>
     <string name="pref_show_remaining_time">Temps restant</string>
@@ -3071,7 +3060,6 @@
     <string name="keywords_navigation_bar">barre de navigation, menu du bas, onglets, fab, raccourcis, personnaliser barre</string>
     <string name="keywords_fab">bouton flottant, fab, raccourci, action flottante, bouton bas</string>
     <string name="keywords_lyrics">paroles, karaoké, synchro, paroles synchronisées, traduction, texte, chanson, police paroles</string>
-    <string name="keywords_color_palette">palette de couleurs, couleur personnalisée, teinte, accent</string>
     <string name="keywords_app_icon">icône, icône application, logo, visuel</string>
     <string name="keywords_dynamic_colors">couleurs dynamiques, papier peint, fond d\'écran, monet, material you</string>
     <string name="keywords_track_dynamic">pochette, album, couleur morceau, track dynamic</string>
@@ -4274,4 +4262,6 @@
     <string name="speed_pitch_step">Pas du curseur</string>
     <string name="reset_speed_pitch">Réinitialiser la vitesse et la hauteur</string>
     <string name="multiplier_range_hint">0,5× – 2× · Jusqu’à trois décimales</string>
+    <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>
