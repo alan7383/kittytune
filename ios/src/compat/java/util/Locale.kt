@@ -1,5 +1,6 @@
 package java.util
 
+import platform.Foundation.ISOLanguageCodes
 import platform.Foundation.NSLocale
 import platform.Foundation.countryCode
 import platform.Foundation.currentLocale
@@ -14,6 +15,9 @@ class Locale(val language: String, val country: String = "") {
         NSLocale(inLocale.toLanguageTag()).localizedStringForLanguageCode(language) ?: language
     fun getDisplayCountry(inLocale: Locale = getDefault()): String =
         NSLocale(inLocale.toLanguageTag()).localizedStringForCountryCode(country) ?: country
+    fun getDisplayName(inLocale: Locale = getDefault()): String =
+        getDisplayLanguage(inLocale) + if (country.isEmpty()) "" else " (${getDisplayCountry(inLocale)})"
+    val displayName: String get() = getDisplayName()
     val displayLanguage: String get() = getDisplayLanguage()
     val displayCountry: String get() = getDisplayCountry()
     override fun equals(other: Any?) = other is Locale && other.language == language && other.country == country
@@ -31,7 +35,12 @@ class Locale(val language: String, val country: String = "") {
         val KOREAN = Locale("ko")
         val CHINESE = Locale("zh")
 
-        fun getDefault(): Locale {
+        private var chosen: Locale? = null
+        fun setDefault(locale: Locale) { chosen = locale }
+        fun getISOLanguages(): Array<String> = NSLocale.ISOLanguageCodes.filterIsInstance<String>().filter { it.length == 2 }.toTypedArray()
+        fun getDefault(): Locale = chosen ?: system()
+
+        fun system(): Locale {
             val tag = NSLocale.preferredLanguages.firstOrNull() as? String ?: return ENGLISH
             return forLanguageTag(tag).let { if (it.country.isEmpty()) Locale(it.language, NSLocale.currentLocale.countryCode.orEmpty()) else it }
         }

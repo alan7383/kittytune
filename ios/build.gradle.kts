@@ -3,16 +3,102 @@ plugins {
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
 }
 
 /**
  * The iOS app. It compiles the Android app's own sources, listed in ported.txt, next to:
  *  - src/compat: the few Android and Java types those sources name, rebuilt on Apple's frameworks;
  *  - src/iosMain: what only exists on iOS (player, FairPlay, entry point).
- * A fix made in :app is therefore a fix here too. Nothing is copied.
+ * A fix made in :app is therefore a fix here too: build/ported only mirrors them.
  */
-val ported = file("ported.txt").readLines().filterTo(HashSet()) { it.isNotBlank() && !it.startsWith("#") }
-val androidSources = rootProject.file("app/src/main/java")
+abstract class PortedSources : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val modules: ConfigurableFileCollection
+    @get:Internal abstract val root: DirectoryProperty
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction
+    fun run() {
+        val target = out.get().asFile.apply { deleteRecursively() }
+        modules.forEach { f -> place(f, target).apply { parentFile.mkdirs() }.writeText(adapt(f.readText().replace("\r\n", "\n"))) }
+        sources.forEach { f -> target.resolve(f.relativeTo(root.get().asFile)).apply { parentFile.mkdirs() }.writeText(adapt(f.readText().replace("\r\n", "\n"))) }
+    }
+
+    private fun place(module: File, target: File) = target.resolve("modules/" + module.path.replace('\\', '/').substringAfter("/src/main/").substringAfter('/'))
+
+    /** The JVM idioms no library can provide; each keeps its line, so that errors point at the original. */
+    private fun adapt(text: String): String {
+        val s = text.replace(Regex("""object\s*:\s*(?:com\.google\.gson\.reflect\.)?TypeToken<(.+)>\(\)\s*\{\s*\}\.type"""), "com.google.gson.reflect.typeToken<$1>()")
+            .replace(Regex("""\b(?:java\.util\.)?LinkedHashMap(<[^()=]*>)?\(([^(),]+), ([\d.]+f), true\)"""), "java.util.AccessOrderMap$1($2, $3, true)")
+            .replace(Regex("""(fun removeEldestEntry\(eldest: )(?:Mutable)?Map\.(?:Mutable)?Entry<(.*)>\??\)"""), "$1MutableMap.MutableEntry<$2>)")
+            .replace(Regex("""\bArray<(\w+)>::class\.java"""), "com.google.gson.reflect.arrayClass<$1>()")
+            .replace(Regex("""\bString\(Character\.toChars\((\w+)\)\)"""), "Character.toChars($1).concatToString()")
+            .replace("@JvmInline", "@kotlin.jvm.JvmInline")
+            // Gson's callbacks: the JVM leaves their nullability open, here they are never null.
+            .replace(Regex("""\b(json: [\w.]*JsonElement)\?(,\s*typeOfT)"""), "$1$2")
+            .replace(Regex("""\b(typeOf(?:T|Src): [\w.]*Type)\?"""), "$1")
+            .replace(Regex("""\b(src: [^,\n]+?)\?(,\s*typeOfSrc)"""), "$1$2")
+            .replace(Regex("""\b(context: [\w.]*Json(?:Des|S)erializationContext)\?"""), "$1")
+            .replace("LocalOverscrollConfiguration", "LocalOverscrollFactory")
+            .replace("import java.util.logging.Level.INFO", "import java.util.logging.INFO")
+            .replace("import java.lang.Character.Unicode", "import kotlin.Character.Unicode")
+            .replace(Regex("""\bDispatchers\.IO\b"""), "Dispatchers.ioPool")
+            .replace(Regex("""\s*decorFitsSystemWindows = false,?"""), "\n")
+        return if ("@Synchronized" in s) locked(s) else s
+    }
+
+    /** @Synchronized becomes synchronized(this) around the body, whose end the indentation gives. */
+    private fun locked(text: String): String {
+        val lines = text.lines().toMutableList()
+        var i = 0
+        while (i < lines.size) {
+            if (Regex("""@Synchronized\b""") !in lines[i]) { i++; continue }
+            lines[i] = lines[i].replace(Regex("""@Synchronized\s?"""), "")
+            val margin = lines[i].takeWhile { it == ' ' }.length
+            var head = i
+            while (!Regex("""\bfun\b""").containsMatchIn(lines[head])) head++
+            val indent = lines[head].takeWhile { it == ' ' }.length.coerceAtLeast(margin.takeIf { head == i } ?: 0)
+            // The signature ends where its parentheses close; the body starts at the next { or =.
+            var depth = 0; var opened = false; var row = head; var column = -1
+            search@ while (row < lines.size) {
+                for ((c, ch) in lines[row].withIndex()) when {
+                    ch == '(' -> { depth++; opened = true }
+                    ch == ')' -> depth--
+                    opened && depth == 0 && (ch == '{' || ch == '=') -> { column = c; break@search }
+                }
+                row++
+            }
+            val block = lines[row][column] == '{'
+            var end = row
+            if (!(block && lines[row].trimEnd().endsWith("}")) && !(!block && lines[row].substring(column + 1).isNotBlank() && !continues(lines, row, indent))) {
+                end = row + 1
+                while (end < lines.size && !(lines[end].isNotBlank() && lines[end].takeWhile { it == ' ' }.length <= indent)) end++
+                // A closing bracket belongs to the body; anything else at this level is the next member.
+                if (end >= lines.size || lines[end].trim().firstOrNull() !in listOf('}', ')')) { end--; while (lines[end].isBlank()) end-- }
+                else if (!block && lines[end].trim() == "}" && lines[row].count { it == '{' } == lines[row].count { it == '}' }) { end--; while (lines[end].isBlank()) end-- }
+            }
+            lines[end] = if (block) lines[end].trimEnd().removeSuffix("}") + "} }" else lines[end] + " }"
+            lines[row] = lines[row].substring(0, column + 1) + (if (block) " synchronized(this) {" else " synchronized(this) {") + lines[row].substring(column + 1)
+            i = head + 1
+        }
+        return lines.joinToString("\n")
+    }
+
+    private fun continues(lines: List<String>, row: Int, indent: Int): Boolean {
+        val next = lines.drop(row + 1).firstOrNull { it.isNotBlank() } ?: return false
+        return next.takeWhile { it == ' ' }.length > indent || next.trim().first() in ")." || (next.trim() == "}" && lines[row].count { it == '{' } > lines[row].count { it == '}' })
+    }
+}
+
+val portedSources = tasks.register<PortedSources>("portedSources") {
+    val ported = file("ported.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+    root = rootProject.file("app/src/main/java")
+    sources.from(ported.map { root.file(it) })
+    // The small libraries next to the app come whole.
+    modules.from(listOf("innertube", "lrclib", "kugou", "shazamkit", "kizzy").map { rootProject.fileTree("$it/src/main") { include("**/*.kt"); exclude("**/BrotliEncoder.kt") } })
+    out = layout.buildDirectory.dir("ported")
+}
 
 /** R.string for the shared sources, plus one Localizable.strings per language for the app bundle. */
 @CacheableTask
@@ -27,7 +113,27 @@ abstract class AndroidStrings : DefaultTask() {
             val nodes = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("string")
             for (i in 0 until nodes.length) (nodes.item(i) as org.w3c.dom.Element).let { strings[it.getAttribute("name")] = unescape(it.textContent) }
         }
+        folder.listFiles { f -> f.extension == "xml" }.orEmpty().sorted().forEach { file ->
+            val nodes = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("plurals")
+            for (i in 0 until nodes.length) (nodes.item(i) as org.w3c.dom.Element).let { p ->
+                val items = p.getElementsByTagName("item")
+                for (k in 0 until items.length) (items.item(k) as org.w3c.dom.Element).let { strings["${p.getAttribute("name")}#${it.getAttribute("quantity")}"] = unescape(it.textContent) }
+            }
+        }
         return strings
+    }
+
+    /** Vectors keep their XML, with Android's own colours written out; what only widgets and launchers draw is left out. */
+    private fun drawables(target: File): List<String> {
+        target.apply { deleteRecursively(); mkdirs() }
+        return listOf("drawable", "drawable-nodpi").flatMap { res.get().dir(it).asFile.listFiles().orEmpty().toList() }.sortedBy { it.name }.mapNotNull { f ->
+            if (f.extension != "xml") { f.copyTo(target.resolve(f.name), true); return@mapNotNull f.name }
+            val text = f.readText()
+            if (!Regex("<vector[\\s>]").containsMatchIn(text)) return@mapNotNull null
+            target.resolve(f.name).writeText(text.replace(Regex("\"(@android:color/|@color/)white\""), "\"#FFFFFFFF\"").replace(Regex("\"@android:color/black\""), "\"#FF000000\"")
+                .replace("\"@android:color/transparent\"", "\"#00000000\"").replace(Regex("\"\\?(android:)?attr/\\w+\""), "\"#FFFFFFFF\""))
+            f.name
+        }
     }
 
     /** Android's own rules: blanks collapse outside quotes, then backslash escapes apply. */
@@ -54,15 +160,23 @@ abstract class AndroidStrings : DefaultTask() {
     @TaskAction
     fun run() {
         val base = read(res.get().dir("values").asFile)
-        val names = base.keys.toList()
+        val names = base.keys.filter { '#' !in it }
+        val plurals = base.keys.filter { '#' in it }.map { it.substringBefore('#') }.distinct()
         val pkg = kotlinOut.get().dir("com/alananasss/kittytune").asFile.apply { deleteRecursively(); mkdirs() }
+        val out = bundleOut.get().asFile.apply { deleteRecursively() }
+        val pictures = drawables(out.resolve("drawable"))
         pkg.resolve("R.kt").writeText(buildString {
             appendLine("package com.alananasss.kittytune\n\nobject R {\n    object string {")
             names.forEachIndexed { i, n -> appendLine("        const val `$n` = $i") }
+            appendLine("    }\n    object plurals {")
+            plurals.forEachIndexed { i, n -> appendLine("        const val `$n` = ${0x10000 + i}") }
+            appendLine("    }\n    object drawable {")
+            pictures.forEachIndexed { i, n -> appendLine("        const val `${n.substringBeforeLast('.')}` = ${0x20000 + i}") }
             appendLine("    }\n}\n")
+            appendLine("internal val pluralResourceNames: List<String> = \"\"\"\n${plurals.joinToString("\n")}\n\"\"\".trim().lines()")
+            appendLine("internal val drawableResourceNames: List<String> = \"\"\"\n${pictures.joinToString("\n")}\n\"\"\".trim().lines()")
             appendLine("internal val stringResourceNames: List<String> = \"\"\"\n${names.joinToString("\n")}\n\"\"\".trim().lines()")
         })
-        val out = bundleOut.get().asFile.apply { deleteRecursively() }
         res.get().asFile.listFiles { f -> f.name == "values" || f.name.matches(Regex("values-[a-z]{2}(-r[A-Z]{2})?")) }.orEmpty().forEach { folder ->
             val strings = if (folder.name == "values") base else read(folder)
             if (strings.isEmpty()) return@forEach
@@ -88,7 +202,7 @@ kotlin {
     }
     compilerOptions {
         // The compat layer completes kotlin.text and friends with what the JVM adds to them.
-        freeCompilerArgs.add("-Xallow-kotlin-package")
+        freeCompilerArgs.addAll("-Xallow-kotlin-package", "-Xexpect-actual-classes")
         optIn.addAll(
             "androidx.compose.material3.ExperimentalMaterial3Api",
             "androidx.compose.material3.ExperimentalMaterial3ExpressiveApi",
@@ -104,9 +218,7 @@ kotlin {
         iosMain {
             kotlin.srcDir("src/compat")
             kotlin.srcDir(androidStrings)
-            kotlin.srcDir(androidSources)
-            val (listed, root) = ported to androidSources
-            kotlin.include { it.isDirectory || !it.file.startsWith(root) || it.path in listed }
+            kotlin.srcDir(portedSources.map { it.out })
             dependencies {
                 val compose = libs.versions.composeMultiplatform.get()
                 implementation("org.jetbrains.compose.runtime:runtime:$compose")
@@ -115,6 +227,11 @@ kotlin {
                 implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.ktor.client.core)
+                implementation(libs.ktor.client.content.negotiation)
+                implementation(libs.ktor.serialization.json)
+                implementation(libs.ktor.client.encoding)
+                implementation(libs.accompanist.lyrics.core)
+                implementation("io.ktor:ktor-client-websockets:${libs.versions.ktor.get()}")
                 implementation("io.ktor:ktor-client-darwin:${libs.versions.ktor.get()}")
                 implementation("com.squareup.okio:okio:3.19.0")
                 implementation("io.coil-kt.coil3:coil-compose:3.7.0")
@@ -123,11 +240,22 @@ kotlin {
                 implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
                 implementation("org.jetbrains.androidx.navigation:navigation-compose:2.10.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.4.0")
+                implementation(libs.androidx.room.runtime)
+                implementation("androidx.sqlite:sqlite-bundled:2.6.2")
                 implementation(libs.reorderable)
                 implementation(libs.material.kolor)
                 implementation("org.jetbrains.kotlinx:atomicfu:0.29.0")
+                implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")
+                implementation("org.jetbrains.compose.components:components-resources:$compose")
             }
         }
         iosTest.dependencies { implementation(kotlin("test")) }
+    }
+}
+
+dependencies {
+    listOf("kspIosArm64", "kspIosSimulatorArm64").forEach {
+        add(it, project(":ios-processor"))
+        add(it, libs.androidx.room.compiler)
     }
 }

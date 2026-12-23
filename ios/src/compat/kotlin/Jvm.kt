@@ -1,6 +1,7 @@
 // What the JVM adds to Kotlin's default imports and the Android sources use without importing.
 package kotlin
 
+import java.lang.Class as JavaClass
 import kotlin.native.identityHashCode
 import kotlin.time.Clock
 import kotlin.time.TimeSource
@@ -11,6 +12,11 @@ private val start = TimeSource.Monotonic.markNow()
 private val monitors = Array(64) { reentrantLock() }
 
 object System {
+    private val properties = java.util.concurrent.ConcurrentHashMap<String, String>()
+    fun getProperty(name: String): String? = properties[name]
+    fun setProperty(name: String, value: String): String? = properties.put(name, value)
+    fun clearProperty(name: String): String? = properties.remove(name)
+    fun gc() = Unit
     fun currentTimeMillis(): Long = Clock.System.now().toEpochMilliseconds()
     fun nanoTime(): Long = start.elapsedNow().inWholeNanoseconds
     fun identityHashCode(value: Any?): Int = value?.identityHashCode() ?: 0
@@ -67,7 +73,9 @@ object Math {
 }
 
 /** Monitors by identity hash: two objects may share one, which is safe since they are reentrant. */
+@OptIn(kotlin.contracts.ExperimentalContracts::class)
 inline fun <R> synchronized(lock: Any, block: () -> R): R {
+    kotlin.contracts.contract { callsInPlace(block, kotlin.contracts.InvocationKind.EXACTLY_ONCE) }
     val monitor = monitorOf(lock)
     monitor.lock()
     try { return block() } finally { monitor.unlock() }
@@ -75,3 +83,7 @@ inline fun <R> synchronized(lock: Any, block: () -> R): R {
 
 @PublishedApi
 internal fun monitorOf(lock: Any): ReentrantLock = monitors[(lock.identityHashCode() and Int.MAX_VALUE) % monitors.size]
+
+val <T : Any> kotlin.reflect.KClass<T>.java: JavaClass<T> get() = JavaClass(this)
+val <T : Any> T.javaClass: JavaClass<T> get() = @Suppress("UNCHECKED_CAST") JavaClass(this::class as kotlin.reflect.KClass<T>)
+val Throwable.localizedMessage: String? get() = message

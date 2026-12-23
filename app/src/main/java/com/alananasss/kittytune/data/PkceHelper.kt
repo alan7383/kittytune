@@ -31,7 +31,7 @@ object PkceHelper {
             val idx = (random.nextInt(1000)) % VALID_CHAR_COUNT
             chars[i] = VALID_CHARS[idx]
         }
-        return String(chars)
+        return chars.concatToString()
     }
 
     /**

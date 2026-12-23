@@ -160,7 +160,7 @@ object ChartRepository {
 
     private val gson = AppUtils.gson
 
-    private data class CachedChart(
+    internal data class CachedChart(
         @SerializedName("saved_at", alternate = ["savedAt"]) val savedAt: Long,
         @SerializedName("tracks") @JsonAdapter(SafeTrackListAdapter::class) val tracks: List<Track>
     )

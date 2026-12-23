@@ -1168,9 +1168,9 @@ data class User(
     @SerializedName("gender") val gender: String? = null,
     @SerializedName("locale") val locale: String? = null,
     @SerializedName("created_at", alternate = ["createdAt"]) val createdAt: String? = null,
-    @SerializedName("public_favorites_count") private val _publicFavoritesCount: Int? = 0,
-    @SerializedName("likes_count") private val _likesCount: Int? = 0,
-    @SerializedName("favorites_count") private val _favoritesCount: Int? = 0,
+    @SerializedName("public_favorites_count") internal val _publicFavoritesCount: Int? = 0,
+    @SerializedName("likes_count") internal val _likesCount: Int? = 0,
+    @SerializedName("favorites_count") internal val _favoritesCount: Int? = 0,
     @SerializedName("user_avatar_url_template", alternate = ["userAvatarUrlTemplate", "avatar_url_template"]) val userAvatarUrlTemplate: String? = null,
     @SerializedName("visual_url_template", alternate = ["visualUrlTemplate"]) val visualUrlTemplate: String? = null,
     @SerializedName("urn") val urn: String? = null
@@ -1242,10 +1242,10 @@ data class User(
             urn?.startsWith("vk:user:") == true -> "profile:$urn"
             urn?.startsWith("vk:") == true -> "profile:$urn"
             permalinkUrl?.contains("vk.com") == true || permalinkUrl?.contains("vk.ru") == true -> "profile:vk:user:$id"
-            urn?.startsWith("spotify:artist:") == true -> "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(urn)}"
-            urn?.contains("spotify") == true -> "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(urn)}"
-            permalinkUrl?.contains("spotify") == true -> "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(permalinkUrl)}"
-            !permalink.isNullOrBlank() && id == 0L -> "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(permalink)}"
+            urn?.startsWith("spotify:artist:") == true -> "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyIds.stripPrefixes(urn)}"
+            urn?.contains("spotify") == true -> "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyIds.stripPrefixes(urn)}"
+            permalinkUrl?.contains("spotify") == true -> "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyIds.stripPrefixes(permalinkUrl)}"
+            !permalink.isNullOrBlank() && id == 0L -> "spotify_artist:${com.alananasss.kittytune.data.spotify.SpotifyIds.stripPrefixes(permalink)}"
             id > 0L -> "profile:$id"
             !permalink.isNullOrBlank() -> "profile:$permalink"
             !username.isNullOrBlank() -> "profile:$username"

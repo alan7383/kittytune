@@ -29,3 +29,5 @@
     include(":wear-common")
     include(":wear")
 include(":ios")
+include(":ios-processor")
+project(":ios-processor").projectDir = file("tools/ios/processor")

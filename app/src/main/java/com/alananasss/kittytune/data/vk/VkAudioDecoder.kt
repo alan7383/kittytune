@@ -113,7 +113,7 @@ object VkAudioDecoder {
             if (target < 0) target += alphabet.length
             if (target in alphabet.indices) chars[i] = alphabet[target]
         }
-        return String(chars)
+        return chars.concatToString()
     }
 
     /**
@@ -144,7 +144,7 @@ object VkAudioDecoder {
             chars[i] = chars[target]
             chars[target] = swap
         }
-        return String(chars)
+        return chars.concatToString()
     }
 
     /** `i` is `s` with the session user id mixed into the seed. */
@@ -158,6 +158,6 @@ object VkAudioDecoder {
         for (i in value.indices) {
             chars[i] = (value[i].code xor keyCode).toChar()
         }
-        return String(chars)
+        return chars.concatToString()
     }
 }

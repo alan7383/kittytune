@@ -374,7 +374,7 @@ data class VkAudioItem(
                     val hex = match.groupValues[1].isNotEmpty()
                     val digits = match.groupValues[2]
                     val code = digits.toIntOrNull(if (hex) 16 else 10)
-                    if (code == null || code !in 1..0x10FFFF) match.value else String(Character.toChars(code))
+                    if (code == null || code !in 1..0x10FFFF) match.value else Character.toChars(code).concatToString()
                 }
             }
 

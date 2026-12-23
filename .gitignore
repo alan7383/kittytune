@@ -44,3 +44,4 @@ app/.cxx/
 .agents/
 ios/app/KittyTune.xcodeproj/
 ios/app/Info.plist
+!/ios/ported.txt

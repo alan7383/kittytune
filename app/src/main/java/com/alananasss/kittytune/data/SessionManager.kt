@@ -38,7 +38,7 @@ object SessionManager {
         "https://secure.soundcloud.com"
     )
 
-    private data class OAuthTokenResponse(
+    internal data class OAuthTokenResponse(
         @SerializedName("access_token") val accessToken: String?,
         @SerializedName("refresh_token") val refreshToken: String?,
         @SerializedName("expires_in") val expiresInSeconds: Long?,

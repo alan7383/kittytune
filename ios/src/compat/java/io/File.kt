@@ -10,6 +10,7 @@ typealias IOException = okio.IOException
 typealias FileNotFoundException = okio.FileNotFoundException
 
 class File(path: String) : Comparable<File> {
+    constructor(uri: java.net.URI) : this(uri.path)
     constructor(parent: File?, child: String) : this(if (parent == null) child else "${parent.path}/$child")
     constructor(parent: String?, child: String) : this(if (parent == null) child else "$parent/$child")
 
@@ -40,6 +41,12 @@ class File(path: String) : Comparable<File> {
     fun listFiles(accept: (File) -> Boolean): Array<File>? = listFiles()?.filter(accept)?.toTypedArray()
     fun list(): Array<String>? = fs.listOrNull(p)?.map { it.name }?.toTypedArray()
     fun resolve(child: String) = File(this, child)
+    fun toPath(): Path = p
+    val canonicalFile: File get() = File(canonicalPath)
+    val canonicalPath: String get() = runCatching { fs.canonicalize(p).toString() }.getOrElse { absolutePath.toPath(normalize = true).toString() }
+    val absoluteFile: File get() = File(absolutePath)
+    val isHidden: Boolean get() = name.startsWith(".")
+    fun setLastModified(time: Long): Boolean = platform.Foundation.NSFileManager.defaultManager.setAttributes(mapOf<Any?, Any?>(platform.Foundation.NSFileModificationDate to platform.Foundation.NSDate(time / 1000.0 - 978_307_200)), path, null)
 
     fun readBytes(): ByteArray = fs.read(p) { readByteArray() }
     fun readText(): String = fs.read(p) { readUtf8() }
@@ -59,5 +66,9 @@ class File(path: String) : Comparable<File> {
     override fun hashCode() = path.hashCode()
     override fun toString() = path
 
-    companion object { const val separator = "/" }
+    companion object {
+        const val separator = "/"
+        fun createTempFile(prefix: String, suffix: String?, directory: File? = null): File =
+            File(directory ?: File(platform.Foundation.NSTemporaryDirectory()), prefix + kotlin.random.Random.nextLong().toULong().toString(36) + (suffix ?: ".tmp")).also { it.createNewFile() }
+    }
 }

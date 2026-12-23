@@ -1,0 +1,18 @@
+package androidx.media3.common
+
+/** The media3 constants the shared audio code uses. */
+object C {
+    const val ENCODING_INVALID = 0
+    const val ENCODING_PCM_16BIT = 2
+    const val ENCODING_PCM_8BIT = 3
+    const val ENCODING_PCM_FLOAT = 4
+    const val ENCODING_PCM_24BIT = 21
+    const val ENCODING_PCM_32BIT = 22
+    const val TIME_UNSET = Long.MIN_VALUE + 1
+    const val LENGTH_UNSET = -1
+    const val INDEX_UNSET = -1
+    const val RESULT_END_OF_INPUT = -1
+    const val TRACK_TYPE_AUDIO = 1
+    const val USAGE_MEDIA = 1
+    const val AUDIO_CONTENT_TYPE_MUSIC = 2
+}

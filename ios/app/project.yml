@@ -43,4 +43,4 @@ targets:
     postCompileScripts:
       - name: Translations
         basedOnDependencyAnalysis: false
-        script: cp -R "$SRCROOT/../build/generated/strings/bundle/"*.lproj "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"
+        script: cp -R "$SRCROOT/../build/generated/strings/bundle/" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"

@@ -1,0 +1,28 @@
+package kotlin
+
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+
+/** Reached through the source copy: Dispatchers.IO is a member on the JVM but an extension here. */
+val Dispatchers.ioPool: CoroutineDispatcher get() = IO
+
+class Thread(private val task: () -> Unit, var name: String = "") {
+    var isDaemon = true
+    var priority = 5
+    fun start() { platform.Foundation.NSThread.detachNewThreadWithBlock(task) }
+    companion object {
+        fun sleep(ms: Long) = platform.Foundation.NSThread.sleepForTimeInterval(ms / 1000.0)
+        fun currentThread(): Thread = Thread({}, if (platform.Foundation.NSThread.isMainThread) "main" else "worker")
+    }
+}
+
+typealias InterruptedException = kotlinx.coroutines.CancellationException
+typealias StringBuffer = StringBuilder
+
+class UnsatisfiedLinkError(message: String?) : Error(message)
+
+object Runtime {
+    fun getRuntime() = this
+    fun availableProcessors() = platform.Foundation.NSProcessInfo.processInfo.activeProcessorCount.toInt()
+}
