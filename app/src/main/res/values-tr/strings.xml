@@ -4762,4 +4762,22 @@
     <string name="settings_page_general">Dil ve güncellemeler</string>
     <string name="settings_page_general_sub">Uygulama dili, güncellemeler, başarımlar ve deneyler</string>
     <string name="settings_group_interruptions">Kesintiler ve kulaklık</string>
+    <string name="comment_menu">Yorum seçenekleri</string>
+    <string name="comment_play_from">%1$s konumundan çal</string>
+    <string name="comment_copy">Metni kopyala</string>
+    <string name="comment_copied">Yorum kopyalandı</string>
+    <string name="comment_report">Şikayet et</string>
+    <string name="comment_report_spam">Spam olarak bildir</string>
+    <string name="comment_report_spam_msg">Bu yorum SoundCloud\'a spam olarak bildirilecek.</string>
+    <string name="comment_report_delete">Bildir ve sil</string>
+    <string name="comment_report_delete_msg">Bu yorum spam olarak bildirilecek ve parçandan kaldırılacak.</string>
+    <string name="comment_block_user">Kullanıcıyı engelle</string>
+    <string name="comment_unblock_user">Engeli kaldır</string>
+    <string name="comment_block_title">%1$s engellensin mi?</string>
+    <string name="comment_block_msg">Bu kişi SoundCloud\'da artık seni takip edemeyecek ve seninle etkileşime geçemeyecek.</string>
+    <string name="comment_deleted">Bu yorumu sildin</string>
+    <string name="comment_reported">Bu yorumu bildirdin</string>
+    <string name="comment_user_blocked">Bu kullanıcıyı engelledin</string>
+    <string name="comment_user_unblocked">Kullanıcının engeli kaldırıldı</string>
+    <string name="comment_more_replies">Daha fazla yanıt göster (%1$d)</string>
 </resources>
