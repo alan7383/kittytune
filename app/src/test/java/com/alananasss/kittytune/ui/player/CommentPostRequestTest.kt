@@ -5,10 +5,10 @@ import org.junit.Test
 
 class CommentPostRequestTest {
     @Test fun nonPlayingTrackDoesNotInheritAnotherSongsPosition() {
-        val request = commentPostRequest(20, "target", "comment", null, 10, 90_000, null, null)
+        val request = commentPostRequest(20, "s-token", "comment", null, 10, 90_000, null, null)
         assertEquals(20L, request.trackId)
         assertEquals(0L, request.timestamp)
-        assertEquals("target", request.permalink)
+        assertEquals("s-token", request.secretToken)
         assertNull(request.parentId)
     }
 

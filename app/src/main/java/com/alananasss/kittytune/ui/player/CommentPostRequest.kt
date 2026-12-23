@@ -1,17 +1,17 @@
 package com.alananasss.kittytune.ui.player
 
-/** Immutable composer submission, including the destination for any subsequent retry. */
+/** Immutable composer submission carrying the optional secret token for private tracks. */
 internal data class CommentPostRequest(
     val trackId: Long,
     val body: String,
     val timestamp: Long,
     val parentId: Long?,
-    val permalink: String?,
+    val secretToken: String? = null,
 )
 
 internal fun commentPostRequest(
     trackId: Long,
-    permalink: String?,
+    secretToken: String?,
     body: String,
     explicitTimestamp: Long?,
     playingTrackId: Long?,
@@ -21,5 +21,5 @@ internal fun commentPostRequest(
 ): CommentPostRequest {
     val timestamp = if (parentId != null) parentTimestamp ?: 0L
         else explicitTimestamp ?: if (trackId == playingTrackId) playingPosition else 0L
-    return CommentPostRequest(trackId, body, timestamp.coerceAtLeast(0L), parentId, permalink)
+    return CommentPostRequest(trackId, body, timestamp.coerceAtLeast(0L), parentId, secretToken)
 }

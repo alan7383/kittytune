@@ -319,7 +319,8 @@ data class GraphQlCommentsOptionsInput(
 )
 
 data class GraphQlCommentsResponse(
-    @SerializedName("data") val data: GraphQlCommentsData? = null
+    @SerializedName("data") val data: GraphQlCommentsData? = null,
+    @SerializedName("errors") val errors: List<GraphQlError>? = null
 )
 
 data class GraphQlCommentsData(
@@ -438,8 +439,13 @@ data class RelatedLikersResponse(
     @SerializedName("errors") val errors: List<GraphQlError>? = null
 )
 
+data class GraphQlErrorExtensions(
+    @SerializedName("code") val code: String? = null
+)
+
 data class GraphQlError(
-    @SerializedName("message") val message: String? = null
+    @SerializedName("message") val message: String? = null,
+    @SerializedName("extensions") val extensions: GraphQlErrorExtensions? = null
 )
 
 data class RelatedLikersData(
