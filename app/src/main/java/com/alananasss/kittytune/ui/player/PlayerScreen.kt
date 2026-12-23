@@ -2,6 +2,8 @@ package com.alananasss.kittytune.ui.player
 
 import androidx.compose.foundation.clickable
 import com.alananasss.kittytune.ui.player.lyrics.lyricsSwitchTransitionSpec
+import com.alananasss.kittytune.ui.common.EmojiImage
+import com.alananasss.kittytune.ui.common.EmojiText
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.rememberAppHaptics
@@ -4978,12 +4980,7 @@ private fun FloatingReactionParticle(
                 this.alpha = alpha
             }
     ) {
-        Text(
-            text = reaction.emoji,
-            fontSize = 28.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.align(Alignment.Center)
-        )
+        EmojiImage(reaction.emoji, 32.dp, Modifier.align(Alignment.Center))
         if (!reaction.avatarUrl.isNullOrBlank()) {
             AsyncImage(
                 model = reaction.avatarUrl.replace("large", "small"),
@@ -9708,12 +9705,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                             Tab(
                                 selected = safeTabIndex == index,
                                 onClick = hapticAction(HapticKind.UI) { selectedReactionTabIndex = index },
-                                text = {
-                                    Text(
-                                        text = emoji,
-                                        fontSize = 22.sp
-                                    )
-                                }
+                                text = { EmojiImage(emoji, 24.dp) }
                             )
                         }
                     }
@@ -9858,8 +9850,9 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
+                    EmojiText(
                         text = stringResource(R.string.player_no_reactions_for_emoji, currentEmoji),
+                        emoji = currentEmoji,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -10130,7 +10123,9 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
-                                Text(text = "🔥 👏 🥹", fontSize = 13.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    listOf("🔥", "👏", "🥹").forEach { EmojiImage(it, 16.dp) }
+                                }
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = if (totalReactionCount > 0) totalReactionCount.toString() else formatSoundCloudCount(
@@ -14782,9 +14777,9 @@ fun SoundCloudPlayerView(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     listOf("🔥", "👏", "🥹", "❤️").forEach { emoji ->
-                                        Text(
-                                            text = emoji,
-                                            fontSize = 19.sp,
+                                        EmojiImage(
+                                            emoji,
+                                            size = 22.dp,
                                             modifier = Modifier.clickable {
                                                 view.performAppHaptic(HapticFeedbackConstants.CLOCK_TICK)
                                                 viewModel.toggleQuickReaction(emoji, pageTrack)

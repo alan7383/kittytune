@@ -78,4 +78,6 @@ Thanks to everyone who has worked on the app, sent in bugs or helped with transl
 
 Found something broken? [Open an issue](https://github.com/alan7383/kittytune/issues).
 
+Reactions use Twemoji artwork by Twitter, Inc. and the Twemoji contributors. [Twemoji](https://github.com/jdecked/twemoji) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
 KittyTune is [GPL-3.0](LICENSE). The font has its own [SIL Open Font License 1.1](wear-common/src/main/assets/OFL-KittyTuneFlex.txt).

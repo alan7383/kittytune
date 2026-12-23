@@ -30,18 +30,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.alananasss.kittytune.R
+import com.alananasss.kittytune.ui.common.EmojiImage
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.data.together.Together
@@ -82,7 +80,7 @@ internal fun TogetherReactionButton(
                     Row {
                         reactions.forEach { reaction ->
                             IconButton(onClick = hapticAction(HapticKind.UI) { Together.sendReaction(code, reaction) }) {
-                                Text(reaction.emoji, fontSize = 24.sp)
+                                EmojiImage(reaction.emoji, 28.dp)
                             }
                         }
                     }
@@ -150,13 +148,7 @@ internal fun TogetherReactionOverlay(modifier: Modifier = Modifier) {
                             scaleY = scaleX
                         },
                 ) {
-                    Text(
-                        text = reaction.emoji,
-                        fontSize = 34.sp,
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 3f), 9f),
-                        ),
-                    )
+                    EmojiImage(reaction.emoji, 40.dp, contentDescription = null)
                     reaction.senderName?.let { sender ->
                         Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.inverseSurface) {
                             Text(

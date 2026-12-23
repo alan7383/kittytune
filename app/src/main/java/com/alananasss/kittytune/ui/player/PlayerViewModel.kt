@@ -5368,11 +5368,11 @@ query CommentsWithReactions(
         emitUiEvent(message)
     }
 
-    private fun requireSignedInForCommentAction(): Boolean {
+    private fun requireSignedInForCommentAction(message: String = getString(R.string.login_to_comment)): Boolean {
         if (!tokenManager.isGuestMode() && (currentUserId != 0L || tokenManager.hasAccessToken())) {
             return true
         }
-        promptLoginForComment()
+        promptLoginForComment(message)
         return false
     }
 
@@ -5540,6 +5540,7 @@ query CommentsWithReactions(
     }
 
     fun toggleQuickReaction(emoji: String, targetTrack: Track? = null) {
+        if (!requireSignedInForCommentAction(getString(R.string.login_to_interact))) return
         val t = targetTrack ?: selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
         val pos = currentPosition
         val seconds = (pos / 1000L).coerceAtLeast(0L)
