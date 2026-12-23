@@ -375,9 +375,9 @@ class HarmonicMixerTest {
     }
 
     @Test
-    fun testDetectMixInQuantizesStrictlyTo16BeatPhrase() {
+    fun testDetectMixInEntersOnTheBarBeforeTheBody() {
         // At 128 BPM: period = 468.75ms.
-        // 16 beats = 7500ms (7.5s).
+        // 4 beats (one bar) = 1875ms.
         val periodMs = 60_000f / 128f
         val firstBeatOffsetMs = 200L
 
@@ -395,9 +395,8 @@ class HarmonicMixerTest {
 
         assertNotNull("Mix-in should be detected", mixIn)
         // 6000ms is candidateBlock. It must NOT snap to arbitrary beat (e.g. 6293ms).
-        // It must snap to a 16-beat boundary: 200 + 1 * (16 * 468.75) = 7700ms!
-        val phraseBeatsFromStart = ((mixIn!! - firstBeatOffsetMs) / periodMs).toInt()
-        assertEquals("Drop-In must align to an exact multiple of 16 beats (4 bars)", 0, phraseBeatsFromStart % 16)
-        assertEquals(7700L, mixIn)
+        // It must enter on the 4-beat bar before it, never after, so a soft vocal opening is kept (#22):
+        // 200 + 3 * (4 * 468.75) = 5825ms.
+        assertEquals(5825L, mixIn)
     }
 }

@@ -644,10 +644,22 @@ object AutomixManager {
             }
             else -> { // AUTOMIX_START_OFFSET_AUTO
                 val rawStart = if (prefs.getAutomixDynamicMixPointsEnabled()) {
-                    inBeat.mixInPointMs?.takeIf { it > 0 } ?: inAnchorMs
-                } else inAnchorMs
-                val inK = ceil((rawStart - inAnchorMs) / inPhraseMs).toLong().coerceAtLeast(0)
-                (inAnchorMs + inK * inPhraseMs).toLong()
+                    inBeat.mixInPointMs?.takeIf { it > 0 }
+                } else null
+                val cachedLines = com.alananasss.kittytune.data.LyricsCache.getAnySyncedLines(nextTrack.id)
+                val firstVocalMs = cachedLines?.let { lines ->
+                    val sync = runCatching {
+                        com.alananasss.kittytune.data.LyricsOffsetRepository.get(nextTrack.id)
+                    }.getOrDefault(com.alananasss.kittytune.data.LyricsSync.NONE)
+                    LyricsIntroGuard.firstVocalTimestampMs(lines, sync)
+                }
+                LyricsIntroGuard.resolveSafeIntroStartMs(
+                    rawMixInMs = rawStart,
+                    anchorMs = inAnchorMs,
+                    periodMs = inPeriodMs,
+                    phraseBeats = max(2, inBeat.gridTrust.quantizeBeats / 2),
+                    firstVocalMs = firstVocalMs,
+                )
             }
         }
         // The connector's hand-drawn offset (the Edit-transition drag) pins where the incoming

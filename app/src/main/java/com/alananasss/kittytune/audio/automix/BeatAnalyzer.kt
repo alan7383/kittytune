@@ -681,41 +681,40 @@ object BeatAnalyzer {
     }
 
     /**
-     * First block where energy reaches and sustains near body level, snapped forward
-     * strictly onto a 16-beat phrase boundary (4 full bars in 4/4 time).
-     *
-     * Quantizing to 16 beats eliminates arbitrary drop-in points (e.g. at 00:06 or mid-bar),
-     * ensuring that incoming tracks drop right on the "One" (Beat 1 of a major musical phrase).
-     * Returns null when the track starts hot (starts on beat 1).
+     * First block where sustained musical/vocal activity begins, snapped *down* onto a 4-beat bar
+     * boundary so quiet vocal openings or soft intros are never skipped (#22). Returns null when
+     * the track starts early or has no genuine silent/sparse intro worth trimming.
      */
     fun detectMixIn(env: FloatArray, phraseAnchorMs: Long, periodMs: Float): Long? {
         if (env.size < 8 || periodMs <= 0f) return null
         val ref = percentile(env, 0.75f)
         if (ref <= 0f) return null
 
+        val triggerLevel = maxOf(0.28f * ref, 0.015f)
+        val sustainLevel = maxOf(0.22f * ref, 0.012f)
+
         var candidateBlock = -1
         for (i in 0 until env.size - 4) {
-            if (env[i] >= 0.55f * ref &&
-                env[i + 1] >= 0.4f * ref &&
-                env[i + 2] >= 0.4f * ref &&
-                env[i + 3] >= 0.4f * ref
+            if (env[i] >= triggerLevel &&
+                env[i + 1] >= sustainLevel &&
+                env[i + 2] >= sustainLevel &&
+                env[i + 3] >= sustainLevel
             ) {
                 candidateBlock = i
                 break
             }
         }
-        if (candidateBlock <= 0) return null // starts hot; keep default first-downbeat start
+        if (candidateBlock <= 0) return null
 
         val candidateMs = candidateBlock.toLong() * ENERGY_BLOCK_MS
-        if (candidateMs > MAX_INTRO_SKIP_MS) return null
+        if (candidateMs < LyricsIntroGuard.MIN_USEFUL_INTRO_SKIP_MS || candidateMs > MAX_INTRO_SKIP_MS) return null
 
-        // Strictly quantize to a 16-beat phrase boundary (4 full 4/4 bars) from the phrase anchor,
-        // which is a real beat 1 — quantizing from an arbitrary beat lands 1-3 beats off the "One".
-        val phraseMs = BEATS_PER_PHRASE * periodMs.toDouble()
-        val phraseIndex = kotlin.math.ceil((candidateMs - phraseAnchorMs) / phraseMs).toLong()
-        val dropInMs = (phraseAnchorMs + max(0L, phraseIndex) * phraseMs).roundToLong()
+        // Floor (never ceil) onto a 4-beat bar boundary so we enter on the bar *before* vocals/body.
+        val barMs = BEATS_PER_BAR * periodMs.toDouble()
+        val barIndex = kotlin.math.floor((candidateMs - phraseAnchorMs) / barMs).toLong()
+        val dropInMs = (phraseAnchorMs + max(0L, barIndex) * barMs).roundToLong()
 
-        return if (dropInMs <= MAX_INTRO_SKIP_MS) dropInMs else phraseAnchorMs
+        return dropInMs.takeIf { it >= LyricsIntroGuard.MIN_USEFUL_INTRO_SKIP_MS && it <= MAX_INTRO_SKIP_MS }
     }
 
     /**
