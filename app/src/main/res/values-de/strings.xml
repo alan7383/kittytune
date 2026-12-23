@@ -4710,4 +4710,5 @@
     <string name="home_customizer_refresh">Aktualisieren</string>
     <string name="home_customizer_reset_title">Startseite zurücksetzen?</string>
     <string name="home_customizer_reset_desc">Setzt Header-Stil, Reihenfolge, sichtbare Karten und Feed-Optionen auf die Standardwerte zurück.</string>
+    <string name="search_youtube_refused">YouTube beantwortet gerade keine Suchanfragen. Versuche es etwas später erneut.</string>
 </resources>
