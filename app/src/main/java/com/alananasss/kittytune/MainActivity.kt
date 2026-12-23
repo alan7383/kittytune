@@ -143,25 +143,16 @@ import com.zionhuang.innertube.models.YouTubeLocale
                 }
             }.also { content.viewTreeObserver.addOnPreDrawListener(it) }
             lifecycleScope.launch {
-                // Keep parsing and any wait for prewarming off Main. Nothing writable is
-                // displayed before likes are ready, so a late load cannot erase user actions.
+                // Keep parsing and DB store setup off Main so early Connect commands and the first
+                // UI frame share one initialized persistence graph without double-loading stores.
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    LikeRepository.init(applicationContext)
+                    KittyTuneApp.instance.ensurePlayerDependencies()
                 }
                 completeStartup(savedInstanceState)
             }
         }
 
         private fun completeStartup(savedInstanceState: Bundle?) {
-            com.alananasss.kittytune.data.SocialProofRepository.init(applicationContext)
-            com.alananasss.kittytune.data.VibesRepository.init(applicationContext)
-            DownloadManager.init(applicationContext)
-            HistoryRepository.init(applicationContext)
-            com.alananasss.kittytune.data.RecognitionHistoryRepository.init(applicationContext)
-            com.alananasss.kittytune.data.QueueHistoryRepository.init(applicationContext)
-            ListeningStatsRepository.init(applicationContext)
-            AchievementManager.init(applicationContext)
-            RepostRepository.init(applicationContext)
             AchievementManager.resetSessionAchievements()
 
             preferences = PlayerPreferences(applicationContext)
@@ -218,8 +209,7 @@ import com.zionhuang.innertube.models.YouTubeLocale
                                         context = applicationContext,
                                         force = tokenManager.shouldRefreshAccessToken()
                                     )
-                                    // Sync likes and reposts with server
-                                    LikeRepository.setSyncing(true)
+                                    // Refresh reposts and followings on resume (both deduplicated / cooldown-gated)
                                     RepostRepository.refreshReposts()
                                     DownloadManager.refreshFollowings()
                                 }
@@ -341,6 +331,16 @@ import com.zionhuang.innertube.models.YouTubeLocale
                     return
                 }
 
+                // A SoundCloud link (track, playlist, profile, on.soundcloud.com short link, or the
+                // official app's soundcloud:// uri) opens in KittyTune through the search, which
+                // resolves it like a pasted link. Login callbacks keep their own handling below.
+                if (action == Intent.ACTION_VIEW && isSoundCloudContentLink(data)) {
+                    val link = data.toString()
+                    _initialSearchQuery.value = com.alananasss.kittytune.data.sharing.ShareLinks.appUriToUrn(link) ?: link
+                    _shouldOpenSearch.value = true
+                    return
+                }
+
                 val code = data.getQueryParameter("code")
                 if (code != null) {
                     com.alananasss.kittytune.data.AuthFlowManager.setAuthCode(code)
@@ -384,6 +384,20 @@ import com.zionhuang.innertube.models.YouTubeLocale
                     }
                 }
             }
+        }
+
+        private fun isSoundCloudContentLink(data: android.net.Uri): Boolean {
+            val scheme = data.scheme?.lowercase() ?: return false
+            if (scheme == "soundcloud") {
+                return com.alananasss.kittytune.data.sharing.ShareLinks.appUriToUrn(data.toString()) != null
+            }
+            if (scheme != "https" && scheme != "http") return false
+            val host = data.host?.lowercase() ?: return false
+            if (host !in com.alananasss.kittytune.data.sharing.ShareLinks.APP_HOSTS) return false
+            val path = data.path.orEmpty()
+            if (path.startsWith("/auth_mobile_callback") || path.startsWith("/connect") || path.startsWith("/signin")) return false
+            // The bare site or a page that is not an item (soundcloud.com/, /discover) has nothing to open.
+            return host == "on.soundcloud.com" || host == "soundcloud.app.goo.gl" || path.trim('/').isNotEmpty()
         }
 
         private fun refreshThemeState() {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -78,6 +79,7 @@ fun MiscGeneralSettingsScreen(
     var rememberSearchFilter by remember { mutableStateOf(prefs.getRememberSearchFilter()) }
     var verifiedFilterEnabled by remember { mutableStateOf(prefs.getVerifiedFilterEnabled()) }
     var showPlaylistTotalDuration by remember { mutableStateOf(prefs.getShowPlaylistTotalDuration()) }
+    var playlistOverflowParts by remember { mutableStateOf(prefs.getPlaylistOverflowPartsEnabled()) }
     var showCodecOnPlayer by remember { mutableStateOf(prefs.getShowCodecOnPlayer()) }
     var albumReleaseDateDisplay by remember { mutableStateOf(prefs.getAlbumReleaseDateDisplay()) }
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -200,7 +202,8 @@ fun MiscGeneralSettingsScreen(
             "pref_verified_filter" to 0,
             "pref_show_playlist_total_duration" to 0,
             "pref_show_codec_on_player" to 0,
-            "pref_album_release_date" to 0
+            "pref_album_release_date" to 0,
+            PLAYLIST_OVERFLOW_HIGHLIGHT_KEY to 1
         )
     )
 
@@ -367,9 +370,36 @@ fun MiscGeneralSettingsScreen(
                     )
                 )
             }
+            item {
+                SettingsGroup(
+                    title = stringResource(R.string.settings_experimental_title),
+                    items = listOf(
+                        { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_playlist_overflow_parts),
+                                subtitle = stringResource(R.string.pref_playlist_overflow_parts_sub),
+                                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                hasSwitch = true,
+                                switchState = playlistOverflowParts,
+                                onSwitchChange = {
+                                    playlistOverflowParts = it
+                                    prefs.setPlaylistOverflowPartsEnabled(it)
+                                },
+                                highlightKey = PLAYLIST_OVERFLOW_HIGHLIGHT_KEY
+                            )
+                        }
+                    )
+                )
+            }
         }
     }
 }
+
+/** The settings row of the experimental 500+ playlists toggle, which the "playlist is full" message opens. */
+const val PLAYLIST_OVERFLOW_HIGHLIGHT_KEY = "pref_playlist_overflow_parts"
+/** The page that holds it. */
+const val PLAYLIST_OVERFLOW_SETTINGS_ROUTE = "misc_general_settings"
 
 @Composable
 internal fun LanguageRadioButton(

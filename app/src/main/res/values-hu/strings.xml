@@ -4460,4 +4460,37 @@
     <string name="sc_reposted">megosztotta</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
+    <string name="shared_by_friend_track">megosztotta veled ezt a számot</string>
+    <string name="shared_by_friend_playlist">megosztotta veled ezt a playlistet</string>
+    <string name="shared_by_friend_profile">megosztotta veled ezt a profilt</string>
+    <string name="shared_by_creator_track">megosztotta ezt a számot.</string>
+    <string name="shared_by_creator_playlist">megosztotta ezt a playlistet.</string>
+    <string name="shared_by_follow">Követés</string>
+    <string name="shared_by_following">Követed</string>
+    <string name="shared_by_follow_failed">Nem sikerült követni, próbáld újra</string>
+    <string name="share_link_title_track">Szám linkjének másolása</string>
+    <string name="share_link_title_playlist">Playlist linkjének másolása</string>
+    <string name="share_link_title_profile">Profil linkjének másolása</string>
+    <string name="share_link_shorten">Rövid link</string>
+    <string name="share_link_shorten_desc">on.soundcloud.com link, ahogy a SoundCloud app készíti</string>
+    <string name="share_link_attach_name">Mutassa, hogy én vagyok</string>
+    <string name="share_link_attach_name_desc">Aki megnyitja a SoundCloudban vagy a KittyTune-ban, látja, hogy %1$s osztotta meg vele</string>
+    <string name="share_link_attach_name_guest">Jelentkezz be a SoundCloudba, hogy a neved szerepeljen a linkjeiden</string>
+    <string name="share_link_copy">Másolás</string>
+    <string name="share_link_short_failed">Nem sikerült rövidíteni a linket, a teljes link lett kimásolva</string>
+    <string name="share_link_copied">Link kimásolva</string>
+    <string name="pref_open_soundcloud_links">SoundCloud linkek megnyitása</string>
+    <string name="pref_open_soundcloud_links_sub">A soundcloud.com és on.soundcloud.com linkek KittyTune-ban nyíljanak meg: kapcsold be a „Támogatott linkek megnyitása” opciót, és add hozzá a linkeket</string>
+    <string name="settings_sharing_links">Megosztási linkek</string>
+    <string name="settings_sharing_links_sub">Hogyan készülnek a másolt és megosztott SoundCloud linkek</string>
+    <string name="share_link_with_text">Cím és előadó hozzáadása</string>
+    <string name="share_link_with_text_desc">A link elé teszi: „Hallgasd meg … a #SoundCloudon”, mint a SoundCloud app</string>
+    <string name="share_link_ask">Kérdezzen minden alkalommal</string>
+    <string name="share_link_ask_desc">Minden link másolásakor vagy megosztásakor megmutatja ezeket a lehetőségeket</string>
+    <string name="share_text_track">Hallgasd meg: %1$s a #SoundCloudon</string>
+    <string name="share_text_track_by">Hallgasd meg: %1$s – %2$s a #SoundCloudon</string>
+    <string name="share_text_playlist_by">Hallgasd meg: %1$s, %2$s playlistje a #SoundCloudon</string>
+    <string name="share_text_album_by">Hallgasd meg: %1$s, %2$s albuma a #SoundCloudon</string>
+    <string name="share_text_profile">Nézd meg: %1$s a #SoundCloudon</string>
+    <string name="share_subject_soundcloud">%1$s - SoundCloud</string>
 </resources>

@@ -43,8 +43,8 @@ object QrCoverRenderer {
     /** Side of the centre disc, as a fraction of the code. Stays within the H-level budget. */
     private const val CENTRE_FRACTION = 0.26f
 
-    /** How far the module fill is pushed towards black, so a pale cover still reads as dark. */
-    private const val MODULE_DARKEN = 0.45f
+    /** How far the module fill is pushed towards black, so a pale cover still reads as dark: a white sleeve ends at 32 % grey. */
+    private const val MODULE_DARKEN = 0.68f
 
     /** Luminance band a pixel has to fall in for halftone to have room to push it either way. */
     private const val MID_LOW = 0.15f

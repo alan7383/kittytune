@@ -4456,4 +4456,37 @@
     <string name="sc_reposted">đã đăng lại</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
+    <string name="shared_by_friend_track">đã chia sẻ bài hát này với bạn</string>
+    <string name="shared_by_friend_playlist">đã chia sẻ danh sách phát này với bạn</string>
+    <string name="shared_by_friend_profile">đã chia sẻ hồ sơ này với bạn</string>
+    <string name="shared_by_creator_track">đã chia sẻ bài hát này.</string>
+    <string name="shared_by_creator_playlist">đã chia sẻ danh sách phát này.</string>
+    <string name="shared_by_follow">Theo dõi</string>
+    <string name="shared_by_following">Đang theo dõi</string>
+    <string name="shared_by_follow_failed">Không thể theo dõi, hãy thử lại</string>
+    <string name="share_link_title_track">Sao chép liên kết bài hát</string>
+    <string name="share_link_title_playlist">Sao chép liên kết danh sách phát</string>
+    <string name="share_link_title_profile">Sao chép liên kết hồ sơ</string>
+    <string name="share_link_shorten">Liên kết ngắn</string>
+    <string name="share_link_shorten_desc">Liên kết on.soundcloud.com, giống ứng dụng SoundCloud</string>
+    <string name="share_link_attach_name">Cho biết là tôi</string>
+    <string name="share_link_attach_name_desc">Người mở nó trong SoundCloud hoặc KittyTune sẽ thấy %1$s đã chia sẻ với họ</string>
+    <string name="share_link_attach_name_guest">Đăng nhập SoundCloud để gắn tên bạn vào liên kết</string>
+    <string name="share_link_copy">Sao chép</string>
+    <string name="share_link_short_failed">Không thể rút gọn liên kết, đã sao chép liên kết đầy đủ</string>
+    <string name="share_link_copied">Đã sao chép liên kết</string>
+    <string name="pref_open_soundcloud_links">Mở liên kết SoundCloud</string>
+    <string name="pref_open_soundcloud_links_sub">Mở liên kết soundcloud.com và on.soundcloud.com trong KittyTune: bật \"Mở các liên kết được hỗ trợ\" và thêm các liên kết</string>
+    <string name="settings_sharing_links">Liên kết chia sẻ</string>
+    <string name="settings_sharing_links_sub">Cách tạo các liên kết SoundCloud bạn sao chép và chia sẻ</string>
+    <string name="share_link_with_text">Thêm tên bài và nghệ sĩ</string>
+    <string name="share_link_with_text_desc">Thêm \"Nghe … trên #SoundCloud\" trước liên kết, giống ứng dụng SoundCloud</string>
+    <string name="share_link_ask">Luôn hỏi</string>
+    <string name="share_link_ask_desc">Hiện các lựa chọn này mỗi khi bạn sao chép hoặc chia sẻ liên kết</string>
+    <string name="share_text_track">Nghe %1$s trên #SoundCloud</string>
+    <string name="share_text_track_by">Nghe %1$s của %2$s trên #SoundCloud</string>
+    <string name="share_text_playlist_by">Nghe %1$s, danh sách phát của %2$s trên #SoundCloud</string>
+    <string name="share_text_album_by">Nghe %1$s, album của %2$s trên #SoundCloud</string>
+    <string name="share_text_profile">Xem %1$s trên #SoundCloud</string>
+    <string name="share_subject_soundcloud">%1$s - SoundCloud</string>
 </resources>

@@ -89,6 +89,30 @@
                     <category android:name="android.intent.category.BROWSABLE" />
                     <data android:scheme="https" android:host="soundcloud.com" android:pathPrefix="/auth_mobile_callback" />
                 </intent-filter>
+                <!-- SoundCloud links, the hosts the official app opens (ResolveActivity): tracks,
+                     playlists and profiles, on.soundcloud.com short links and old goo.gl ones.
+                     A third-party app cannot pass autoVerify, so on Android 12+ the user allows
+                     these domains in "Open by default"; KittyTune's settings link there. -->
+                <intent-filter android:autoVerify="false">
+                    <action android:name="android.intent.action.VIEW" />
+                    <category android:name="android.intent.category.DEFAULT" />
+                    <category android:name="android.intent.category.BROWSABLE" />
+                    <data android:scheme="https" />
+                    <data android:scheme="http" />
+                    <data android:host="soundcloud.com" />
+                    <data android:host="www.soundcloud.com" />
+                    <data android:host="m.soundcloud.com" />
+                    <data android:host="on.soundcloud.com" />
+                    <data android:host="soundcloud.app.goo.gl" />
+                    <data android:host="sc.soundcloud.com" />
+                </intent-filter>
+                <!-- The official app's own scheme: soundcloud://sounds:123, soundcloud://users:5… -->
+                <intent-filter android:autoVerify="false">
+                    <action android:name="android.intent.action.VIEW" />
+                    <category android:name="android.intent.category.DEFAULT" />
+                    <category android:name="android.intent.category.BROWSABLE" />
+                    <data android:scheme="soundcloud" />
+                </intent-filter>
                 <!-- Listen Together / Live Listen Along Deep Links -->
                 <intent-filter android:autoVerify="false">
                     <action android:name="android.intent.action.VIEW" />

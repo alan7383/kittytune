@@ -4510,4 +4510,37 @@
     <string name="sc_reposted">сделал(а) репост</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
+    <string name="shared_by_friend_track">поделился с вами этим треком</string>
+    <string name="shared_by_friend_playlist">поделился с вами этим плейлистом</string>
+    <string name="shared_by_friend_profile">поделился с вами этим профилем</string>
+    <string name="shared_by_creator_track">поделился этим треком.</string>
+    <string name="shared_by_creator_playlist">поделился этим плейлистом.</string>
+    <string name="shared_by_follow">Подписаться</string>
+    <string name="shared_by_following">Вы подписаны</string>
+    <string name="shared_by_follow_failed">Не удалось подписаться, попробуйте снова</string>
+    <string name="share_link_title_track">Копировать ссылку на трек</string>
+    <string name="share_link_title_playlist">Копировать ссылку на плейлист</string>
+    <string name="share_link_title_profile">Копировать ссылку на профиль</string>
+    <string name="share_link_shorten">Короткая ссылка</string>
+    <string name="share_link_shorten_desc">Ссылка on.soundcloud.com, как в приложении SoundCloud</string>
+    <string name="share_link_attach_name">Показать, что это я</string>
+    <string name="share_link_attach_name_desc">Кто откроет её в SoundCloud или KittyTune, увидит, что ею поделился %1$s</string>
+    <string name="share_link_attach_name_guest">Войдите в SoundCloud, чтобы подписывать свои ссылки</string>
+    <string name="share_link_copy">Копировать</string>
+    <string name="share_link_short_failed">Не удалось сократить ссылку, скопирована полная ссылка</string>
+    <string name="share_link_copied">Ссылка скопирована</string>
+    <string name="pref_open_soundcloud_links">Открывать ссылки SoundCloud</string>
+    <string name="pref_open_soundcloud_links_sub">Открывать ссылки soundcloud.com и on.soundcloud.com в KittyTune: включите «Открывать поддерживаемые ссылки» и добавьте ссылки</string>
+    <string name="settings_sharing_links">Ссылки для отправки</string>
+    <string name="settings_sharing_links_sub">Как создаются ссылки SoundCloud, которые вы копируете и отправляете</string>
+    <string name="share_link_with_text">Добавлять название и исполнителя</string>
+    <string name="share_link_with_text_desc">Добавляет «Слушай … на #SoundCloud» перед ссылкой, как приложение SoundCloud</string>
+    <string name="share_link_ask">Спрашивать каждый раз</string>
+    <string name="share_link_ask_desc">Показывать эти параметры при каждом копировании или отправке ссылки</string>
+    <string name="share_text_track">Слушай %1$s на #SoundCloud</string>
+    <string name="share_text_track_by">Слушай %1$s от %2$s на #SoundCloud</string>
+    <string name="share_text_playlist_by">Слушай %1$s, плейлист от %2$s на #SoundCloud</string>
+    <string name="share_text_album_by">Слушай %1$s, альбом от %2$s на #SoundCloud</string>
+    <string name="share_text_profile">Загляни на %1$s в #SoundCloud</string>
+    <string name="share_subject_soundcloud">%1$s - SoundCloud</string>
 </resources>

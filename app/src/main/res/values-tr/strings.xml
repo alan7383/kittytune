@@ -4453,4 +4453,37 @@
     <string name="sc_reposted">yeniden paylaştı</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
+    <string name="shared_by_friend_track">bu parçayı seninle paylaştı</string>
+    <string name="shared_by_friend_playlist">bu çalma listesini seninle paylaştı</string>
+    <string name="shared_by_friend_profile">bu profili seninle paylaştı</string>
+    <string name="shared_by_creator_track">bu parçayı paylaştı.</string>
+    <string name="shared_by_creator_playlist">bu çalma listesini paylaştı.</string>
+    <string name="shared_by_follow">Takip et</string>
+    <string name="shared_by_following">Takip ediliyor</string>
+    <string name="shared_by_follow_failed">Takip edilemedi, tekrar dene</string>
+    <string name="share_link_title_track">Parça bağlantısını kopyala</string>
+    <string name="share_link_title_playlist">Çalma listesi bağlantısını kopyala</string>
+    <string name="share_link_title_profile">Profil bağlantısını kopyala</string>
+    <string name="share_link_shorten">Kısa bağlantı</string>
+    <string name="share_link_shorten_desc">SoundCloud uygulamasındaki gibi bir on.soundcloud.com bağlantısı</string>
+    <string name="share_link_attach_name">Benim olduğumu göster</string>
+    <string name="share_link_attach_name_desc">SoundCloud\'da veya KittyTune\'da açan kişi, bunu %1$s adlı kişinin paylaştığını görür</string>
+    <string name="share_link_attach_name_guest">Bağlantılarına adını eklemek için SoundCloud\'a giriş yap</string>
+    <string name="share_link_copy">Kopyala</string>
+    <string name="share_link_short_failed">Bağlantı kısaltılamadı, tam bağlantı kopyalandı</string>
+    <string name="share_link_copied">Bağlantı kopyalandı</string>
+    <string name="pref_open_soundcloud_links">SoundCloud bağlantılarını aç</string>
+    <string name="pref_open_soundcloud_links_sub">soundcloud.com ve on.soundcloud.com bağlantılarını KittyTune\'da aç: \"Desteklenen bağlantıları aç\" seçeneğini açıp bağlantıları ekle</string>
+    <string name="settings_sharing_links">Paylaşım bağlantıları</string>
+    <string name="settings_sharing_links_sub">Kopyaladığın ve paylaştığın SoundCloud bağlantıları nasıl oluşturulur</string>
+    <string name="share_link_with_text">Başlık ve sanatçıyı ekle</string>
+    <string name="share_link_with_text_desc">SoundCloud uygulaması gibi bağlantının önüne \"#SoundCloud\'da … dinle\" ekler</string>
+    <string name="share_link_ask">Her seferinde sor</string>
+    <string name="share_link_ask_desc">Bir bağlantıyı her kopyaladığında veya paylaştığında bu seçenekleri gösterir</string>
+    <string name="share_text_track">#SoundCloud\'da %1$s dinle</string>
+    <string name="share_text_track_by">#SoundCloud\'da %2$s - %1$s dinle</string>
+    <string name="share_text_playlist_by">#SoundCloud\'da %2$s tarafından hazırlanan %1$s çalma listesini dinle</string>
+    <string name="share_text_album_by">#SoundCloud\'da %2$s - %1$s albümünü dinle</string>
+    <string name="share_text_profile">#SoundCloud\'da %1$s profiline göz at</string>
+    <string name="share_subject_soundcloud">%1$s - SoundCloud</string>
 </resources>

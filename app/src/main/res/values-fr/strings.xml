@@ -4466,4 +4466,37 @@
     <string name="sc_reposted">a reposté</string>
 
     <!-- Edit Profile M3 Expressive & Mobile API -->
+    <string name="shared_by_friend_track">t\'a partagé ce titre</string>
+    <string name="shared_by_friend_playlist">t\'a partagé cette playlist</string>
+    <string name="shared_by_friend_profile">t\'a partagé ce profil</string>
+    <string name="shared_by_creator_track">a partagé ce titre.</string>
+    <string name="shared_by_creator_playlist">a partagé cette playlist.</string>
+    <string name="shared_by_follow">Suivre</string>
+    <string name="shared_by_following">Abonné</string>
+    <string name="shared_by_follow_failed">Impossible de suivre, réessaie</string>
+    <string name="share_link_title_track">Copier le lien du titre</string>
+    <string name="share_link_title_playlist">Copier le lien de la playlist</string>
+    <string name="share_link_title_profile">Copier le lien du profil</string>
+    <string name="share_link_shorten">Lien court</string>
+    <string name="share_link_shorten_desc">Un lien on.soundcloud.com, comme dans l\'appli SoundCloud</string>
+    <string name="share_link_attach_name">Montrer que c\'est moi</string>
+    <string name="share_link_attach_name_desc">Les personnes qui l\'ouvrent dans SoundCloud ou KittyTune voient que %1$s le leur a partagé</string>
+    <string name="share_link_attach_name_guest">Connecte-toi à SoundCloud pour mettre ton nom sur tes liens</string>
+    <string name="share_link_copy">Copier</string>
+    <string name="share_link_short_failed">Impossible de raccourcir le lien, le lien complet a été copié</string>
+    <string name="share_link_copied">Lien copié</string>
+    <string name="pref_open_soundcloud_links">Ouvrir les liens SoundCloud</string>
+    <string name="pref_open_soundcloud_links_sub">Faire ouvrir les liens soundcloud.com et on.soundcloud.com dans KittyTune : active « Ouvrir les liens compatibles » et ajoute les liens</string>
+    <string name="settings_sharing_links">Liens de partage</string>
+    <string name="settings_sharing_links_sub">Comment sont faits les liens SoundCloud que tu copies et partages</string>
+    <string name="share_link_with_text">Ajouter le titre et l\'artiste</string>
+    <string name="share_link_with_text_desc">Met « Écoute … sur #SoundCloud » avant le lien, comme l\'appli SoundCloud</string>
+    <string name="share_link_ask">Demander à chaque fois</string>
+    <string name="share_link_ask_desc">Affiche ces choix à chaque fois que tu copies ou partages un lien</string>
+    <string name="share_text_track">Écoute %1$s sur #SoundCloud</string>
+    <string name="share_text_track_by">Écoute %1$s de %2$s sur #SoundCloud</string>
+    <string name="share_text_playlist_by">Écoute %1$s, une playlist de %2$s sur #SoundCloud</string>
+    <string name="share_text_album_by">Écoute %1$s, un album de %2$s sur #SoundCloud</string>
+    <string name="share_text_profile">Découvre %1$s sur #SoundCloud</string>
+    <string name="share_subject_soundcloud">%1$s - SoundCloud</string>
 </resources>
