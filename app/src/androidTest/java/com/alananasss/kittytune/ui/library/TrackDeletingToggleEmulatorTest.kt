@@ -22,7 +22,7 @@ import com.alananasss.kittytune.data.local.TrackRemovalMethod
 import com.alananasss.kittytune.data.local.toTrack
 import com.alananasss.kittytune.ui.common.SettingsHighlightManager
 import com.alananasss.kittytune.ui.player.PlayerViewModel
-import com.alananasss.kittytune.ui.profile.AppearanceSettingsScreen
+import com.alananasss.kittytune.ui.profile.LibrarySettingsScreen
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -142,17 +142,12 @@ class TrackDeletingToggleEmulatorTest {
             compose.waitForIdle()
             assertEquals(tracks.size, persistedIds().size)
 
-            // 4. Verify AppearanceSettingsScreen SplitSettingsItem switch toggles DISABLED <-> MENU_ONLY
+            // 4. Verify LibrarySettingsScreen SplitSettingsItem switch toggles DISABLED <-> MENU_ONLY
             compose.runOnUiThread {
                 SettingsHighlightManager.setHighlightKey("pref_track_removal")
                 context.setContent {
                     MaterialTheme {
-                        AppearanceSettingsScreen(
-                            onNavigateToBottomBarSettings = {},
-                            onNavigateToAppIconSettings = {},
-                            onNavigateToPlayerCustomization = {},
-                            onBackClick = {}
-                        )
+                        LibrarySettingsScreen(onBackClick = {})
                     }
                 }
             }

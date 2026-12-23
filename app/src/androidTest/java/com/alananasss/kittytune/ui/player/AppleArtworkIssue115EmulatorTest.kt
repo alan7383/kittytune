@@ -23,7 +23,7 @@ import com.alananasss.kittytune.data.local.TrackSourceBadgeStyle
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
 import com.alananasss.kittytune.ui.player.apple.AppleMusicPlayerScreen
-import com.alananasss.kittytune.ui.profile.AppearanceSettingsScreen
+import com.alananasss.kittytune.ui.profile.CoversSettingsScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -107,12 +107,7 @@ class AppleArtworkIssue115EmulatorTest {
                 prefs.setGyroscopeFlatCover(false)
                 activity.setContent {
                     MaterialTheme {
-                        AppearanceSettingsScreen(
-                            onNavigateToBottomBarSettings = {},
-                            onNavigateToAppIconSettings = {},
-                            onNavigateToPlayerCustomization = {},
-                            onBackClick = {}
-                        )
+                        CoversSettingsScreen(onBackClick = {})
                     }
                 }
             }
