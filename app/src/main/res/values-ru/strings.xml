@@ -4,6 +4,7 @@
     <string name="success_generic">Успешно</string>
     <string name="error_generic">Что-то пошло не так</string>
     <string name="error_comment_not_allowed">Подтвердите адрес эл. почты для комментариев или доступ ограничен</string>
+    <string name="error_comment_security_check">Проверка безопасности SoundCloud не пройдена. Попробуйте ещё раз через мгновение.</string>
     <string name="error_comments_disabled">Комментарии к этому треку отключены</string>
     <string name="error_comment_rate_limited">Слишком много комментариев. Подождите немного.</string>
     <string name="error_comment_too_long">Комментарий слишком длинный (макс. 1000 символов)</string>
