@@ -4858,4 +4858,22 @@
     <string name="settings_page_general">Язык и обновления</string>
     <string name="settings_page_general_sub">Язык приложения, обновления, достижения и эксперименты</string>
     <string name="settings_group_interruptions">Прерывания и наушники</string>
+    <string name="comment_menu">Действия с комментарием</string>
+    <string name="comment_play_from">Слушать с %1$s</string>
+    <string name="comment_copy">Копировать текст</string>
+    <string name="comment_copied">Комментарий скопирован</string>
+    <string name="comment_report">Пожаловаться</string>
+    <string name="comment_report_spam">Пожаловаться на спам</string>
+    <string name="comment_report_spam_msg">SoundCloud получит жалобу на спам в этом комментарии.</string>
+    <string name="comment_report_delete">Пожаловаться и удалить</string>
+    <string name="comment_report_delete_msg">Комментарий будет отмечен как спам и удалён с вашего трека.</string>
+    <string name="comment_block_user">Заблокировать пользователя</string>
+    <string name="comment_unblock_user">Разблокировать</string>
+    <string name="comment_block_title">Заблокировать %1$s?</string>
+    <string name="comment_block_msg">В SoundCloud этот человек больше не сможет подписаться на вас и взаимодействовать с вами.</string>
+    <string name="comment_deleted">Вы удалили этот комментарий</string>
+    <string name="comment_reported">Вы пожаловались на этот комментарий</string>
+    <string name="comment_user_blocked">Вы заблокировали этого пользователя</string>
+    <string name="comment_user_unblocked">Пользователь разблокирован</string>
+    <string name="comment_more_replies">Показать ещё ответы (%1$d)</string>
 </resources>

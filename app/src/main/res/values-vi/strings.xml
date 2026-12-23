@@ -4801,4 +4801,22 @@
     <string name="settings_page_general">Ngôn ngữ và cập nhật</string>
     <string name="settings_page_general_sub">Ngôn ngữ ứng dụng, cập nhật, thành tích và thử nghiệm</string>
     <string name="settings_group_interruptions">Gián đoạn và tai nghe</string>
+    <string name="comment_menu">Tùy chọn bình luận</string>
+    <string name="comment_play_from">Phát từ %1$s</string>
+    <string name="comment_copy">Sao chép văn bản</string>
+    <string name="comment_copied">Đã sao chép bình luận</string>
+    <string name="comment_report">Báo cáo</string>
+    <string name="comment_report_spam">Báo cáo là spam</string>
+    <string name="comment_report_spam_msg">SoundCloud sẽ được báo rằng bình luận này là spam.</string>
+    <string name="comment_report_delete">Báo cáo và xóa</string>
+    <string name="comment_report_delete_msg">Bình luận này sẽ bị báo cáo là spam và bị gỡ khỏi bài hát của bạn.</string>
+    <string name="comment_block_user">Chặn người dùng</string>
+    <string name="comment_unblock_user">Bỏ chặn</string>
+    <string name="comment_block_title">Chặn %1$s?</string>
+    <string name="comment_block_msg">Trên SoundCloud, người này sẽ không thể theo dõi hoặc tương tác với bạn nữa.</string>
+    <string name="comment_deleted">Bạn đã xóa bình luận này</string>
+    <string name="comment_reported">Bạn đã báo cáo bình luận này</string>
+    <string name="comment_user_blocked">Bạn đã chặn người dùng này</string>
+    <string name="comment_user_unblocked">Đã bỏ chặn người dùng</string>
+    <string name="comment_more_replies">Xem thêm trả lời (%1$d)</string>
 </resources>

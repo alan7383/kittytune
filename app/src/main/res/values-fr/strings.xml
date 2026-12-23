@@ -4812,4 +4812,22 @@
     <string name="settings_page_general">Langue et mises à jour</string>
     <string name="settings_page_general_sub">Langue de l\'appli, mises à jour, succès et expérimentations</string>
     <string name="settings_group_interruptions">Interruptions et casque</string>
+    <string name="comment_menu">Options du commentaire</string>
+    <string name="comment_play_from">Lire à partir de %1$s</string>
+    <string name="comment_copy">Copier le texte</string>
+    <string name="comment_copied">Commentaire copié</string>
+    <string name="comment_report">Signaler</string>
+    <string name="comment_report_spam">Signaler comme spam</string>
+    <string name="comment_report_spam_msg">Ce commentaire sera signalé à SoundCloud comme spam.</string>
+    <string name="comment_report_delete">Signaler et supprimer</string>
+    <string name="comment_report_delete_msg">Ce commentaire sera signalé comme spam et retiré de votre titre.</string>
+    <string name="comment_block_user">Bloquer l’utilisateur</string>
+    <string name="comment_unblock_user">Débloquer</string>
+    <string name="comment_block_title">Bloquer %1$s ?</string>
+    <string name="comment_block_msg">Sur SoundCloud, cette personne ne pourra plus vous suivre ni interagir avec vous.</string>
+    <string name="comment_deleted">Vous avez supprimé ce commentaire</string>
+    <string name="comment_reported">Vous avez signalé ce commentaire</string>
+    <string name="comment_user_blocked">Vous avez bloqué cet utilisateur</string>
+    <string name="comment_user_unblocked">Utilisateur débloqué</string>
+    <string name="comment_more_replies">Afficher plus de réponses (%1$d)</string>
 </resources>

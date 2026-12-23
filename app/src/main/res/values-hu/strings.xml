@@ -4806,4 +4806,22 @@
     <string name="settings_page_general">Nyelv és frissítések</string>
     <string name="settings_page_general_sub">Az alkalmazás nyelve, frissítések, eredmények és kísérletek</string>
     <string name="settings_group_interruptions">Megszakítások és fejhallgató</string>
+    <string name="comment_menu">Hozzászólás lehetőségei</string>
+    <string name="comment_play_from">Lejátszás innen: %1$s</string>
+    <string name="comment_copy">Szöveg másolása</string>
+    <string name="comment_copied">Hozzászólás másolva</string>
+    <string name="comment_report">Jelentés</string>
+    <string name="comment_report_spam">Jelentés spamként</string>
+    <string name="comment_report_spam_msg">A SoundCloud értesítést kap arról, hogy ez a hozzászólás spam.</string>
+    <string name="comment_report_delete">Jelentés és törlés</string>
+    <string name="comment_report_delete_msg">Ezt a hozzászólást spamként jelentjük, és eltávolítjuk a számodról.</string>
+    <string name="comment_block_user">Felhasználó letiltása</string>
+    <string name="comment_unblock_user">Letiltás feloldása</string>
+    <string name="comment_block_title">Letiltod őt: %1$s?</string>
+    <string name="comment_block_msg">Ez a személy a SoundCloudon többé nem tud követni téged, és nem léphet veled kapcsolatba.</string>
+    <string name="comment_deleted">Törölted ezt a hozzászólást</string>
+    <string name="comment_reported">Jelentetted ezt a hozzászólást</string>
+    <string name="comment_user_blocked">Letiltottad ezt a felhasználót</string>
+    <string name="comment_user_unblocked">Letiltás feloldva</string>
+    <string name="comment_more_replies">További válaszok (%1$d)</string>
 </resources>

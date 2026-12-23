@@ -420,33 +420,8 @@ private fun DesktopTrackInfoTabContent(
         commentRoots(viewModel.commentsList)
     }
 
-    if (commentToDelete != null) {
-        AlertDialog(
-            onDismissRequest = { commentToDelete = null },
-            title = { Text(stringResource(R.string.dialog_delete_comment_title)) },
-            text = { Text(stringResource(R.string.dialog_delete_comment_msg)) },
-            confirmButton = {
-                TextButton(
-                    onClick = hapticAction(HapticKind.UI) {
-                        viewModel.deleteComment(commentToDelete!!)
-                        commentToDelete = null
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text(stringResource(R.string.btn_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = hapticAction(HapticKind.UI) { commentToDelete = null },
-                    shapes = ButtonDefaults.shapes()
-                ) {
-                    Text(stringResource(R.string.btn_cancel))
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        )
+    commentToDelete?.let { comment ->
+        DeleteCommentDialog(onConfirm = { viewModel.deleteComment(comment) }, onClose = { commentToDelete = null })
     }
 
     val isExternalTrack = track.source in listOf("deezer", "tidal", "qobuz", "youtube", "youtube_music", "spotify", "vk") ||

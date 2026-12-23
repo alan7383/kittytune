@@ -594,6 +594,12 @@ fun classifySoundCloudCommentError(
     return SoundCloudCommentError.Server
 }
 
+/** Marks a comment as spam; the track's artist can have it removed at the same time. */
+data class ReportCommentRequest(
+    @SerializedName("comment_urn") val commentUrn: String,
+    @SerializedName("should_delete") val shouldDelete: Boolean,
+)
+
 data class MobileCreateCommentRequest(
     @SerializedName("body") val body: String,
     @SerializedName("track_time") val trackTime: Long,

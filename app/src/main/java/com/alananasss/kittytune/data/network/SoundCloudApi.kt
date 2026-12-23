@@ -637,6 +637,18 @@ interface SoundCloudApi {
     @DELETE("https://api-mobile.soundcloud.com/comments/soundcloud:comments:{commentId}")
     suspend fun deleteComment(@Path("commentId") commentId: Long): retrofit2.Response<Unit>
 
+    @POST("https://api-mobile.soundcloud.com/comments/spam")
+    suspend fun reportComment(@Body body: ReportCommentRequest): retrofit2.Response<Unit>
+
+    @GET("https://api-mobile.soundcloud.com/you/blockings")
+    suspend fun getBlockedUsers(): List<String>
+
+    @PUT("https://api-mobile.soundcloud.com/you/blockings/soundcloud:users:{userId}")
+    suspend fun blockUser(@Path("userId") userId: Long, @Query("reported") reported: Boolean = false): retrofit2.Response<Unit>
+
+    @DELETE("https://api-mobile.soundcloud.com/you/blockings/soundcloud:users:{userId}")
+    suspend fun unblockUser(@Path("userId") userId: Long): retrofit2.Response<Unit>
+
     @POST("https://api-mobile.soundcloud.com/recently-played/contexts/v2")
     suspend fun pushRecentlyPlayed(
         @Body request: ApiCollection<ApiRecentlyPlayed>

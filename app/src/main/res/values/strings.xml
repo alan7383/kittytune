@@ -4822,4 +4822,22 @@
     <string name="settings_page_general">Language and updates</string>
     <string name="settings_page_general_sub">App language, updates, achievements and experiments</string>
     <string name="settings_group_interruptions">Interruptions and headphones</string>
+    <string name="comment_menu">Comment options</string>
+    <string name="comment_play_from">Play from %1$s</string>
+    <string name="comment_copy">Copy text</string>
+    <string name="comment_copied">Comment copied</string>
+    <string name="comment_report">Report</string>
+    <string name="comment_report_spam">Report as spam</string>
+    <string name="comment_report_spam_msg">SoundCloud will be told that this comment is spam.</string>
+    <string name="comment_report_delete">Report and delete</string>
+    <string name="comment_report_delete_msg">This comment will be reported as spam and removed from your track.</string>
+    <string name="comment_block_user">Block user</string>
+    <string name="comment_unblock_user">Unblock</string>
+    <string name="comment_block_title">Block %1$s?</string>
+    <string name="comment_block_msg">On SoundCloud, this person will no longer be able to follow you or interact with you.</string>
+    <string name="comment_deleted">You deleted this comment</string>
+    <string name="comment_reported">You reported this comment</string>
+    <string name="comment_user_blocked">You blocked this user</string>
+    <string name="comment_user_unblocked">User unblocked</string>
+    <string name="comment_more_replies">Show more replies (%1$d)</string>
 </resources>

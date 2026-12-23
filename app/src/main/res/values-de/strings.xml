@@ -4815,4 +4815,22 @@
     <string name="settings_page_general">Sprache und Updates</string>
     <string name="settings_page_general_sub">App-Sprache, Updates, Erfolge und Experimente</string>
     <string name="settings_group_interruptions">Unterbrechungen und Kopfhörer</string>
+    <string name="comment_menu">Kommentaroptionen</string>
+    <string name="comment_play_from">Ab %1$s abspielen</string>
+    <string name="comment_copy">Text kopieren</string>
+    <string name="comment_copied">Kommentar kopiert</string>
+    <string name="comment_report">Melden</string>
+    <string name="comment_report_spam">Als Spam melden</string>
+    <string name="comment_report_spam_msg">SoundCloud wird mitgeteilt, dass dieser Kommentar Spam ist.</string>
+    <string name="comment_report_delete">Melden und löschen</string>
+    <string name="comment_report_delete_msg">Dieser Kommentar wird als Spam gemeldet und von deinem Titel entfernt.</string>
+    <string name="comment_block_user">Nutzer blockieren</string>
+    <string name="comment_unblock_user">Blockierung aufheben</string>
+    <string name="comment_block_title">%1$s blockieren?</string>
+    <string name="comment_block_msg">Diese Person kann dir auf SoundCloud nicht mehr folgen und nicht mehr mit dir interagieren.</string>
+    <string name="comment_deleted">Du hast diesen Kommentar gelöscht</string>
+    <string name="comment_reported">Du hast diesen Kommentar gemeldet</string>
+    <string name="comment_user_blocked">Du hast diesen Nutzer blockiert</string>
+    <string name="comment_user_unblocked">Blockierung aufgehoben</string>
+    <string name="comment_more_replies">Weitere Antworten anzeigen (%1$d)</string>
 </resources>

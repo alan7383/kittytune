@@ -9672,27 +9672,8 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
         commentRoots(comments)
     }
 
-    if (commentToDelete != null) {
-        AlertDialog(
-            onDismissRequest = { commentToDelete = null },
-            title = { Text(stringResource(R.string.dialog_delete_comment_title)) },
-            text = { Text(stringResource(R.string.dialog_delete_comment_msg)) },
-            confirmButton = {
-                TextButton(onClick = hapticAction(HapticKind.UI) {
-                    viewModel.deleteComment(commentToDelete!!); commentToDelete = null
-                }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                    Text(
-                        stringResource(R.string.btn_delete)
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = hapticAction(HapticKind.UI) {
-                    commentToDelete = null
-                }) { Text(stringResource(R.string.btn_cancel)) }
-            },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        )
+    commentToDelete?.let { comment ->
+        DeleteCommentDialog(onConfirm = { viewModel.deleteComment(comment) }, onClose = { commentToDelete = null })
     }
 
     if (isViewingReactions) {
@@ -10310,6 +10291,7 @@ private fun CommentThread(
     onDeleteComment: (Comment) -> Unit
 ) {
     val avatar = if (isReply) 26.dp else 38.dp
+    val folded = foldedComment(comment, viewModel)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val userId = comment.user?.id ?: 0L
@@ -10339,19 +10321,23 @@ private fun CommentThread(
             }
 
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                CommentHeader(comment = comment, viewModel = viewModel)
-                CommentContent(comment = comment, viewModel = viewModel)
-                CommentActions(
-                    comment = comment,
-                    viewModel = viewModel,
-                    myId = myId,
-                    isGuest = isGuest,
-                    onDelete = { onDeleteComment(comment) }
-                )
+                if (folded != null) {
+                    FoldedComment(folded, comment, viewModel)
+                } else {
+                    CommentHeader(comment = comment, viewModel = viewModel)
+                    CommentContent(comment = comment, viewModel = viewModel)
+                    CommentActions(
+                        comment = comment,
+                        viewModel = viewModel,
+                        myId = myId,
+                        isGuest = isGuest,
+                        onDelete = { onDeleteComment(comment) }
+                    )
+                }
             }
         }
 
-        if (!comment.replies.isNullOrEmpty()) {
+        if (!comment.replies.isNullOrEmpty() || comment.repliesCursor != null) {
             // The thread line runs under the comment's avatar, so the replies read as hanging off it.
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 Box(Modifier.width(avatar).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
@@ -10363,7 +10349,7 @@ private fun CommentThread(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    comment.replies.forEach { reply ->
+                    comment.replies.orEmpty().forEach { reply ->
                         CommentItemUI(
                             comment = reply,
                             viewModel = viewModel,
@@ -10373,6 +10359,7 @@ private fun CommentThread(
                             onDeleteComment = onDeleteComment
                         )
                     }
+                    MoreReplies(comment, viewModel)
                 }
             }
         }
@@ -10411,14 +10398,7 @@ private fun CommentHeader(comment: Comment, viewModel: PlayerViewModel) {
                 color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .clickable {
-                        val t = viewModel.commentPageTrack
-                        if (t != null && t.id != viewModel.uiCurrentTrack?.id) {
-                            viewModel.playTrackAtPosition(t, at)
-                        } else {
-                            viewModel.seekTo(at)
-                        }
-                    }
+                    .clickable { viewModel.playFromComment(at) }
             ) {
                 Text(
                     text = String.format(Locale.getDefault(), "%d:%02d", at / 60000, (at % 60000) / 1000),
@@ -10542,6 +10522,8 @@ private fun CommentActions(
                 )
             }
         }
+
+        CommentMenu(comment, viewModel, onDelete)
     }
 }
 
