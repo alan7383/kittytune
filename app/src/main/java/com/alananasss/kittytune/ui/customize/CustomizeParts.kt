@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -105,14 +107,16 @@ internal fun <T> AdaptiveGrid(
     modifier: Modifier = Modifier,
     spacing: Dp = 12.dp,
     maxColumns: Int = Int.MAX_VALUE,
+    /** Makes every item as tall as the tallest of its row. Not for items that measure themselves while composing. */
+    evenRows: Boolean = false,
     content: @Composable (T) -> Unit,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val columns = ((maxWidth + spacing) / (minWidth + spacing)).toInt().coerceIn(1, maxColumns)
         Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
             items.chunked(columns).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                    row.forEach { Box(Modifier.weight(1f)) { content(it) } }
+                Row(if (evenRows) Modifier.height(IntrinsicSize.Max) else Modifier, Arrangement.spacedBy(spacing)) {
+                    row.forEach { Box(if (evenRows) Modifier.weight(1f).fillMaxHeight() else Modifier.weight(1f), propagateMinConstraints = evenRows) { content(it) } }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
