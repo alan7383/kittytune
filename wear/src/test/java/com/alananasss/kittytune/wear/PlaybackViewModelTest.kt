@@ -95,7 +95,7 @@ class PlaybackViewModelTest {
 
         testDispatcher.scheduler.advanceUntilIdle()
         assertFalse("Must rollback to false after failure", viewModel.uiState.value.isPlaying)
-        assertNotNull("Error message must be present", viewModel.uiState.value.errorMessage)
+        assertNotNull("Error message must be present", viewModel.uiState.value.error)
     }
 
     @Test
@@ -173,6 +173,26 @@ class PlaybackViewModelTest {
     }
 
     @Test
+    fun `like, shuffle and repeat show at once, reach the phone, and come back on failure`() {
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onToggleLike()
+        viewModel.onToggleShuffle()
+        viewModel.onCycleRepeat()
+        assertTrue(viewModel.uiState.value.isLiked)
+        assertTrue(viewModel.uiState.value.shuffleEnabled)
+        assertEquals(WearConstants.REPEAT_MODE_ALL, viewModel.uiState.value.repeatMode)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf("toggleLike", "toggleShuffle", "cycleRepeat"), controller.dispatchedCommands)
+
+        controller.shouldFailNextCommand = true
+        viewModel.onToggleLike()
+        assertFalse(viewModel.uiState.value.isLiked)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue("A refused like must be put back", viewModel.uiState.value.isLiked)
+        assertEquals(com.alananasss.kittytune.wear.presentation.PlaybackError.COMMAND_FAILED, viewModel.uiState.value.error)
+    }
+
+    @Test
     fun `onNext and onPrevious dispatch commands`() {
         viewModel.onNext()
         viewModel.onPrevious()
@@ -187,10 +207,10 @@ class PlaybackViewModelTest {
         controller.shouldFailNextCommand = true
         viewModel.onPlayPause()
         testDispatcher.scheduler.advanceUntilIdle()
-        assertNotNull(viewModel.uiState.value.errorMessage)
+        assertNotNull(viewModel.uiState.value.error)
 
         viewModel.onDismissError()
-        assertNull(viewModel.uiState.value.errorMessage)
+        assertNull(viewModel.uiState.value.error)
     }
 
     @Test
@@ -217,7 +237,7 @@ class PlaybackViewModelTest {
 
         // Volume must roll back to 0.5f and error message must be set
         assertEquals("Volume must roll back to authoritative value on failure", 0.5f, viewModel.uiState.value.volume, 0.001f)
-        assertEquals("Volume sync failed", viewModel.uiState.value.errorMessage)
+        assertEquals(com.alananasss.kittytune.wear.presentation.PlaybackError.VOLUME_FAILED, viewModel.uiState.value.error)
     }
 
     @Test
@@ -243,7 +263,7 @@ class PlaybackViewModelTest {
 
         // Must roll back to the baseline 0.4f, NOT intermediate 0.5f or 0.6f
         assertEquals(0.4f, viewModel.uiState.value.volume, 0.001f)
-        assertNotNull(viewModel.uiState.value.errorMessage)
+        assertNotNull(viewModel.uiState.value.error)
     }
 
     @Test
@@ -257,7 +277,7 @@ class PlaybackViewModelTest {
         testDispatcher.scheduler.advanceTimeBy(100L)
         testDispatcher.scheduler.advanceUntilIdle()
         assertEquals(0.6f, viewModel.uiState.value.volume, 0.001f)
-        assertNull(viewModel.uiState.value.errorMessage)
+        assertNull(viewModel.uiState.value.error)
 
         // Step 2: Next update to 0.9f fails
         controller.shouldFailNextCommand = true
@@ -267,6 +287,6 @@ class PlaybackViewModelTest {
 
         // Must roll back to 0.6f (the last confirmed volume), not 0.3f
         assertEquals(0.6f, viewModel.uiState.value.volume, 0.001f)
-        assertEquals("Volume sync failed", viewModel.uiState.value.errorMessage)
+        assertEquals(com.alananasss.kittytune.wear.presentation.PlaybackError.VOLUME_FAILED, viewModel.uiState.value.error)
     }
 }

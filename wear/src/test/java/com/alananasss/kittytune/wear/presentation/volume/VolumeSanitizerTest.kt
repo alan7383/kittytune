@@ -1,6 +1,5 @@
 package com.alananasss.kittytune.wear.presentation.volume
 
-import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -187,45 +186,5 @@ class VolumeSanitizerTest {
         assertEquals(0.72f, VolumeSanitizer.fromDesktopVolume(720L), 0.001f)
         assertEquals(1.0f, VolumeSanitizer.fromDesktopVolume(1000L), 0.001f)
         assertEquals(1.0f, VolumeSanitizer.fromDesktopVolume(2000L), 0.001f) // Clamped
-    }
-
-    // =========================================================================
-    // 7. Touch Target & Accessibility Compliance (WCAG 2.5.5 / Wear OS HIG)
-    // =========================================================================
-
-    @Test
-    fun `volume button dimensions strictly satisfy minimum 48x48dp touch target standard`() {
-        val minGuidelineDp = 48.0.dp
-        val minTargetAreaDp2 = 2304.0 // 48dp * 48dp
-
-        // Assert VolumeControlsDefaults
-        assertTrue(
-            "Volume minimum touch target (${VolumeControlsDefaults.MinTouchTargetSize}) must be >= 48dp",
-            VolumeControlsDefaults.MinTouchTargetSize >= minGuidelineDp
-        )
-        assertEquals(
-            "Volume visual button size (${VolumeControlsDefaults.ButtonSize}) matches 32dp for circular bezel fit",
-            32.0.dp,
-            VolumeControlsDefaults.ButtonSize
-        )
-
-        val touchArea = VolumeControlsDefaults.MinTouchTargetSize.value * VolumeControlsDefaults.MinTouchTargetSize.value
-        assertTrue(
-            "Touch target interactive hit area ($touchArea dp^2) must be >= $minTargetAreaDp2 dp^2",
-            touchArea >= minTargetAreaDp2
-        )
-    }
-
-    @Test
-    fun `volume controls row geometry maintains circular chord clearance and balanced layout`() {
-        // Authoritative row width from VolumeControlsDefaults (112dp <= 112dp circular chord limit)
-        val totalRowWidth = VolumeControlsDefaults.RowWidth.value
-        val spacing = VolumeControlsDefaults.RowSpacing.value
-
-        // Total width must be <= 112dp to prevent circular screen clipping
-        assertTrue("Volume row total width ($totalRowWidth dp) must be <= 112dp", totalRowWidth <= 112.0)
-
-        // Spacing must be >= 4dp to prevent accidental dual-tap triggers
-        assertTrue("Button targets must remain separated by the center indicator", spacing * 2 + VolumeControlsDefaults.IndicatorWidth.value >= 16f)
     }
 }

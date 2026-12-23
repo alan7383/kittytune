@@ -8,10 +8,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.wear.compose.material3.Typography
 import com.alananasss.kittytune.wear.common.R
 
-/**
- * Material 3 Typography for KittyTune Wear OS Companion.
- * Uses default Wear OS typography scale optimized for circular watch screens.
- */
+/** KittyTune Flex with its rounded ends: the letters match the pills and cookies around them. */
 @OptIn(ExperimentalTextApi::class)
 val KittyTuneWearTypography = Typography(
     defaultFontFamily = FontFamily(
@@ -19,7 +16,10 @@ val KittyTuneWearTypography = Typography(
             Font(
                 resId = R.font.kittytune_flex,
                 weight = weight,
-                variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+                variationSettings = FontVariation.Settings(
+                    FontVariation.weight(weight.weight),
+                    FontVariation.Setting("ROND", 100f),
+                ),
             )
         }
     ),

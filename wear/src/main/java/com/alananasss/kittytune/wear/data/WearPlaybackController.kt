@@ -30,6 +30,9 @@ interface WearPlaybackController {
     suspend fun playPause(): Result<Unit>
     suspend fun next(): Result<Unit>
     suspend fun previous(): Result<Unit>
+    suspend fun toggleLike(): Result<Unit>
+    suspend fun toggleShuffle(): Result<Unit>
+    suspend fun cycleRepeat(): Result<Unit>
     suspend fun setVolume(volume: Float): Result<Unit>
     suspend fun adjustVolume(delta: Float): Result<Unit>
     suspend fun selectTarget(target: TargetSelectionPayload): Result<Unit>

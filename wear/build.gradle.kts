@@ -113,6 +113,12 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.material.icons.extended)
 
+    // Cover art, and the colours the interface takes from it (same recipe as the phone app)
+    implementation(libs.coil.compose)
+    implementation(libs.androidx.palette.ktx)
+    implementation(libs.material.kolor)
+    implementation(libs.androidx.compose.material3) // only for the scheme type MaterialKolor returns
+
     // AndroidX & Lifecycle
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

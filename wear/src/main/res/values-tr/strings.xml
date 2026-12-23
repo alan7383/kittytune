@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="wear_companion_title">KittyTune yardımcı uygulaması</string>
     <string name="action_play">Oynat</string>
     <string name="action_pause">Duraklat</string>
     <string name="action_previous">Önceki parça</string>
@@ -9,21 +8,29 @@
     <string name="action_volume_down">Sesi azalt</string>
     <string name="target_phone">Telefon</string>
     <string name="target_desktop">Bilgisayar</string>
-    <string name="target_selector_description">%1$s cihazında oynatılıyor, %2$s</string>
-    <string name="target_status_connected">bağlı</string>
-    <string name="target_status_connecting">bağlanıyor</string>
-    <string name="target_status_disconnected">bağlantı kesildi</string>
-    <string name="target_status_error">erişilemiyor</string>
-    <string name="target_picker_title">Cihaz seç</string>
     <string name="target_picker_connected">Bağlı</string>
     <string name="target_picker_offline">Çevrimdışı</string>
     <string name="track_unknown_title">Bilinmeyen başlık</string>
     <string name="track_unknown_artist">Bilinmeyen sanatçı</string>
-    <string name="volume_decrease">Sesi yüzde %1$d azalt</string>
-    <string name="volume_increase">Sesi yüzde %1$d artır</string>
-    <string name="volume_current">Geçerli ses seviyesi: yüzde %1$d</string>
     <string name="status_connecting">Bağlanıyor…</string>
     <string name="status_disconnected">Bağlantı kesildi</string>
     <string name="status_no_playback">Oynatılan bir şey yok</string>
     <string name="status_position">%1$s / %2$s</string>
+    <string name="action_like">Beğen</string>
+    <string name="action_unlike">Beğeniyi kaldır</string>
+    <string name="volume_title">Ses</string>
+    <string name="options_title">Seçenekler</string>
+    <string name="options_device">Çalınan cihaz</string>
+    <string name="options_shuffle">Karıştır</string>
+    <string name="options_repeat">Tekrarla</string>
+    <string name="repeat_off">Kapalı</string>
+    <string name="repeat_all">Tüm parçalar</string>
+    <string name="repeat_one">Bu parça</string>
+    <string name="action_retry">Tekrar dene</string>
+    <string name="hint_open_phone">Telefonunda KittyTune’u aç</string>
+    <string name="hint_play_on_phone">Telefonunda bir şey çal</string>
+    <string name="error_unreachable">Telefon çevrimdışı</string>
+    <string name="error_command">Komut başarısız</string>
+    <string name="error_volume">Ses değişmedi</string>
+    <string name="error_target">Cihaz değişmedi</string>
 </resources>

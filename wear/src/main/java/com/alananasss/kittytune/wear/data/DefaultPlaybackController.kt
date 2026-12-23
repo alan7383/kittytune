@@ -5,6 +5,7 @@ import com.alananasss.kittytune.wear.common.TargetSelectionPayload
 import com.alananasss.kittytune.wear.common.WearConstants
 import com.alananasss.kittytune.wear.common.WearPlaybackState
 import com.alananasss.kittytune.wear.presentation.ConnectionStatus
+import com.alananasss.kittytune.wear.presentation.nextRepeatMode
 import com.alananasss.kittytune.wear.presentation.volume.VolumeSanitizer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -86,6 +87,21 @@ class DefaultPlaybackController(
                 timestamp = System.currentTimeMillis()
             )
         }
+        return Result.success(Unit)
+    }
+
+    override suspend fun toggleLike(): Result<Unit> {
+        _playbackState.update { it.copy(isLiked = !it.isLiked) }
+        return Result.success(Unit)
+    }
+
+    override suspend fun toggleShuffle(): Result<Unit> {
+        _playbackState.update { it.copy(shuffleEnabled = !it.shuffleEnabled) }
+        return Result.success(Unit)
+    }
+
+    override suspend fun cycleRepeat(): Result<Unit> {
+        _playbackState.update { it.copy(repeatMode = nextRepeatMode(it.repeatMode)) }
         return Result.success(Unit)
     }
 

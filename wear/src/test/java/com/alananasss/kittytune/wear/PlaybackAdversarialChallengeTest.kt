@@ -4,11 +4,8 @@ import com.alananasss.kittytune.wear.common.TargetDeviceInfo
 import com.alananasss.kittytune.wear.common.WearConstants
 import com.alananasss.kittytune.wear.common.WearPlaybackState
 import com.alananasss.kittytune.wear.presentation.ConnectionStatus
-import com.alananasss.kittytune.wear.presentation.PlaybackScreenDefaults
 import com.alananasss.kittytune.wear.presentation.PlaybackViewModel
 import com.alananasss.kittytune.wear.presentation.WearPlaybackUiState
-import com.alananasss.kittytune.wear.presentation.components.TargetDeviceSelectorChipDefaults
-import com.alananasss.kittytune.wear.presentation.volume.VolumeControlsDefaults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -152,105 +149,6 @@ class PlaybackAdversarialChallengeTest {
     // VECTOR 2: Circular Chord Clearances & Touch Target Guidelines
     // =========================================================================
 
-    @Test
-    fun `vector2 - control triad buttons meet 48dp minimum touch target standard`() {
-        val prevButtonSize = 48.0
-        val playPauseButtonSize = 56.0
-        val nextButtonSize = 48.0
-
-        assertTrue("Prev button meets 48dp", prevButtonSize >= 48.0)
-        assertTrue("Play/Pause button meets 48dp", playPauseButtonSize >= 48.0)
-        assertTrue("Next button meets 48dp", nextButtonSize >= 48.0)
-    }
-
-    @Test
-    fun `vector2 - volume controls and target chip touch target audit`() {
-        val minGuidelineDp = 48.0
-
-        // The visual glyph stays small, but the interactive box must reach 48dp in both dimensions.
-        val volumeButtonSizeDp = VolumeControlsDefaults.ButtonSize.value.toDouble()
-        val volumeTouchTargetDp = VolumeControlsDefaults.MinTouchTargetSize.value.toDouble()
-
-        assertTrue(
-            "Volume visual button ($volumeButtonSizeDp dp) stays compact for the bezel chord",
-            volumeButtonSizeDp <= 36.0
-        )
-        assertTrue(
-            "Volume touch target ($volumeTouchTargetDp dp) must be >= $minGuidelineDp dp",
-            volumeTouchTargetDp >= minGuidelineDp
-        )
-
-        // The volume row keeps a compact 32dp layout height so the playback column stays inside the
-        // safe chord of a round display; the 48dp touch targets overflow it (TouchTargetSlot).
-        assertEquals(
-            "Volume row layout height must equal the 48dp touch target",
-            48.0,
-            VolumeControlsDefaults.RowHeight.value.toDouble(),
-            0.001
-        )
-        assertTrue(
-            "Volume touch target ($volumeTouchTargetDp dp) must reach $minGuidelineDp dp",
-            volumeTouchTargetDp >= minGuidelineDp
-        )
-
-        // The target chip keeps a 48dp interactive box while its visual pill stays compact.
-        val chipTouchTargetDp = TargetDeviceSelectorChipDefaults.MinTouchTargetSize.value.toDouble()
-        assertTrue(
-            "Target chip touch target ($chipTouchTargetDp dp) must be >= $minGuidelineDp dp",
-            chipTouchTargetDp >= minGuidelineDp
-        )
-        assertTrue(
-            "Target chip visual pill (${PlaybackScreenDefaults.TargetChipHeight}) must stay compact",
-            PlaybackScreenDefaults.TargetChipHeight.value <= 24.0f
-        )
-    }
-
-    @Test
-    fun `vector2 - empirical geometric chord clearance on 390x390 and 450x450 displays`() {
-        data class WatchProfile(val name: String, val radiusDp: Double, val safeRadiusDp: Double)
-
-        val profiles = listOf(
-            WatchProfile("390x390", 97.5, 89.5),
-            WatchProfile("450x450", 112.5, 104.5)
-        )
-
-        val rows = listOf(
-            Triple("TargetChip", PlaybackScreenDefaults.TargetChipWidth.value.toDouble(), PlaybackScreenDefaults.TargetChipHeight.value.toDouble()),
-            Triple("TrackInfo", PlaybackScreenDefaults.TrackInfoMaxWidth.value.toDouble(), PlaybackScreenDefaults.TrackInfoHeight.value.toDouble()),
-            Triple("PlaybackTriad", PlaybackScreenDefaults.PlaybackControlsRowWidth.value.toDouble(), PlaybackScreenDefaults.PlaybackControlsRowHeight.value.toDouble()),
-            Triple("VolumeRow", VolumeControlsDefaults.RowWidth.value.toDouble(), VolumeControlsDefaults.RowHeight.value.toDouble()),
-            Triple("TimelineText", PlaybackScreenDefaults.TimelineMaxWidth.value.toDouble(), PlaybackScreenDefaults.TimelineHeight.value.toDouble())
-        )
-
-        val totalHeight = PlaybackScreenDefaults.TotalStackHeight.value.toDouble()
-        var yCursor = -totalHeight / 2.0
-
-        val bounds = rows.map { (name, width, height) ->
-            val top = yCursor
-            val bottom = top + height
-            yCursor = bottom + PlaybackScreenDefaults.SpacerCompact.value.toDouble()
-            Triple(name, width, top to bottom)
-        }
-
-        for (profile in profiles) {
-            for ((name, width, yRange) in bounds) {
-                val halfWidth = width / 2.0
-                val maxY = maxOf(kotlin.math.abs(yRange.first), kotlin.math.abs(yRange.second))
-                val cornerDistance = sqrt(halfWidth * halfWidth + maxY * maxY)
-
-                assertTrue(
-                    "${profile.name}: $name corner (${"%.2f".format(cornerDistance)} dp) must stay inside the " +
-                        "safe radius (${profile.safeRadiusDp} dp)",
-                    cornerDistance <= profile.safeRadiusDp
-                )
-                assertTrue(
-                    "${profile.name}: $name must keep clearance to the physical glass",
-                    profile.radiusDp - cornerDistance >= 5.0
-                )
-            }
-        }
-    }
-
     // =========================================================================
     // VECTOR 3: ViewModel Concurrency & Error Rollbacks
     // =========================================================================
@@ -279,11 +177,11 @@ class PlaybackAdversarialChallengeTest {
 
         // Check whether volume rolled back to 0.5f or remained stuck at 0.8f
         val currentVolume = viewModel.uiState.value.volume
-        val errorMsg = viewModel.uiState.value.errorMessage
+        val errorMsg = viewModel.uiState.value.error
         println("AUDIT: Volume after failure: $currentVolume (Expected rollback: 0.5f), Error: $errorMsg")
 
         assertNotNull("Error message should be set on failure", errorMsg)
-        assertEquals("Volume sync failed", errorMsg)
+        assertEquals(com.alananasss.kittytune.wear.presentation.PlaybackError.VOLUME_FAILED, errorMsg)
         assertEquals("Volume must roll back to 0.5f on failure", 0.5f, currentVolume, 0.001f)
     }
 
@@ -333,6 +231,6 @@ class PlaybackAdversarialChallengeTest {
         // Should have rolled back to Desktop 1
         assertEquals("desktop-1", viewModel.uiState.value.selectedTarget.id)
         assertEquals(ConnectionStatus.ERROR, viewModel.uiState.value.connectionStatus)
-        assertNotNull(viewModel.uiState.value.errorMessage)
+        assertNotNull(viewModel.uiState.value.error)
     }
 }

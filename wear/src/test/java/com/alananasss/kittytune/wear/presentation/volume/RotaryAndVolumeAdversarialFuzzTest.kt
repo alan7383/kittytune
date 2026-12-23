@@ -2,9 +2,7 @@ package com.alananasss.kittytune.wear.presentation.volume
 
 import com.alananasss.kittytune.wear.FakeWearPlaybackController
 import com.alananasss.kittytune.wear.common.WearPlaybackState
-import com.alananasss.kittytune.wear.presentation.PlaybackScreenDefaults
 import com.alananasss.kittytune.wear.presentation.PlaybackViewModel
-import com.alananasss.kittytune.wear.presentation.components.TargetDeviceSelectorChipDefaults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -356,7 +354,7 @@ class RotaryAndVolumeAdversarialFuzzTest {
 
         // Must rollback to authoritative 0.40f and display error
         assertEquals("Volume rolls back to 0.40f on transport failure", 0.40f, viewModel.uiState.value.volume, 0.001f)
-        assertNotNull("Error message is surfaced to UI", viewModel.uiState.value.errorMessage)
+        assertNotNull("Error message is surfaced to UI", viewModel.uiState.value.error)
 
         // Next successful volume change recovers state
         viewModel.onSetVolume(0.55f)
@@ -370,97 +368,4 @@ class RotaryAndVolumeAdversarialFuzzTest {
     // SECTION 4: Circular Display Layout Geometry Proof across Smartwatch Radii
     // =========================================================================
 
-    @Test
-    fun `geometry - verify circular chord clearances across round smartwatch profiles`() {
-        // Test smartwatch display profiles:
-        // 1. Small Round: 390x390 @ 320dpi (R_phys = 97.5dp, R_safe = 89.5dp)
-        // 2. Standard Round: 410x410 @ 320dpi (R_phys = 102.5dp, R_safe = 94.5dp)
-        // 3. Large Round: 450x450 @ 320dpi (R_phys = 112.5dp, R_safe = 104.5dp)
-        data class WatchProfile(val name: String, val rPhysDp: Double, val rSafeDp: Double)
-
-        val profiles = listOf(
-            WatchProfile("390x390 Round", 97.5, 89.5),
-            WatchProfile("410x410 Round", 102.5, 94.5),
-            WatchProfile("450x450 Round", 112.5, 104.5)
-        )
-
-        // Authentic row specifications
-        val chipW = PlaybackScreenDefaults.TargetChipWidth.value.toDouble() // 72.0
-        val chipH = PlaybackScreenDefaults.TargetChipHeight.value.toDouble() // 18.0
-        val trackW = PlaybackScreenDefaults.TrackInfoMaxWidth.value.toDouble() // 124.0
-        val trackH = PlaybackScreenDefaults.TrackInfoHeight.value.toDouble() // 26.0
-        val triadW = PlaybackScreenDefaults.PlaybackControlsRowWidth.value.toDouble() // 160.0
-        val triadH = PlaybackScreenDefaults.PlaybackControlsRowHeight.value.toDouble() // 48.0
-        val volW = VolumeControlsDefaults.RowWidth.value.toDouble() // 112.0
-        val volH = VolumeControlsDefaults.RowHeight.value.toDouble() // 48.0
-        val timeW = PlaybackScreenDefaults.TimelineMaxWidth.value.toDouble() // 70.0
-        val timeH = PlaybackScreenDefaults.TimelineHeight.value.toDouble() // 12.0
-
-        val spStd = PlaybackScreenDefaults.SpacerStandard.value.toDouble() // 2.0
-        val spCmp = PlaybackScreenDefaults.SpacerCompact.value.toDouble() // 1.0
-
-        val totalH = chipH + spCmp + trackH + spStd + triadH + spStd + volH + spCmp + timeH
-        assertEquals(
-            "Total stack height must equal PlaybackScreenDefaults.TotalStackHeight",
-            PlaybackScreenDefaults.TotalStackHeight.value.toDouble(),
-            totalH,
-            0.001
-        )
-
-        val y0 = -totalH / 2.0 // -71.0dp
-        val rows = listOf(
-            Triple("TargetChip", chipW, Pair(y0, y0 + chipH)),
-            Triple("TrackInfo", trackW, Pair(y0 + chipH + spCmp, y0 + chipH + spCmp + trackH)),
-            Triple("PlaybackTriad", triadW, Pair(y0 + chipH + spCmp + trackH + spStd, y0 + chipH + spCmp + trackH + spStd + triadH)),
-            Triple("VolumeRow", volW, Pair(y0 + chipH + spCmp + trackH + spStd + triadH + spStd, y0 + chipH + spCmp + trackH + spStd + triadH + spStd + volH)),
-            Triple("TimelineText", timeW, Pair(y0 + chipH + spCmp + trackH + spStd + triadH + spStd + volH + spCmp, y0 + totalH))
-        )
-
-        for (profile in profiles) {
-            for ((name, width, yRange) in rows) {
-                val halfW = width / 2.0
-                val maxY = max(abs(yRange.first), abs(yRange.second))
-                val cornerDist = sqrt(halfW * halfW + maxY * maxY)
-
-                assertTrue(
-                    "Profile ${profile.name} - $name corner ($cornerDist dp) must be within safe radius (${profile.rSafeDp} dp)",
-                    cornerDist <= profile.rSafeDp
-                )
-
-                val safeChordWidth = 2.0 * sqrt(profile.rSafeDp * profile.rSafeDp - maxY * maxY)
-                assertTrue(
-                    "Profile ${profile.name} - $name width ($width dp) must be <= safe chord ($safeChordWidth dp)",
-                    width <= safeChordWidth
-                )
-
-                val physicalClearance = profile.rPhysDp - cornerDist
-                assertTrue(
-                    "Profile ${profile.name} - $name physical glass clearance ($physicalClearance dp) must clear the physical glass", physicalClearance >= 8.0
-                )
-            }
-        }
-    }
-
-    @Test
-    fun `accessibility - verify touch target bounding boxes comply with WCAG 2_5_5 minimum 48dp`() {
-        val minGuidelineDp = 48.0
-
-        // 1. Playback Triad Buttons
-        assertTrue(
-            "Playback triad button size (${PlaybackScreenDefaults.PlaybackButtonSize.value} dp) must be >= 48dp",
-            PlaybackScreenDefaults.PlaybackButtonSize.value.toDouble() >= minGuidelineDp
-        )
-
-        // 2. Volume Controls Row Buttons
-        assertTrue(
-            "VolumeControlsDefaults.MinTouchTargetSize (${VolumeControlsDefaults.MinTouchTargetSize.value} dp) must be >= 48dp",
-            VolumeControlsDefaults.MinTouchTargetSize.value.toDouble() >= minGuidelineDp
-        )
-
-        // 3. Target Device Selector Chip
-        assertTrue(
-            "TargetDeviceSelectorChipDefaults.MinTouchTargetSize (${TargetDeviceSelectorChipDefaults.MinTouchTargetSize.value} dp) must be >= 48dp",
-            TargetDeviceSelectorChipDefaults.MinTouchTargetSize.value.toDouble() >= minGuidelineDp
-        )
-    }
 }

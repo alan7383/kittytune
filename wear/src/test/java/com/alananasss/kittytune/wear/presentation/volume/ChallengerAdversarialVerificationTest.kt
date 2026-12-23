@@ -314,7 +314,7 @@ class ChallengerAdversarialVerificationTest {
 
         // UI must roll back to 0.45f
         assertEquals("Volume rolled back to authoritative value", 0.45f, viewModel.uiState.value.volume, 0.001f)
-        assertEquals("Volume sync failed", viewModel.uiState.value.errorMessage)
+        assertEquals(com.alananasss.kittytune.wear.presentation.PlaybackError.VOLUME_FAILED, viewModel.uiState.value.error)
     }
 
     @Test
@@ -342,7 +342,7 @@ class ChallengerAdversarialVerificationTest {
         assertEquals(1, controller.dispatchedCommands.size)
         // Must roll back to original baseline 0.20f
         assertEquals("Must roll back to baseline 0.20f", 0.20f, viewModel.uiState.value.volume, 0.001f)
-        assertNotNull(viewModel.uiState.value.errorMessage)
+        assertNotNull(viewModel.uiState.value.error)
     }
 
     @Test
@@ -401,7 +401,7 @@ class ChallengerAdversarialVerificationTest {
         assertEquals(1, controller.dispatchedCommands.size)
         assertEquals("setVolume:0.7", controller.dispatchedCommands.first())
         assertEquals(0.70f, viewModel.uiState.value.volume, 0.001f)
-        assertNull(viewModel.uiState.value.errorMessage)
+        assertNull(viewModel.uiState.value.error)
     }
 
     @Test

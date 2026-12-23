@@ -94,10 +94,13 @@ class PlaybackViewModel(
                 positionMs = backend.positionMs,
                 durationMs = backend.durationMs,
                 volume = effectiveVolume,
+                isLiked = backend.isLiked,
+                shuffleEnabled = backend.shuffleEnabled,
+                repeatMode = backend.repeatMode,
                 selectedTarget = activeTarget,
                 timestamp = backend.timestamp,
                 availableTargets = if (backend.availableTargets.isNotEmpty()) backend.availableTargets else current.availableTargets,
-                errorMessage = null // Clear errors on a fresh authoritative frame
+                error = null // Clear errors on a fresh authoritative frame
             )
         }
     }
@@ -115,8 +118,8 @@ class PlaybackViewModel(
             (state.selectedTarget.isConnected || state.selectedTarget.isPhone)
     }
 
-    private fun reportUnreachable(action: String) {
-        _uiState.update { it.copy(errorMessage = "$action failed: device unreachable") }
+    private fun reportUnreachable() {
+        _uiState.update { it.copy(error = PlaybackError.UNREACHABLE) }
     }
 
     // =========================================================================
@@ -139,7 +142,7 @@ class PlaybackViewModel(
                 _uiState.update {
                     it.copy(
                         isPlaying = previous,
-                        errorMessage = "Failed to send command"
+                        error = PlaybackError.COMMAND_FAILED
                     )
                 }
             }
@@ -148,27 +151,58 @@ class PlaybackViewModel(
 
     fun onNext() {
         if (!isTargetReachable()) {
-            reportUnreachable("Next track")
+            reportUnreachable()
             return
         }
         viewModelScope.launch {
             val result = controller.next()
             if (result.isFailure) {
-                _uiState.update { it.copy(errorMessage = "Next track failed") }
+                _uiState.update { it.copy(error = PlaybackError.COMMAND_FAILED) }
             }
         }
     }
 
     fun onPrevious() {
         if (!isTargetReachable()) {
-            reportUnreachable("Previous track")
+            reportUnreachable()
             return
         }
         viewModelScope.launch {
             val result = controller.previous()
             if (result.isFailure) {
-                _uiState.update { it.copy(errorMessage = "Previous track failed") }
+                _uiState.update { it.copy(error = PlaybackError.COMMAND_FAILED) }
             }
+        }
+    }
+
+    fun onToggleLike() {
+        val liked = _uiState.value.isLiked
+        toggle({ it.copy(isLiked = !liked) }, { it.copy(isLiked = liked) }) { controller.toggleLike() }
+    }
+
+    fun onToggleShuffle() {
+        val shuffled = _uiState.value.shuffleEnabled
+        toggle({ it.copy(shuffleEnabled = !shuffled) }, { it.copy(shuffleEnabled = shuffled) }) { controller.toggleShuffle() }
+    }
+
+    fun onCycleRepeat() {
+        val mode = _uiState.value.repeatMode
+        toggle({ it.copy(repeatMode = nextRepeatMode(mode)) }, { it.copy(repeatMode = mode) }) { controller.cycleRepeat() }
+    }
+
+    /** Shows the new state at once, and takes it back with a message if the phone did not answer. */
+    private fun toggle(
+        apply: (WearPlaybackUiState) -> WearPlaybackUiState,
+        undo: (WearPlaybackUiState) -> WearPlaybackUiState,
+        send: suspend () -> Result<Unit>,
+    ) {
+        if (!isTargetReachable()) {
+            reportUnreachable()
+            return
+        }
+        _uiState.update(apply)
+        viewModelScope.launch {
+            if (send().isFailure) _uiState.update { undo(it).copy(error = PlaybackError.COMMAND_FAILED) }
         }
     }
 
@@ -185,7 +219,7 @@ class PlaybackViewModel(
         if (safe == current.volume) return
 
         if (!isTargetReachable()) {
-            reportUnreachable("Volume change")
+            reportUnreachable()
             return
         }
         _uiState.update {
@@ -213,7 +247,7 @@ class PlaybackViewModel(
                         current.copy(
                             volume = lastAuthoritativeVolume,
                             volumeRevision = current.volumeRevision + 1,
-                            errorMessage = "Volume sync failed"
+                            error = PlaybackError.VOLUME_FAILED
                         )
                     }
                 }
@@ -224,17 +258,14 @@ class PlaybackViewModel(
                     current.copy(
                         volume = lastAuthoritativeVolume,
                         volumeRevision = current.volumeRevision + 1,
-                        errorMessage = "Volume sync failed"
+                        error = PlaybackError.VOLUME_FAILED
                     )
                 }
             }
         }
     }
 
-    /**
-     * Toggles between Phone and Desktop if only 2 targets exist,
-     * or opens the picker dialog if 3+ targets exist.
-     */
+    /** Opens the options, where the playback device is chosen. */
     fun onToggleTarget() {
         onShowTargetPicker(true)
     }
@@ -264,7 +295,7 @@ class PlaybackViewModel(
                     it.copy(
                         selectedTarget = previousTarget,
                         connectionStatus = ConnectionStatus.ERROR,
-                        errorMessage = "Failed to switch to ${target.name}"
+                        error = PlaybackError.TARGET_FAILED
                     )
                 }
             } else {
@@ -280,7 +311,7 @@ class PlaybackViewModel(
     }
 
     fun onDismissError() {
-        _uiState.update { it.copy(errorMessage = null) }
+        _uiState.update { it.copy(error = null) }
     }
 
     fun onSyncRequest() {

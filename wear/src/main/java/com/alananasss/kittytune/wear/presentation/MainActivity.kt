@@ -3,12 +3,16 @@ package com.alananasss.kittytune.wear.presentation
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.wear.compose.material3.AppScaffold
 import com.alananasss.kittytune.wear.data.PhoneWearableController
+import com.alananasss.kittytune.wear.presentation.theme.KittyTuneSeed
 import com.alananasss.kittytune.wear.presentation.theme.KittyTuneWearTheme
+import com.alananasss.kittytune.wear.presentation.theme.rememberCoverArt
 import kotlinx.coroutines.launch
 
 /**
@@ -28,11 +32,12 @@ class MainActivity : ComponentActivity() {
         val viewModelFactory = PlaybackViewModel.provideFactory(controller)
 
         setContent {
-            KittyTuneWearTheme {
+            val playbackViewModel: PlaybackViewModel = viewModel(factory = viewModelFactory)
+            val state by playbackViewModel.uiState.collectAsState()
+            val cover = rememberCoverArt(state.artworkUrl)
+            KittyTuneWearTheme(seed = cover?.seed ?: KittyTuneSeed) {
                 AppScaffold {
-                    val playbackViewModel: PlaybackViewModel = viewModel(factory = viewModelFactory)
-                    // PlaybackScreen manages ScreenScaffold, TimeText, rotary volume, and circular layout
-                    PlaybackScreen(viewModel = playbackViewModel)
+                    PlaybackScreen(viewModel = playbackViewModel, cover = cover?.image)
                 }
             }
         }

@@ -54,6 +54,9 @@ class RoutingPlaybackController(
     override suspend fun playPause(): Result<Unit> = activeController().playPause()
     override suspend fun next(): Result<Unit> = activeController().next()
     override suspend fun previous(): Result<Unit> = activeController().previous()
+    override suspend fun toggleLike(): Result<Unit> = activeController().toggleLike()
+    override suspend fun toggleShuffle(): Result<Unit> = activeController().toggleShuffle()
+    override suspend fun cycleRepeat(): Result<Unit> = activeController().cycleRepeat()
     override suspend fun setVolume(volume: Float): Result<Unit> = activeController().setVolume(volume)
     override suspend fun adjustVolume(delta: Float): Result<Unit> = activeController().adjustVolume(delta)
 

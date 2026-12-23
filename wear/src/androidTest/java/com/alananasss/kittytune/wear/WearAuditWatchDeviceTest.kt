@@ -68,7 +68,7 @@ class WearAuditWatchDeviceTest {
             scenario.onActivity {
                 actual = vm.uiState.value.volume
                 File(context.getExternalFilesDir(null), "wear-audit-volume.txt").writeText(
-                    "Initial=$initial Requested=$requested Actual=$actual Error=${vm.uiState.value.errorMessage}\n")
+                    "Initial=$initial Requested=$requested Actual=$actual Error=${vm.uiState.value.error}\n")
             }
             val bitmap = instrumentation.uiAutomation.takeScreenshot()
             File(context.getExternalFilesDir(null), "wear-audit-rejected-volume.png").outputStream().use {

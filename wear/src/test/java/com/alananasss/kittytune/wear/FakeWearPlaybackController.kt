@@ -37,6 +37,9 @@ class FakeWearPlaybackController : WearPlaybackController {
     override suspend fun playPause() = record("playPause")
     override suspend fun next() = record("next")
     override suspend fun previous() = record("previous")
+    override suspend fun toggleLike() = record("toggleLike")
+    override suspend fun toggleShuffle() = record("toggleShuffle")
+    override suspend fun cycleRepeat() = record("cycleRepeat")
     override suspend fun setVolume(volume: Float): Result<Unit> {
         val result = record("setVolume:$volume")
         if (result.isSuccess) _playbackState.value = _playbackState.value.copy(volume = volume)

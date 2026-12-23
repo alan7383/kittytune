@@ -261,6 +261,12 @@ class PhoneWearableController(
 
     override suspend fun previous(): Result<Unit> = sendCommand(WearConstants.ACTION_PREVIOUS)
 
+    override suspend fun toggleLike(): Result<Unit> = sendCommand(WearConstants.ACTION_LIKE_TOGGLE)
+
+    override suspend fun toggleShuffle(): Result<Unit> = sendCommand(WearConstants.ACTION_SHUFFLE_TOGGLE)
+
+    override suspend fun cycleRepeat(): Result<Unit> = sendCommand(WearConstants.ACTION_REPEAT_CYCLE)
+
     override suspend fun setVolume(volume: Float): Result<Unit> {
         val safe = VolumeSanitizer.sanitize(volume)
         return sendCommand(WearConstants.ACTION_SET_VOLUME, WearCodecs.encodeVolume(safe))

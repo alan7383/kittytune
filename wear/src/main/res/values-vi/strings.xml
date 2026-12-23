@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="wear_companion_title">Ứng dụng đồng hành KittyTune</string>
     <string name="action_play">Phát</string>
     <string name="action_pause">Tạm dừng</string>
     <string name="action_previous">Bài trước</string>
@@ -9,21 +8,29 @@
     <string name="action_volume_down">Giảm âm lượng</string>
     <string name="target_phone">Điện thoại</string>
     <string name="target_desktop">Máy tính</string>
-    <string name="target_selector_description">Đang phát trên %1$s, %2$s</string>
-    <string name="target_status_connected">đã kết nối</string>
-    <string name="target_status_connecting">đang kết nối</string>
-    <string name="target_status_disconnected">đã ngắt kết nối</string>
-    <string name="target_status_error">không thể kết nối</string>
-    <string name="target_picker_title">Chọn thiết bị</string>
     <string name="target_picker_connected">Đã kết nối</string>
     <string name="target_picker_offline">Ngoại tuyến</string>
     <string name="track_unknown_title">Không rõ tên bài hát</string>
     <string name="track_unknown_artist">Không rõ nghệ sĩ</string>
-    <string name="volume_decrease">Giảm âm lượng %1$d phần trăm</string>
-    <string name="volume_increase">Tăng âm lượng %1$d phần trăm</string>
-    <string name="volume_current">Âm lượng hiện tại: %1$d phần trăm</string>
     <string name="status_connecting">Đang kết nối…</string>
     <string name="status_disconnected">Đã ngắt kết nối</string>
     <string name="status_no_playback">Không có nội dung đang phát</string>
     <string name="status_position">%1$s trên %2$s</string>
+    <string name="action_like">Thích</string>
+    <string name="action_unlike">Bỏ thích</string>
+    <string name="volume_title">Âm lượng</string>
+    <string name="options_title">Tùy chọn</string>
+    <string name="options_device">Đang phát trên</string>
+    <string name="options_shuffle">Trộn bài</string>
+    <string name="options_repeat">Lặp lại</string>
+    <string name="repeat_off">Tắt</string>
+    <string name="repeat_all">Tất cả bài hát</string>
+    <string name="repeat_one">Bài này</string>
+    <string name="action_retry">Thử lại</string>
+    <string name="hint_open_phone">Mở KittyTune trên điện thoại</string>
+    <string name="hint_play_on_phone">Phát nhạc trên điện thoại</string>
+    <string name="error_unreachable">Mất kết nối</string>
+    <string name="error_command">Lệnh thất bại</string>
+    <string name="error_volume">Âm lượng không đổi</string>
+    <string name="error_target">Thiết bị không đổi</string>
 </resources>

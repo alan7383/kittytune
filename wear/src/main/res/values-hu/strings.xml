@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="wear_companion_title">KittyTune társalkalmazás</string>
     <string name="action_play">Lejátszás</string>
     <string name="action_pause">Szünet</string>
     <string name="action_previous">Előző szám</string>
@@ -9,21 +8,29 @@
     <string name="action_volume_down">Hangerő csökkentése</string>
     <string name="target_phone">Telefon</string>
     <string name="target_desktop">Számítógép</string>
-    <string name="target_selector_description">Lejátszás ezen az eszközön: %1$s, %2$s</string>
-    <string name="target_status_connected">csatlakozva</string>
-    <string name="target_status_connecting">csatlakozás folyamatban</string>
-    <string name="target_status_disconnected">nincs csatlakoztatva</string>
-    <string name="target_status_error">nem érhető el</string>
-    <string name="target_picker_title">Eszköz kiválasztása</string>
     <string name="target_picker_connected">Csatlakozva</string>
     <string name="target_picker_offline">Kapcsolat nélkül</string>
     <string name="track_unknown_title">Ismeretlen cím</string>
     <string name="track_unknown_artist">Ismeretlen előadó</string>
-    <string name="volume_decrease">Hangerő csökkentése %1$d százalékkal</string>
-    <string name="volume_increase">Hangerő növelése %1$d százalékkal</string>
-    <string name="volume_current">Aktuális hangerő: %1$d százalék</string>
     <string name="status_connecting">Csatlakozás…</string>
     <string name="status_disconnected">Nincs csatlakoztatva</string>
     <string name="status_no_playback">Nincs lejátszás</string>
     <string name="status_position">%1$s / %2$s</string>
+    <string name="action_like">Kedvelés</string>
+    <string name="action_unlike">Kedvelés törlése</string>
+    <string name="volume_title">Hangerő</string>
+    <string name="options_title">Beállítások</string>
+    <string name="options_device">Lejátszás itt</string>
+    <string name="options_shuffle">Keverés</string>
+    <string name="options_repeat">Ismétlés</string>
+    <string name="repeat_off">Ki</string>
+    <string name="repeat_all">Összes szám</string>
+    <string name="repeat_one">Ez a szám</string>
+    <string name="action_retry">Újra</string>
+    <string name="hint_open_phone">Nyisd meg a KittyTune-t a telefonon</string>
+    <string name="hint_play_on_phone">Indíts el egy számot a telefonon</string>
+    <string name="error_unreachable">Telefon nem elérhető</string>
+    <string name="error_command">A parancs nem sikerült</string>
+    <string name="error_volume">Hangerőhiba</string>
+    <string name="error_target">Eszközváltási hiba</string>
 </resources>

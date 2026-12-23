@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="wear_companion_title">Compagnon KittyTune</string>
     <string name="action_play">Lire</string>
     <string name="action_pause">Mettre en pause</string>
     <string name="action_previous">Titre précédent</string>
@@ -9,21 +8,29 @@
     <string name="action_volume_down">Baisser le volume</string>
     <string name="target_phone">Téléphone</string>
     <string name="target_desktop">Ordinateur</string>
-    <string name="target_selector_description">Lecture sur %1$s, %2$s</string>
-    <string name="target_status_connected">connecté</string>
-    <string name="target_status_connecting">connexion en cours</string>
-    <string name="target_status_disconnected">déconnecté</string>
-    <string name="target_status_error">injoignable</string>
-    <string name="target_picker_title">Choisir un appareil</string>
     <string name="target_picker_connected">Connecté</string>
     <string name="target_picker_offline">Hors ligne</string>
     <string name="track_unknown_title">Titre inconnu</string>
     <string name="track_unknown_artist">Artiste inconnu</string>
-    <string name="volume_decrease">Baisser le volume de %1$d pour cent</string>
-    <string name="volume_increase">Monter le volume de %1$d pour cent</string>
-    <string name="volume_current">Volume actuel : %1$d pour cent</string>
     <string name="status_connecting">Connexion en cours…</string>
     <string name="status_disconnected">Déconnecté</string>
     <string name="status_no_playback">Aucune lecture en cours</string>
     <string name="status_position">%1$s sur %2$s</string>
+    <string name="action_like">J’aime</string>
+    <string name="action_unlike">Retirer le j’aime</string>
+    <string name="volume_title">Volume</string>
+    <string name="options_title">Options</string>
+    <string name="options_device">Lecture sur</string>
+    <string name="options_shuffle">Aléatoire</string>
+    <string name="options_repeat">Répéter</string>
+    <string name="repeat_off">Désactivé</string>
+    <string name="repeat_all">Tous les titres</string>
+    <string name="repeat_one">Ce titre</string>
+    <string name="action_retry">Réessayer</string>
+    <string name="hint_open_phone">Ouvre KittyTune sur ton téléphone</string>
+    <string name="hint_play_on_phone">Lance un titre sur ton téléphone</string>
+    <string name="error_unreachable">Téléphone injoignable</string>
+    <string name="error_command">Échec de la commande</string>
+    <string name="error_volume">Volume inchangé</string>
+    <string name="error_target">Appareil inchangé</string>
 </resources>
