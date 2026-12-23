@@ -4753,4 +4753,5 @@
     <string name="home_customizer_refresh">Обновить</string>
     <string name="home_customizer_reset_title">Сбросить главную?</string>
     <string name="home_customizer_reset_desc">Восстановит стандартный стиль шапки, порядок разделов, карточки и настройки ленты.</string>
+    <string name="search_youtube_refused">YouTube сейчас не отвечает на поисковые запросы. Попробуй чуть позже.</string>
 </resources>
