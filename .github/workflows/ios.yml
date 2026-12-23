@@ -9,10 +9,9 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  # One job: GitHub drops the ones that wait too long for a Mac, and all three share the same compilation.
-  app:
+  ipa:
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v5
@@ -21,26 +20,32 @@ jobs:
       - uses: actions/cache@v5
         with: { path: ~/.konan, key: "konan-${{ hashFiles('gradle/libs.versions.toml') }}" }
       - name: Build the IPA
-        id: ipa
         run: sh tools/ios/ipa.sh "$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)" ${{ github.run_number }}
-      - name: Run the tests
-        if: always() && steps.ipa.outcome != 'skipped'
-        run: ./gradlew :ios:iosSimulatorArm64Test
-      - name: Run the AI model in the simulator
-        if: always() && steps.ipa.outcome == 'success'
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: ipa, path: "*.ipa\nipa.log", if-no-files-found: ignore }
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/cache@v5
+        with: { path: ~/.konan, key: "konan-${{ hashFiles('gradle/libs.versions.toml') }}" }
+      - name: Create the Xcode project
         run: |
-          curl -fsSL -o model.tflite "$(sed -n 's/.*URL_MODEL = "\(.*\)".*/\1/p' app/src/main/java/com/alananasss/kittytune/audio/ai/AiDetectionManager.kt)"
-          xcrun -sdk iphonesimulator swiftc -parse-as-library -target arm64-apple-ios16.0-simulator ios/app/LiteModel.swift tools/ios/model_check.swift \
-            -F ios/app/Frameworks/TensorFlowLiteC.xcframework/ios-arm64_x86_64-simulator -framework TensorFlowLiteC -lc++ -o model_check
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if 'iPhone' in d['name']][-1])")
-          xcrun simctl bootstatus "$UDID" -b > /dev/null
-          xcrun simctl spawn "$UDID" "$PWD/model_check" "$PWD/model.tflite"
+          chmod +x gradlew
+          ./gradlew :ios:androidStrings
+          sh tools/ios/tflite.sh
+          brew install xcodegen
+          cd ios/app && xcodegen
       - name: Start it in the simulator
-        if: always() && steps.ipa.outcome == 'success'
         run: |
           xcodebuild -project ios/app/KittyTune.xcodeproj -scheme KittyTune -configuration Debug -sdk iphonesimulator \
             -derivedDataPath build/xcode ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build > simulator.log 2>&1 || true
-          grep -E '^e: |error:|BUILD' simulator.log | head -40 || true
+          grep -E '^e: |error:|BUILD|Undefined symbol|^  "_' simulator.log | head -40 || true
           grep -q 'BUILD SUCCEEDED' simulator.log
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if 'iPhone' in d['name']][-1])")
           xcrun simctl boot "$UDID" || true; xcrun simctl bootstatus "$UDID" -b
@@ -53,4 +58,19 @@ jobs:
           done
       - uses: actions/upload-artifact@v6
         if: always()
-        with: { name: ios, path: "shots/\n*.ipa\nipa.log\nsimulator.log\nios/build/reports", if-no-files-found: ignore }
+        with: { name: simulator, path: "shots/\nsimulator.log", if-no-files-found: ignore }
+      - name: Run the AI model in the simulator
+        if: always()
+        run: |
+          curl -fsSL -o model.tflite "$(sed -n 's/.*URL_MODEL = "\(.*\)".*/\1/p' app/src/main/java/com/alananasss/kittytune/audio/ai/AiDetectionManager.kt)"
+          xcrun -sdk iphonesimulator swiftc -parse-as-library -target arm64-apple-ios16.0-simulator ios/app/LiteModel.swift tools/ios/model_check.swift \
+            -F ios/app/Frameworks/TensorFlowLiteC.xcframework/ios-arm64_x86_64-simulator -framework TensorFlowLiteC -lc++ -o model_check
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if 'iPhone' in d['name']][-1])")
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl spawn "$UDID" "$PWD/model_check" "$PWD/model.tflite"
+      - name: Run the tests
+        if: always()
+        run: ./gradlew :ios:iosSimulatorArm64Test
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: tests, path: "ios/build/reports", if-no-files-found: ignore }
