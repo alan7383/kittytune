@@ -129,6 +129,8 @@ fun PlayerCustomizationScreen(
     var animatedCovers by remember { mutableStateOf(prefs.getAnimatedCoversEnabled()) }
     var animatedCoversFadeUi by remember { mutableStateOf(prefs.getAnimatedCoversFadeUiEnabled()) }
     var animatedArtistProfiles by remember { mutableStateOf(prefs.getAnimatedArtistProfilesEnabled()) }
+    var showCodecOnPlayer by remember { mutableStateOf(prefs.getShowCodecOnPlayer()) }
+    var keepScreenOn by remember { mutableStateOf(prefs.getKeepScreenOn()) }
     var fullPlayerSourceIndicator by remember { mutableStateOf(prefs.getFullPlayerSourceIndicatorEnabled()) }
 
     var waveformColorMode by remember { mutableStateOf(prefs.getWaveformColorMode()) }
@@ -234,6 +236,8 @@ fun PlayerCustomizationScreen(
             "pref_player_style" to 3,
             "pref_track_source_badge" to 3,
             "pref_full_player_source" to 3,
+            "pref_show_codec_on_player" to 3,
+            "pref_keep_screen_on" to 3,
             "notif_player_extra_button" to 5,
             "share_card_code" to 6,
         )
@@ -914,6 +918,34 @@ fun PlayerCustomizationScreen(
                                 onUpdated()
                             },
                             highlightKey = "pref_full_player_source"
+                        )
+                    }
+                    add { shape ->
+                        SettingsItem(
+                            shape = shape,
+                            title = stringResource(R.string.pref_show_codec_on_player),
+                            subtitle = stringResource(R.string.pref_show_codec_on_player_sub),
+                            icon = Icons.Rounded.GraphicEq,
+                            hasSwitch = true,
+                            switchState = showCodecOnPlayer,
+                            onSwitchChange = {
+                                showCodecOnPlayer = it
+                                prefs.setShowCodecOnPlayer(it)
+                                onUpdated()
+                            },
+                            highlightKey = "pref_show_codec_on_player"
+                        )
+                    }
+                    add { shape ->
+                        SettingsItem(
+                            shape = shape,
+                            title = stringResource(R.string.pref_keep_screen_on),
+                            subtitle = stringResource(R.string.pref_keep_screen_on_sub),
+                            icon = Icons.Rounded.LightMode,
+                            hasSwitch = true,
+                            switchState = keepScreenOn,
+                            onSwitchChange = { keepScreenOn = it; prefs.setKeepScreenOn(it) },
+                            highlightKey = "pref_keep_screen_on"
                         )
                     }
 
@@ -2700,5 +2732,3 @@ private fun WaveformColorSlider(
         }
     }
 }
-
-

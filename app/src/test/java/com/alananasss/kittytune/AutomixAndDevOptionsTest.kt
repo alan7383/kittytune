@@ -3,10 +3,8 @@ package com.alananasss.kittytune
 import com.alananasss.kittytune.audio.ai.AiDetectionManager
 import com.alananasss.kittytune.ui.profile.SettingsCategory
 import com.alananasss.kittytune.ui.profile.SettingsSubPage
-import com.alananasss.kittytune.ui.profile.rootGroups
 import com.alananasss.kittytune.ui.profile.route
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,10 +12,10 @@ class AutomixAndDevOptionsTest {
 
     @Test
     fun testDeveloperOptionsRegisteredUnderMisc() {
-        // Developer options must exist in miscPages
+        // Developer options must exist in the General category
         assertTrue(
-            "MISC_DEVELOPER must be present in miscPages",
-            SettingsSubPage.miscPages.contains(SettingsSubPage.MISC_DEVELOPER)
+            "MISC_DEVELOPER must be present in the General category",
+            SettingsCategory.MISC.pages.contains(SettingsSubPage.MISC_DEVELOPER)
         )
 
         // Route must point to developer_options
@@ -26,13 +24,13 @@ class AutomixAndDevOptionsTest {
             SettingsSubPage.MISC_DEVELOPER.route
         )
 
-        // rootGroups must include MISC with developer_options entry
-        val miscGroup = rootGroups().find { it.titleRes == SettingsCategory.MISC.titleRes }
-        assertNotNull("Misc root group must exist", miscGroup)
-        assertTrue(
-            "Misc group must have entry for developer_options",
-            miscGroup!!.rows.any { it.route == "developer_options" }
-        )
+    }
+
+    @Test
+    fun testEveryPageSitsInOneCategoryWithItsOwnRoute() {
+        val listed = SettingsCategory.entries.flatMap { it.pages }
+        assertEquals("a page is missing from the settings or listed twice", SettingsSubPage.entries.sorted(), listed.sorted())
+        assertEquals(SettingsSubPage.entries.size, SettingsSubPage.entries.map { it.route }.toSet().size)
     }
 
     @Test

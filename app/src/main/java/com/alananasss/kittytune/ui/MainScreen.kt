@@ -2255,12 +2255,47 @@ fun MainScreen(
 
                         clippedComposable("appearance_settings") {
                             AppearanceSettingsScreen(
-                                onNavigateToBottomBarSettings = { navController.navigate("bottom_bar_settings") },
                                 onNavigateToAppIconSettings = { navController.navigate("app_icon_settings") },
-                                onNavigateToPlayerCustomization = { navController.navigate("player_design_settings") },
                                 onBackClick = { navController.popBackStack() },
-                                previewUser = playerViewModel.currentUser,
-                                onNavigateToHomeCustomization = { navController.navigate("home_design_settings") },
+                            )
+                        }
+
+                        clippedComposable("covers_settings") {
+                            com.alananasss.kittytune.ui.profile.CoversSettingsScreen(
+                                onBackClick = { navController.popBackStack() }
+                            )
+                        }
+
+                        clippedComposable("home_screen_settings") {
+                            com.alananasss.kittytune.ui.profile.HomeScreenSettingsScreen(
+                                onOpenCustomizer = { navController.navigate("home_design_settings") },
+                                onBackClick = { navController.popBackStack() }
+                            )
+                        }
+
+                        clippedComposable("library_settings") {
+                            com.alananasss.kittytune.ui.profile.LibrarySettingsScreen(
+                                onBackClick = { navController.popBackStack() }
+                            )
+                        }
+
+                        clippedComposable("mini_player_settings") {
+                            com.alananasss.kittytune.ui.profile.MiniPlayerSettingsScreen(
+                                isTablet = isTablet,
+                                playerViewModel = playerViewModel,
+                                onBackClick = { navController.popBackStack() }
+                            )
+                        }
+
+                        clippedComposable("search_results_settings") {
+                            com.alananasss.kittytune.ui.profile.SearchResultsSettingsScreen(
+                                onBackClick = { navController.popBackStack() }
+                            )
+                        }
+
+                        clippedComposable("history_settings") {
+                            com.alananasss.kittytune.ui.profile.HistorySettingsScreen(
+                                onBackClick = { navController.popBackStack() }
                             )
                         }
 
@@ -2413,36 +2448,8 @@ fun MainScreen(
                             )
                         }
 
-                        clippedComposable("interface_settings") {
-                            InterfaceSettingsScreen(
-                                navController = navController,
-                                onBackClick = { navController.popBackStack() }
-                            )
-                        }
-
-                        clippedComposable("sources_settings") {
-                            SourcesSettingsScreen(
-                                navController = navController,
-                                onBackClick = { navController.popBackStack() }
-                            )
-                        }
-
-                        clippedComposable("storage_settings") {
-                            StorageSettingsScreen(
-                                navController = navController,
-                                onBackClick = { navController.popBackStack() }
-                            )
-                        }
-
                         clippedComposable("player_design_settings") {
                             PlayerCustomizationScreen(
-                                onBackClick = { navController.popBackStack() }
-                            )
-                        }
-
-                        clippedComposable("misc_settings") {
-                            MiscSettingsScreen(
-                                navController = navController,
                                 onBackClick = { navController.popBackStack() }
                             )
                         }

@@ -7,7 +7,6 @@ import java.util.Locale
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavController
@@ -363,20 +362,11 @@ internal fun SettingDefinition.toSearchSettingEntry(
 }
 
 internal val PlayerCustomizationSettingDefinitions: List<SettingDefinition> = listOf(
-    SettingDefinition.Navigation(
-        id = "player_design_page",
-        titleRes = com.alananasss.kittytune.R.string.pref_player_design,
-        subtitleRes = com.alananasss.kittytune.R.string.settings_page_player_sub,
-        category = SettingsCategory.INTERFACE,
-        route = "player_design_settings",
-        icon = Icons.Rounded.PlayCircle,
-        keywordsRes = com.alananasss.kittytune.R.string.keywords_player
-    ),
     SettingDefinition.Action(
         id = "notif_player_extra_button",
         titleRes = com.alananasss.kittytune.R.string.pref_notif_extra_button_title,
         subtitleRes = com.alananasss.kittytune.R.string.pref_notif_extra_button_subtitle,
-        category = SettingsCategory.INTERFACE,
+        category = SettingsCategory.PLAYER,
         route = "player_design_settings",
         iconRes = com.alananasss.kittytune.R.drawable.ic_heart_broken,
         keywords = listOf("notification", "dislike", "like", "block", "extra", "button", "player", "notif")
@@ -385,20 +375,11 @@ internal val PlayerCustomizationSettingDefinitions: List<SettingDefinition> = li
         id = "mini_player_swipe_action",
         titleRes = com.alananasss.kittytune.R.string.pref_mini_player_swipe_action_title,
         subtitleRes = com.alananasss.kittytune.R.string.pref_mini_player_title,
-        category = SettingsCategory.INTERFACE,
-        route = "bottom_bar_settings",
+        category = SettingsCategory.PLAYER,
+        route = "mini_player_settings",
         icon = Icons.Rounded.PlayCircle,
         keywordsRes = com.alananasss.kittytune.R.string.keywords_mini_player_swipe,
         keywords = listOf("mini", "player", "swipe", "gesture", "track", "skip", "dismiss")
-    ),
-    SettingDefinition.Action(
-        id = "pref_full_player_source",
-        titleRes = com.alananasss.kittytune.R.string.pref_full_player_source_title,
-        subtitleRes = com.alananasss.kittytune.R.string.pref_full_player_source_desc,
-        category = SettingsCategory.INTERFACE,
-        route = "player_design_settings",
-        icon = Icons.Rounded.GraphicEq,
-        keywords = listOf("audio", "source", "badge", "indicator", "youtube", "soundcloud", "deezer", "tidal", "qobuz", "logo")
     )
 )
 

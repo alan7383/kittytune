@@ -1,21 +1,15 @@
 package com.alananasss.kittytune.ui.profile
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -30,14 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavController
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.hapticClickable
 import com.alananasss.kittytune.data.local.AppLanguage
 import com.alananasss.kittytune.data.local.PlayerPreferences
-import com.alananasss.kittytune.data.local.ReleaseDateDisplay
 import com.alananasss.kittytune.data.local.StartDestination
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.alananasss.kittytune.ui.common.AutoScrollToHighlightedItem
@@ -45,27 +37,7 @@ import com.alananasss.kittytune.ui.common.SettingsGroup
 import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.common.SettingsScaffold
 
-/**
- * The Miscellaneous category folder hub:
- * General, Content filter, About, Developer options.
- */
-@Composable
-fun MiscSettingsScreen(
-    navController: NavController,
-    onBackClick: () -> Unit
-) {
-    SettingsFolderScreen(
-        title = stringResource(R.string.settings_cat_misc),
-        pages = SettingsSubPage.miscPages,
-        navController = navController,
-        onBackClick = onBackClick
-    )
-}
-
-/**
- * The General subpage:
- * Language, start screen, updates, remember search filter, playlist total duration.
- */
+/** The app itself: its language, updates, notices and experiments. */
 @Composable
 fun MiscGeneralSettingsScreen(
     onBackClick: () -> Unit
@@ -73,19 +45,12 @@ fun MiscGeneralSettingsScreen(
     val context = LocalContext.current
     val prefs = remember { PlayerPreferences(context) }
     var appLanguage by remember { mutableStateOf(prefs.getAppLanguage()) }
-    var startDestination by remember { mutableStateOf(prefs.getStartDestination()) }
     var autoUpdate by remember { mutableStateOf(prefs.getAutoUpdateEnabled()) }
     var betaUpdates by remember { mutableStateOf(prefs.getBetaUpdatesEnabled()) }
-    var rememberSearchFilter by remember { mutableStateOf(prefs.getRememberSearchFilter()) }
-    var verifiedFilterEnabled by remember { mutableStateOf(prefs.getVerifiedFilterEnabled()) }
-    var showPlaylistTotalDuration by remember { mutableStateOf(prefs.getShowPlaylistTotalDuration()) }
     var playlistOverflowParts by remember { mutableStateOf(prefs.getPlaylistOverflowPartsEnabled()) }
-    var showCodecOnPlayer by remember { mutableStateOf(prefs.getShowCodecOnPlayer()) }
-    var albumReleaseDateDisplay by remember { mutableStateOf(prefs.getAlbumReleaseDateDisplay()) }
     var showLanguageDialog by remember { mutableStateOf(false) }
-    var showStartDialog by remember { mutableStateOf(false) }
-    var showReleaseDateDialog by remember { mutableStateOf(false) }
     var showBetaWarning by remember { mutableStateOf(false) }
+    var achievementPopupsEnabled by remember { mutableStateOf(prefs.getAchievementPopupsEnabled()) }
 
     if (showBetaWarning) {
         AlertDialog(
@@ -134,96 +99,35 @@ fun MiscGeneralSettingsScreen(
         )
     }
 
-    if (showStartDialog) {
-        AlertDialog(
-            onDismissRequest = { showStartDialog = false },
-            title = { Text(stringResource(R.string.pref_start_screen)) },
-            text = {
-                Column {
-                    val onSelected: (StartDestination) -> Unit = { selected ->
-                        startDestination = selected
-                        prefs.setStartDestination(selected)
-                        showStartDialog = false
-                    }
-                    StartDestRadioButton(stringResource(R.string.nav_home), StartDestination.HOME, startDestination, onSelected)
-                    StartDestRadioButton(stringResource(R.string.nav_library), StartDestination.LIBRARY, startDestination, onSelected)
-                }
-            },
-            confirmButton = {}
-        )
-    }
-
-    if (showReleaseDateDialog) {
-        val releaseDateOptions = ReleaseDateDisplay.entries
-        AlertDialog(
-            onDismissRequest = { showReleaseDateDialog = false },
-            title = { Text(stringResource(R.string.pref_album_release_date)) },
-            text = {
-                Column {
-                    val onSelected: (ReleaseDateDisplay) -> Unit = { selected ->
-                        albumReleaseDateDisplay = selected
-                        prefs.setAlbumReleaseDateDisplay(selected)
-                        showReleaseDateDialog = false
-                    }
-                    releaseDateOptions.forEach { option ->
-                        val text = when (option) {
-                            ReleaseDateDisplay.SHORT -> stringResource(R.string.pref_release_date_short)
-                            ReleaseDateDisplay.FULL -> stringResource(R.string.pref_release_date_full)
-                            ReleaseDateDisplay.OFF -> stringResource(R.string.pref_release_date_off)
-                        }
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .hapticClickable { onSelected(option) }
-                                .padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = (option == albumReleaseDateDisplay), onClick = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(text)
-                        }
-                    }
-                }
-            },
-            confirmButton = {}
-        )
-    }
-
     val listState = rememberLazyListState()
 
     AutoScrollToHighlightedItem(
         listState = listState,
         keyToIndex = mapOf(
             "pref_language" to 0,
-            "pref_start_screen" to 0,
             "pref_auto_update" to 0,
             "pref_beta_updates" to 0,
-            "pref_remember_search_filter" to 0,
-            "pref_verified_filter" to 0,
-            "pref_show_playlist_total_duration" to 0,
-            "pref_show_codec_on_player" to 0,
-            "pref_album_release_date" to 0,
-            PLAYLIST_OVERFLOW_HIGHLIGHT_KEY to 1
+            "pref_achievement_popups" to 0,
+            PLAYLIST_OVERFLOW_HIGHLIGHT_KEY to 1,
         )
     )
 
     SettingsScaffold(
-        title = stringResource(R.string.settings_cat_general),
-        subtitle = stringResource(R.string.misc_general_sub),
+        title = stringResource(R.string.settings_page_general),
         onBackClick = onBackClick
     ) { innerPadding ->
         LazyColumn(
             state = listState,
             modifier = Modifier
-                .padding(top = innerPadding.calculateTopPadding())
+                .padding(innerPadding)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 180.dp, top = 16.dp)
+            contentPadding = PaddingValues(top = 8.dp, bottom = 180.dp)
         ) {
             item {
                 SettingsGroup(
-                    title = stringResource(R.string.settings_cat_general),
-                    items = listOf(
-                        { shape ->
+                    title = stringResource(R.string.settings_page_general),
+                    items = buildList {
+                        add { shape ->
                             SettingsItem(
                                 shape = shape,
                                 title = stringResource(R.string.pref_language),
@@ -242,22 +146,8 @@ fun MiscGeneralSettingsScreen(
                                 onClick = hapticAction(HapticKind.UI) { showLanguageDialog = true },
                                 highlightKey = "pref_language"
                             )
-                        },
-                        { shape ->
-                            SettingsItem(
-                                shape = shape,
-                                title = stringResource(R.string.pref_start_screen),
-                                subtitle = if (startDestination == StartDestination.HOME) {
-                                    stringResource(R.string.nav_home)
-                                } else {
-                                    stringResource(R.string.nav_library)
-                                },
-                                icon = Icons.Rounded.Home,
-                                onClick = hapticAction(HapticKind.UI) { showStartDialog = true },
-                                highlightKey = "pref_start_screen"
-                            )
-                        },
-                        { shape ->
+                        }
+                        add { shape ->
                             SettingsItem(
                                 shape = shape,
                                 title = stringResource(R.string.pref_auto_update),
@@ -271,8 +161,8 @@ fun MiscGeneralSettingsScreen(
                                 },
                                 highlightKey = "pref_auto_update"
                             )
-                        },
-                        { shape ->
+                        }
+                        add { shape ->
                             SettingsItem(
                                 shape = shape,
                                 title = stringResource(R.string.beta_updates_title),
@@ -290,91 +180,30 @@ fun MiscGeneralSettingsScreen(
                                 },
                                 highlightKey = "pref_beta_updates"
                             )
-                        },
-                        { shape ->
+                        }
+                        add { shape ->
                             SettingsItem(
                                 shape = shape,
-                                title = stringResource(R.string.pref_remember_search_filter),
-                                subtitle = stringResource(R.string.pref_remember_search_filter_sub),
-                                icon = Icons.Rounded.FilterList,
+                                title = stringResource(R.string.pref_achievement_popups),
+                                subtitle = stringResource(R.string.pref_achievement_popups_sub),
+                                icon = Icons.Rounded.EmojiEvents,
                                 hasSwitch = true,
-                                switchState = rememberSearchFilter,
+                                switchState = achievementPopupsEnabled,
                                 onSwitchChange = {
-                                    rememberSearchFilter = it
-                                    prefs.setRememberSearchFilter(it)
+                                    achievementPopupsEnabled = it
+                                    prefs.setAchievementPopupsEnabled(it)
                                 },
-                                highlightKey = "pref_remember_search_filter"
-                            )
-                        },
-                        { shape ->
-                            SettingsItem(
-                                shape = shape,
-                                title = stringResource(R.string.pref_verified_filter),
-                                subtitle = stringResource(R.string.pref_verified_filter_sub),
-                                icon = Icons.Rounded.Verified,
-                                hasSwitch = true,
-                                switchState = verifiedFilterEnabled,
-                                onSwitchChange = {
-                                    verifiedFilterEnabled = it
-                                    prefs.setVerifiedFilterEnabled(it)
-                                },
-                                highlightKey = "pref_verified_filter"
-                            )
-                        },
-                        { shape ->
-                            SettingsItem(
-                                shape = shape,
-                                title = stringResource(R.string.pref_show_playlist_total_duration),
-                                subtitle = stringResource(R.string.pref_show_playlist_total_duration_sub),
-                                icon = Icons.Rounded.Schedule,
-                                hasSwitch = true,
-                                switchState = showPlaylistTotalDuration,
-                                onSwitchChange = {
-                                    showPlaylistTotalDuration = it
-                                    prefs.setShowPlaylistTotalDuration(it)
-                                },
-                                highlightKey = "pref_show_playlist_total_duration"
-                            )
-                        },
-                        { shape ->
-                            // "Show codec on player" moved here from the player design screen.
-                            SettingsItem(
-                                shape = shape,
-                                title = stringResource(R.string.pref_show_codec_on_player),
-                                subtitle = stringResource(R.string.pref_show_codec_on_player_sub),
-                                icon = Icons.Rounded.GraphicEq,
-                                hasSwitch = true,
-                                switchState = showCodecOnPlayer,
-                                onSwitchChange = {
-                                    showCodecOnPlayer = it
-                                    prefs.setShowCodecOnPlayer(it)
-                                },
-                                highlightKey = "pref_show_codec_on_player"
-                            )
-                        },
-                        { shape ->
-                            // "Album release date" lives here in General, not in Appearance.
-                            SettingsItem(
-                                shape = shape,
-                                title = stringResource(R.string.pref_album_release_date),
-                                subtitle = when (albumReleaseDateDisplay) {
-                                    ReleaseDateDisplay.OFF -> stringResource(R.string.pref_release_date_off)
-                                    ReleaseDateDisplay.SHORT -> stringResource(R.string.pref_release_date_short)
-                                    ReleaseDateDisplay.FULL -> stringResource(R.string.pref_release_date_full)
-                                },
-                                icon = Icons.Rounded.Event,
-                                onClick = hapticAction(HapticKind.UI) { showReleaseDateDialog = true },
-                                highlightKey = "pref_album_release_date"
+                                highlightKey = "pref_achievement_popups"
                             )
                         }
-                    )
+                    }
                 )
             }
             item {
                 SettingsGroup(
                     title = stringResource(R.string.settings_experimental_title),
-                    items = listOf(
-                        { shape ->
+                    items = buildList {
+                        add { shape ->
                             SettingsItem(
                                 shape = shape,
                                 title = stringResource(R.string.pref_playlist_overflow_parts),
@@ -389,7 +218,7 @@ fun MiscGeneralSettingsScreen(
                                 highlightKey = PLAYLIST_OVERFLOW_HIGHLIGHT_KEY
                             )
                         }
-                    )
+                    }
                 )
             }
         }

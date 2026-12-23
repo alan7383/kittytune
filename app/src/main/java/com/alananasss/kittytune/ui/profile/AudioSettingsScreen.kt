@@ -52,8 +52,8 @@ fun AudioSettingsScreen(
     onBackClick: () -> Unit
 ) {
     SettingsFolderScreen(
-        title = stringResource(R.string.settings_cat_audio),
-        pages = SettingsSubPage.audioPages,
+        title = stringResource(R.string.settings_cat_sound),
+        pages = SettingsCategory.SOUND.pages,
         navController = navController,
         onBackClick = onBackClick
     )
@@ -70,8 +70,6 @@ fun AudioPlaybackSettingsScreen(
 ) {
     val context = LocalContext.current
     val prefs = remember { PlayerPreferences(context) }
-    val tokenManager = remember { TokenManager(context) }
-    val isGuest = remember { tokenManager.isGuestMode() }
 
     var autoplayEnabled by remember { mutableStateOf(prefs.getAutoplayEnabled()) }
     var stopOnTaskClear by remember { mutableStateOf(prefs.getStopOnTaskClear()) }
@@ -80,9 +78,6 @@ fun AudioPlaybackSettingsScreen(
     val keepPlayedTracksVisible by remember(prefs) { prefs.keepPlayedTracksVisibleFlow() }
         .collectAsState(initial = prefs.getKeepPlayedTracksVisible())
     var savePositionEnabled by remember { mutableStateOf(prefs.getSavePositionEnabled()) }
-    var youtubeFallbackEnabled by remember { mutableStateOf(prefs.getYouTubeFallbackEnabled()) }
-    var hideVideoSongsEnabled by remember { mutableStateOf(prefs.getHideVideoSongs()) }
-    var hideYoutubeShortsEnabled by remember { mutableStateOf(prefs.getHideYoutubeShorts()) }
     var skipSilenceEnabled by remember { mutableStateOf(prefs.getSkipSilence()) }
     var instantSkipSilenceEnabled by remember { mutableStateOf(prefs.getInstantSkipSilence()) }
     var resumeOnBluetooth by remember { mutableStateOf(prefs.getResumeOnBluetoothConnect()) }
@@ -90,9 +85,6 @@ fun AudioPlaybackSettingsScreen(
         .collectAsState(initial = prefs.getPauseOnAudioFocusLoss())
     var pauseOnMute by remember { mutableStateOf(prefs.getPauseOnMute()) }
     var resumeOnUnmute by remember { mutableStateOf(prefs.getResumeOnUnmute()) }
-    var keepScreenOn by remember { mutableStateOf(prefs.getKeepScreenOn()) }
-    var pauseListenHistory by remember { mutableStateOf(prefs.getPauseListenHistory()) }
-    var pauseSearchHistory by remember { mutableStateOf(prefs.getPauseSearchHistory()) }
 
     val listState = rememberLazyListState()
 
@@ -100,21 +92,19 @@ fun AudioPlaybackSettingsScreen(
         listState = listState,
         keyToIndex = mapOf(
             "pref_autoplay" to 0,
-            "pref_stop_on_task_clear" to 0,
-            "pref_persist_queue" to 0,
-            "pref_queue_auto_archive" to 0,
-            "pref_queue_preserve_upcoming" to 0,
-            "pref_keep_played_tracks_visible" to 0,
             "pref_save_position" to 0,
-            "pref_youtube_fallback" to 0,
-            "pref_hide_youtube_videos" to 0,
             "pref_precise_speed" to 0,
-            "pref_resume_on_bluetooth" to 0,
-            "pref_pause_on_audio_focus_loss" to 0,
-            "pref_pause_on_mute" to 0,
-            "pref_resume_on_unmute" to 0,
-            "pref_keep_screen_on" to 0,
-            "pref_sc_sync" to 0
+            "pref_stop_on_task_clear" to 0,
+            "pref_persist_queue" to 1,
+            "pref_queue_auto_archive" to 1,
+            "pref_queue_preserve_upcoming" to 1,
+            "pref_keep_played_tracks_visible" to 1,
+            "pref_resume_on_bluetooth" to 2,
+            "pref_pause_on_audio_focus_loss" to 2,
+            "pref_pause_on_mute" to 2,
+            "pref_resume_on_unmute" to 2,
+            "pref_skip_silence" to 3,
+            "pref_instant_skip_silence" to 3,
         )
     )
 
@@ -130,240 +120,199 @@ fun AudioPlaybackSettingsScreen(
             contentPadding = PaddingValues(top = 8.dp, bottom = 180.dp)
         ) {
             item {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    SettingsGroupTitle(stringResource(R.string.settings_cat_playback))
-
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        val unmuteRowCount = if (pauseOnMute) 1 else 0
-                        // The SoundCloud history switch moved to Privacy → SoundCloud telemetry.
-                        val totalVisibleItems = 15 + unmuteRowCount
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 0),
-                            title = stringResource(R.string.pref_autoplay),
-                            subtitle = stringResource(R.string.pref_autoplay_sub),
-                            hasSwitch = true,
-                            switchState = autoplayEnabled,
-                            onSwitchChange = { autoplayEnabled = it; prefs.setAutoplayEnabled(it) },
-                            highlightKey = "pref_autoplay"
-                        )
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 1),
-                            title = stringResource(R.string.pref_stop_on_task_clear),
-                            hasSwitch = true,
-                            switchState = stopOnTaskClear,
-                            onSwitchChange = { stopOnTaskClear = it; prefs.setStopOnTaskClear(it) },
-                            highlightKey = "pref_stop_on_task_clear"
-                        )
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 2),
-                            title = stringResource(R.string.pref_persist_queue),
-                            subtitle = stringResource(R.string.pref_persist_queue_sub),
-                            hasSwitch = true,
-                            switchState = persistentQueueEnabled,
-                            onSwitchChange = { persistentQueueEnabled = it; prefs.setPersistentQueueEnabled(it) },
-                            highlightKey = "pref_persist_queue"
-                        )
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 3),
-                            title = stringResource(R.string.pref_queue_auto_archive),
-                            subtitle = stringResource(R.string.pref_queue_auto_archive_sub),
-                            hasSwitch = true,
-                            switchState = queueAutoArchiveEnabled,
-                            onSwitchChange = {
-                                queueAutoArchiveEnabled = it
-                                prefs.setQueueAutoArchiveEnabled(it)
-                            },
-                            highlightKey = "pref_queue_auto_archive"
-                        )
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 4),
-                            title = stringResource(R.string.pref_queue_preserve_upcoming),
-                            subtitle = stringResource(R.string.pref_queue_preserve_upcoming_sub),
-                            hasSwitch = true,
-                            switchState = playerViewModel.isQueuePreserveUpcomingEnabled,
-                            onSwitchChange = { playerViewModel.toggleQueuePreserveUpcoming(it) },
-                            highlightKey = "pref_queue_preserve_upcoming"
-                        )
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 5),
-                            title = stringResource(R.string.pref_keep_played_tracks_visible),
-                            subtitle = stringResource(R.string.pref_keep_played_tracks_visible_sub),
-                            hasSwitch = true,
-                            switchState = keepPlayedTracksVisible,
-                            onSwitchChange = prefs::setKeepPlayedTracksVisible,
-                            highlightKey = "pref_keep_played_tracks_visible"
-                        )
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 6),
-                            title = stringResource(R.string.pref_save_position),
-                            subtitle = stringResource(R.string.pref_save_position_sub),
-                            hasSwitch = true,
-                            switchState = savePositionEnabled,
-                            onSwitchChange = { savePositionEnabled = it; prefs.setSavePositionEnabled(it) },
-                            highlightKey = "pref_save_position"
-                        )
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 7),
-                            title = stringResource(R.string.pref_youtube_fallback),
-                            subtitle = stringResource(R.string.pref_youtube_fallback_sub),
-                            hasSwitch = true,
-                            switchState = youtubeFallbackEnabled,
-                            onSwitchChange = { youtubeFallbackEnabled = it; prefs.setYouTubeFallbackEnabled(it) },
-                            highlightKey = "pref_youtube_fallback"
-                        )
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 8),
-                            title = stringResource(R.string.pref_hide_video_songs),
-                            subtitle = stringResource(R.string.pref_hide_video_songs_sub),
-                            hasSwitch = true,
-                            switchState = hideVideoSongsEnabled,
-                            onSwitchChange = {
-                                hideVideoSongsEnabled = it
-                                prefs.setHideVideoSongs(it)
-                            },
-                            highlightKey = "pref_hide_video_songs"
-                        )
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 9),
-                            title = stringResource(R.string.pref_hide_youtube_shorts),
-                            subtitle = stringResource(R.string.pref_hide_youtube_shorts_sub),
-                            hasSwitch = true,
-                            switchState = hideYoutubeShortsEnabled,
-                            onSwitchChange = {
-                                hideYoutubeShortsEnabled = it
-                                prefs.setHideYoutubeShorts(it)
-                            },
-                            highlightKey = "pref_hide_youtube_shorts"
-                        )
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 10),
-                            title = stringResource(R.string.pref_precise_speed),
-                            subtitle = stringResource(R.string.pref_precise_speed_sub),
-                            hasSwitch = true,
-                            switchState = playerViewModel.isPreciseSpeedEnabled,
-                            onSwitchChange = { playerViewModel.togglePreciseSpeedEnabled(it) },
-                            highlightKey = "pref_precise_speed"
-                        )
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 11),
-                            title = stringResource(R.string.pref_resume_on_bluetooth),
-                            subtitle = stringResource(R.string.pref_resume_on_bluetooth_sub),
-                            hasSwitch = true,
-                            switchState = resumeOnBluetooth,
-                            onSwitchChange = { resumeOnBluetooth = it; prefs.setResumeOnBluetoothConnect(it) },
-                            highlightKey = "pref_resume_on_bluetooth"
-                        )
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 12),
-                            title = stringResource(R.string.pref_pause_on_audio_focus_loss),
-                            subtitle = stringResource(R.string.pref_pause_on_audio_focus_loss_sub),
-                            hasSwitch = true,
-                            switchState = pauseOnAudioFocusLoss,
-                            onSwitchChange = prefs::setPauseOnAudioFocusLoss,
-                            highlightKey = "pref_pause_on_audio_focus_loss"
-                        )
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 13),
-                            title = stringResource(R.string.pref_pause_on_mute),
-                            subtitle = stringResource(R.string.pref_pause_on_mute_sub),
-                            hasSwitch = true,
-                            switchState = pauseOnMute,
-                            onSwitchChange = { pauseOnMute = it; prefs.setPauseOnMute(it) },
-                            highlightKey = "pref_pause_on_mute"
-                        )
-
-                        if (pauseOnMute) {
+                SettingsGroup(
+                    title = stringResource(R.string.settings_cat_playback),
+                    items = buildList {
+                        add { shape ->
                             SettingsItem(
-                                shape = getSettingsShape(totalVisibleItems, 14),
-                                title = stringResource(R.string.pref_resume_on_unmute),
+                                shape = shape,
+                                title = stringResource(R.string.pref_autoplay),
+                                subtitle = stringResource(R.string.pref_autoplay_sub),
                                 hasSwitch = true,
-                                switchState = resumeOnUnmute,
-                                onSwitchChange = { resumeOnUnmute = it; prefs.setResumeOnUnmute(it) },
-                                highlightKey = "pref_resume_on_unmute"
+                                switchState = autoplayEnabled,
+                                onSwitchChange = { autoplayEnabled = it; prefs.setAutoplayEnabled(it) },
+                                highlightKey = "pref_autoplay"
                             )
                         }
-
-                        SettingsItem(
-                            shape = getSettingsShape(totalVisibleItems, 14 + unmuteRowCount),
-                            title = stringResource(R.string.pref_keep_screen_on),
-                            subtitle = stringResource(R.string.pref_keep_screen_on_sub),
-                            hasSwitch = true,
-                            switchState = keepScreenOn,
-                            onSwitchChange = { keepScreenOn = it; prefs.setKeepScreenOn(it) },
-                            highlightKey = "pref_keep_screen_on"
-                        )
-
-                    }
-
-                    SettingsGroupTitle(stringResource(R.string.pref_skip_silence))
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        val skipGroupItems = if (skipSilenceEnabled) 2 else 1
-                        SettingsItem(
-                            shape = getSettingsShape(skipGroupItems, 0),
-                            title = stringResource(R.string.pref_skip_silence),
-                            subtitle = stringResource(R.string.pref_skip_silence_sub),
-                            hasSwitch = true,
-                            switchState = skipSilenceEnabled,
-                            onSwitchChange = { on ->
-                                skipSilenceEnabled = on
-                                prefs.setSkipSilence(on)
-                                com.alananasss.kittytune.data.MusicManager.applySkipSilenceSettings()
-                            },
-                            highlightKey = "pref_skip_silence"
-                        )
-                        if (skipSilenceEnabled) {
+                        add { shape ->
                             SettingsItem(
-                                shape = getSettingsShape(skipGroupItems, 1),
-                                title = stringResource(R.string.pref_instant_skip_silence),
-                                subtitle = stringResource(R.string.pref_instant_skip_silence_sub),
+                                shape = shape,
+                                title = stringResource(R.string.pref_save_position),
+                                subtitle = stringResource(R.string.pref_save_position_sub),
                                 hasSwitch = true,
-                                switchState = instantSkipSilenceEnabled,
+                                switchState = savePositionEnabled,
+                                onSwitchChange = { savePositionEnabled = it; prefs.setSavePositionEnabled(it) },
+                                highlightKey = "pref_save_position"
+                            )
+                        }
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_precise_speed),
+                                subtitle = stringResource(R.string.pref_precise_speed_sub),
+                                hasSwitch = true,
+                                switchState = playerViewModel.isPreciseSpeedEnabled,
+                                onSwitchChange = { playerViewModel.togglePreciseSpeedEnabled(it) },
+                                highlightKey = "pref_precise_speed"
+                            )
+                        }
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_stop_on_task_clear),
+                                hasSwitch = true,
+                                switchState = stopOnTaskClear,
+                                onSwitchChange = { stopOnTaskClear = it; prefs.setStopOnTaskClear(it) },
+                                highlightKey = "pref_stop_on_task_clear"
+                            )
+                        }
+                    }
+                )
+            }
+            item {
+                SettingsGroup(
+                    title = stringResource(R.string.player_queue),
+                    items = buildList {
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_persist_queue),
+                                subtitle = stringResource(R.string.pref_persist_queue_sub),
+                                hasSwitch = true,
+                                switchState = persistentQueueEnabled,
+                                onSwitchChange = { persistentQueueEnabled = it; prefs.setPersistentQueueEnabled(it) },
+                                highlightKey = "pref_persist_queue"
+                            )
+                        }
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_queue_auto_archive),
+                                subtitle = stringResource(R.string.pref_queue_auto_archive_sub),
+                                hasSwitch = true,
+                                switchState = queueAutoArchiveEnabled,
+                                onSwitchChange = {
+                                    queueAutoArchiveEnabled = it
+                                    prefs.setQueueAutoArchiveEnabled(it)
+                                },
+                                highlightKey = "pref_queue_auto_archive"
+                            )
+                        }
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_queue_preserve_upcoming),
+                                subtitle = stringResource(R.string.pref_queue_preserve_upcoming_sub),
+                                hasSwitch = true,
+                                switchState = playerViewModel.isQueuePreserveUpcomingEnabled,
+                                onSwitchChange = { playerViewModel.toggleQueuePreserveUpcoming(it) },
+                                highlightKey = "pref_queue_preserve_upcoming"
+                            )
+                        }
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_keep_played_tracks_visible),
+                                subtitle = stringResource(R.string.pref_keep_played_tracks_visible_sub),
+                                hasSwitch = true,
+                                switchState = keepPlayedTracksVisible,
+                                onSwitchChange = prefs::setKeepPlayedTracksVisible,
+                                highlightKey = "pref_keep_played_tracks_visible"
+                            )
+                        }
+                    }
+                )
+            }
+            item {
+                SettingsGroup(
+                    title = stringResource(R.string.settings_group_interruptions),
+                    items = buildList {
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_resume_on_bluetooth),
+                                subtitle = stringResource(R.string.pref_resume_on_bluetooth_sub),
+                                hasSwitch = true,
+                                switchState = resumeOnBluetooth,
+                                onSwitchChange = { resumeOnBluetooth = it; prefs.setResumeOnBluetoothConnect(it) },
+                                highlightKey = "pref_resume_on_bluetooth"
+                            )
+                        }
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_pause_on_audio_focus_loss),
+                                subtitle = stringResource(R.string.pref_pause_on_audio_focus_loss_sub),
+                                hasSwitch = true,
+                                switchState = pauseOnAudioFocusLoss,
+                                onSwitchChange = prefs::setPauseOnAudioFocusLoss,
+                                highlightKey = "pref_pause_on_audio_focus_loss"
+                            )
+                        }
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_pause_on_mute),
+                                subtitle = stringResource(R.string.pref_pause_on_mute_sub),
+                                hasSwitch = true,
+                                switchState = pauseOnMute,
+                                onSwitchChange = { pauseOnMute = it; prefs.setPauseOnMute(it) },
+                                highlightKey = "pref_pause_on_mute"
+                            )
+                        }
+                        if (pauseOnMute) {
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_resume_on_unmute),
+                                    hasSwitch = true,
+                                    switchState = resumeOnUnmute,
+                                    onSwitchChange = { resumeOnUnmute = it; prefs.setResumeOnUnmute(it) },
+                                    highlightKey = "pref_resume_on_unmute"
+                                )
+                            }
+                        }
+                    }
+                )
+            }
+            item {
+                SettingsGroup(
+                    title = stringResource(R.string.pref_skip_silence),
+                    items = buildList {
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_skip_silence),
+                                subtitle = stringResource(R.string.pref_skip_silence_sub),
+                                hasSwitch = true,
+                                switchState = skipSilenceEnabled,
                                 onSwitchChange = { on ->
-                                    instantSkipSilenceEnabled = on
-                                    prefs.setInstantSkipSilence(on)
+                                    skipSilenceEnabled = on
+                                    prefs.setSkipSilence(on)
                                     com.alananasss.kittytune.data.MusicManager.applySkipSilenceSettings()
                                 },
-                                highlightKey = "pref_instant_skip_silence"
+                                highlightKey = "pref_skip_silence"
                             )
                         }
+                        if (skipSilenceEnabled) {
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_instant_skip_silence),
+                                    subtitle = stringResource(R.string.pref_instant_skip_silence_sub),
+                                    hasSwitch = true,
+                                    switchState = instantSkipSilenceEnabled,
+                                    onSwitchChange = { on ->
+                                        instantSkipSilenceEnabled = on
+                                        prefs.setInstantSkipSilence(on)
+                                        com.alananasss.kittytune.data.MusicManager.applySkipSilenceSettings()
+                                    },
+                                    highlightKey = "pref_instant_skip_silence"
+                                )
+                            }
+                        }
                     }
-
-                    SettingsGroupTitle(stringResource(R.string.pref_pause_listen_history))
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        SettingsItem(
-                            shape = getSettingsShape(2, 0),
-                            title = stringResource(R.string.pref_pause_listen_history),
-                            subtitle = stringResource(R.string.pref_pause_listen_history_sub),
-                            hasSwitch = true,
-                            switchState = pauseListenHistory,
-                            onSwitchChange = { pauseListenHistory = it; prefs.setPauseListenHistory(it) },
-                            highlightKey = "pref_pause_listen_history"
-                        )
-                        SettingsItem(
-                            shape = getSettingsShape(2, 1),
-                            title = stringResource(R.string.pref_pause_search_history),
-                            subtitle = stringResource(R.string.pref_pause_search_history_sub),
-                            hasSwitch = true,
-                            switchState = pauseSearchHistory,
-                            onSwitchChange = { pauseSearchHistory = it; prefs.setPauseSearchHistory(it) },
-                            highlightKey = "pref_pause_search_history"
-                        )
-                    }
-                }
+                )
             }
         }
     }
@@ -510,14 +459,17 @@ fun AudioQualitySettingsScreen(
     AutoScrollToHighlightedItem(
         listState = listState,
         keyToIndex = mapOf(
-            "equalizer" to 0,
-            "pref_audio_mono" to 0,
-            "pref_norm" to 0,
-            "pref_download_drm" to 0,
-            "pref_usb_bit_perfect" to 0,
-            "pref_usb_show_status" to 0,
-            "pref_dap_exclusive" to 0,
-            "diag_hero_title" to 0
+            "pref_quality" to 0,
+            "pref_data_saver" to 0,
+            "pref_data_saver_lyrics" to 0,
+            "equalizer" to 1,
+            "pref_audio_mono" to 1,
+            "pref_norm" to 1,
+            "pref_download_drm" to 1,
+            "pref_usb_bit_perfect" to 1,
+            "pref_usb_show_status" to 1,
+            "pref_dap_exclusive" to 1,
+            "diag_hero_title" to 1
         )
     )
 
@@ -532,6 +484,7 @@ fun AudioQualitySettingsScreen(
                 .fillMaxSize(),
             contentPadding = PaddingValues(top = 8.dp, bottom = 180.dp)
         ) {
+            item { StreamQualitySection() }
             item {
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     SettingsGroupTitle(stringResource(R.string.settings_audio_quality_title))

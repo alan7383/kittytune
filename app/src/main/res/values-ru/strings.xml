@@ -515,19 +515,13 @@
     <string name="time_months_ago">%1$dмесяц</string>
     <string name="time_years_ago">%1$dгод</string>
     <string name="time_one_year_ago">1 год назад</string>
-    <string name="settings_cat_interface_sub">Темы, плеер и тексты песен</string>
-    <string name="settings_cat_interface">Интерфейс</string>
     <string name="settings_cat_network">Сеть</string>
-    <string name="settings_cat_misc">Прочее</string>
-    <string name="settings_page_player">Плеер</string>
     <string name="settings_page_player_sub">Расположение и элементы управления</string>
     <string name="settings_page_lyrics_sub">Вид и поведение текстов песен</string>
     <string name="settings_title">Настройки</string>
     <string name="settings_cat_general">Общие</string>
-    <string name="settings_cat_general_sub">Язык, начальный экран и обновления</string>
     <string name="settings_cat_appearance">Оформление</string>
     <string name="settings_cat_playback">Воспроизведение</string>
-    <string name="settings_cat_audio">Аудио</string>
     <string name="settings_cat_source">Библиотека</string>
     <string name="pref_privacy_title">Конфиденциальность &amp; Отслеживание</string>
     <string name="pref_privacy_subtitle">Управление статистикой и историей прослушивания</string>
@@ -656,7 +650,6 @@
     <string name="font_preset_rounded">Скруглённый</string>
     <string name="font_preset_chunky">Пухлый</string>
     <string name="font_preset_elegant">Элегантный</string>
-    <string name="pref_audio_title">Аудио &amp; Воспроизведение</string>
     <string name="pref_audio_subtitle">Эквалайзер, воспроизведение, переходы и тактильный отклик</string>
     <string name="pref_autoplay">Автовоспроизведение</string>
     <string name="pref_autoplay_sub">Воспроизводить похожие треки по окончании очереди</string>
@@ -2142,7 +2135,6 @@
     <string name="user_type_verified_artist">Проверенный артист</string>
     <string name="filter_artists">Артисты</string>
     <string name="filter_profiles">Профили</string>
-    <string name="settings_cat_accounts">Аккаунты</string>
     <string name="pref_accounts_title">Управление аккаунтами</string>
     <string name="pref_accounts_subtitle">Стриминговые сервисы, порядок источников и импорт</string>
     <string name="pref_account_soundcloud_title">SoundCloud</string>
@@ -2688,7 +2680,6 @@
     <string name="menu_tiles_reset">Сбросить порядок</string>
     <string name="menu_tiles_track">Меню трека</string>
     <string name="menu_tiles_reorder_desc">Перетащите для изменения порядка. Меню трека следует этому порядку.</string>
-    <string name="settings_group_window">Окно и текст</string>
     <string name="settings_group_covers">Обложки и оформление</string>
     <string name="player_advanced_title">Управление и чувствительность</string>
     <string name="menu_block_track">Скрыть трек</string>
@@ -2966,10 +2957,9 @@
     <string name="pref_track_source_badge_hidden">Выкл</string>
     <string name="pref_full_player_source_title">Индикатор источника аудио</string>
     <string name="pref_full_player_source_desc">Показывать значок площадки (YouTube, SoundCloud и др.) для играющего трека</string>
-    <string name="settings_cat_misc_sub">Общие, фильтр контента, Discord и о приложении</string>
     <string name="settings_audio_playback_sub">Автовоспроизведение, очередь, возобновление и скорость</string>
     <string name="settings_audio_quality_title">Звук и вывод</string>
-    <string name="settings_audio_quality_sub">Эквалайзер, USB-ЦАП, побитовое воспроизведение и моно</string>
+    <string name="settings_audio_quality_sub">Качество потока, экономия трафика, эквалайзер и USB-ЦАП</string>
     <string name="settings_audio_transitions_title">Переходы и микс</string>
     <string name="settings_audio_transitions_sub">Кроссфейд и DJ-автомикс</string>
     <string name="settings_audio_sleep_sub">Длительность затухания и параметры сна</string>
@@ -3012,7 +3002,6 @@
     <string name="zapret_copy_list">Скопировать список для zapret на ПК</string>
     <string name="zapret_copied">Список скопирован. Вставьте его в list-general-user.txt zapret на ПК</string>
     <string name="keywords_zapret">zapret, dpi, обход, цензура, блокировка, запрет, ютуб, дискорд</string>
-    <string name="misc_general_sub">Язык, начальный экран и обновления</string>
     <string name="pref_lyrics_reveal_words_title">Появление по словам</string>
     <string name="pref_lyrics_reveal_words_sub">Строки без пословной синхронизации быстро заполняются по словам, а не сразу целиком</string>
     <string name="wave_title">Моя волна</string>
@@ -3818,7 +3807,7 @@
     <string name="pref_keep_played_tracks_visible">Показывать уже сыгранные треки</string>
     <string name="pref_keep_played_tracks_visible_sub">В свёрнутом разделе все сыгранные треки отображаются компактными строками.</string>
     <string name="pref_tablet_interface">Интерфейс планшета</string>
-    <string name="pref_tablet_interface_sub">Настройте навигацию, панель плеера и подписи на планшете</string>
+    <string name="pref_tablet_interface_sub">Навигация и панель плеера на планшете</string>
     <string name="pref_tablet_nav_classic_dock">Исходная нижняя панель планшета</string>
     <string name="pref_tablet_side_player">Панель плеера справа</string>
     <string name="pref_tablet_side_player_sub">Нажатие на мини-плеер открывает боковую панель вместо полноэкранного плеера</string>
@@ -4166,7 +4155,6 @@
     <string name="pet_settings_home_icon_sub">%1$s в роли значка приложения</string>
     <string name="release_kind_album">Альбом</string>
     <string name="release_kind_track">Трек</string>
-    <string name="settings_cat_privacy">Конфиденциальность</string>
     <string name="sc_telemetry_title">Телеметрия SoundCloud</string>
     <string name="sc_telemetry_entry_sub">Что отправлять в SoundCloud: прослушивания, минуты, Wrapped</string>
     <string name="sc_telemetry_intro">SoundCloud строит вашу историю, статистику прослушиваний и итоговый Wrapped по отчётам о прослушивании, которые отправляет его приложение. KittyTune отправляет те же отчёты в том же формате, чтобы прослушивания здесь учитывались и там. Официальное приложение также сообщает о ваших нажатиях, открытых экранах, поиске и просмотренной рекламе: KittyTune всё это не отправляет, потому что на вашу статистику это не влияет. Больше ничего о вас не отправляется, и каждую часть ниже можно отключить.</string>
@@ -4328,7 +4316,7 @@
 <string name="my_themes_sub">Сохраняй стиль, меняй его и делись файлом</string>
 <string name="my_themes_title">Мои темы</string>
 <string name="settings_page_display">Отображение</string>
-<string name="settings_page_display_sub">Шрифт, значок, обложки, библиотека и главная</string>
+<string name="settings_page_display_sub">Шрифт и иконка приложения</string>
 <string name="settings_page_themes">Тема и цвета</string>
 <string name="settings_page_themes_sub">Светлая или тёмная, стили Material 3, свои цвета</string>
 <string name="settings_page_wallpaper_sub">Своё изображение на фоне приложения</string>
@@ -4840,4 +4828,22 @@
     <string name="translation_error_response">%1$s прислал нечитаемый ответ. Попробуйте снова.</string>
     <string name="translation_error_incomplete">%1$s пропустил часть строк. Попробуйте снова, чтобы получить остальные.</string>
     <string name="translation_error_failed">%1$s не справился. Попробуйте снова.</string>
+    <string name="settings_cat_home">Главная и навигация</string>
+    <string name="settings_cat_player">Плеер и тексты</string>
+    <string name="settings_cat_sound">Воспроизведение и звук</string>
+    <string name="settings_cat_sources">Аккаунты и источники</string>
+    <string name="settings_cat_content">Контент и приватность</string>
+    <string name="settings_page_covers">Обложки и анимация</string>
+    <string name="settings_page_home">Главный экран</string>
+    <string name="settings_page_results">Результаты поиска</string>
+    <string name="settings_page_results_sub">Скрывать перезаливы, видео и Shorts</string>
+    <string name="settings_page_history">История</string>
+    <string name="settings_page_history_sub">Приостановить историю прослушиваний и поиска</string>
+    <string name="settings_page_covers_sub">Анимированные обложки, эффект наклона и видео артистов</string>
+    <string name="settings_page_home_sub">Расположение, стартовый экран и лента</string>
+    <string name="settings_page_library_sub">Категории, удаление треков, плейлисты и альбомы</string>
+    <string name="settings_page_mini_player_sub">Стиль, жесты, кнопки и фон</string>
+    <string name="settings_page_general">Язык и обновления</string>
+    <string name="settings_page_general_sub">Язык приложения, обновления, достижения и эксперименты</string>
+    <string name="settings_group_interruptions">Прерывания и наушники</string>
 </resources>

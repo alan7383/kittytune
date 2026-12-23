@@ -112,7 +112,7 @@ fun SyncSettingsScreen(
 ) {
     SettingsFolderScreen(
         title = stringResource(R.string.sync_title),
-        pages = SettingsSubPage.syncPages,
+        pages = SettingsCategory.SYNC.pages,
         navController = navController,
         onBackClick = onBackClick
     )

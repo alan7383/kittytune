@@ -493,19 +493,13 @@
     <string name="time_months_ago">%1$d hó</string>
     <string name="time_years_ago">%1$d év</string>
     <string name="time_one_year_ago">1 éve</string>
-    <string name="settings_cat_interface_sub">Témák, lejátszó és dalszövegek</string>
-    <string name="settings_cat_interface">Felület</string>
     <string name="settings_cat_network">Hálózat</string>
-    <string name="settings_cat_misc">Egyéb</string>
-    <string name="settings_page_player">Lejátszó</string>
     <string name="settings_page_player_sub">Elrendezés és vezérlők</string>
     <string name="settings_page_lyrics_sub">A dalszövegek megjelenése és működése</string>
     <string name="settings_title">Beállítások</string>
     <string name="settings_cat_general">Általános</string>
-    <string name="settings_cat_general_sub">Nyelv, kezdőképernyő és frissítések</string>
     <string name="settings_cat_appearance">Megjelenés</string>
     <string name="settings_cat_playback">Lejátszás</string>
-    <string name="settings_cat_audio">Hang</string>
     <string name="settings_cat_source">Könyvtár</string>
     <string name="pref_privacy_title">Adatvédelem és Követés</string>
     <string name="pref_privacy_subtitle">Hallgatási statisztikák és előzmények kezelése</string>
@@ -634,7 +628,6 @@
     <string name="font_preset_rounded">Kerekített</string>
     <string name="font_preset_chunky">Masszív</string>
     <string name="font_preset_elegant">Elegáns</string>
-    <string name="pref_audio_title">Audio &amp; Lejátszás</string>
     <string name="pref_audio_subtitle">Hangszínszabályzó, lejátszás, átmenetek és haptika</string>
     <string name="pref_autoplay">Automatikus lejátszás</string>
     <string name="pref_autoplay_sub">Hasonló számok a lista végén</string>
@@ -2127,7 +2120,6 @@
     <string name="user_type_verified_artist">Hitelesített előadó</string>
     <string name="filter_artists">Előadók</string>
     <string name="filter_profiles">Profilok</string>
-    <string name="settings_cat_accounts">Fiókok</string>
     <string name="pref_accounts_title">Fiókok kezelése</string>
     <string name="pref_accounts_subtitle">Streaming szolgáltatások, források sorrendje és importálás</string>
     <string name="pref_account_soundcloud_title">SoundCloud</string>
@@ -2667,7 +2659,6 @@
     <string name="menu_tiles_reset">Sorrend visszaállítása</string>
     <string name="menu_tiles_track">Szám menü</string>
     <string name="menu_tiles_reorder_desc">Húzza az átrendezéshez. A szám menüje ezt a sorrendet követi.</string>
-    <string name="settings_group_window">Ablak és szöveg</string>
     <string name="settings_group_covers">Borítók és látványelemek</string>
     <string name="player_advanced_title">Vezérlés és érzékenység</string>
     <string name="menu_block_track">Szám elrejtése</string>
@@ -2939,10 +2930,9 @@
     <string name="pref_track_source_badge_hidden">Kikapcsolva</string>
     <string name="pref_full_player_source_title">Hangforrás jelző</string>
     <string name="pref_full_player_source_desc">A platform logójának megjelenítése (YouTube, SoundCloud stb.) a lejátszott számnál</string>
-    <string name="settings_cat_misc_sub">Általános, tartalomszűrő, Discord és névjegy</string>
     <string name="settings_audio_playback_sub">Automatikus lejátszás, sor, folytatás és sebesség</string>
     <string name="settings_audio_quality_title">Hang és kimenet</string>
-    <string name="settings_audio_quality_sub">Hangszínszabályzó, USB DAC, bitpontos és mono hang</string>
+    <string name="settings_audio_quality_sub">Streamminőség, adatforgalom-csökkentés, hangszínszabályzó és USB DAC</string>
     <string name="settings_audio_transitions_title">Átmenetek és mix</string>
     <string name="settings_audio_transitions_sub">Áttűnés és DJ automix</string>
     <string name="settings_audio_sleep_sub">Elhalkulás időtartama és alvás beállításai</string>
@@ -2983,7 +2973,6 @@
     <string name="zapret_copy_list">Lista másolása PC-s zaprethez</string>
     <string name="zapret_copied">Doménlista másolva. Illeszd be PC-n a zapret list-general-user.txt fájljába</string>
     <string name="keywords_zapret">zapret, dpi, megkerülés, cenzúra, blokk, youtube, discord</string>
-    <string name="misc_general_sub">Nyelv, kezdőképernyő és frissítések</string>
     <string name="pref_lyrics_reveal_words_title">Szavanként kigyulladó sorok</string>
     <string name="pref_lyrics_reveal_words_sub">A szóidőzítés nélküli sorok gyorsan, szavanként telnek meg egyszerre helyett</string>
     <string name="chart_kind_country">A te országod</string>
@@ -3785,7 +3774,7 @@
     <string name="usb_status_track_mismatch">A Bit-Perfect nincs megerősítve: a hangsáv formátuma eltér a DAC keverőjétől</string>
     <string name="usb_automix_conflict">Az Automix szünetel, amíg a Bit-Perfect aktív: a számok átúsztatás nélkül váltanak</string>
     <string name="pref_tablet_interface">Táblagépes felület</string>
-    <string name="pref_tablet_interface_sub">A navigáció, a lejátszópanel és a feliratok beállítása táblagépen</string>
+    <string name="pref_tablet_interface_sub">A táblagépes navigáció és lejátszópanel kiválasztása</string>
     <string name="pref_tablet_nav_classic_dock">Eredeti táblagépes dokk</string>
     <string name="pref_tablet_side_player">Jobb oldali lejátszópanel</string>
     <string name="pref_tablet_side_player_sub">A minilejátszó megérintése a teljes képernyős lejátszó helyett az oldalsó panelt nyitja meg</string>
@@ -4133,7 +4122,6 @@
     <string name="pet_settings_home_icon_sub">Legyen %1$s az alkalmazás ikonja</string>
     <string name="release_kind_album">Album</string>
     <string name="release_kind_track">Szám</string>
-    <string name="settings_cat_privacy">Adatvédelem</string>
     <string name="sc_telemetry_title">SoundCloud telemetria</string>
     <string name="sc_telemetry_entry_sub">Mi kerüljön a SoundCloudhoz: lejátszások, percek, Wrapped</string>
     <string name="sc_telemetry_intro">A SoundCloud az alkalmazása által küldött hallgatási jelentésekből készíti az előzményeidet, a statisztikáidat és az év végi Wrappedet. A KittyTune ugyanezeket a jelentéseket küldi, ugyanabban a formátumban, így az itteni hallgatásod ott is számít. A hivatalos alkalmazás a koppintásaidat, a megnyitott képernyőket, a kereséseidet és a látott hirdetéseket is jelenti: a KittyTune mindezt kihagyja, mert egyik sem számít bele a statisztikáidba. Semmi más nem kerül elküldésre rólad, és az alábbi részek mindegyike kikapcsolható.</string>
@@ -4288,7 +4276,7 @@
 <string name="my_themes_sub">Mentsd, cseréld vagy oszd meg fájlként a kinézeted</string>
 <string name="my_themes_title">Témáim</string>
 <string name="settings_page_display">Megjelenítés</string>
-<string name="settings_page_display_sub">Betűtípus, ikon, borítók, könyvtár és kezdőlap</string>
+<string name="settings_page_display_sub">Betűtípus és alkalmazásikon</string>
 <string name="settings_page_themes">Téma és színek</string>
 <string name="settings_page_themes_sub">Világos vagy sötét, Material 3 stílusok, saját színek</string>
 <string name="settings_page_wallpaper_sub">Saját kép az alkalmazás mögött</string>
@@ -4788,4 +4776,22 @@
     <string name="translation_error_response">A(z) %1$s olvashatatlan választ küldött. Próbáld újra.</string>
     <string name="translation_error_incomplete">A(z) %1$s kihagyott néhány sort. Próbáld újra a többiért.</string>
     <string name="translation_error_failed">A(z) %1$s nem tudta végrehajtani. Próbáld újra.</string>
+    <string name="settings_cat_home">Kezdőlap és navigáció</string>
+    <string name="settings_cat_player">Lejátszó és dalszöveg</string>
+    <string name="settings_cat_sound">Lejátszás és hang</string>
+    <string name="settings_cat_sources">Fiókok és források</string>
+    <string name="settings_cat_content">Tartalom és adatvédelem</string>
+    <string name="settings_page_covers">Borítók és animációk</string>
+    <string name="settings_page_home">Kezdőlap</string>
+    <string name="settings_page_results">Keresési találatok</string>
+    <string name="settings_page_results_sub">Újrafeltöltések, videók és Shorts elrejtése</string>
+    <string name="settings_page_history">Előzmények</string>
+    <string name="settings_page_history_sub">Lejátszási és keresési előzmények szüneteltetése</string>
+    <string name="settings_page_covers_sub">Animált borítók, dőléseffekt és előadóvideók</string>
+    <string name="settings_page_home_sub">Elrendezés, kezdőképernyő és hírfolyam</string>
+    <string name="settings_page_library_sub">Kategóriák, számok eltávolítása, lejátszási listák és albumok</string>
+    <string name="settings_page_mini_player_sub">Stílus, kézmozdulatok, gombok és háttér</string>
+    <string name="settings_page_general">Nyelv és frissítések</string>
+    <string name="settings_page_general_sub">Az alkalmazás nyelve, frissítések, eredmények és kísérletek</string>
+    <string name="settings_group_interruptions">Megszakítások és fejhallgató</string>
 </resources>

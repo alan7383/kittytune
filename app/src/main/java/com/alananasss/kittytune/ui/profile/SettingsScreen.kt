@@ -42,7 +42,7 @@ import com.alananasss.kittytune.ui.player.PlayerViewModel
 /**
  * The settings screen, structured exactly like KittyTune Desktop:
  * - A top search bar with live filtering across all settings, keywords, and direct toggle switches.
- * - The 7 clean desktop categories: Interface, Audio, Sources, Storage, Sync, Network, Misc.
+ * - The categories of [SettingsCategory], the same as on the desktop, with their pages listed directly.
  */
 @Composable
 fun SettingsScreen(
@@ -76,18 +76,18 @@ fun SettingsScreen(
                 // Old style (pre-desktop rework): each section lists its pages
                 // directly, several rows per card, instead of one button per
                 // category opening an extra folder screen.
-                rootGroups().forEach { group ->
-                    item(key = "root-${group.titleRes}") {
+                SettingsCategory.entries.forEach { category ->
+                    item(key = "root-${category.name}") {
                         SettingsGroup(
-                            title = stringResource(group.titleRes),
-                            items = group.rows.map { row ->
+                            title = stringResource(category.titleRes),
+                            items = category.pages.map { page ->
                                 { shape ->
                                     SettingsItem(
                                         shape = shape,
-                                        title = stringResource(row.titleRes),
-                                        subtitle = row.subtitleRes?.let { stringResource(it) },
-                                        icon = row.icon,
-                                        onClick = { navController.navigate(row.route) }
+                                        title = stringResource(page.titleRes),
+                                        subtitle = stringResource(page.subtitleRes),
+                                        icon = page.icon,
+                                        onClick = { navController.navigate(page.route) }
                                     )
                                 }
                             }
@@ -139,11 +139,7 @@ fun SettingsHomeSearchBar(
 }
 
 /**
- * The Interface category's sub-pages, rendered identically to Desktop Screenshot 5:
- * Thèmes, Design du lecteur, Barre de navigation, Paroles.
- */
-/**
- * A category's sub-page folder hub, styled identically to InterfaceSettingsScreen.
+ * A category's pages as a folder of their own, for the search results that open a whole category.
  */
 @Composable
 internal fun SettingsFolderScreen(
@@ -169,7 +165,7 @@ internal fun SettingsFolderScreen(
                             SettingsItem(
                                 shape = shape,
                                 title = stringResource(page.titleRes),
-                                subtitle = page.subtitleRes?.let { stringResource(it) },
+                                subtitle = stringResource(page.subtitleRes),
                                 icon = page.icon,
                                 iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -182,55 +178,3 @@ internal fun SettingsFolderScreen(
         }
     }
 }
-
-/**
- * The Interface category's sub-pages:
- * Thèmes, Design du lecteur, Barre de navigation, Paroles.
- */
-@Composable
-fun InterfaceSettingsScreen(
-    navController: NavController,
-    onBackClick: () -> Unit
-) {
-    SettingsFolderScreen(
-        title = stringResource(R.string.settings_cat_interface),
-        pages = SettingsSubPage.interfacePages,
-        navController = navController,
-        onBackClick = onBackClick
-    )
-}
-
-/**
- * The Sources category's sub-pages:
- * Comptes connectés, Import de musique.
- */
-@Composable
-fun SourcesSettingsScreen(
-    navController: NavController,
-    onBackClick: () -> Unit
-) {
-    SettingsFolderScreen(
-        title = stringResource(R.string.settings_cat_accounts),
-        pages = SettingsSubPage.sourcesPages,
-        navController = navController,
-        onBackClick = onBackClick
-    )
-}
-
-/**
- * The Storage category's sub-pages:
- * Cache et stockage, Médias locaux, Sauvegarde et restauration.
- */
-@Composable
-fun StorageSettingsScreen(
-    navController: NavController,
-    onBackClick: () -> Unit
-) {
-    SettingsFolderScreen(
-        title = stringResource(R.string.pref_storage_title),
-        pages = SettingsSubPage.storagePages,
-        navController = navController,
-        onBackClick = onBackClick
-    )
-}
-

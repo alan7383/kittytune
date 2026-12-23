@@ -48,8 +48,6 @@ fun TabletInterfaceSettingsScreen(isTablet: Boolean, onBackClick: () -> Unit) {
         .collectAsState(initial = prefs.getTabletNavPlacement())
     val sidePlayer by remember(prefs) { prefs.tabletSidePlayerFlow() }
         .collectAsState(initial = prefs.getTabletSidePlayerEnabled())
-    val hideLabels by remember(prefs) { prefs.navHideLabelsFlow() }
-        .collectAsState(initial = prefs.getNavHideLabels())
     val layouts = listOf(
         TabletNavPlacement.CLASSIC_DOCK to R.string.pref_tablet_nav_classic_dock,
         TabletNavPlacement.BOTTOM to R.string.pref_tablet_nav_bottom,
@@ -101,16 +99,6 @@ fun TabletInterfaceSettingsScreen(isTablet: Boolean, onBackClick: () -> Unit) {
                             switchState = sidePlayer,
                             onSwitchChange = prefs::setTabletSidePlayerEnabled,
                             highlightKey = "pref_tablet_side_player",
-                        )
-                    },
-                    { shape ->
-                        SettingsItem(
-                            shape = shape,
-                            title = stringResource(R.string.pref_nav_hide_labels),
-                            subtitle = stringResource(R.string.pref_nav_hide_labels_sub),
-                            hasSwitch = true,
-                            switchState = hideLabels,
-                            onSwitchChange = prefs::setNavHideLabels,
                         )
                     },
                 ),

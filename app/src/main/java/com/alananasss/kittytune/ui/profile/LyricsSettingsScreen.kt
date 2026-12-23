@@ -86,7 +86,6 @@
     var provider by remember { mutableStateOf(playerViewModel.lyricsProvider) }
 
     var showProviderDialog by remember { mutableStateOf(false) }
-    var showLangDialog by remember { mutableStateOf(false) }
 
     var lyricsUnderCover by remember { mutableStateOf(prefs.getLyricsUnderCoverEnabled()) }
     var lyricsMultiState by remember { mutableStateOf(prefs.getLyricsMultiStateToggle()) }
@@ -132,10 +131,6 @@
                 },
                 confirmButton = { TextButton(onClick = hapticAction(HapticKind.UI) { showProviderDialog = false }) { Text(stringResource(R.string.btn_cancel)) } }
             )
-        }
-
-        if (showLangDialog) {
-            TranslationLanguagePicker(playerViewModel) { showLangDialog = false }
         }
 
         if (showPlacementDialog) {
@@ -802,7 +797,16 @@
         val settingsListState = rememberLazyListState()
         AutoScrollToHighlightedItem(
             listState = settingsListState,
-            keyToIndex = remember { lyricsSearchControls.associate { it.key to it.sectionIndex } },
+            keyToIndex = remember {
+                lyricsSearchControls.associate { it.key to it.sectionIndex } +
+                    listOf(
+                        "pref_lyrics_under_cover",
+                        "pref_landscape_mini_lyrics",
+                        "pref_lyrics_hide_section_tags",
+                        "pref_lyrics_one_line",
+                        "pref_lyrics_one_line_idle_note",
+                    ).associateWith { 5 }
+            },
         )
 
         SettingsScaffold(
@@ -1122,19 +1126,12 @@
                                 )
                             }
                             if (modeTranslation) add { shape ->
-                                SettingsItem(
-                                    shape = shape,
-                                    title = stringResource(R.string.pref_lyrics_translation_lang),
-                                    subtitle = com.alananasss.kittytune.data.translation.TranslationLanguages.nameOf(playerViewModel.lyricsTranslationLang),
-                                    onClick = hapticAction(HapticKind.UI) { showLangDialog = true }
-                                )
-                            }
-                            if (modeTranslation) add { shape ->
                                 val translation by com.alananasss.kittytune.data.translation.TranslationSettings.config.collectAsState()
+                                val language = com.alananasss.kittytune.data.translation.TranslationLanguages.nameOf(playerViewModel.lyricsTranslationLang)
                                 SettingsItem(
                                     shape = shape,
-                                    title = stringResource(R.string.translation_provider),
-                                    subtitle = translation.provider.label,
+                                    title = stringResource(R.string.translation_settings_title),
+                                    subtitle = "$language · ${translation.provider.label}",
                                     onClick = hapticAction(HapticKind.UI, onOpenTranslation)
                                 )
                             }
@@ -1308,7 +1305,8 @@
                                 onSwitchChange = {
                                     lyricsUnderCover = it
                                     prefs.setLyricsUnderCoverEnabled(it)
-                                }
+                                },
+                                highlightKey = "pref_lyrics_under_cover"
                             )
 
                             androidx.compose.animation.AnimatedVisibility(
@@ -1416,4 +1414,3 @@
             Text(text)
         }
     }
-

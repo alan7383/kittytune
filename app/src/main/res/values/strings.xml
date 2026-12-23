@@ -701,19 +701,13 @@
 <string name="time_months_ago">%1$dmo</string>
 <string name="time_years_ago">%1$dy</string>
 <string name="time_one_year_ago">1 year ago</string>
-<string name="settings_cat_interface_sub">Themes, the player and lyrics</string>
-<string name="settings_cat_interface">Interface</string>
 <string name="settings_cat_network">Network</string>
-<string name="settings_cat_misc">Miscellaneous</string>
-<string name="settings_page_player">Player</string>
 <string name="settings_page_player_sub">Layout and controls</string>
 <string name="settings_page_lyrics_sub">How lyrics look and behave</string>
 <string name="settings_title">Settings</string>
 <string name="settings_cat_general">General</string>
-<string name="settings_cat_general_sub">Language, start screen and updates</string>
 <string name="settings_cat_appearance">Appearance</string>
 <string name="settings_cat_playback">Playback</string>
-<string name="settings_cat_audio">Audio</string>
 <string name="settings_cat_source">Library</string>
 <string name="pref_privacy_title">Privacy &amp; Tracking</string>
 <string name="pref_privacy_subtitle">Manage listening stats and history</string>
@@ -850,7 +844,6 @@
 <string name="font_preset_rounded">Rounded</string>
 <string name="font_preset_chunky">Chunky</string>
 <string name="font_preset_elegant">Elegant</string>
-<string name="pref_audio_title">Audio &amp; Playback</string>
 <string name="pref_audio_subtitle">Equalizer, playback, transitions and haptics</string>
 <string name="pref_autoplay">Autoplay</string>
 <string name="pref_autoplay_sub">Play similar tracks when queue ends</string>
@@ -2370,7 +2363,6 @@
 <string name="user_type_verified_artist">Verified Artist</string>
 <string name="filter_artists">Artists</string>
 <string name="filter_profiles">Profiles</string>
-<string name="settings_cat_accounts">Accounts</string>
 <string name="pref_accounts_title">Manage Accounts</string>
 <string name="pref_accounts_subtitle">Streaming services, provider order and imports</string>
 <string name="pref_account_soundcloud_title">SoundCloud</string>
@@ -2884,7 +2876,6 @@
 <string name="menu_tiles_reset">Reset order</string>
 <string name="menu_tiles_track">Track menu</string>
 <string name="menu_tiles_reorder_desc">Drag to reorder. The track menu follows this order.</string>
-<string name="settings_group_window">Window and text</string>
 <string name="settings_group_covers">Covers &amp; Visuals</string>
 <string name="player_advanced_title">Controls &amp; Sensitivity</string>
 <string name="screensaver_tap_to_wake">Tap anywhere to wake</string>
@@ -3139,10 +3130,9 @@
 <string name="pref_track_source_badge_hidden">Off</string>
 <string name="pref_full_player_source_title">Audio source indicator</string>
 <string name="pref_full_player_source_desc">Display platform logo (YouTube, SoundCloud, etc.) for the playing track</string>
-<string name="settings_cat_misc_sub">General, content filter, Discord and about</string>
 <string name="settings_audio_playback_sub">Autoplay, queue, resumption and speed</string>
 <string name="settings_audio_quality_title">Sound &amp; Output</string>
-<string name="settings_audio_quality_sub">Equalizer, USB DAC, bit-perfect audio and mono audio</string>
+<string name="settings_audio_quality_sub">Stream quality, data saver, equalizer and USB DAC</string>
 <string name="settings_audio_transitions_title">Transitions &amp; Mix</string>
 <string name="settings_audio_transitions_sub">Crossfade and DJ automix</string>
 <string name="settings_audio_sleep_sub">Fade out duration and sleep options</string>
@@ -3185,7 +3175,6 @@
 <string name="zapret_copy_list">Copy list for PC zapret</string>
 <string name="zapret_copied">Domain list copied. Paste it into zapret’s list-general-user.txt on PC</string>
 <string name="keywords_zapret">zapret, dpi, bypass, desync, sni, censorship, block, russia, youtube, discord</string>
-<string name="misc_general_sub">Language, startup screen and updates</string>
 <string name="together_title">Together</string>
 <string name="together_create">Create a shared playlist</string>
 <string name="together_join">Join</string>
@@ -3692,7 +3681,7 @@
 <string name="pref_tablet_nav_placement">Tablet navigation placement</string>
 <string name="pref_tablet_nav_bottom">Standard bottom bar</string>
 <string name="pref_tablet_interface">Tablet interface</string>
-<string name="pref_tablet_interface_sub">Choose the tablet navigation, player panel and labels</string>
+<string name="pref_tablet_interface_sub">Choose the tablet navigation and player panel</string>
 <string name="pref_tablet_nav_classic_dock">Original tablet dock</string>
 <string name="pref_tablet_side_player">Right-hand player panel</string>
 <string name="pref_tablet_side_player_sub">Tap the mini-player to open the side panel instead of the full-screen player</string>
@@ -4148,7 +4137,6 @@
 <string name="pet_settings_home_icon_sub">Make %1$s your app icon</string>
 <string name="release_kind_album">Album</string>
 <string name="release_kind_track">Track</string>
-<string name="settings_cat_privacy">Privacy</string>
 <string name="sc_telemetry_title">SoundCloud telemetry</string>
 <string name="sc_telemetry_entry_sub">Choose what is sent to SoundCloud: plays, minutes, Wrapped</string>
 <string name="sc_telemetry_intro">SoundCloud builds your history, your listening stats and your year-end Wrapped from the listening reports its app sends. KittyTune sends the same reports, in the same format, so your listening here counts there too. The official app also reports your taps, the screens you open, your searches and the ads you see: KittyTune leaves all of that out, because none of it counts toward your stats. Nothing else about you is sent, and each part below can be turned off.</string>
@@ -4304,7 +4292,7 @@
 <string name="my_themes_sub">Save your look, swap it, share it as a file</string>
 <string name="my_themes_title">My themes</string>
 <string name="settings_page_display">Display</string>
-<string name="settings_page_display_sub">Font, app icon, covers, library and home</string>
+<string name="settings_page_display_sub">Font and app icon</string>
 <string name="settings_page_themes">Theme and colours</string>
 <string name="settings_page_themes_sub">Light or dark, Material 3 styles, your own colours</string>
 <string name="settings_page_wallpaper_sub">Your own image behind the app</string>
@@ -4804,4 +4792,22 @@
     <string name="translation_error_response">%1$s sent an answer that could not be read. Try again.</string>
     <string name="translation_error_incomplete">%1$s left some lines out. Try again to get the rest.</string>
     <string name="translation_error_failed">%1$s could not do it. Try again.</string>
+    <string name="settings_cat_home">Home and navigation</string>
+    <string name="settings_cat_player">Player and lyrics</string>
+    <string name="settings_cat_sound">Playback and sound</string>
+    <string name="settings_cat_sources">Accounts and sources</string>
+    <string name="settings_cat_content">Content and privacy</string>
+    <string name="settings_page_covers">Covers and animations</string>
+    <string name="settings_page_home">Home screen</string>
+    <string name="settings_page_results">Search results</string>
+    <string name="settings_page_results_sub">Hide re-uploads, videos and Shorts</string>
+    <string name="settings_page_history">History</string>
+    <string name="settings_page_history_sub">Pause listening and search history</string>
+    <string name="settings_page_covers_sub">Animated covers, tilt effect and artist videos</string>
+    <string name="settings_page_home_sub">Layout, start screen and feed</string>
+    <string name="settings_page_library_sub">Categories, track removal, playlists and albums</string>
+    <string name="settings_page_mini_player_sub">Style, gestures, buttons and background</string>
+    <string name="settings_page_general">Language and updates</string>
+    <string name="settings_page_general_sub">App language, updates, achievements and experiments</string>
+    <string name="settings_group_interruptions">Interruptions and headphones</string>
 </resources>
