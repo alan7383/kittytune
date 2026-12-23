@@ -349,20 +349,19 @@ private fun StyleCard(prefs: PlayerPreferences, theme: KittyTheme, seed: Int, is
         val current = parseMaterialKolorPaletteStyle(theme.style)
         // Each style painted with what it really makes of the current colour. Nine whole schemes are worked out for
         // that, so off the UI thread: the whole app is taking on the new colours at that very moment.
-        val tiles by produceState(emptyMap<PaletteStyle, TileColors>(), seed, isDark, theme.pureBlack, theme.spec) {
+        val tiles by produceState(emptyMap<PaletteStyle, ColorScheme>(), seed, isDark, theme.pureBlack, theme.spec) {
             value = withContext(Dispatchers.Default) {
-                PaletteStyle.entries.associateWith { previewScheme(isDark, theme.pureBlack, seed, it.name, null, emptyMap(), theme.spec).tile() }
+                PaletteStyle.entries.associateWith { previewScheme(isDark, theme.pureBlack, seed, it.name, null, emptyMap(), theme.spec) }
             }
         }
-        val waiting = MaterialTheme.colorScheme.tile()
-        AdaptiveGrid(PaletteStyle.entries, minWidth = 150.dp, spacing = 8.dp, maxColumns = 4) { style ->
-            ThemeTile(
+        val waiting = MaterialTheme.colorScheme
+        AdaptiveGrid(PaletteStyle.entries, minWidth = 150.dp, spacing = 8.dp, maxColumns = 4, evenRows = true) { style ->
+            StyleTile(
                 name = style.name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " "),
                 description = stringResource(styleNotes.getValue(style)),
-                colors = tiles[style] ?: waiting,
+                scheme = tiles[style] ?: waiting,
                 shapes = styleShapes.getValue(style),
                 isSelected = style == current,
-                height = 190.dp,
             ) { prefs.setColorStyle(style.name) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -381,8 +380,6 @@ private fun StyleCard(prefs: PlayerPreferences, theme: KittyTheme, seed: Int, is
         }
     }
 }
-
-private fun ColorScheme.tile() = TileColors(secondaryContainer, ThemeColors.readable(onSurface, listOf(secondaryContainer)), primary, onPrimary, tertiary, primaryContainer)
 
 // ---------------------------------------------------------------- ready-made palettes
 

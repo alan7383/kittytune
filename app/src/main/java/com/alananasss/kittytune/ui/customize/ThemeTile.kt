@@ -151,7 +151,7 @@ internal fun ThemeTile(
 }
 
 /** [morph] at [progress], [side] wide around [center]. Material's shapes are drawn on a 1 x 1 square. */
-private fun DrawScope.drawMorph(morph: Morph, progress: Float, path: Path, color: Color, center: Offset, side: Float, turn: Float) {
+internal fun DrawScope.drawMorph(morph: Morph, progress: Float, path: Path, color: Color, center: Offset, side: Float, turn: Float) {
     path.rewind()
     var isFirst = true
     morph.forEachCubic(progress) { c ->
