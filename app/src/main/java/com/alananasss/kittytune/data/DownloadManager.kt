@@ -490,22 +490,9 @@ object DownloadManager {
     }
 
     private suspend fun updateRemotePlaylist(playlistId: Long, request: PlaylistUpdateRequest) {
-        var response = api.updatePlaylist(playlistId, request)
+        val response = api.updatePlaylist(playlistId, request)
         if (!response.isSuccessful) {
-            var errorBody = runCatching { response.errorBody()?.string() }.getOrNull()
-            val captchaUrl = SessionManager.extractDataDomeCaptchaUrl(errorBody)
-            if (response.code() == 403 && captchaUrl != null) {
-                val solved = SessionManager.awaitDataDomeChallenge(context, captchaUrl)
-                if (solved) {
-                    response = api.updatePlaylist(playlistId, request)
-                    if (response.isSuccessful) {
-                        SoundCloudPlaylistRepository.invalidate(playlistId)
-                        com.alananasss.kittytune.ui.library.PlaylistDetailCache.invalidate(playlistId.toString())
-                        return
-                    }
-                    errorBody = runCatching { response.errorBody()?.string() }.getOrNull()
-                }
-            }
+            val errorBody = runCatching { response.errorBody()?.string() }.getOrNull()
             throw Exception("SoundCloud playlist update failed (${response.code()}): ${errorBody ?: response.message()}")
         }
         SoundCloudPlaylistRepository.invalidate(playlistId)

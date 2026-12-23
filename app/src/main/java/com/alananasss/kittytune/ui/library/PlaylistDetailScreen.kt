@@ -108,7 +108,6 @@ import com.alananasss.kittytune.ui.theme.meltsIntoPage
 import com.alananasss.kittytune.ui.theme.solidBackground
 import com.alananasss.kittytune.data.DownloadManager
 import com.alananasss.kittytune.data.LikeRepository
-import com.alananasss.kittytune.data.SessionManager
 import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.local.AppDatabase
 import com.alananasss.kittytune.data.local.LocalTrack
@@ -3445,30 +3444,9 @@ fun PlaylistDetailScreen(
                                     tagList = onlinePlaylist.tagList ?: "",
                                     isPublic = newSharing == "public"
                                 )
-                                var response = api.updatePlaylist(currentIdLong, request)
+                                val response = api.updatePlaylist(currentIdLong, request)
                                 if (!response.isSuccessful) {
-                                    var errorBody = runCatching { response.errorBody()?.string() }.getOrNull()
-                                    val captchaUrl = SessionManager.extractDataDomeCaptchaUrl(errorBody)
-                                    if (response.code() == 403 && captchaUrl != null) {
-                                        val solved = SessionManager.awaitDataDomeChallenge(context, captchaUrl)
-                                        if (solved) {
-                                            response = api.updatePlaylist(currentIdLong, request)
-                                            if (response.isSuccessful) {
-                                                playlistSharing = newSharing
-                                                // Its parts follow, or a private playlist would keep the rest of its tracks public (issue #128).
-                                                DownloadManager.syncPartsWithHead(currentIdLong)
-                                                SoundCloudPlaylistRepository.invalidate(currentIdLong)
-                                                PlaylistDetailCache.invalidate(playlistId)
-                                                android.widget.Toast.makeText(
-                                                    context,
-                                                    context.getString(R.string.success_generic),
-                                                    android.widget.Toast.LENGTH_SHORT
-                                                ).show()
-                                                return@launch
-                                            }
-                                            errorBody = runCatching { response.errorBody()?.string() }.getOrNull()
-                                        }
-                                    }
+                                    val errorBody = runCatching { response.errorBody()?.string() }.getOrNull()
                                     throw Exception("SoundCloud playlist update failed (${response.code()}): ${errorBody ?: response.message()}")
                                 }
                                 playlistSharing = newSharing
