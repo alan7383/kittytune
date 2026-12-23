@@ -246,6 +246,10 @@
     <string name="toast_like_all_done">%1$d parça beğenildi</string>
     <string name="toast_like_all_nothing">Beğenilecek yeni parça yok</string>
     <string name="menu_rename_folder">Klasörü yeniden adlandır</string>
+    <string name="menu_folder_change_cover">Kapağı değiştir</string>
+    <string name="menu_folder_remove_cover">Kapağı kaldır</string>
+    <string name="folder_cover_invalid">Bu görsel kullanılamıyor (desteklenmeyen biçim veya çok büyük dosya).</string>
+    <string name="folder_crop_artwork_desc">Klasörünüz için görseli ayarlayın ve kırpın</string>
     <string name="menu_delete_folder">Klasörü sil</string>
     <string name="dialog_delete_folder_title">Klasör silinsin mi?</string>
     <string name="dialog_delete_folder_msg">İçindeki tüm çalma listeleri ve klasörler kitaplığınıza taşınacak.</string>
@@ -661,7 +665,7 @@
     <string name="login_to_comment">Yorum yapmak için giriş yap</string>
     <string name="dialog_delete_comment_title">Yorum Silinsin mi?</string>
     <string name="dialog_delete_comment_msg">Bu yorumu silmek istediğinden emin misin?</string>
-    <string name="messages_title">Sohbetler</string>
+    <string name="messages_title">Mesajlar</string>
     <string name="chat_hint">Bir mesaj yaz…</string>
     <string name="chat_send">Gönder</string>
     <string name="notifications_title">Etkinlik</string>
@@ -685,8 +689,6 @@
     <string name="settings_cat_interface">Arayüz</string>
     <string name="settings_cat_network">Ağ</string>
     <string name="settings_cat_misc">Çeşitli</string>
-    <string name="settings_page_themes">Temalar</string>
-    <string name="settings_page_themes_sub">Renkler, duvar kâğıdı ve yazı tipi</string>
     <string name="settings_page_player">Oynatıcı</string>
     <string name="settings_page_player_sub">Düzen ve kontroller</string>
     <string name="settings_page_lyrics_sub">Şarkı sözlerinin görünümü ve davranışı</string>
@@ -701,29 +703,18 @@
     <string name="pref_privacy_subtitle">Dinleme istatistiklerini ve geçmişini yönet</string>
     <string name="pref_privacy_tracking_title">Dinleme Geçmişini Etkinleştir</string>
     <string name="pref_privacy_tracking_subtitle">En çok dinlediğin parçaları ve sanatçıları takip et.</string>
-    <string name="pref_appearance_title">Görünüm</string>
-    <string name="pref_color_palette_title">Renkler ve Tema</string>
-    <string name="pref_color_palette_subtitle">Paleti, renkleri ve özellikleri özelleştir</string>
-    <string name="color_palette_screen_title">Tema</string>
-    <string name="pref_color_style_title">Renk Stili</string>
-    <string name="pref_color_spec_title">Renk Özelliği</string>
     <string name="pref_custom_seed_title">Özel Renk Tohumu</string>
     <string name="pref_color_generation_title">Renk Motoru</string>
     <string name="color_hex_label">Hex</string>
     <string name="color_hue_label">Ton</string>
     <string name="color_saturation_label">Doygunluk</string>
     <string name="color_brightness_label">Parlaklık</string>
-    <string name="theme_preset_accents_title">Özel Hazır Ayarlar</string>
-    <string name="theme_preset_accents_subtitle">Uyumlu, kullanıma hazır renk tohumları</string>
     <string name="color_hint_muted">Mat</string>
     <string name="color_hint_balanced">Dengeli</string>
     <string name="color_hint_vivid">Canlı</string>
     <string name="color_hint_dark">Koyu</string>
     <string name="color_hint_default">Varsayılan</string>
     <string name="color_hint_bright">Parlak</string>
-    <string name="color_spec_2025_label">SPEC 2025 (M3)</string>
-    <string name="color_spec_2021_label">SPEC 2021 (Eski)</string>
-    <string name="color_hex_copied">Hex kodu kopyalandı</string>
     <string name="color_palette_system_dynamic">Sistem Dinamik</string>
     <string name="color_seed_electric_blue">Elektrik mavisi</string>
     <string name="color_seed_cyan">Camgöbeği</string>
@@ -2319,6 +2310,8 @@
     <string name="proxy_profile_active">Etkin</string>
     <string name="proxy_profile_saved_toast">Profil başarıyla kaydedildi!</string>
     <string name="track_playback_unavailable">Bu parça çalınamadı. Yeniden denemek için Oynat düğmesine dokunun.</string>
+    <string name="track_playback_skipped">“%1$s” çalınamadı. Sonraki parçaya geçiliyor.</string>
+    <string name="playlist_already_added">Zaten bu çalma listesinde</string>
     <string name="restricted_playback_error">Bu parça yalnızca SoundCloud Go+ aboneliğiyle dinlenebilir ve alternatif bir kaynak bulunamadı</string>
     <string name="spotify_verified">Spotify tarafından doğrulandı</string>
     <string name="spotify_monthly_listeners">Aylık %1$s dinleyici</string>
@@ -2847,14 +2840,12 @@
     <string name="search_suggestion_no_match">\"%1$s\" için sonuç bulunamadı</string>
     <string name="settings_search_recent_header">Son arama sonuçları</string>
     <string name="settings_search_clear_recent">Temizle</string>
-    <string name="theme_presets_title">Hazır temalar</string>
     <string name="theme_preset_ocean">Okyanus</string>
     <string name="theme_preset_forest">Orman</string>
     <string name="theme_preset_sunset">Gün Batımı</string>
     <string name="theme_preset_rose">Gül</string>
     <string name="theme_preset_lavender">Lavanta</string>
     <string name="theme_preset_mint">Nane</string>
-    <string name="theme_custom_short">Özel</string>
     <string name="theme_amoled">AMOLED</string>
     <string name="logs_refresh">Yenile</string>
     <string name="pref_show_remaining_time">Kalan süre</string>
@@ -3035,7 +3026,6 @@
     <string name="keywords_navigation_bar">gezinme çubuğu, alt çubuk, sekmeler, fab, dock, kısayollar, özelleştir</string>
     <string name="keywords_fab">yüzen işlem düğmesi, fab, kısayol, kayan düğme, hızlı işlem</string>
     <string name="keywords_lyrics">şarkı sözleri, karaoke, senkron, senkronize sözler, çeviri, şarkı sözü, sağlayıcı, yazı tipi</string>
-    <string name="keywords_color_palette">renk paleti, vurgu rengi, ton, özel renk</string>
     <string name="keywords_app_icon">uygulama simgesi, simge, logo, görsel</string>
     <string name="keywords_dynamic_colors">dinamik renkler, duvar kağıdı renkleri, monet, material you</string>
     <string name="keywords_track_dynamic">albüm kapağı, kapak rengi, dinamik parça rengi, kapak</string>
@@ -4222,4 +4212,6 @@
     <string name="speed_pitch_step">Kaydırıcı adımı</string>
     <string name="reset_speed_pitch">Hızı ve perdeyi sıfırla</string>
     <string name="multiplier_range_hint">0,5× – 2× · En fazla üç ondalık basamak</string>
+    <!-- Ported UI strings (Home SDUI, Artist, Own Profile, Playlist Header, Messages, Notifications) -->
+    <!-- Edit Profile M3 Expressive & Mobile API -->
 </resources>
