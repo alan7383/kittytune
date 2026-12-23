@@ -1,13 +1,20 @@
 package com.alananasss.kittytune.ui.home
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -24,6 +31,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -36,6 +44,12 @@ import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.hapticClickable
 import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerCircle
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.player.PlaybackContext
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 
@@ -133,14 +147,41 @@ fun ChartsScreen(
             }
 
             if (viewModel.isChartLoading && chartEntries.isEmpty()) {
-                items(8) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(64.dp)
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        ShimmerBox(Modifier.fillMaxSize())
+                item(key = "charts_shimmer") {
+                    ShimmerHost(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth()) {
+                            repeat(10) { idx ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) {
+                                        ShimmerLine(
+                                            Modifier.width(if (idx == 0) 20.dp else 16.dp).height(14.dp),
+                                            tone = if (idx == 0) ShimmerTone.Accent else ShimmerTone.Surface,
+                                        )
+                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                    ShimmerBox(
+                                        modifier = Modifier.size(44.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(idx)).height(14.dp))
+                                        ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(idx)).height(11.dp))
+                                    }
+                                    Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                                        ShimmerCircle(size = 20.dp)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             } else if (chartEntries.isNotEmpty()) {

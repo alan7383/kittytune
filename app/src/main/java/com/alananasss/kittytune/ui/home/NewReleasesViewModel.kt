@@ -8,6 +8,7 @@
     import androidx.lifecycle.AndroidViewModel
     import androidx.lifecycle.viewModelScope
     import com.alananasss.kittytune.data.network.RetrofitClient
+    import com.alananasss.kittytune.data.network.fetchUserPlaylistsPageMobile
     import com.alananasss.kittytune.domain.Playlist
     import com.alananasss.kittytune.domain.Track
     import com.alananasss.kittytune.domain.User
@@ -48,7 +49,7 @@
 
                     // once we have the user, fetch their playlists
                     if (user.id != 0L) {
-                        val response = api.getUserCreatedPlaylists(userId = user.id, limit = 200)
+                        val response = api.fetchUserPlaylistsPageMobile(userId = user.id, limit = 200)
                         playlists.clear()
                         playlists.addAll(response.collection)
 
@@ -77,7 +78,9 @@
                     playlistsToSample.map { playlist ->
                         async {
                             try {
-                                api.getPlaylist(playlist.id)
+                                com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                    .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.playlistUrnForId(playlist.id), playlist.secretToken)
+                                    .playlist
                             } catch (e: Exception) {
                                 null // ignore individual playlist fetch failures
                             }
@@ -85,24 +88,19 @@
                     }.awaitAll().filterNotNull()
                 }
 
-                // merge all partial tracks from the detailed playlists into a single list
+                // Mobile /playlists/{urn}/info already returns hydrated tracks; only fetch any incomplete ones.
                 val partialTracks = detailedPlaylists.flatMap { it.tracks.orEmpty() }
-                val trackIds = partialTracks.map { it.id }.distinct()
-
-                if (trackIds.isEmpty()) return
-
-                // fetch full track details in chunks of 50 (api limit)
-                val fullTracks = coroutineScope {
-                    trackIds.chunked(50).map { chunk ->
-                        async {
-                            try {
-                                api.getTracksByIds(chunk.joinToString(","))
-                            } catch (e: Exception) {
-                                emptyList<Track>()
-                            }
-                        }
-                    }.awaitAll().flatten()
-                }
+                val missingIds = partialTracks.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }.distinct()
+                val hydratedMap = if (missingIds.isNotEmpty()) {
+                    try {
+                        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                            .fetchTracksByIds(api, missingIds)
+                            .associateBy { it.id }
+                    } catch (_: Exception) {
+                        emptyMap()
+                    }
+                } else emptyMap()
+                val fullTracks = partialTracks.map { hydratedMap[it.id] ?: it }
 
                 // sort the full tracks by playback count, remove duplicates, and take the top 50
                 val topTracks = fullTracks

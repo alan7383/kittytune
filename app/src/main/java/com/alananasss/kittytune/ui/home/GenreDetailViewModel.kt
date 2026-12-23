@@ -174,7 +174,8 @@ class GenreDetailViewModel(application: Application) : AndroidViewModel(applicat
                         if (isMood) {
                             val playlistsJob = async {
                                 try {
-                                    api.searchPlaylists(query = effectiveQuery, limit = 30).collection
+                                    com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                        .searchPlaylists(api, query = effectiveQuery, limit = 30).collection
                                 } catch (_: Exception) {
                                     emptyList()
                                 }
@@ -190,14 +191,17 @@ class GenreDetailViewModel(application: Application) : AndroidViewModel(applicat
                                 val sysUrn = cat?.systemPlaylistUrn
                                 if (!sysUrn.isNullOrBlank()) {
                                     try {
-                                        val sysPlaylist = api.getSystemPlaylist(sysUrn)
-                                        val trackIds = sysPlaylist.tracks?.map { it.id }?.filter { it > 0 } ?: emptyList()
-                                        if (trackIds.isNotEmpty()) {
-                                            val resolved = api.getTracksByIds(trackIds.take(50).joinToString(","))
-                                            if (resolved.isNotEmpty()) {
-                                                val idToIndex = trackIds.withIndex().associate { it.value to it.index }
-                                                return@async resolved.sortedBy { idToIndex[it.id] ?: Int.MAX_VALUE }
-                                            }
+                                        val sysPlaylist = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                            .fetchPlaylistResult(api, sysUrn)
+                                            .playlist
+                                        val raw = sysPlaylist.tracks.orEmpty().filter { it.id > 0 }.take(50)
+                                        if (raw.isNotEmpty()) {
+                                            val missingIds = raw.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }
+                                            if (missingIds.isEmpty()) return@async raw
+                                            val resolved = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                                .fetchTracksByIds(api, missingIds)
+                                                .associateBy { it.id }
+                                            return@async raw.mapNotNull { resolved[it.id] ?: it.takeIf { t -> !t.title.isNullOrBlank() } }
                                         }
                                     } catch (_: Exception) {}
                                 }
@@ -210,7 +214,8 @@ class GenreDetailViewModel(application: Application) : AndroidViewModel(applicat
 
                             val playlistsJob = async {
                                 try {
-                                    api.searchPlaylists(query = effectiveQuery, limit = 30).collection
+                                    com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                        .searchPlaylists(api, query = effectiveQuery, limit = 30).collection
                                 } catch (_: Exception) {
                                     emptyList()
                                 }
@@ -218,7 +223,8 @@ class GenreDetailViewModel(application: Application) : AndroidViewModel(applicat
 
                             val albumsJob = async {
                                 try {
-                                    api.searchAlbums(query = effectiveQuery, limit = 30).collection
+                                    com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                        .searchAlbums(api, query = effectiveQuery, limit = 30).collection
                                 } catch (_: Exception) {
                                     emptyList()
                                 }
@@ -371,7 +377,8 @@ class GenreDetailViewModel(application: Application) : AndroidViewModel(applicat
                 val resolvedUserJson = api.resolveUrl(userUrl)
                 val user = gson.fromJson(resolvedUserJson, User::class.java)
                 if (user.id != 0L) {
-                    val userPlaylistsResponse = api.getUserCreatedPlaylists(userId = user.id, limit = 200)
+                    val userPlaylistsResponse = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                        .fetchUserPlaylists(api, userId = user.id, limit = 200)
                     val catQuery = category?.query
                     val filteredPlaylists = userPlaylistsResponse.collection.filter { playlist ->
                         val title = playlist.title ?: ""

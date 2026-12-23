@@ -25,6 +25,7 @@
     import androidx.compose.ui.Alignment
     import androidx.compose.ui.Modifier
     import androidx.compose.ui.draw.clip
+    import androidx.compose.ui.graphics.RectangleShape
     import androidx.compose.ui.input.nestedscroll.nestedScroll
     import androidx.compose.ui.layout.ContentScale
     import androidx.compose.ui.res.pluralStringResource
@@ -43,8 +44,16 @@
     import com.alananasss.kittytune.ui.common.hapticClickable
     import com.alananasss.kittytune.domain.Playlist
     import com.alananasss.kittytune.domain.Track
-    import com.alananasss.kittytune.ui.common.SquareCardShimmer
-    import com.alananasss.kittytune.ui.common.TrackListItemShimmer
+    import com.alananasss.kittytune.ui.common.ShimmerBox
+    import com.alananasss.kittytune.ui.common.ShimmerCircle
+    import com.alananasss.kittytune.ui.common.ShimmerHost
+    import com.alananasss.kittytune.ui.common.ShimmerLine
+    import com.alananasss.kittytune.ui.common.ShimmerTone
+    import com.alananasss.kittytune.ui.common.rememberWindowSizeInfo
+    import com.alananasss.kittytune.ui.common.shimmerCardSubtitleFraction
+    import com.alananasss.kittytune.ui.common.shimmerCardTitleFraction
+    import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+    import com.alananasss.kittytune.ui.common.shimmerTitleFraction
     import com.alananasss.kittytune.ui.player.PlayerViewModel
     import java.util.Locale
 
@@ -91,38 +100,108 @@
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ) { innerPadding ->
             if (viewModel.isLoading) {
-                // loading state with shimmer placeholders
-                LazyColumn(
-                    modifier = Modifier.padding(innerPadding),
-                    contentPadding = PaddingValues(vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(24.dp),
-                    userScrollEnabled = false
-                ) {
-                    // playlists shimmer
-                    item {
-                        Text(
-                            text = stringResource(R.string.new_releases_all_playlists),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                val isTablet = rememberWindowSizeInfo().isTablet
+                ShimmerHost(Modifier.fillMaxSize().padding(innerPadding)) {
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val pageWidth = if (isTablet) 360.dp else (maxWidth - 48.dp).coerceIn(272.dp, 340.dp)
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(top = 8.dp, bottom = 180.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            userScrollEnabled = false
                         ) {
-                            items(5) { SquareCardShimmer() }
+                            item {
+                                Text(
+                                    text = stringResource(R.string.new_releases_all_playlists),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    userScrollEnabled = false
+                                ) {
+                                    items(5) { idx ->
+                                        Card(
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                                            modifier = Modifier.width(if (isTablet) 172.dp else 152.dp)
+                                        ) {
+                                            Column {
+                                                ShimmerBox(
+                                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                                    shape = RectangleShape,
+                                                    tone = ShimmerTone.OnContainer
+                                                )
+                                                Column(
+                                                    modifier = Modifier.padding(12.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    ShimmerLine(
+                                                        Modifier.fillMaxWidth(shimmerCardTitleFraction(idx)).height(14.dp),
+                                                        tone = ShimmerTone.OnContainer
+                                                    )
+                                                    ShimmerLine(
+                                                        Modifier.fillMaxWidth(shimmerCardSubtitleFraction(idx)).height(11.dp),
+                                                        tone = ShimmerTone.OnContainer
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item {
+                                Text(
+                                    text = stringResource(R.string.new_releases_popular_tracks),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    userScrollEnabled = false
+                                ) {
+                                    items(3) { page ->
+                                        Column(
+                                            modifier = Modifier.width(pageWidth),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            repeat(5) { row ->
+                                                val idx = page * 5 + row
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+                                                        ShimmerLine(Modifier.width(16.dp).height(12.dp))
+                                                    }
+                                                    ShimmerBox(
+                                                        modifier = Modifier.size(56.dp),
+                                                        shape = RoundedCornerShape(12.dp)
+                                                    )
+                                                    Spacer(Modifier.width(16.dp))
+                                                    Column(
+                                                        modifier = Modifier.weight(1f),
+                                                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                                                    ) {
+                                                        ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(idx)).height(14.dp))
+                                                        ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(idx)).height(11.dp))
+                                                    }
+                                                    Spacer(Modifier.width(8.dp))
+                                                    ShimmerCircle(size = 20.dp)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
-                    // popular tracks shimmer
-                    item {
-                        Text(
-                            text = stringResource(R.string.new_releases_popular_tracks),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
-                    }
-                    items(10) { TrackListItemShimmer() }
                 }
             } else if (viewModel.playlists.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
@@ -180,25 +259,29 @@
                         // split the list into pages of 5 tracks
                         val pages = unblockedTracks.chunked(5)
                         item {
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
-                            ) {
-                                itemsIndexed(pages) { pageIndex, trackColumn ->
-                                    Column(
-                                        modifier = Modifier.width(320.dp), // define the width of each "page"
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        trackColumn.forEachIndexed { itemIndexInColumn, track ->
-                                            // calculate the absolute index in the original list for playback
-                                            val absoluteIndex = pageIndex * 5 + itemIndexInColumn
-                                            PopularTrackRow(
-                                                track = track,
-                                                rank = absoluteIndex + 1,
-                                                currentlyPlayingTrack = playerViewModel.uiCurrentTrack,
-                                                onClick = { playerViewModel.playPlaylist(unblockedTracks, absoluteIndex) },
-                                                onOptionClick = { playerViewModel.showTrackOptions(track) }
-                                            )
+                            val isTablet = com.alananasss.kittytune.ui.common.rememberWindowSizeInfo().isTablet
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val pageWidth = if (isTablet) 360.dp else (maxWidth - 48.dp).coerceIn(272.dp, 340.dp)
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    itemsIndexed(pages) { pageIndex, trackColumn ->
+                                        Column(
+                                            modifier = Modifier.width(pageWidth),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            trackColumn.forEachIndexed { itemIndexInColumn, track ->
+                                                // calculate the absolute index in the original list for playback
+                                                val absoluteIndex = pageIndex * 5 + itemIndexInColumn
+                                                PopularTrackRow(
+                                                    track = track,
+                                                    rank = absoluteIndex + 1,
+                                                    currentlyPlayingTrack = playerViewModel.uiCurrentTrack,
+                                                    onClick = { playerViewModel.playPlaylist(unblockedTracks, absoluteIndex) },
+                                                    onOptionClick = { playerViewModel.showTrackOptions(track) }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -316,11 +399,12 @@
         playlist: Playlist,
         onClick: () -> Unit
     ) {
+        val isTablet = com.alananasss.kittytune.ui.common.rememberWindowSizeInfo().isTablet
         Card(
             onClick = hapticAction(HapticKind.MEDIUM, onClick),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier.width(160.dp)
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            modifier = Modifier.width(if (isTablet) 172.dp else 152.dp)
         ) {
             Column {
                 AsyncImage(

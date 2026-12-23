@@ -57,7 +57,15 @@ import com.alananasss.kittytune.data.OfficialPlaylistsData
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
-import com.alananasss.kittytune.ui.common.TrackListItemShimmer
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerCircle
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.SquareCardShimmer
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.profile.SectionTitle
 import com.alananasss.kittytune.ui.profile.SquareCard
@@ -194,8 +202,165 @@ fun GenreDetailScreen(
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         if (viewModel.isLoading && viewModel.popularTracks.isEmpty()) {
-            LazyColumn(modifier = Modifier.padding(innerPadding)) {
-                items(10) { TrackListItemShimmer() }
+            val scheme = MaterialTheme.colorScheme
+            ShimmerHost(Modifier.fillMaxSize().padding(innerPadding)) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 16.dp, bottom = 180.dp),
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                    userScrollEnabled = false,
+                ) {
+                    item(key = "genre_hero_shimmer") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(scheme.surfaceContainer)
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ShimmerBox(
+                                modifier = Modifier.size(100.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                tone = ShimmerTone.OnContainer,
+                            )
+                            Spacer(Modifier.width(16.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                ShimmerPill(width = 84.dp, height = 22.dp, tone = ShimmerTone.Accent)
+                                ShimmerLine(Modifier.fillMaxWidth(0.76f).height(22.dp), tone = ShimmerTone.OnContainer)
+                                Spacer(Modifier.height(2.dp))
+                                ShimmerPill(width = 112.dp, height = 38.dp, tone = ShimmerTone.Accent)
+                            }
+                        }
+                    }
+                    item(key = "genre_trending_shimmer") {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                ShimmerLine(Modifier.width(152.dp).height(20.dp))
+                                ShimmerPill(width = 72.dp, height = 32.dp)
+                            }
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                userScrollEnabled = false,
+                            ) {
+                                items(3) { page ->
+                                    Column(
+                                        modifier = Modifier.width(280.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        repeat(3) { row ->
+                                            val idx = page * 3 + row
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                ShimmerBox(
+                                                    modifier = Modifier.size(54.dp),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                )
+                                                Spacer(Modifier.width(12.dp))
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                                ) {
+                                                    ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(idx)).height(14.dp))
+                                                    ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(idx)).height(11.dp))
+                                                }
+                                                Spacer(Modifier.width(8.dp))
+                                                ShimmerCircle(size = 20.dp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item(key = "genre_introducing_shimmer") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(scheme.surfaceContainer)
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ShimmerBox(
+                                    modifier = Modifier.size(112.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    tone = ShimmerTone.OnContainer,
+                                )
+                                Spacer(Modifier.width(16.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    ShimmerLine(Modifier.fillMaxWidth(0.72f).height(20.dp), tone = ShimmerTone.OnContainer)
+                                    ShimmerLine(Modifier.fillMaxWidth(0.48f).height(12.dp), tone = ShimmerTone.OnContainer)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        ShimmerCircle(size = 42.dp, tone = ShimmerTone.Accent)
+                                        ShimmerCircle(size = 42.dp, tone = ShimmerTone.OnContainer)
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.4f))
+                            repeat(2) { idx ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    ShimmerBox(
+                                        modifier = Modifier.size(44.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        tone = ShimmerTone.OnContainer,
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(idx + 3)).height(13.dp), tone = ShimmerTone.OnContainer)
+                                        ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(idx + 3)).height(10.dp), tone = ShimmerTone.OnContainer)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item(key = "genre_playlists_shimmer") {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                ShimmerLine(Modifier.width(168.dp).height(20.dp))
+                                ShimmerPill(width = 72.dp, height = 32.dp)
+                            }
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                userScrollEnabled = false,
+                            ) {
+                                items(5) { idx ->
+                                    SquareCardShimmer(width = 140.dp, cornerRadius = 12.dp, index = idx)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         } else {
             when (viewModel.selectedTab) {

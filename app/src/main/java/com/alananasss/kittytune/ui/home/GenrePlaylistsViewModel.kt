@@ -8,6 +8,8 @@
     import androidx.lifecycle.AndroidViewModel
     import androidx.lifecycle.viewModelScope
     import com.alananasss.kittytune.data.network.RetrofitClient
+    import com.alananasss.kittytune.data.network.getPlaylistsPageMobile
+    import com.alananasss.kittytune.data.network.searchPlaylistsPageMobile
     import com.alananasss.kittytune.domain.Playlist
     import kotlinx.coroutines.launch
 
@@ -30,7 +32,7 @@
 
             viewModelScope.launch {
                 try {
-                    val response = api.searchPlaylists(query, limit = 50) // initial batch limit
+                    val response = api.searchPlaylistsPageMobile(query, limit = 50) // initial batch limit
                     playlists.addAll(response.collection)
                     nextHref = response.next_href // save next page url
                 } catch (e: Exception) {
@@ -49,7 +51,7 @@
             viewModelScope.launch {
                 isLoadingMore = true
                 try {
-                    val response = api.getSearchPlaylistsNextPage(nextHref!!)
+                    val response = api.getPlaylistsPageMobile(nextHref!!)
                     playlists.addAll(response.collection)
                     nextHref = response.next_href // update pointer
                 } catch (e: Exception) {

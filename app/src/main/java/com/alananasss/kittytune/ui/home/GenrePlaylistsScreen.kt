@@ -38,7 +38,8 @@ import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.hapticClickable
     import com.alananasss.kittytune.domain.Playlist
-    import com.alananasss.kittytune.ui.common.SquareCardShimmer
+    import com.alananasss.kittytune.ui.common.CinematicCardShimmer
+    import com.alananasss.kittytune.ui.common.ShimmerHost
 
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
     @Composable
@@ -100,14 +101,17 @@ import com.alananasss.kittytune.ui.common.hapticClickable
             containerColor = MaterialTheme.colorScheme.background
         ) { innerPadding ->
             if (viewModel.isLoading) {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 160.dp),
-                    contentPadding = PaddingValues(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.padding(innerPadding)
-                ) {
-                    items(10) { SquareCardShimmer() }
+                ShimmerHost(Modifier.fillMaxSize().padding(innerPadding)) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 160.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 180.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        userScrollEnabled = false,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(10) { idx -> CinematicCardShimmer(index = idx) }
+                    }
                 }
             } else if (viewModel.playlists.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {

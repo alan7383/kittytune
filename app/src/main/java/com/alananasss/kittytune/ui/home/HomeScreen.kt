@@ -10,7 +10,9 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -105,12 +107,24 @@ import com.alananasss.kittytune.ui.common.ArtistCircleShimmer
 import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.RegisterLandscapeScrollable
+import com.alananasss.kittytune.ui.common.ShimmerBox
+import com.alananasss.kittytune.ui.common.ShimmerCircle
+import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.ShimmerLine
+import com.alananasss.kittytune.ui.common.ShimmerPill
+import com.alananasss.kittytune.ui.common.ShimmerShape
+import com.alananasss.kittytune.ui.common.ShimmerShelfHeader
+import com.alananasss.kittytune.ui.common.ShimmerTone
+import com.alananasss.kittytune.ui.common.SquareCardShimmer
+import com.alananasss.kittytune.ui.common.TrackListItemShimmer
+import com.alananasss.kittytune.ui.common.shimmerCardTitleFraction
+import com.alananasss.kittytune.ui.common.shimmerSubtitleFraction
+import com.alananasss.kittytune.ui.common.shimmerTitleFraction
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.hapticClickable
-import com.alananasss.kittytune.ui.common.rememberAppHaptics
-import com.alananasss.kittytune.ui.common.ShimmerLine
-import com.alananasss.kittytune.ui.common.SquareCardShimmer
 import com.alananasss.kittytune.ui.common.moveCaretWithArrowKeys
+import com.alananasss.kittytune.ui.common.rememberAppHaptics
+import com.alananasss.kittytune.ui.common.rememberWindowSizeInfo
 import com.alananasss.kittytune.ui.library.DynamicPlaylistCard
 import com.alananasss.kittytune.ui.library.TrackListItem
 import com.alananasss.kittytune.ui.player.PlayerViewModel
@@ -620,9 +634,15 @@ fun HomeScreen(
                                         state == "loading" -> {
                                             Box(
                                                 modifier = Modifier.fillMaxSize(),
-                                                contentAlignment = Alignment.Center
+                                                contentAlignment = Alignment.TopCenter
                                             ) {
-                                                ContainedLoadingIndicator()
+                                                SearchResultsShimmer(
+                                                    filter = homeViewModel.activeFilter,
+                                                    source = homeViewModel.activeSearchSource,
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .widthIn(max = 840.dp)
+                                                )
                                             }
                                         }
 
@@ -677,7 +697,7 @@ fun HomeScreen(
                         isRefreshing = homeViewModel.isRefreshing,
                         onRefresh = {
                             haptics.perform(HapticKind.LIGHT)
-                            homeViewModel.refreshData()
+                            homeViewModel.refreshData(forceReleases = true)
                         },
                         state = pullRefreshState,
                         modifier = Modifier.fillMaxSize(),
@@ -746,102 +766,152 @@ fun HomeContent(
     val statsSummary = if (showHomeListeningStats) rememberHomeStatsSummary() else null
     val showHomeMyWave by prefs.getShowHomeMyWaveFlow().collectAsState(initial = prefs.getShowHomeMyWave())
     val showHomeCharts by prefs.getShowHomeChartsFlow().collectAsState(initial = prefs.getShowHomeCharts())
+    val layoutConfig by remember(prefs) { prefs.getHomeLayoutConfigFlow() }
+        .collectAsState(initial = prefs.getHomeLayoutConfig())
+    val chartCountry = remember {
+        val appLang = prefs.getAppLanguage()
+        val lang = if (appLang == com.alananasss.kittytune.data.local.AppLanguage.SYSTEM)
+            java.util.Locale.getDefault().language
+        else appLang.code
+        ChartRepository.ChartCountry.forDevice(context, lang)
+    }
+    val chartEntries by produceState<List<ChartRepository.ChartEntry>>(
+        initialValue = emptyList(),
+        chartCountry,
+        showHomeCharts,
+    ) {
+        if (!showHomeCharts) {
+            value = emptyList()
+            return@produceState
+        }
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            ChartRepository.fetchChart(
+                context = context,
+                kind = ChartRepository.ChartKind.COUNTRY,
+                genre = ChartRepository.chartGenres.first(),
+                limit = 5,
+                countryCode = chartCountry.code,
+                country = chartCountry,
+            )
+        }
+    }
     val homeClips by com.alananasss.kittytune.data.artist.ArtistClips.homeClips.collectAsState()
+    val blockedTrackIds by com.alananasss.kittytune.data.BlockManager.blockedTrackIdsFlow.collectAsState()
+    val blockedArtistIds by com.alananasss.kittytune.data.BlockManager.blockedArtistIdsFlow.collectAsState()
 
     val scrollState = rememberLazyListState()
     // Let vertical swipes on the landscape navigation rail scroll the home feed.
     RegisterLandscapeScrollable(scrollState)
     val allSections = homeViewModel.homeSections
-
-    val titleRecommended = stringResource(R.string.home_recommended_tracks)
-
-    val titleReposts = stringResource(R.string.home_reposts_from_friends)
-    val titleRediscover = stringResource(R.string.home_rediscovery_title)
-    val titleHabits = stringResource(R.string.home_habits_title)
-
-    val titleStations = stringResource(R.string.home_discover_stations)
-    val titleAlbums = stringResource(R.string.home_albums_for_you)
-    val titleSimilarPrefix = stringResource(R.string.home_section_similar, "").trim()
-
-    val discoverySection = allSections.find { it.id == "discovery" || it.type == SectionType.DISCOVERY_ROW }
-    val repostsSection = allSections.find { it.id == "reposts_from_friends" || it.type == SectionType.REPOSTS_ROW || it.title == titleReposts || it.title.equals("Reposts by people you follow", ignoreCase = true) || it.title.equals("Reposts from friends", ignoreCase = true) || it.title.equals("Repost de vos amis", ignoreCase = true) }
-    val recommendedSection = allSections.find { it.id == "recommended" || it.title == titleRecommended || it.title.equals("Recommended for You", ignoreCase = true) || it.title.equals("Рекомендовано вам", ignoreCase = true) }
-
-    val rediscoverSection = allSections.find { it.id == "rediscover" || it.title == titleRediscover || it.title.equals("Rediscover your collection", ignoreCase = true) || it.title.equals("Откройте свою коллекцию заново", ignoreCase = true) }
-    val habitsSection = allSections.find { it.id == "habits" || it.title == titleHabits || it.title.equals("Your Vibe", ignoreCase = true) || it.title.equals("Ваш вайб", ignoreCase = true) }
-
-    val stationsSection = allSections.find { it.id == "stations" || it.title == titleStations || it.title.equals("Discover with Stations", ignoreCase = true) || it.title.equals("Discover with stations", ignoreCase = true) || it.title.equals("Откройте для себя станции", ignoreCase = true) }
-    val newCrewSection = allSections.find { it.id == "new_crew" || it.title.contains("New crew", ignoreCase = true) || it.title.contains("Nouveaux Talents", ignoreCase = true) || it.title.contains("New Talent", ignoreCase = true) }
-    val albumsSection = allSections.find { it.id == "albums" || it.title == titleAlbums || it.title.equals("Albums for you", ignoreCase = true) || it.title.equals("Альбомы для вас", ignoreCase = true) }
-    val similarSection = allSections.find { it.id == "similar" || it.title.startsWith(titleSimilarPrefix) || it.title.startsWith("Similar to", ignoreCase = true) || it.title.startsWith("Похожие на", ignoreCase = true) }
-
-    val usedSections = setOfNotNull(
-        discoverySection,
-        repostsSection,
-        recommendedSection,
-        rediscoverSection,
-        habitsSection,
-        stationsSection,
-        newCrewSection,
-        albumsSection,
-        similarSection
-    )
-    val remainingSections = allSections.filter { 
-        !usedSections.contains(it) && 
-        it.id != "reposts_from_friends" && 
-        it.type != SectionType.REPOSTS_ROW 
+    val shortcuts = allSections.firstOrNull { it.layout == HomeLayout.SHORTCUTS }
+    val shelves = remember(allSections.toList()) {
+        allSections.filter { it.layout != HomeLayout.SHORTCUTS }
     }
+    val variants = remember(shelves) {
+        val counters = HashMap<SectionType, Int>()
+        shelves.associate { s ->
+            s.key to if (s.layout == null) {
+                val n = counters[s.type] ?: 0
+                counters[s.type] = n + 1
+                n
+            } else 0
+        }
+    }
+
+    val cleanHistory = remember(history) {
+        history.filter {
+            it.id != "playlist:0" &&
+                !it.title.equals("history", ignoreCase = true) &&
+                !it.title.equals("MyWave", ignoreCase = true) &&
+                !it.title.contains("MyWave", ignoreCase = true) &&
+                !it.id.contains("my_wave", ignoreCase = true) &&
+                !it.id.contains("wave", ignoreCase = true) &&
+                it.originalUrl != "my_wave"
+        }.distinctBy { it.id }
+    }
+    val gutter = homeGutter()
+
+    val feedEntries = remember(
+        cleanHistory,
+        homeViewModel.artistReleases.toList(),
+        homeClips,
+        shelves,
+        showHomeMyWave,
+        showHomeCharts,
+        chartEntries,
+        homeViewModel.userProfile?.id,
+        showHomeListeningStats,
+        statsSummary?.listenedMs,
+        showHomeYourMix,
+        layoutConfig,
+    ) {
+        val visibleShelves = shelves.filter { s ->
+            val canonical = com.alananasss.kittytune.data.local.canonicalHomeSectionKey(s.urn, s.id, s.title)
+            val isSc = com.alananasss.kittytune.data.local.isSoundCloudDynamicKey(canonical) || s.layout != null
+            canonical !in layoutConfig.hidden && (!isSc || layoutConfig.showSoundCloudShelves)
+        }
+        val base = buildHomeFeedEntries(
+            hasContinue = cleanHistory.isNotEmpty() && com.alananasss.kittytune.data.local.HomeBuiltInSection.CONTINUE.key !in layoutConfig.hidden,
+            hasArtistReleases = homeViewModel.artistReleases.isNotEmpty() && com.alananasss.kittytune.data.local.HomeBuiltInSection.FROM_ARTISTS.key !in layoutConfig.hidden,
+            hasHomeClips = homeClips.isNotEmpty() && com.alananasss.kittytune.data.local.HomeBuiltInSection.HOME_CLIPS.key !in layoutConfig.hidden,
+            showCharts = showHomeCharts && chartEntries.isNotEmpty(),
+            showWrapped = (homeViewModel.userProfile?.id ?: 0L) > 0L,
+            showListeningStats = showHomeListeningStats && (statsSummary == null || statsSummary.listenedMs > 0L),
+            showMix = showHomeYourMix,
+            shelves = visibleShelves,
+        )
+        val defaults = if (showHomeMyWave) listOf(HomeFeedEntry.MyWave) + base else base
+        com.alananasss.kittytune.data.local.HomeLayoutResolver.resolveOrder(
+            defaults = defaults,
+            keyOf = { it.canonicalKey },
+            isSoundCloudOf = { it.isSoundCloud },
+            config = layoutConfig,
+        )
+    }
+
+    val sectionSpacing = if (layoutConfig.density == com.alananasss.kittytune.data.local.HomeFeedDensity.COMPACT) 22.dp else 36.dp
 
     LazyColumn(
         state = scrollState,
         contentPadding = PaddingValues(bottom = 180.dp),
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(32.dp)
+        verticalArrangement = Arrangement.spacedBy(sectionSpacing)
     ) {
-        item {
-            val categoriesToShow = if (homeViewModel.personalizedCategories.isNotEmpty()) {
-                homeViewModel.personalizedCategories
-            } else {
-                homeViewModel.moodCategories.take(10)
-            }
-
+        item(key = "hero") {
             Column {
-                HomeFilterRow(
-                    categories = categoriesToShow,
-                    onCategoryClick = { category ->
-                        val encodedTitle = Uri.encode(category.title)
-                        val encodedQuery = Uri.encode(category.query)
-                        onNavigate("genre_detail/$encodedTitle/$encodedQuery")
-                    }
+                HomeHeroBanner(
+                    user = homeViewModel.userProfile,
+                    shortcuts = shortcuts,
+                    playerViewModel = playerViewModel,
+                    onOpenProfile = {
+                        val me = homeViewModel.userProfile
+                        if (me != null) onNavigate(me.profileNavId) else onNavigate("login_required")
+                    },
                 )
-
-                homeViewModel.userProfile?.id?.takeIf { it > 0L }?.let { userId ->
-                    com.alananasss.kittytune.ui.profile.HomeWrappedAnnouncementCard(
-                        userId = userId.toString(),
-                        isGuest = wrappedGuest,
-                        onOpenWrapped = { onNavigate("yearly_playback") },
-                        topSpacing = 20.dp,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = gutter).padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    HomeCustomizeChip(onClick = hapticAction(HapticKind.UI) { onNavigate("home_design_settings") })
                 }
 
                 if (isBannerEligible) {
                     androidx.compose.animation.AnimatedVisibility(
                         visible = isSupportBannerVisible,
                         enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(300)) +
-                                androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(300)),
+                            androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(300)),
                         exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(250)) +
-                               androidx.compose.animation.shrinkVertically(
-                                   animationSpec = androidx.compose.animation.core.tween(
-                                       durationMillis = 400,
-                                       easing = androidx.compose.animation.core.FastOutSlowInEasing
-                                   )
-                               )
+                            androidx.compose.animation.shrinkVertically(
+                                animationSpec = androidx.compose.animation.core.tween(
+                                    durationMillis = 400,
+                                    easing = androidx.compose.animation.core.FastOutSlowInEasing
+                                )
+                            )
                     ) {
                         Column {
                             Spacer(modifier = Modifier.height(20.dp))
                             SupportBannerCard(
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                modifier = Modifier.padding(horizontal = gutter),
                                 onStarGitHubClick = {
                                     uriHandler.openUri("https://github.com/alan7383/kittytune")
                                 },
@@ -863,26 +933,29 @@ fun HomeContent(
             }
         }
 
-        val cleanHistory = history.filter {
-            it.id != "playlist:0" &&
-            !it.title.equals("history", ignoreCase = true) &&
-            !it.title.equals("MyWave", ignoreCase = true) &&
-            !it.title.contains("MyWave", ignoreCase = true) &&
-            !it.id.contains("my_wave", ignoreCase = true) &&
-            !it.id.contains("wave", ignoreCase = true) &&
-            it.originalUrl != "my_wave"
-        }
-        if (cleanHistory.isNotEmpty()) {
-            item {
-                StandardHorizontalSection(
-                    title = stringResource(R.string.home_recently_played),
-                    subtitle = null,
-                    onTitleClick = { onNavigate("history") }
-                ) {
-                    items(cleanHistory.take(8)) { historyItem ->
-                        HistoryCard(
-                            item = historyItem,
-                            onClick = {
+        items(feedEntries, key = { it.stableKey }) { entry ->
+            when (entry) {
+                HomeFeedEntry.MyWave -> {
+                    com.alananasss.kittytune.ui.home.MyWaveCard(
+                        playerViewModel = playerViewModel,
+                        modifier = Modifier.padding(horizontal = gutter),
+                        onArcade = { onNavigate("arcade") },
+                    )
+                }
+                HomeFeedEntry.Continue -> {
+                    Column {
+                        ShelfHeader(
+                            title = stringResource(R.string.home_continue),
+                            subtitle = null,
+                            icon = Icons.Rounded.History,
+                            accent = shelfAccent(2),
+                            onSeeAll = { onNavigate("history") },
+                            showBadge = layoutConfig.showSectionBadges,
+                        )
+                        ContinueGrid(
+                            entries = cleanHistory.take(16),
+                            playerViewModel = playerViewModel,
+                            onItemClick = { historyItem ->
                                 when {
                                     historyItem.id == "likes" -> onNavigate("likes")
                                     historyItem.id == "downloads" -> onNavigate("downloads")
@@ -903,11 +976,8 @@ fun HomeContent(
                                         if (clean.isNotBlank() && clean != "0" && (historyItem.id.contains("spotify") || clean.length == 22)) {
                                             onNavigate("spotify_artist:$clean")
                                         } else if (historyItem.id == "profile:0" || historyItem.numericId == 0L) {
-                                            if (historyItem.title.isNotBlank()) {
-                                                onNavigate("profile:${historyItem.title}")
-                                            } else {
-                                                onNavigate(historyItem.id)
-                                            }
+                                            if (historyItem.title.isNotBlank()) onNavigate("profile:${historyItem.title}")
+                                            else onNavigate(historyItem.id)
                                         } else {
                                             onNavigate(historyItem.id)
                                         }
@@ -927,16 +997,12 @@ fun HomeContent(
                                             val cachedUserId = com.alananasss.kittytune.data.local.PlayerPreferences(context).getCachedUserId().takeIf { it != 0L }
                                                 ?: playerViewModel.currentUserId.takeIf { it != 0L }
                                                 ?: 0L
-                                            if (cachedUserId != 0L) {
-                                                onNavigate("system_playlist:soundcloud:system-playlists:your-playback:$cachedUserId:$yr")
-                                            } else {
-                                                onNavigate(clean)
-                                            }
+                                            if (cachedUserId != 0L) onNavigate("system_playlist:soundcloud:system-playlists:your-playback:$cachedUserId:$yr")
+                                            else onNavigate(clean)
                                         } else {
                                             onNavigate(clean)
                                         }
                                     }
-
                                     historyItem.type == "TRACK" -> {
                                         val trackToPlay = Track(
                                             id = historyItem.numericId,
@@ -950,139 +1016,328 @@ fun HomeContent(
                                         playerViewModel.playPlaylist(listOf(trackToPlay), 0)
                                     }
                                 }
-                            }
+                            },
                         )
+                    }
+                }
+                HomeFeedEntry.Charts -> {
+                    HomeChartPreview(
+                        entriesState = chartEntries,
+                        playerViewModel = playerViewModel,
+                        onOpenCharts = { onNavigate("charts") },
+                        modifier = Modifier.padding(horizontal = gutter),
+                    )
+                }
+                HomeFeedEntry.Wrapped -> {
+                    homeViewModel.userProfile?.id?.takeIf { it > 0L }?.let { userId ->
+                        com.alananasss.kittytune.ui.profile.HomeWrappedAnnouncementCard(
+                            userId = userId.toString(),
+                            isGuest = wrappedGuest,
+                            onOpenWrapped = { onNavigate("yearly_playback") },
+                            topSpacing = 0.dp,
+                            modifier = Modifier.padding(horizontal = gutter),
+                        )
+                    }
+                }
+                HomeFeedEntry.ListeningStats -> {
+                    ListeningStatsCard(
+                        modifier = Modifier.padding(horizontal = gutter),
+                        onNavigateToStats = { onNavigate("listening_stats") },
+                        onNavigateToYearlyPlayback = { onNavigate("yearly_playback") },
+                        preloadedSummary = statsSummary,
+                        playerViewModel = playerViewModel,
+                    )
+                }
+                HomeFeedEntry.HomeClips -> {
+                    com.alananasss.kittytune.ui.profile.HomeClipsShelf(
+                        playerViewModel = playerViewModel,
+                        clips = homeClips,
+                        onSeeAll = { onNavigate("home_clips") },
+                    )
+                }
+                HomeFeedEntry.FromArtists -> {
+                    FromYourArtistsSection(
+                        releases = homeViewModel.artistReleases,
+                        playerViewModel = playerViewModel,
+                        onSeeAll = { onNavigate("artist_releases") },
+                    )
+                }
+                HomeFeedEntry.Mix -> {
+                    StartMixingCard(
+                        playerViewModel = playerViewModel,
+                        modifier = Modifier.padding(horizontal = gutter),
+                    )
+                }
+                is HomeFeedEntry.Shelf -> {
+                    val section = entry.section
+                    val index = entry.shelfIndex
+                    val visible = remember(section, blockedTrackIds, blockedArtistIds) {
+                        val keep = section.content.map { item ->
+                            when (item) {
+                                is Track -> !com.alananasss.kittytune.data.BlockManager.isBlocked(item)
+                                is User -> !com.alananasss.kittytune.data.BlockManager.isArtistBlocked(item.id)
+                                is CaptionedRepostItem -> !com.alananasss.kittytune.data.BlockManager.isBlocked(item.track) &&
+                                    !com.alananasss.kittytune.data.BlockManager.isArtistBlocked(item.reposter.id)
+                                else -> true
+                            }
+                        }
+                        if (keep.all { it }) section else section.copy(
+                            content = section.content.filterIndexed { i, _ -> keep[i] },
+                            notes = section.notes?.filterIndexed { i, _ -> keep.getOrElse(i) { true } },
+                        )
+                    }
+                    if (visible.content.isNotEmpty()) {
+                        Box(Modifier.shelfEntrance(section.key, index)) {
+                            HomeShelf(
+                                section = visible,
+                                index = index,
+                                variant = variants[section.key] ?: 0,
+                                vm = homeViewModel,
+                                playerViewModel = playerViewModel,
+                                showSubtitles = layoutConfig.showSubtitles,
+                                showSectionBadges = layoutConfig.showSectionBadges,
+                            )
+                        }
                     }
                 }
             }
         }
 
-        if (showHomeListeningStats && (statsSummary == null || statsSummary.listenedMs > 0L)) {
-            item(key = "listening_stats") {
-                ListeningStatsCard(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    onNavigateToStats = { onNavigate("listening_stats") },
-                    onNavigateToYearlyPlayback = { onNavigate("yearly_playback") },
-                    preloadedSummary = statsSummary,
-                )
+        item(key = "customize_footer") {
+            HomeCustomizeCard(
+                onClick = hapticAction(HapticKind.UI) { onNavigate("home_design_settings") },
+                modifier = Modifier.padding(horizontal = gutter).padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+internal sealed interface HomeFeedEntry {
+    val stableKey: String
+    val canonicalKey: String
+    val isSoundCloud: Boolean get() = false
+
+    data object MyWave : HomeFeedEntry {
+        override val stableKey = "my_wave"
+        override val canonicalKey = com.alananasss.kittytune.data.local.HomeBuiltInSection.MY_WAVE.key
+    }
+    data object Continue : HomeFeedEntry {
+        override val stableKey = "continue"
+        override val canonicalKey = com.alananasss.kittytune.data.local.HomeBuiltInSection.CONTINUE.key
+    }
+    data object FromArtists : HomeFeedEntry {
+        override val stableKey = "from_artists"
+        override val canonicalKey = com.alananasss.kittytune.data.local.HomeBuiltInSection.FROM_ARTISTS.key
+    }
+    data object HomeClips : HomeFeedEntry {
+        override val stableKey = "home_clips"
+        override val canonicalKey = com.alananasss.kittytune.data.local.HomeBuiltInSection.HOME_CLIPS.key
+    }
+    data object Charts : HomeFeedEntry {
+        override val stableKey = "charts"
+        override val canonicalKey = com.alananasss.kittytune.data.local.HomeBuiltInSection.CHARTS.key
+    }
+    data object Wrapped : HomeFeedEntry {
+        override val stableKey = "wrapped"
+        override val canonicalKey = "builtin:wrapped"
+    }
+    data object ListeningStats : HomeFeedEntry {
+        override val stableKey = "listening_stats"
+        override val canonicalKey = com.alananasss.kittytune.data.local.HomeBuiltInSection.LISTENING_STATS.key
+    }
+    data object Mix : HomeFeedEntry {
+        override val stableKey = "mix"
+        override val canonicalKey = com.alananasss.kittytune.data.local.HomeBuiltInSection.YOUR_MIX.key
+    }
+    data class Shelf(val section: HomeSection, val shelfIndex: Int) : HomeFeedEntry {
+        override val stableKey = "${section.key}#$shelfIndex"
+        override val canonicalKey: String
+            get() = com.alananasss.kittytune.data.local.canonicalHomeSectionKey(section.urn, section.id, section.title)
+        override val isSoundCloud: Boolean
+            get() = com.alananasss.kittytune.data.local.isSoundCloudDynamicKey(canonicalKey) || section.layout != null
+    }
+}
+
+/**
+ * Interleaves standalone feature cards (Charts, Wrapped, ListeningStats, Mix, SoundCloud promos) with
+ * music shelves so big cards are spread across the feed instead of stacking directly below MyWave or
+ * adjacent to one another.
+ */
+internal fun buildHomeFeedEntries(
+    hasContinue: Boolean,
+    hasArtistReleases: Boolean,
+    hasHomeClips: Boolean,
+    showCharts: Boolean,
+    showWrapped: Boolean,
+    showListeningStats: Boolean,
+    showMix: Boolean,
+    shelves: List<HomeSection>,
+): List<HomeFeedEntry> {
+    val result = ArrayList<HomeFeedEntry>()
+    val musicSeparators = ArrayDeque<HomeFeedEntry>()
+    if (hasContinue) musicSeparators += HomeFeedEntry.Continue
+    if (hasArtistReleases) musicSeparators += HomeFeedEntry.FromArtists
+
+    var homeClipsQueued = false
+    shelves.forEachIndexed { index, section ->
+        if (section.layout != HomeLayout.PROMO) {
+            musicSeparators += HomeFeedEntry.Shelf(section, index)
+            if (hasHomeClips && !homeClipsQueued) {
+                musicSeparators += HomeFeedEntry.HomeClips
+                homeClipsQueued = true
             }
         }
+    }
+    if (hasHomeClips && !homeClipsQueued) {
+        musicSeparators += HomeFeedEntry.HomeClips
+    }
 
-        habitsSection?.let {
-            RenderHomeSection(it, onNavigate, playerViewModel)
+    val cards = ArrayDeque<HomeFeedEntry>()
+    if (showCharts) cards += HomeFeedEntry.Charts
+    if (showWrapped) cards += HomeFeedEntry.Wrapped
+    if (showListeningStats) cards += HomeFeedEntry.ListeningStats
+    if (showMix) cards += HomeFeedEntry.Mix
+    shelves.forEachIndexed { index, section ->
+        if (section.layout == HomeLayout.PROMO) {
+            cards += HomeFeedEntry.Shelf(section, index)
         }
+    }
 
-        rediscoverSection?.let {
-            RenderHomeSection(it, onNavigate, playerViewModel)
+    // Place music shelves right after Hero + MyWave so Charts sits further down without starving later cards.
+    val leadingSeparators = if (musicSeparators.size >= cards.size + 1) 2 else 1
+    repeat(leadingSeparators) {
+        musicSeparators.removeFirstOrNull()?.let { result += it }
+    }
+
+    // Alternate one feature card with at least one music shelf until either pool runs out.
+    while (cards.isNotEmpty()) {
+        result += cards.removeFirst()
+        musicSeparators.removeFirstOrNull()?.let { result += it }
+    }
+    while (musicSeparators.isNotEmpty()) {
+        result += musicSeparators.removeFirst()
+    }
+    return result
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ContinueGrid(
+    entries: List<HistoryItem>,
+    playerViewModel: PlayerViewModel,
+    onItemClick: (HistoryItem) -> Unit,
+) {
+    val tileWidth = if (com.alananasss.kittytune.ui.common.rememberWindowSizeInfo().isTablet) 270.dp else 236.dp
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = homeGutter()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        items(entries, key = { it.id }) { entry ->
+            ContinueRow(
+                entry = entry,
+                playerViewModel = playerViewModel,
+                onClick = { onItemClick(entry) },
+                modifier = Modifier.width(tileWidth),
+            )
         }
+    }
+}
 
-        // MyWave: the personal radio, one press, always something on (PR #77).
-        if (showHomeMyWave) {
-            item {
-                com.alananasss.kittytune.ui.home.MyWaveCard(
-                    playerViewModel = playerViewModel,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    onArcade = { onNavigate("arcade") },
-                )
-            }
-        }
-
-        discoverySection?.let {
-            item {
-                val context = androidx.compose.ui.platform.LocalContext.current
-                val locTitle = com.alananasss.kittytune.utils.SoundCloudLocalizationUtils.localizeSectionTitle(it.title, context)
-                val locSub = com.alananasss.kittytune.utils.SoundCloudLocalizationUtils.localizeSectionSubtitle(it.subtitle, context)
-                DiscoverySectionCarousel(
-                    title = locTitle,
-                    subtitle = locSub,
-                    tracks = it.content.filterIsInstance<Track>(),
-                    onTrackClick = { track ->
-                        playerViewModel.playPlaylist(listOf(track), 0, null)
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ContinueRow(
+    entry: HistoryItem,
+    playerViewModel: PlayerViewModel,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isTrack = entry.type == "TRACK" || entry.id.startsWith("track:")
+    val isArtist = entry.type == "PROFILE" || entry.id.startsWith("profile:") || entry.id.startsWith("spotify_artist:")
+    val isStation = entry.type == "STATION"
+    val isPlaylist = entry.type == "PLAYLIST" || entry.id.startsWith("playlist:")
+    val collectionIcon = when {
+        entry.id == "likes" || entry.numericId == -1L || entry.id == "pin_likes" -> Icons.Rounded.Favorite
+        entry.id == "downloads" || entry.numericId == -2L || entry.id == "pin_downloads" -> androidx.compose.material.icons.Icons.Rounded.Download
+        entry.id == "local_files" || entry.id == "pin_local" -> androidx.compose.material.icons.Icons.Rounded.FolderOpen
+        else -> null
+    }
+    val kind = when {
+        isTrack -> stringResource(R.string.release_kind_track)
+        isArtist -> stringResource(R.string.lib_artists)
+        isStation -> stringResource(R.string.lib_stations)
+        else -> stringResource(R.string.lib_playlists)
+    }
+    val haptic = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = androidx.compose.material3.ripple(),
+                onClick = hapticAction(HapticKind.UI, onClick),
+                onLongClick = when {
+                    isTrack -> {
+                        {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            playerViewModel.showTrackOptions(
+                                Track(
+                                    id = entry.numericId,
+                                    title = entry.title,
+                                    artworkUrl = entry.imageUrl,
+                                    durationMs = 0L,
+                                    user = User(0L, entry.subtitle ?: "", null),
+                                    source = entry.source,
+                                    permalinkUrl = entry.originalUrl,
+                                )
+                            )
+                        }
                     }
+                    isPlaylist && entry.numericId > 0L -> {
+                        {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            playerViewModel.showPlaylistOptions(
+                                Playlist(
+                                    id = entry.numericId,
+                                    title = entry.title,
+                                    artworkUrl = entry.imageUrl,
+                                    calculatedArtworkUrl = null,
+                                    trackCount = null,
+                                    user = null,
+                                    tracks = null,
+                                )
+                            )
+                        }
+                    }
+                    else -> null
+                },
+            ),
+    ) {
+        Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (collectionIcon != null) {
+                Box(Modifier.size(64.dp).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                    Icon(collectionIcon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            } else {
+                AsyncImage(
+                    model = entry.imageUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(64.dp).background(MaterialTheme.colorScheme.surfaceVariant),
                 )
             }
-        }
-
-        recommendedSection?.let {
-            RenderHomeSection(it, onNavigate, playerViewModel)
-        }
-
-        stationsSection?.let {
-            RenderHomeSection(it, onNavigate, playerViewModel)
-        }
-
-        // Home clips shelf
-        if (homeClips.isNotEmpty()) {
-            item {
-                com.alananasss.kittytune.ui.profile.HomeClipsShelf(
-                    playerViewModel = playerViewModel,
-                    clips = homeClips,
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.Center) {
+                Text(entry.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    kind,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-
-        // New releases by saved artists.
-        if (homeViewModel.artistReleases.isNotEmpty()) {
-            item {
-                FromYourArtistsSection(
-                    releases = homeViewModel.artistReleases,
-                    playerViewModel = playerViewModel,
-                    onSeeAll = { onNavigate("artist_releases") },
-                )
-            }
-        }
-
-        albumsSection?.let {
-            RenderHomeSection(it, onNavigate, playerViewModel)
-        }
-
-        similarSection?.let {
-            RenderHomeSection(it, onNavigate, playerViewModel)
-        }
-
-        // Country charts preview
-        if (showHomeCharts) {
-            item {
-                HomeChartPreview(
-                    playerViewModel = playerViewModel,
-                    onOpenCharts = { onNavigate("charts") },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
-        }
-
-        if (showHomeYourMix) {
-            item {
-                StartMixingCard(
-                    playerViewModel = playerViewModel,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-            }
-        }
-
-        // Sections propres à dev, conservées : elles ne sont pas rendues plus haut.
-        habitsSection?.let {
-            RenderHomeSection(it, onNavigate, playerViewModel)
-        }
-
-        rediscoverSection?.let {
-            RenderHomeSection(it, onNavigate, playerViewModel)
-        }
-
-        newCrewSection?.let {
-            RenderHomeSection(it, onNavigate, playerViewModel)
-        }
-
-        repostsSection?.let {
-            RenderHomeSection(it, onNavigate, playerViewModel)
-        }
-        remainingSections.forEach { section ->
-            if (section.type != SectionType.DISCOVERY_ROW) {
-                RenderHomeSection(section, onNavigate, playerViewModel)
-            }
-        }
-        item {
-            ExplorerSection(onNavigate)
         }
     }
 }
@@ -1298,45 +1553,7 @@ fun HighlightTrackCard(track: Track, onClick: () -> Unit) {
 
 fun formatRelativeRepostTime(dateStr: String?, context: android.content.Context): String {
     val safeDate = dateStr?.takeIf { it.isNotBlank() } ?: return ""
-    val rel = getRelativeTime(safeDate, context)
-    if (rel.isNotBlank()) return rel
-    return try {
-        val epochMillis = try {
-            val scFormat = SimpleDateFormat("yyyy/MM/dd HH:mm:ss Z", Locale.US)
-            scFormat.parse(safeDate)?.time
-        } catch (_: Exception) {
-            null
-        } ?: try {
-            java.time.OffsetDateTime.parse(safeDate).toInstant().toEpochMilli()
-        } catch (_: Exception) {
-            try {
-                java.time.Instant.parse(safeDate).toEpochMilli()
-            } catch (_: Exception) {
-                null
-            }
-        } ?: return ""
-
-        val diff = System.currentTimeMillis() - epochMillis
-        val seconds = diff / 1000
-        val minutes = seconds / 60
-        val hours = minutes / 60
-        val days = hours / 24
-        val weeks = days / 7
-        val months = days / 30
-        val years = days / 365
-        when {
-            seconds < 60 -> context.getString(R.string.time_now)
-            minutes < 60 -> context.getString(R.string.time_minutes_ago, minutes)
-            hours < 24 -> context.getString(R.string.time_hours_ago, hours)
-            days < 7 -> context.getString(R.string.time_days_ago, days)
-            weeks < 5 -> context.getString(R.string.time_weeks_ago, weeks)
-            months < 12 -> context.getString(R.string.time_months_ago, months)
-            years == 1L -> context.getString(R.string.time_one_year_ago)
-            else -> context.getString(R.string.time_years_ago, years)
-        }
-    } catch (_: Exception) {
-        ""
-    }
+    return getRelativeTime(safeDate, context)
 }
 
 @Composable
@@ -3526,8 +3743,13 @@ fun SearchResultsList(
                             playlist.tracks!!
                         } else if (playlist.id > 0) {
                             try {
-                                val online = com.alananasss.kittytune.data.network.RetrofitClient.create(context)
-                                    .getPlaylist(playlist.id)
+                                com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.rememberFromPlaylist(playlist)
+                                val api = com.alananasss.kittytune.data.network.RetrofitClient.create(context)
+                                val urn = playlist.urn?.takeIf { it.startsWith("soundcloud:") }
+                                    ?: com.alananasss.kittytune.data.network.playlistUrnForId(playlist.id)
+                                val online = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                                    .fetchPlaylistResult(api, urn, playlist.secretToken)
+                                    .playlist.let { com.alananasss.kittytune.data.DownloadManager.joinPlaylistParts(it) }
                                 online.tracks ?: emptyList()
                             } catch (e: Exception) {
                                 emptyList()
@@ -3612,15 +3834,10 @@ fun SearchResultsList(
                         },
                         Triple(Icons.Outlined.Share, context.getString(R.string.btn_share)) {
                             if (permalink.isNotEmpty()) {
-                                val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(android.content.Intent.EXTRA_TEXT, permalink)
-                                }
-                                context.startActivity(
-                                    android.content.Intent.createChooser(
-                                        shareIntent,
-                                        context.getString(R.string.btn_share)
-                                    )
+                                com.alananasss.kittytune.ui.share.ShareLink.request(
+                                    context,
+                                    com.alananasss.kittytune.ui.share.ShareLink.shareableOf(playlist.copy(permalinkUrl = permalink)),
+                                    permalink,
                                 )
                             }
                             selectedPlaylistForMenu = null
@@ -4300,44 +4517,317 @@ fun ArtistCircle(user: User, onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreenShimmer() {
-    LazyColumn(modifier = Modifier.fillMaxSize(), userScrollEnabled = false) {
-        item {
-            Spacer(modifier = Modifier.height(28.dp)); ShimmerLine(
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .width(200.dp)
-                .height(24.dp)
-        ); Spacer(modifier = Modifier.height(16.dp)); LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            userScrollEnabled = false
-        ) { items(5) { SquareCardShimmer() } }; Spacer(Modifier.height(32.dp))
-        }
-        item {
-            ShimmerLine(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .width(250.dp)
-                    .height(24.dp)
-            ); Spacer(modifier = Modifier.height(16.dp)); LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            userScrollEnabled = false
-        ) { items(5) { SquareCardShimmer() } }; Spacer(Modifier.height(40.dp))
-        }
-        item {
-            ShimmerLine(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .width(180.dp)
-                    .height(24.dp)
-            ); Spacer(modifier = Modifier.height(16.dp)); LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            userScrollEnabled = false
-        ) { items(5) { ArtistCircleShimmer() } }; Spacer(Modifier.height(40.dp))
+    val windowSize = rememberWindowSizeInfo()
+    val isTablet = windowSize.isTablet
+    val gutter = if (isTablet) 20.dp else 16.dp
+    val scheme = MaterialTheme.colorScheme
+    val cookie = MaterialShapes.Cookie9Sided.toShape()
+
+    ShimmerHost(Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 180.dp),
+            verticalArrangement = Arrangement.spacedBy(36.dp),
+            userScrollEnabled = false,
+        ) {
+            item(key = "home_hero_shimmer") {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = gutter)
+                        .padding(top = 16.dp),
+                ) {
+                    val wide = maxWidth >= 900.dp
+                    val tabletPortrait = isTablet && !wide
+                    val avatarSize = when {
+                        wide -> 148.dp
+                        tabletPortrait -> 116.dp
+                        else -> 84.dp
+                    }
+                    val ring = when {
+                        wide -> 7.dp
+                        tabletPortrait -> 5.dp
+                        else -> 4.dp
+                    }
+                    val identity: @Composable (Modifier) -> Unit = { m ->
+                        Row(m, verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(avatarSize)
+                                    .clip(cookie)
+                                    .background(scheme.surfaceContainerHigh),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                ShimmerShape(
+                                    shape = cookie,
+                                    modifier = Modifier.size(avatarSize - ring * 2),
+                                    tone = ShimmerTone.Accent,
+                                )
+                            }
+                            Spacer(Modifier.width(if (wide) 22.dp else 16.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(if (wide) 10.dp else 7.dp),
+                            ) {
+                                ShimmerLine(
+                                    Modifier.width(if (wide) 140.dp else 112.dp).height(12.dp),
+                                    tone = ShimmerTone.Accent,
+                                )
+                                ShimmerLine(
+                                    Modifier.width(if (wide) 200.dp else 156.dp).height(if (wide) 24.dp else 20.dp),
+                                )
+                                ShimmerLine(
+                                    Modifier.width(if (wide) 168.dp else 132.dp).height(if (wide) 34.dp else 26.dp),
+                                )
+                            }
+                        }
+                    }
+                    val shortcuts: @Composable (Modifier) -> Unit = { m ->
+                        Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            repeat(2) { r ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    repeat(2) { c ->
+                                        val isLikes = r == 1 && c == 1
+                                        Row(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(60.dp)
+                                                .clip(RoundedCornerShape(20.dp))
+                                                .background(
+                                                    if (isLikes) scheme.primaryContainer.copy(alpha = 0.35f)
+                                                    else scheme.surfaceContainer
+                                                )
+                                                .padding(7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            ShimmerBox(
+                                                modifier = Modifier.size(46.dp),
+                                                shape = if (isLikes) cookie else RoundedCornerShape(13.dp),
+                                                tone = if (isLikes) ShimmerTone.Accent else ShimmerTone.OnContainer,
+                                            )
+                                            Spacer(Modifier.width(10.dp))
+                                            ShimmerLine(
+                                                Modifier.fillMaxWidth(if (isLikes) 0.58f else 0.72f).height(13.dp),
+                                                tone = ShimmerTone.OnContainer,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (wide) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            identity(Modifier.weight(1f))
+                            Spacer(Modifier.width(24.dp))
+                            shortcuts(Modifier.weight(1f))
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(18.dp),
+                        ) {
+                            identity(Modifier.fillMaxWidth())
+                            shortcuts(Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+
+            item(key = "home_wave_shimmer") {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = gutter),
+                ) {
+                    val singleRowModes = maxWidth >= 520.dp
+                    val modeGap = ButtonGroupDefaults.ConnectedSpaceBetween
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(32.dp))
+                            .background(scheme.surfaceContainer)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 20.dp, bottomEnd = 20.dp))
+                                .background(scheme.surfaceContainerHigh)
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    ShimmerLine(Modifier.width(96.dp).height(12.dp), tone = ShimmerTone.Accent)
+                                    ShimmerLine(Modifier.fillMaxWidth(0.74f).height(24.dp), tone = ShimmerTone.OnContainer)
+                                    ShimmerLine(Modifier.fillMaxWidth(0.56f).height(13.dp), tone = ShimmerTone.OnContainer)
+                                }
+                                Spacer(Modifier.width(14.dp))
+                                ShimmerShape(
+                                    shape = cookie,
+                                    modifier = Modifier.size(100.dp),
+                                    tone = ShimmerTone.Accent,
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                ShimmerPill(width = 148.dp, height = 56.dp, tone = ShimmerTone.Accent)
+                                ShimmerCircle(size = 56.dp, tone = ShimmerTone.OnContainer)
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        if (singleRowModes) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(modeGap),
+                            ) {
+                                repeat(4) { i ->
+                                    val shape = when (i) {
+                                        0 -> RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp, topEnd = 8.dp, bottomEnd = 8.dp)
+                                        3 -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 22.dp, bottomEnd = 22.dp)
+                                        else -> RoundedCornerShape(8.dp)
+                                    }
+                                    ShimmerBox(
+                                        modifier = Modifier.weight(1f).height(44.dp),
+                                        shape = shape,
+                                        tone = if (i == 0) ShimmerTone.Accent else ShimmerTone.OnContainer,
+                                    )
+                                }
+                            }
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(modeGap),
+                            ) {
+                                repeat(2) { r ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(modeGap)) {
+                                        repeat(2) { c ->
+                                            val shape = RoundedCornerShape(
+                                                topStart = if (r == 0 && c == 0) 20.dp else 8.dp,
+                                                topEnd = if (r == 0 && c == 1) 20.dp else 8.dp,
+                                                bottomStart = if (r == 1 && c == 0) 20.dp else 8.dp,
+                                                bottomEnd = if (r == 1 && c == 1) 20.dp else 8.dp,
+                                            )
+                                            ShimmerBox(
+                                                modifier = Modifier.weight(1f).height(44.dp),
+                                                shape = shape,
+                                                tone = if (r == 0 && c == 0) ShimmerTone.Accent else ShimmerTone.OnContainer,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "home_continue_shimmer") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ShimmerShelfHeader(
+                        modifier = Modifier.padding(horizontal = gutter),
+                        badgeIndex = 2,
+                        titleWidth = 172.dp,
+                    )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = gutter),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        userScrollEnabled = false,
+                    ) {
+                        items(5) { idx ->
+                            Row(
+                                modifier = Modifier
+                                    .width(if (isTablet) 270.dp else 236.dp)
+                                    .height(64.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(scheme.surfaceContainerHigh),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ShimmerBox(
+                                    modifier = Modifier.size(64.dp),
+                                    shape = RoundedCornerShape(0.dp),
+                                    tone = ShimmerTone.OnContainer,
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                                ) {
+                                    ShimmerLine(
+                                        Modifier.fillMaxWidth(if (idx % 2 == 0) 0.78f else 0.62f).height(13.dp),
+                                        tone = ShimmerTone.OnContainer,
+                                    )
+                                    ShimmerLine(
+                                        Modifier.fillMaxWidth(0.44f).height(10.dp),
+                                        tone = ShimmerTone.OnContainer,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "home_cards_shimmer") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ShimmerShelfHeader(
+                        modifier = Modifier.padding(horizontal = gutter),
+                        badgeIndex = 0,
+                        titleWidth = 204.dp,
+                        subtitleWidth = 138.dp,
+                    )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = gutter),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        userScrollEnabled = false,
+                    ) {
+                        items(6) { idx ->
+                            SquareCardShimmer(
+                                width = if (isTablet) 172.dp else 152.dp,
+                                cornerRadius = 18.dp,
+                                index = idx,
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "home_artists_shimmer") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ShimmerShelfHeader(
+                        modifier = Modifier.padding(horizontal = gutter),
+                        badgeIndex = 4,
+                        titleWidth = 164.dp,
+                    )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = gutter),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        userScrollEnabled = false,
+                    ) {
+                        items(6) { idx ->
+                            ArtistCircleShimmer(
+                                size = if (isTablet) 148.dp else 124.dp,
+                                innerSize = if (isTablet) 118.dp else 98.dp,
+                                index = idx,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -4517,31 +5007,13 @@ fun OfflineHomeView(
 
 @Composable
 private fun HomeChartPreview(
+    entriesState: List<ChartRepository.ChartEntry>,
     playerViewModel: PlayerViewModel,
     onOpenCharts: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val country = remember {
-        val appLang = com.alananasss.kittytune.data.local.PlayerPreferences(context).getAppLanguage()
-        val lang = if (appLang == com.alananasss.kittytune.data.local.AppLanguage.SYSTEM)
-            java.util.Locale.getDefault().language
-        else appLang.code
-        ChartRepository.ChartCountry.forDevice(context, lang)
-    }
-    val entriesState by androidx.compose.runtime.produceState<List<ChartRepository.ChartEntry>>(initialValue = emptyList(), country) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            ChartRepository.fetchChart(
-                context = context,
-                kind = ChartRepository.ChartKind.COUNTRY,
-                genre = ChartRepository.chartGenres.first(),
-                limit = 5,
-                countryCode = country.code,
-                country = country,
-            )
-        }
-    }
     if (entriesState.isEmpty()) return
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -4561,12 +5033,12 @@ private fun HomeChartPreview(
                     text = stringResource(R.string.chart_section_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = stringResource(R.string.btn_see_all),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Spacer(Modifier.width(8.dp))
+                SeeAllButton(onClick = onOpenCharts)
             }
             Spacer(Modifier.height(4.dp))
             entriesState.forEachIndexed { index, entry ->
@@ -4636,34 +5108,13 @@ private fun FromYourArtistsSection(
 
     val title = stringResource(R.string.home_from_your_artists)
     Column {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (onSeeAll != null) Modifier.hapticClickable { onSeeAll() } else Modifier)
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                if (onSeeAll != null) {
-                    Spacer(Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = stringResource(R.string.btn_see_all),
-                        modifier = Modifier.size(22.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Text(
-                text = stringResource(R.string.home_releases_order),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        ShelfHeader(
+            title = title,
+            subtitle = null,
+            icon = androidx.compose.material.icons.Icons.Rounded.NewReleases,
+            accent = shelfAccent(0),
+            onSeeAll = onSeeAll,
+        )
         ArtistReleaseStrip(
             releases = visible,
             onOpen = { release ->
@@ -4676,3 +5127,220 @@ private fun FromYourArtistsSection(
     }
 }
 
+
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SearchResultsShimmer(
+    filter: SearchFilter,
+    source: SearchSource,
+    modifier: Modifier = Modifier,
+) {
+    val tracksOnly = source == SearchSource.YOUTUBE || source == SearchSource.VK
+    val effectiveFilter = if (tracksOnly) SearchFilter.TRACKS else filter
+    ShimmerHost(modifier = modifier) {
+        when (effectiveFilter) {
+            SearchFilter.TRACKS -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = 180.dp),
+                ) {
+                    repeat(9) { index ->
+                        TrackListItemShimmer(index = index)
+                    }
+                }
+            }
+            SearchFilter.PLAYLISTS -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 180.dp),
+                ) {
+                    repeat(9) { index ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ShimmerBox(
+                                modifier = Modifier.size(56.dp),
+                                shape = RoundedCornerShape(8.dp),
+                            )
+                            Spacer(Modifier.width(16.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerTitleFraction(index)).height(15.dp))
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerSubtitleFraction(index)).height(12.dp))
+                            }
+                            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                                ShimmerCircle(size = 20.dp)
+                            }
+                        }
+                    }
+                }
+            }
+            SearchFilter.ARTISTS -> {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val columns = ((maxWidth - 18.dp) / 182.dp).toInt().coerceIn(2, 5)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        repeat(3) { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                repeat(columns) { col ->
+                                    val idx = row * columns + col
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        ShimmerBox(
+                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                            shape = CircleShape,
+                                        )
+                                        Spacer(Modifier.height(10.dp))
+                                        ShimmerLine(Modifier.fillMaxWidth(shimmerCardTitleFraction(idx).coerceAtMost(0.76f)).height(13.dp))
+                                        Spacer(Modifier.height(5.dp))
+                                        ShimmerLine(Modifier.fillMaxWidth(0.46f).height(10.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            SearchFilter.ALL -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = 180.dp),
+                ) {
+                    // Top result hero card
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        val mediaSize = if (maxWidth >= 460.dp) 114.dp else 90.dp
+                        Surface(
+                            shape = RoundedCornerShape(32.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ShimmerPill(width = 86.dp, height = 26.dp, tone = ShimmerTone.Accent)
+                                    ShimmerPill(width = 62.dp, height = 26.dp, tone = ShimmerTone.OnContainer)
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    ShimmerShape(
+                                        shape = MaterialShapes.Cookie12Sided.toShape(),
+                                        modifier = Modifier.size(mediaSize),
+                                        tone = ShimmerTone.OnContainer,
+                                    )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        ShimmerLine(Modifier.fillMaxWidth(0.78f).height(22.dp), tone = ShimmerTone.OnContainer)
+                                        ShimmerLine(Modifier.fillMaxWidth(0.48f).height(14.dp), tone = ShimmerTone.OnContainer)
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        ShimmerLine(Modifier.width(104.dp).height(13.dp), tone = ShimmerTone.Surface)
+                                        ShimmerPill(width = 112.dp, height = 40.dp, tone = ShimmerTone.Accent)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Tracks section
+                    ShimmerLine(
+                        modifier = Modifier
+                            .padding(start = 16.dp, top = 20.dp, bottom = 8.dp)
+                            .width(96.dp)
+                            .height(17.dp),
+                    )
+                    repeat(4) { index ->
+                        TrackListItemShimmer(index = index)
+                    }
+
+                    // Artists row
+                    ShimmerLine(
+                        modifier = Modifier
+                            .padding(start = 16.dp, top = 16.dp, bottom = 12.dp)
+                            .width(88.dp)
+                            .height(17.dp),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        repeat(4) { index ->
+                            Column(
+                                modifier = Modifier.width(120.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                ShimmerCircle(size = 120.dp)
+                                Spacer(Modifier.height(8.dp))
+                                ShimmerLine(Modifier.fillMaxWidth(shimmerCardTitleFraction(index).coerceAtMost(0.74f)).height(14.dp))
+                            }
+                        }
+                    }
+
+                    // Playlists row
+                    ShimmerLine(
+                        modifier = Modifier
+                            .padding(start = 16.dp, top = 24.dp, bottom = 12.dp)
+                            .width(108.dp)
+                            .height(17.dp),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        repeat(4) { index ->
+                            SquareCardShimmer(width = 140.dp, cornerRadius = 12.dp, index = index)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

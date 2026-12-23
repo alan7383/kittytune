@@ -4,6 +4,7 @@ import android.content.Context
 import android.telephony.TelephonyManager
 import com.alananasss.kittytune.data.deezer.DeezerSearchRepository
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.fetchTracksByIdsMobile
 import com.alananasss.kittytune.data.spotify.SpotifyRepository
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.SafeTrackListAdapter
@@ -267,7 +268,7 @@ object ChartRepository {
         val fetched = coroutineScope {
             missing.chunked(ID_BATCH).map { ids ->
                 async(Dispatchers.IO) {
-                    runCatching { api.getTracksByIds(ids.joinToString(",")) }.getOrDefault(emptyList())
+                    runCatching { api.fetchTracksByIdsMobile(ids) }.getOrDefault(emptyList())
                 }
             }.awaitAll().flatten()
         }.associateBy { it.id }
