@@ -149,6 +149,19 @@ object LikeRepository {
         scope.launch { init(context.applicationContext) }
     }
 
+    private val serviceCommands = kotlinx.coroutines.sync.Mutex()
+
+    internal suspend fun awaitTracks(context: Context): List<Track> {
+        if (!isReady) kotlinx.coroutines.withContext(Dispatchers.IO) { init(context.applicationContext) }
+        return likedTracks.value
+    }
+
+    // Widget and Media3 commands may arrive before the first activity is created.
+    internal suspend fun toggleFromService(context: Context, track: Track) = serviceCommands.withLock {
+        awaitTracks(context)
+        if (isTrackLiked(track.id)) removeLike(track.id) else addLike(track)
+    }
+
     private suspend fun getUserId(): Long? {
         if (cachedUserId != null) return cachedUserId
         return try {
