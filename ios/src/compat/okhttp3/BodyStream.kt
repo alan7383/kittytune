@@ -14,7 +14,7 @@ import platform.Foundation.*
 internal fun RequestBody.stream(): NSInputStream {
     val (input, output) = memScoped {
         val input = alloc<ObjCObjectVar<NSInputStream?>>(); val output = alloc<ObjCObjectVar<NSOutputStream?>>()
-        NSStream.getBoundStreamsWithBufferSize(256u * 1024u, input.ptr, output.ptr)
+        NSStream.getBoundStreamsWithBufferSize((256 * 1024).convert(), input.ptr, output.ptr)
         input.value!! to output.value!!
     }
     Thread({
