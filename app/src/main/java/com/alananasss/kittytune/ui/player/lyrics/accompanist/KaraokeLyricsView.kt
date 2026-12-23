@@ -239,16 +239,23 @@ fun KaraokeLyricsView(
 
     val firstLine = lyrics.lines.firstOrNull()
 
-    val haveDotsIntro by remember(firstLine) {
-        derivedStateOf {
-            if (firstLine == null) false
-            else (firstLine.start > 5000)
+    val haveDotsIntro = firstLine != null && firstLine.start > 5000
+    val boundaries = remember(lyrics.lines, effectiveEndTimes) {
+        FocusBoundaries(
+            IntArray(lyrics.lines.size) { lyrics.lines[it].start },
+            IntArray(lyrics.lines.size) { lyrics.lines[it].end },
+            effectiveEndTimes,
+        )
+    }
+    val focusTime by remember(boundaries) {
+        derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) {
+            boundaries.at(latestPosition())
         }
     }
 
-    val lyricsFocusState by remember(lyrics, effectiveEndTimes, accompanimentToMainMap, haveDotsIntro) {
+    val lyricsFocusState by remember(lyrics, effectiveEndTimes, accompanimentToMainMap, boundaries) {
         derivedStateOf {
-            val time = latestPosition()
+            val time = focusTime
             val activeIndex = lyrics.lines.indices.findLast { idx ->
                 time >= lyrics.lines[idx].start && time < effectiveEndTimes[idx]
             }
