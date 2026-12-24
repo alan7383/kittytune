@@ -97,6 +97,14 @@ class CoreTest {
     }
 
     @Test
+    fun sortsNames() {
+        val collator = java.text.Collator.getInstance(java.util.Locale.FRENCH)
+        assertEquals(listOf("abricot", "Été", "zoo"), listOf("zoo", "Été", "abricot").sortedWith(collator))
+        collator.strength = java.text.Collator.PRIMARY
+        assertEquals(0, collator.compare("été", "ETE"))
+    }
+
+    @Test
     fun knowsTheCalendar() {
         assertEquals(29, YearMonth.of(2024, 2).lengthOfMonth())
         assertEquals("2026-02-28", LocalDate.of(2026, 1, 31).plusMonths(1).toString())

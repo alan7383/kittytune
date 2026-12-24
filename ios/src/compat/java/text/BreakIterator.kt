@@ -23,9 +23,11 @@ class BreakIterator private constructor(private val kind: Int) {
         val found = arrayListOf(0)
         if (text.isNotEmpty()) {
             if (kind == CHARACTER) {
+                // Read before the cast: after it, text.length would be NSString's, an unsigned long that is no Int.
+                val size = text.length
                 @Suppress("CAST_NEVER_SUCCEEDS") val ns = text as NSString
                 var i = 0
-                while (i < text.length) { val end: Long = ns.rangeOfComposedCharacterSequenceAtIndex(i.toULong()).useContents { location.toLong() + length.toLong() }; i = end.toInt(); found += i }
+                while (i < size) { val end: Long = ns.rangeOfComposedCharacterSequenceAtIndex(i.toULong()).useContents { location.toLong() + length.toLong() }; i = end.toInt(); found += i }
             } else {
                 @Suppress("UNCHECKED_CAST") val cf = CFBridgingRetain(text) as platform.CoreFoundation.CFStringRef?
                 val tokens = CFStringTokenizerCreate(null, cf, CFRangeMake(0, text.length.toLong()), if (kind == LINE) kCFStringTokenizerUnitLineBreak else kCFStringTokenizerUnitWordBoundary, null)
