@@ -300,6 +300,12 @@ kotlin {
     }
 }
 
+// By default the tests get a simulator that was never started, without the system's audio server:
+// -Psimulator=UDID runs them in one that is.
+tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
+    providers.gradleProperty("simulator").orNull?.let { device = it; standalone = false }
+}
+
 dependencies {
     listOf("kspIosArm64", "kspIosSimulatorArm64").forEach {
         add(it, project(":ios-processor"))

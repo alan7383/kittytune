@@ -8,12 +8,19 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.audio.AudioProcessor
+import android.util.Log
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.log2
+import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.alloc
 import kotlinx.cinterop.get
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
 import kotlinx.cinterop.set
+import kotlinx.cinterop.value
 import platform.AVFAudio.*
+import platform.Foundation.NSError
 import platform.Foundation.NSNotificationCenter
 
 /** The effects chain, then the system's own engine, which also does speed and pitch. */
@@ -89,7 +96,11 @@ class DefaultAudioSink private constructor(private val chain: AudioProcessorChai
         // At rest the stretcher would still colour the sound.
         pitch.bypass = parameters.speed == 1f && parameters.pitch == 1f
     }
-    private fun run() { val e = engine ?: return; if (!e.running) { e.prepare(); if (!e.startAndReturnError(null)) return }; node.play() }
+    private fun run() { val e = engine ?: return; if (!e.running) { e.prepare(); if (!start(e)) return }; node.play() }
+    private fun start(e: AVAudioEngine): Boolean = memScoped {
+        val error = alloc<ObjCObjectVar<NSError?>>()
+        e.startAndReturnError(error.ptr).also { if (!it) Log.w("AudioSink", "The audio engine does not start: ${error.value?.localizedDescription}") }
+    }
 
     /** Frames of the queue already heard. The node's clock runs on when the queue is empty, hence the clamp. */
     private fun clock(): Long {

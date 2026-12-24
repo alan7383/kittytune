@@ -77,9 +77,22 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if 'iPhone' in d['name']][-1])")
           xcrun simctl bootstatus "$UDID" -b > /dev/null
           xcrun simctl spawn "$UDID" "$PWD/model_check" "$PWD/model.tflite"
-      - name: Run the tests
-        if: always()
-        run: ./gradlew :ios:iosSimulatorArm64Test
+  tests:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/cache@v5
+        with: { path: ~/.konan, key: "konan-${{ hashFiles('gradle/libs.versions.toml') }}" }
+      - name: Run the tests in a started simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if 'iPhone' in d['name']][-1])")
+          xcrun simctl boot "$UDID" || true; xcrun simctl bootstatus "$UDID" -b > /dev/null
+          chmod +x gradlew
+          ./gradlew :ios:iosSimulatorArm64Test -Psimulator="$UDID"
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: tests, path: "ios/build/reports", if-no-files-found: ignore }

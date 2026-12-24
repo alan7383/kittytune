@@ -21,7 +21,7 @@ class PlayerTest {
     private val thread = HandlerThread("player").apply { start() }
     private val handler = Handler(thread.looper)
     private fun <T> on(work: () -> T): T { val out = kotlinx.coroutines.CompletableDeferred<T>(); handler.post { try { out.complete(work()) } catch (e: Throwable) { out.completeExceptionally(e) } }; return kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(10_000) { out.await() } } }
-    private fun until(what: String, seconds: Int = 15, test: () -> Boolean) { repeat(seconds * 20) { if (on(test)) return; Thread.sleep(50) }; error("Waited for: $what") }
+    private fun until(what: String, seconds: Int = 15, test: () -> Boolean) { repeat(seconds * 20) { if (on(test)) return; Thread.sleep(50) }; error("Waited for: $what\n${android.util.Log.recentLines().takeLast(20).joinToString("\n")}") }
 
     private fun wav(name: String, seconds: Int, hz: Double): Uri {
         val rate = 44100; val n = rate * seconds
