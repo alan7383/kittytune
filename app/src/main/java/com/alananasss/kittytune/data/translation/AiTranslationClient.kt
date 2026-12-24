@@ -4,6 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import java.util.concurrent.ConcurrentHashMap
 
@@ -117,6 +118,9 @@ internal class AiTranslationClient(private val http: TranslationHttp, private va
                 if (config.apiKey.isNotBlank()) headerOrFail("Authorization", "Bearer ${config.apiKey.trim()}")
                 header("HTTP-Referer", APP_URL)
                 header("X-Title", APP_NAME)
+                if (url.toHttpUrlOrNull()?.host.equals("api.perplexity.ai", ignoreCase = true)) {
+                    header("X-Pplx-Integration", "kittytune")
+                }
             }.post(TranslationHttp.jsonBody(body)).build()
         }
         val choice = reply.array("choices")?.firstObject()
