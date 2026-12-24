@@ -5,4 +5,4 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 val LocalContext = staticCompositionLocalOf<Context> { activity }
 
-private val activity by lazy { android.app.Activity() }
+internal val activity by lazy { android.app.Activity() }

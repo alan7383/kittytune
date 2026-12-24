@@ -18,6 +18,7 @@ data=$(xcrun simctl get_app_container "$1" $app data)
 find "$data" -name '*crash*' -type f -exec cp {} "$2/" \;
 for report in "$HOME"/Library/Logs/DiagnosticReports/KittyTune*; do [ -f "$report" ] && cp "$report" "$2/"; done
 
+for note in "$2"/*crash*; do [ -f "$note" ] && grep -v 'kfun:kotlin\.' "$note" | cut -c1-400 | head -60; done
 grep -vE '^\(lldb\) (process handle|target create)' "$2/debugger.txt" | cut -c1-300 | head -120
 echo "--- What the app and the system said last"
 grep -iE 'terminat|exception|crash|fault|kotlin|privacy|usage description|watchdog|exited' "$2/system.txt" | cut -c1-600 | tail -40

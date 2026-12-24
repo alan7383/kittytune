@@ -5,7 +5,8 @@ import android.view.View
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 
-private val view = View()
+/** Its context is the activity, as on Android: the screens reach the window through it. */
+private val view by lazy { View(activity) }
 val LocalView = staticCompositionLocalOf { view }
 
 /** Provided by the root view, which knows the window's size. */
