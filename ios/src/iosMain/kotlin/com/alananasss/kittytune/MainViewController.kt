@@ -26,11 +26,31 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import platform.UIKit.UIViewController
 
 /** The whole app, as the one view controller the Swift side shows. */
-fun kittyTuneViewController(): UIViewController = ComposeUIViewController(configure = { MainThreadWatch.start(); KittyTuneApp.instance.start() }) { AndroidEnvironment { KittyTuneRoot() } }
+fun kittyTuneViewController(): UIViewController = ComposeUIViewController(configure = { KittyTuneApp.instance.start(); openForTesting() }) { AndroidEnvironment { KittyTuneRoot() } }
+
+/** Development builds open the address given as `-open ADDRESS`, as if another app had, and say what plays: tools/ios/use.sh relies on both. */
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+private fun openForTesting() {
+    if (!Platform.isDebugBinary) return
+    CoroutineScope(Dispatchers.Main).launch {
+        while (true) {
+            delay(1_000)
+            val player = com.alananasss.kittytune.data.MusicManager.player
+            if (player.isPlaying) android.util.Log.d("Playback", "plays ${player.currentPosition} of ${player.duration} ms: ${player.currentMediaItem?.mediaMetadata?.title}")
+        }
+    }
+    val address = platform.Foundation.NSUserDefaults.standardUserDefaults.stringForKey("open") ?: return
+    platform.darwin.dispatch_after(platform.darwin.dispatch_time(platform.darwin.DISPATCH_TIME_NOW, 8_000_000_000), platform.darwin.dispatch_get_main_queue()) {
+        platform.Foundation.NSURL.URLWithString(address)?.let(AppLinks::open)
+    }
+}
 
 /** What Android gives every screen: the window's size and a place for toasts. */
 @Composable

@@ -32,17 +32,31 @@ class Screen: XCTestCase {
 }
 
 final class PlayTest: Screen {
+    /// The rows between the search bar and the navigation bar.
+    private func rows() -> [XCUIElement] {
+        let screen = app.frame
+        return app.buttons.allElementsBoundByIndex.filter {
+            let f = $0.frame
+            return f.width > screen.width * 0.6 && f.minY > 160 && f.maxY < screen.height - 110 && !$0.label.isEmpty
+        }
+    }
+
     func testPlaysASong() {
         tap(labelled("Search tracks"), "search-field")
         pause(3); keep("search")
         app.typeText("ncs\n")
-        pause(12); keep("results")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.45)).tap()
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tracks'")).firstMatch, "tracks-filter")
+        var found: XCUIElement?
+        for _ in 0..<20 where found == nil { pause(3); found = rows().first }
+        keep("results")
+        guard let song = found else { return XCTFail("No search result appeared") }
+        print("Taps: \(song.label)")
+        song.tap()
         pause(15); keep("playing")
-        for _ in 0..<3 { app.swipeUp(); app.swipeDown() }
-        keep("scrolled")
-        tap(labelled("Home"), "home-tab", wait: 10)
-        pause(5); keep("home")
+        app.swipeUp(); app.swipeUp(); app.swipeDown(); keep("scrolled")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.83)).tap()
+        pause(8); keep("player")
+        app.swipeDown(); pause(3); keep("closed")
         XCTAssertEqual(app.state, .runningForeground)
     }
 }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Uses the app in the started simulator as a person would, and says when its screen stood still.
+# Uses the app in the started simulator as a person would, and says when its screen stood still and why.
 # Usage, on a Mac, after build-for-testing: tools/ios/use.sh FOLDER
 set -u
 app=com.alananasss.kittytune
@@ -8,25 +8,48 @@ UDID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print(
 run=$(ls build/xcode/Build/Products/*.xctestrun | head -1)
 failed=0
 
-try() {  # NAME: the test of that name, with what the app was doing every few seconds
+report() {  # NAME LOG
+  echo "--- $1: times the screen stood still"; grep -oE 'KittyTune (main thread held|held by) .*' "$2" | cut -c1-1500 | tail -80
+  echo "--- $1: what played"; grep -oE 'plays [0-9]+ of .*' "$2" | sed -n '1p;$p'
+}
+must_play() {  # NAME LOG: at least five seconds went by in a song
+  [ "$(grep -cE 'plays [1-9][0-9]{3,} of' "$2")" -ge 5 ] || { echo "error: $1 played nothing"; failed=1; }
+}
+try() {  # NAME: the test of that name
   since=$(date '+%Y-%m-%d %H:%M:%S')
-  (n=0; while sleep 6; do pid=$(pgrep -x KittyTune | head -1); n=$((n+1)); [ -n "$pid" ] && sample "$pid" 2 10 -mayDie -file "$out/$1-sample-$n.txt" > /dev/null 2>&1; done) & sampler=$!
+  (while :; do echo "$(date '+%T') $(curl -m 10 -so /dev/null -w '%{http_code} %{time_total}' https://api-v2.soundcloud.com/)"; sleep 10; done > "$out/$1-network.txt" 2>&1) & probe=$!
   TEST_RUNNER_SHOTS="$out" xcodebuild test-without-building -xctestrun "$run" -destination "id=$UDID" -parallel-testing-enabled NO \
     -only-testing "KittyTuneUITests/$1" > "$out/$1.log" 2>&1 || { failed=1; grep -E 'error:|Failing|Not on screen' "$out/$1.log" | head -20; }
-  kill $sampler
+  kill $probe
+  grep '^Taps' "$out/$1.log"
   xcrun simctl spawn "$UDID" log show --start "$since" --style compact --predicate 'process == "KittyTune"' > "$out/$1-app.txt" 2>&1
-  echo "--- $1: times the screen stood still"; grep -o '[0-9:.]* .*main thread held.*' "$out/$1-app.txt" | cut -c1-200 | tail -60
+  echo "--- $1: the Mac's own network"; cat "$out/$1-network.txt"
+  report "$1" "$out/$1-app.txt"
 }
 
 xcrun simctl uninstall "$UDID" $app
 xcrun simctl install "$UDID" build/xcode/Build/Products/Debug-iphonesimulator/KittyTune.app
 try SignInTest
 xcrun simctl terminate "$UDID" $app 2> /dev/null
-data=$(xcrun simctl get_app_container "$UDID" $app data)/Library/Preferences
+
+home=$(xcrun simctl get_app_container "$UDID" $app data); data=$home/Library/Preferences
 xcrun simctl spawn "$UDID" defaults write "$data/soundtune_auth" is_guest_mode -bool true
 xcrun simctl spawn "$UDID" defaults write "$data/player_state" is_setup_completed -bool true
 # A paired device that never answers, as when the other phone sleeps.
 xcrun simctl spawn "$UDID" defaults write "$data/sync_state" known_devices -string \
   '[{"deviceId":"asleep","deviceName":"Asleep","host":"10.255.255.1","port":47653,"secret":"0123456789012345678901234567890123456789","platform":"android","lastSyncedAtMs":1,"pairedAtMs":1}]'
 try PlayTest
+must_play PlayTest "$out/PlayTest-app.txt"
+xcrun simctl terminate "$UDID" $app 2> /dev/null
+
+# A file, which plays without any network.
+python3 - "$home/Documents/tone.wav" << 'PY'
+import math, struct, sys, wave
+w = wave.open(sys.argv[1], 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
+w.writeframes(b''.join(struct.pack('<hh', v, v) for v in (int(3000 * math.sin(i * 0.0627)) for i in range(44100 * 60)))); w.close()
+PY
+xcrun simctl launch --stdout="$out/file.out" --stderr="$out/file.err" "$UDID" $app -AppleLanguages "(en)" -open "file://$home/Documents/tone.wav"
+sleep 35; xcrun simctl io "$UDID" screenshot "$out/file.png"
+report file "$out/file.err"
+must_play file "$out/file.err"
 exit $failed
