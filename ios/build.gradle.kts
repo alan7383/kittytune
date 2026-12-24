@@ -74,6 +74,7 @@ abstract class PortedSources : DefaultTask() {
             .replace("import java.lang.Character.Unicode", "import kotlin.Character.Unicode")
             .replace(Regex("""\bDispatchers\.IO\b"""), "Dispatchers.ioPool")
             .replace(Regex("""create\(modelClass: Class<T>\)"""), "create(modelClass: kotlin.reflect.KClass<T>, extras: androidx.lifecycle.viewmodel.CreationExtras)")
+            .replace("androidx.lifecycle.viewmodel.compose.viewModel", "androidx.lifecycle.compat.viewModel")
             .replace(Regex("""\s*decorFitsSystemWindows = false,?"""), "\n")
         return if ("@Synchronized" in s) locked(s) else s
     }

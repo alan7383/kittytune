@@ -103,6 +103,13 @@ class CoreTest {
     }
 
     @Test
+    fun knowsHowToMakeScreenModels() {
+        val known = androidx.lifecycle.compat.screenModels.keys
+        assertTrue(com.alananasss.kittytune.ui.home.HomeViewModel::class in known)
+        assertTrue(com.alananasss.kittytune.ui.profile.EditProfileDraftViewModel::class in known)
+    }
+
+    @Test
     fun sortsNames() {
         val collator = java.text.Collator.getInstance(java.util.Locale.FRENCH)
         assertEquals(listOf("abricot", "Été", "zoo"), listOf("zoo", "Été", "abricot").sortedWith(collator))

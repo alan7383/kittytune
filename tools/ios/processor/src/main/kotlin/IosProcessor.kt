@@ -8,7 +8,7 @@ class IosProcessorProvider : SymbolProcessorProvider {
 
 /**
  * Writes at build time what Gson and Retrofit find by reflection on Android: how to read and write each
- * data class, and the implementation of each API interface. The compat layer looks them up by class.
+ * data class, the implementation of each API interface, and how to make each screen's ViewModel. The compat layer looks them up by class.
  */
 class IosProcessor(private val out: CodeGenerator, private val log: KSPLogger) : SymbolProcessor {
     private var done = false
@@ -30,6 +30,7 @@ class IosProcessor(private val out: CodeGenerator, private val log: KSPLogger) :
             code.appendLine("    registerEnum(${e.ref()}::class, listOf(${entries.joinToString { x -> "${str(x.annotation("SerializedName")?.arg("value") as? String ?: x.simpleName.asString())} to ${e.ref()}.`${x.simpleName.asString()}`" }}))")
         }
         apis.forEach { code.appendLine("    registerApi(${it.ref()}::class) { Api_${it.simpleName.asString()}(it) }") }
+        classes.filter { it.isScreenModel() }.forEach { code.appendLine("    androidx.lifecycle.compat.registerScreenModel(${it.ref()}::class) { ${it.ref()}(${if (it.parameters().isEmpty()) "" else "it"}) }") }
         code.appendLine("}")
         apis.forEach { api(code, it) }
         out.createNewFile(Dependencies(true, *resolver.getAllFiles().toList().toTypedArray()), "com.alananasss.kittytune.generated", "IosReflection")
@@ -44,6 +45,10 @@ class IosProcessor(private val out: CodeGenerator, private val log: KSPLogger) :
     private fun KSClassDeclaration.parameters() = primaryConstructor?.parameters.orEmpty()
     private fun KSClassDeclaration.isModel() = classKind == ClassKind.CLASS && Modifier.DATA in modifiers &&
         parameters().all { it.isVal || it.isVar } && parameters().none { it.type.resolve().isFunctionType }
+    /** What Android can make by itself: a ViewModel which wants the application or nothing. */
+    private fun KSClassDeclaration.isScreenModel() = classKind == ClassKind.CLASS && Modifier.ABSTRACT !in modifiers && Modifier.OPEN !in modifiers && reachable() &&
+        superTypes.any { it.resolve().declaration.qualifiedName?.asString() in setOf("androidx.lifecycle.ViewModel", "androidx.lifecycle.AndroidViewModel") } &&
+        parameters().all { it.type.resolve().declaration.qualifiedName?.asString() == "android.app.Application" } && parameters().size <= 1
     private fun KSDeclaration.reachable(): Boolean = getVisibility() != Visibility.PRIVATE && (parentDeclaration?.reachable() ?: true)
     private fun KSClassDeclaration.ref() = qualifiedName!!.asString()
     private fun KSAnnotated.annotation(name: String) = annotations.firstOrNull { it.shortName.asString() == name }
