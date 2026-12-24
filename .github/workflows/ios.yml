@@ -45,7 +45,7 @@ jobs:
       - name: Start it in the simulator
         run: |
           xcodebuild -project ios/app/KittyTune.xcodeproj -scheme KittyTune -configuration Debug -sdk iphonesimulator \
-            -derivedDataPath build/xcode ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build > simulator.log 2>&1 || true
+            -derivedDataPath build/xcode ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- build-for-testing > simulator.log 2>&1 || true
           grep -E '^e: |error:|BUILD|Undefined symbol|^  "_' simulator.log | head -40 || true
           grep -q 'BUILD SUCCEEDED' simulator.log
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if 'iPhone' in d['name']][-1])")
@@ -63,6 +63,8 @@ jobs:
             xcrun simctl spawn "$UDID" defaults write "$data/soundtune_auth" is_guest_mode -bool true
             xcrun simctl spawn "$UDID" defaults write "$data/player_state" is_setup_completed -bool true
           done
+      - name: Use it as a person would
+        run: sh tools/ios/use.sh shots
       - name: Find out why it closed
         if: failure()
         run: |

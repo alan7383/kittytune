@@ -11,9 +11,18 @@ settings:
     TARGETED_DEVICE_FAMILY: "1,2"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
 targets:
+  # Uses the app as a person would, in the simulator. Never part of the app itself.
+  KittyTuneUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: KittyTune }]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.alananasss.kittytune.uitests, GENERATE_INFOPLIST_FILE: YES }
   KittyTune:
     type: application
     platform: iOS
+    scheme: { testTargets: [KittyTuneUITests] }
     sources:
       - KittyTuneApp.swift
       - RivePlayer.swift

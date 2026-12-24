@@ -14,6 +14,19 @@ import org.json.JSONObject
 
 /** The compat layer must answer what Android answers. Expected values are the JVM's. */
 class CompatTest {
+    /** Objects that shared a lock made the screen wait for work it had nothing to do with. */
+    @Test
+    fun locksEachObjectOnItsOwn() {
+        val held = Any(); val taken = java.util.concurrent.CountDownLatch(1)
+        synchronized(held) {
+            Thread({ repeat(500) { synchronized(Any()) { } }; taken.countDown() }).start()
+            assertTrue(taken.await(10, TimeUnit.SECONDS), "Another object's lock was not free")
+        }
+        var count = 0; val done = java.util.concurrent.CountDownLatch(4)
+        repeat(4) { Thread({ repeat(5_000) { synchronized(held) { synchronized(held) { count++ } } }; done.countDown() }).start() }
+        assertTrue(done.await(20, TimeUnit.SECONDS)); assertEquals(20_000, count)
+    }
+
     @Test
     fun formatsLikeTheJvm() {
         assertEquals("3:07", "%d:%02d".format(3, 7))

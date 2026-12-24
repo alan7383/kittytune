@@ -56,6 +56,31 @@ class SocketTest {
         server.stop(0)
     }
 
+    /** A paired phone that went to sleep reads nothing: whoever sends to it, often the screen, must not wait. */
+    @Test
+    fun neverWaitsForASilentDevice() = runBlocking {
+        val port = ServerSocket(0).use { it.localPort }
+        val ready = CompletableDeferred<Unit>(); val joined = CompletableDeferred<org.java_websocket.WebSocket>(); val gone = CompletableDeferred<Unit>()
+        val server = object : WebSocketServer(InetSocketAddress(port), 2, listOf(Draft_6455(listOf(DefaultExtension()), 1_000_000))) {
+            override fun onOpen(conn: org.java_websocket.WebSocket, handshake: ClientHandshake) { joined.complete(conn) }
+            override fun onMessage(conn: org.java_websocket.WebSocket, message: String) = Unit
+            override fun onClose(conn: org.java_websocket.WebSocket, code: Int, reason: String, remote: Boolean) { gone.complete(Unit) }
+            override fun onError(conn: org.java_websocket.WebSocket?, ex: Exception) { ready.completeExceptionally(ex) }
+            override fun onStart() { ready.complete(Unit) }
+        }
+        server.isReuseAddr = true; server.start()
+        withTimeout(40_000) {
+            ready.await()
+            val silent = java.net.Socket(); silent.connect(InetSocketAddress("127.0.0.1", port), 5_000)
+            silent.getOutputStream().write("GET /v1/connect HTTP/1.1\r\nUpgrade: websocket\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n".encodeToByteArray())
+            val conn = joined.await(); val text = "x".repeat(4_000_000)
+            val spent = kotlin.time.measureTime { repeat(4) { conn.send(text) }; conn.close(1000, "bye") }
+            assertTrue(spent.inWholeMilliseconds < 2_000, "Sending took $spent")
+            gone.await(); silent.close()
+        }
+        server.stop(0)
+    }
+
     @Test
     fun exchangesDatagrams() {
         DatagramSocket(0).use { a -> DatagramSocket().use { b ->
