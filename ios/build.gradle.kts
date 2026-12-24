@@ -158,7 +158,10 @@ abstract class AndroidStrings : DefaultTask() {
         return strings
     }
 
-    /** Vectors keep their XML, with Android's own colours written out; what only widgets and launchers draw is left out. */
+    /**
+     * Vectors keep their XML, with Android's own colours written out; what only widgets and launchers draw is left out.
+     * A path painted in a colour of the theme keeps its name: MaterialYouVectorDrawable fills it in.
+     */
     private fun drawables(target: File): List<String> {
         target.apply { deleteRecursively(); mkdirs() }
         return (listOf("drawable", "drawable-nodpi").flatMap { res.get().dir(it).asFile.listFiles().orEmpty().toList() } + icons.get().asFile.listFiles().orEmpty()).sortedBy { it.name }.mapNotNull { f ->
@@ -166,7 +169,7 @@ abstract class AndroidStrings : DefaultTask() {
             val text = f.readText()
             if (!Regex("<vector[\\s>]").containsMatchIn(text)) return@mapNotNull null
             target.resolve(f.name).writeText(text.replace(Regex("\"(@android:color/|@color/)white\""), "\"#FFFFFFFF\"").replace(Regex("\"@android:color/black\""), "\"#FF000000\"")
-                .replace("\"@android:color/transparent\"", "\"#00000000\"").replace(Regex("\"\\?(android:)?attr/\\w+\""), "\"#FFFFFFFF\""))
+                .replace("\"@android:color/transparent\"", "\"#00000000\"").replace(Regex("tint=\"\\?(android:)?attr/\\w+\""), "tint=\"#FFFFFFFF\""))
             f.name
         }
     }
