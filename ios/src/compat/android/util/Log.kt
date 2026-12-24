@@ -17,7 +17,8 @@ object Log {
 
     private fun write(level: String, tag: String, message: String, error: Throwable?): Int {
         val line = "$level/$tag: $message${error?.let { "\n" + it.stackTraceToString() }.orEmpty()}"
-        NSLog("%@", line.replace("%", "%%"))
+        // The line is the format itself: after it, a Kotlin text would arrive as C characters, which %@ cannot read.
+        NSLog(line.replace("%", "%%"))
         synchronized(recent) { recent.addLast("${stamp.format(java.util.Date())} $line"); if (recent.size > 1500) recent.removeFirst() }
         return line.length
     }

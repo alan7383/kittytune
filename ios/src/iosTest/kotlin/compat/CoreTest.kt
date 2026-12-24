@@ -97,6 +97,12 @@ class CoreTest {
     }
 
     @Test
+    fun writesToTheLog() {
+        android.util.Log.w("Test", "100% \uD83D\uDC31 %@ %s", IllegalStateException("why"))
+        assertTrue("W/Test: 100% \uD83D\uDC31 %@ %s" in android.util.Log.recentLines().last())
+    }
+
+    @Test
     fun sortsNames() {
         val collator = java.text.Collator.getInstance(java.util.Locale.FRENCH)
         assertEquals(listOf("abricot", "Été", "zoo"), listOf("zoo", "Été", "abricot").sortedWith(collator))
