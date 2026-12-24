@@ -58,6 +58,10 @@ jobs:
             sleep 12; xcrun simctl io "$UDID" screenshot shots/$language.png
             sleep 25; xcrun simctl io "$UDID" screenshot shots/$language-later.png  # a cold runner may still be on the launch screen before
             xcrun simctl spawn "$UDID" launchctl list | grep -q com.alananasss.kittytune
+            xcrun simctl terminate "$UDID" com.alananasss.kittytune
+            data=$(xcrun simctl get_app_container "$UDID" com.alananasss.kittytune data)/Library/Preferences
+            xcrun simctl spawn "$UDID" defaults write "$data/soundtune_auth" is_guest_mode -bool true
+            xcrun simctl spawn "$UDID" defaults write "$data/player_state" is_setup_completed -bool true
           done
       - name: Find out why it closed
         if: failure()
