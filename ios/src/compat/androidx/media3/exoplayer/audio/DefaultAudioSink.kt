@@ -60,6 +60,23 @@ class DefaultAudioSink private constructor(private val chain: AudioProcessorChai
     private var played = 0L
     private var ended = false
     private val marks = ArrayDeque<Mark>()
+    private var turning = false
+    /** What was heard when the engine was last looked at. The screen asks for every picture it draws and must not wait for [lock]. */
+    private class Look(val timeUs: Long, val leftUs: Long, val speed: Float, val moving: Boolean) {
+        private val at = System.nanoTime()
+        private val sinceUs get() = if (moving) ((System.nanoTime() - at) / 1000 * speed).toLong() else 0L
+        val nowUs get() = timeUs + sinceUs.coerceAtMost(leftUs)
+        val pending get() = leftUs > sinceUs
+    }
+    @kotlin.concurrent.Volatile private var look: Look? = null
+    private fun look() {
+        val now = clock(); val rate = input?.sampleRate; val mark = marks.lastOrNull { it.frame <= now } ?: marks.firstOrNull()
+        if (rate == null || mark == null) { look = null; return }
+        val real = mark.timeUs + (now - mark.frame).coerceIn(0, mark.frames) * 1_000_000 / rate
+        // The engine's clock moves a buffer at a time; between two of them time has gone on.
+        val told = look?.nowUs?.takeIf { it > real && it - real < STEP_US } ?: real
+        look = Look(told, (queued - now).coerceAtLeast(0) * 1_000_000 / outFormat.sampleRate, parameters.speed, playing && turning)
+    }
     private var quiet = 0L
 
     override fun setListener(listener: AudioSink.Listener) { this.listener = listener }
@@ -104,22 +121,24 @@ class DefaultAudioSink private constructor(private val chain: AudioProcessorChai
 
     /** Frames of the queue already heard. The node's clock runs on when the queue is empty, hence the clamp. */
     private fun clock(): Long {
-        if (playing) node.lastRenderTime?.let { node.playerTimeForNodeTime(it) }?.let { if (it.sampleTimeValid) played = maxOf(played, it.sampleTime) }
+        turning = false
+        if (playing) node.lastRenderTime?.let { node.playerTimeForNodeTime(it) }?.let { if (it.sampleTimeValid) { played = maxOf(played, it.sampleTime); turning = true } }
         return played
     }
 
-    override fun play() = synchronized(lock) { playing = true; run() }
-    override fun pause() = synchronized(lock) { clock(); playing = false; node.pause(); engine?.pause(); Unit }
+    override fun play() = synchronized(lock) { playing = true; run(); look() }
+    override fun pause() = synchronized(lock) { clock(); playing = false; look(); node.pause(); engine?.pause(); Unit }
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean = synchronized(lock) {
         val format = input ?: return@synchronized true
-        if (queued - clock() > outFormat.sampleRate * AHEAD_MS / 1000) return@synchronized false
+        if (queued - clock() > outFormat.sampleRate * AHEAD_MS / 1000) { look(); return@synchronized false }
         ended = false
         val frames = (buffer.remaining() / format.bytesPerFrame).toLong(); val from = maxOf(queued, played)
         val first = queued
         push(0, buffer)
         if (queued > first) marks += Mark(from, presentationTimeUs, frames)
         while (marks.size > 2 && marks[1].frame <= played) marks.removeFirst()
+        look()
         true
     }
     private fun push(index: Int, data: ByteBuffer) {
@@ -150,16 +169,12 @@ class DefaultAudioSink private constructor(private val chain: AudioProcessorChai
         queued = maxOf(queued, played) + frames
     }
 
-    override fun getCurrentPositionUs(sourceEnded: Boolean): Long = synchronized(lock) {
-        val now = clock(); val mark = marks.lastOrNull { it.frame <= now } ?: marks.firstOrNull() ?: return@synchronized AudioSink.CURRENT_POSITION_NOT_SET
-        val rate = input?.sampleRate ?: return@synchronized AudioSink.CURRENT_POSITION_NOT_SET
-        mark.timeUs + (now - mark.frame).coerceIn(0, mark.frames) * 1_000_000 / rate
-    }
-    override fun playToEndOfStream() = synchronized(lock) { if (!ended) { drain(); ended = true } }
-    override fun isEnded() = synchronized(lock) { ended && clock() >= queued }
-    override fun hasPendingData() = synchronized(lock) { queued > clock() }
+    override fun getCurrentPositionUs(sourceEnded: Boolean): Long = look?.nowUs ?: AudioSink.CURRENT_POSITION_NOT_SET
+    override fun playToEndOfStream() = synchronized(lock) { if (!ended) { drain(); ended = true }; look() }
+    override fun isEnded() = synchronized(lock) { look(); ended && played >= queued }
+    override fun hasPendingData() = look?.pending == true
     override fun handleDiscontinuity() = Unit
-    override fun setPlaybackParameters(playbackParameters: PlaybackParameters) = synchronized(lock) { parameters = playbackParameters; tune() }
+    override fun setPlaybackParameters(playbackParameters: PlaybackParameters) = synchronized(lock) { parameters = playbackParameters; tune(); look() }
     override fun getPlaybackParameters() = parameters
     override fun setSkipSilenceEnabled(skipSilenceEnabled: Boolean) { skipSilence = skipSilenceEnabled }
     override fun getSkipSilenceEnabled() = skipSilence
@@ -173,11 +188,11 @@ class DefaultAudioSink private constructor(private val chain: AudioProcessorChai
     override fun setVolume(volume: Float) = synchronized(lock) { this.volume = volume; node.volume = volume }
     override fun flush() = synchronized(lock) {
         // A stopped node starts its clock again from zero.
-        node.stop(); queued = 0; played = 0; marks.clear(); ended = false; quiet = 0
+        node.stop(); queued = 0; played = 0; marks.clear(); ended = false; quiet = 0; look = null
         active.forEach { it.flush() }
         if (playing) run()
     }
-    override fun reset() = synchronized(lock) { playing = false; disconnect(); chain.getAudioProcessors().forEach { it.reset() }; active = emptyList(); input = null; queued = 0; played = 0; marks.clear(); ended = false }
+    override fun reset() = synchronized(lock) { playing = false; disconnect(); chain.getAudioProcessors().forEach { it.reset() }; active = emptyList(); input = null; queued = 0; played = 0; marks.clear(); ended = false; look = null }
     override fun release() = reset()
-    private companion object { const val AHEAD_MS = 250; const val SILENCE = 0.031f; const val SILENCE_MS = 150 }
+    private companion object { const val AHEAD_MS = 250; const val STEP_US = 60_000L; const val SILENCE = 0.031f; const val SILENCE_MS = 150 }
 }

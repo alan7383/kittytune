@@ -26,14 +26,16 @@ abstract class WebSocketListener {
 internal class AppleWebSocket(session: NSURLSession, private val request: Request, private val listener: WebSocketListener) : WebSocket {
     val task: NSURLSessionWebSocketTask = session.webSocketTaskWithRequest(request.toNative())
     @Volatile private var over = false
+    /** The listener takes locks its caller may hold: like OkHttp, it is never called from inside a call to this. */
+    private val telling = platform.darwin.dispatch_queue_create("kittytune.websocket.listener", null)
+    init { task.maximumMessageSize = 16L * 1024 * 1024 }
 
     fun start() { task.resume(); receive() }
     fun opened() = listener.onOpen(this, Response(request, 101, "Switching Protocols", Headers(emptyList()), ResponseBody(null, ByteArray(0)), null))
     fun closed(code: Int, reason: String) {
         if (over) return
         over = true
-        listener.onClosing(this, code, reason)
-        listener.onClosed(this, code, reason)
+        platform.darwin.dispatch_async(telling) { listener.onClosing(this, code, reason); listener.onClosed(this, code, reason) }
     }
 
     private fun receive(): Unit = task.receiveMessageWithCompletionHandler { message, error ->

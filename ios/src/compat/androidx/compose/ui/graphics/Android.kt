@@ -2,7 +2,8 @@ package androidx.compose.ui.graphics
 
 import android.graphics.Bitmap
 
-fun Bitmap.asImageBitmap(): ImageBitmap = skia.asComposeImageBitmap()
+/** A picture on screen is finished: Skia copies one that may still change, and sends it to the GPU again, every time it is drawn. */
+fun Bitmap.asImageBitmap(): ImageBitmap = skia.apply { setImmutable() }.asComposeImageBitmap()
 fun ImageBitmap.asAndroidBitmap(): Bitmap = Bitmap(asSkiaBitmap())
 fun android.graphics.RenderEffect.asComposeRenderEffect(): RenderEffect = skia.asComposeRenderEffect()
 fun android.graphics.Path.asComposePath(): Path = skia.asComposePath()

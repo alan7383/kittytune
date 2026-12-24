@@ -58,6 +58,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -98,8 +99,10 @@ import com.alananasss.kittytune.ui.common.SettingsGroupTitle
 import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.common.SettingsScaffold
 import com.alananasss.kittytune.ui.common.getSettingsShape
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The Sync category folder hub:
@@ -765,6 +768,8 @@ private fun AdvancedSection(
     var deviceName by remember { mutableStateOf(SyncLog.deviceName) }
     var listenerOn by remember { mutableStateOf(SyncService.isListenerEnabled) }
     var peerCode by remember { mutableStateOf("") }
+    // The first count reads the whole journal from disk.
+    val eventsHeld by produceState(0) { value = withContext(Dispatchers.IO) { SyncLog.size() } }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -798,7 +803,7 @@ private fun AdvancedSection(
             SettingsItem(
                 shape = getSettingsShape(3, 2),
                 title = stringResource(R.string.sync_events_held_title),
-                subtitle = String.format(stringResource(R.string.sync_events_held), SyncLog.size()),
+                subtitle = String.format(stringResource(R.string.sync_events_held), eventsHeld),
             )
         }
 

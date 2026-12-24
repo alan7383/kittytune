@@ -18,7 +18,7 @@ class Thread(private val task: () -> Unit, var name: String) {
     var priority = 5
     /** Nothing here waits on an interruption; the work it would stop ends by itself. */
     fun interrupt() = Unit
-    fun start() { platform.Foundation.NSThread.detachNewThreadWithBlock(task) }
+    fun start() { platform.Foundation.NSThread(block = task).also { if (priority > 5) it.qualityOfService = platform.Foundation.NSQualityOfServiceUserInitiated; it.start() } }
     companion object {
         private var handler: UncaughtExceptionHandler? = null
         fun getDefaultUncaughtExceptionHandler(): UncaughtExceptionHandler? = handler

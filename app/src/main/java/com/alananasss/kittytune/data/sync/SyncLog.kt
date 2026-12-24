@@ -40,15 +40,17 @@ object SyncLog {
      */
     @Volatile private var cachedDeviceId: String? = null
 
-    @get:Synchronized
-    val deviceId: String
-        get() {
-            cachedDeviceId?.let { return it }
-            val resolved = sessionFile.read()?.deviceId ?: prefs.getString(KEY_DEVICE_ID, null)?.takeIf { it.isNotBlank() }
-                ?: UUID.randomUUID().toString().also { prefs.edit().putString(KEY_DEVICE_ID, it).apply() }
-            cachedDeviceId = resolved
-            return resolved
-        }
+    /** Every playback update asks for it from the main thread, so a merge holding this lock must not make it wait. */
+    val deviceId: String get() = cachedDeviceId ?: resolveDeviceId()
+
+    @Synchronized
+    private fun resolveDeviceId(): String {
+        cachedDeviceId?.let { return it }
+        val resolved = sessionFile.read()?.deviceId ?: prefs.getString(KEY_DEVICE_ID, null)?.takeIf { it.isNotBlank() }
+            ?: UUID.randomUUID().toString().also { prefs.edit().putString(KEY_DEVICE_ID, it).apply() }
+        cachedDeviceId = resolved
+        return resolved
+    }
 
     /** A name for the pairing screen, so two devices are told apart by something readable. */
     var deviceName: String

@@ -48,7 +48,7 @@ class ConnectivityManager internal constructor() {
         open fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = Unit
     }
 
-    private class State(val network: Network?, val capabilities: NetworkCapabilities?, val metered: Boolean)
+    private class State(val network: Network?, val capabilities: NetworkCapabilities?, val metered: Boolean, val where: Set<String> = emptySet(), val kinds: Set<Int> = emptySet())
 
     // Until the first report, assume a network: a wrong "offline" would hide the whole app.
     @Volatile private var state = State(Network(0), NetworkCapabilities(setOf(NetworkCapabilities.TRANSPORT_WIFI)), false)
@@ -68,7 +68,10 @@ class ConnectivityManager internal constructor() {
                     if (nw_path_uses_interface_type(path, nw_interface_type_wired)) add(NetworkCapabilities.TRANSPORT_ETHERNET)
                     if (nw_path_uses_interface_type(path, nw_interface_type_other)) add(NetworkCapabilities.TRANSPORT_VPN)
                 }
-                State(Network(++count), NetworkCapabilities(kinds), nw_path_is_expensive(path))
+                // The system also reports small changes of the same network; a new one here would hang up on every paired device.
+                val where = runCatching { java.net.NetworkInterface.getNetworkInterfaces().filter { it.isUp && !it.isLoopback }.flatMap { i -> i.inetAddresses.map { "${i.name} ${it.hostAddress}" } }.toSet() }.getOrDefault(emptySet())
+                val same = before.network?.takeIf { before.where == where && before.kinds == kinds }
+                State(same ?: Network(++count), NetworkCapabilities(kinds), nw_path_is_expensive(path), where, kinds)
             }
             callbacks.keys.forEach { tell(it, before, state) }
         }

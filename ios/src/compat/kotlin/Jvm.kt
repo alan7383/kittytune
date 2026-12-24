@@ -5,11 +5,9 @@ import java.lang.Class as JavaClass
 import kotlin.native.identityHashCode
 import kotlin.time.Clock
 import kotlin.time.TimeSource
-import kotlinx.atomicfu.locks.ReentrantLock
 import kotlinx.atomicfu.locks.reentrantLock
 
 private val start = TimeSource.Monotonic.markNow()
-private val monitors = Array(64) { reentrantLock() }
 
 object System {
     private val properties = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -74,17 +72,40 @@ object Math {
     fun floorDiv(a: Long, b: Long): Long = a.floorDiv(b)
 }
 
-/** Monitors by identity hash: two objects may share one, which is safe since they are reentrant. */
+/** One lock per object, as on the JVM: objects sharing one would wait for each other for no reason, or for ever. */
 @OptIn(kotlin.contracts.ExperimentalContracts::class)
 inline fun <R> synchronized(lock: Any, block: () -> R): R {
     kotlin.contracts.contract { callsInPlace(block, kotlin.contracts.InvocationKind.EXACTLY_ONCE) }
-    val monitor = monitorOf(lock)
-    monitor.lock()
-    try { return block() } finally { monitor.unlock() }
+    val monitor = enter(lock)
+    try { return block() } finally { leave(monitor) }
+}
+
+/** An object's lock, which exists while somebody holds it or waits for it. */
+@PublishedApi
+internal class Monitor(internal val shelf: Shelf) { internal val lock = reentrantLock(); internal var owner: Any? = null; internal var users = 0 }
+internal class Shelf { val door = reentrantLock(); val used = ArrayList<Monitor>(); val spare = ArrayList<Monitor>() }
+private val shelves = Array(64) { Shelf() }
+
+@PublishedApi
+internal fun enter(lock: Any): Monitor {
+    val shelf = shelves[(lock.identityHashCode() and Int.MAX_VALUE) % shelves.size]
+    shelf.door.lock()
+    val monitor = try {
+        var found: Monitor? = null
+        for (i in shelf.used.indices) if (shelf.used[i].owner === lock) { found = shelf.used[i]; break }
+        (found ?: (shelf.spare.removeLastOrNull() ?: Monitor(shelf)).also { it.owner = lock; shelf.used += it }).also { it.users++ }
+    } finally { shelf.door.unlock() }
+    monitor.lock.lock()
+    return monitor
 }
 
 @PublishedApi
-internal fun monitorOf(lock: Any): ReentrantLock = monitors[(lock.identityHashCode() and Int.MAX_VALUE) % monitors.size]
+internal fun leave(monitor: Monitor) {
+    monitor.lock.unlock()
+    val shelf = monitor.shelf
+    shelf.door.lock()
+    try { if (--monitor.users == 0) { monitor.owner = null; shelf.used.remove(monitor); shelf.spare += monitor } } finally { shelf.door.unlock() }
+}
 
 val <T : Any> kotlin.reflect.KClass<T>.java: JavaClass<T> get() = JavaClass(this)
 val <T : Any> T.javaClass: JavaClass<T> get() = @Suppress("UNCHECKED_CAST") JavaClass(this::class as kotlin.reflect.KClass<T>)

@@ -120,6 +120,9 @@ abstract class PosixSocket internal constructor(type: Int, given: Int = -1) : Cl
             memScoped { val t = alloc<timeval>(); t.tv_sec = (value / 1000).convert(); t.tv_usec = (value % 1000 * 1000).convert(); setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, t.ptr, sizeOf<timeval>().convert()) }
         }
 
+    /** Without it, writing to a device that went away waits for minutes. */
+    internal fun sendTimeout(ms: Int) = memScoped { val t = alloc<timeval>(); t.tv_sec = (ms / 1000).convert(); t.tv_usec = 0; setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, t.ptr, sizeOf<timeval>().convert()); Unit }
+
     internal inline fun <R> named(address: InetAddress, port: Int, use: (CPointer<sockaddr>, UInt) -> R): R = memScoped {
         val a = alloc<sockaddr_in>()
         memset(a.ptr, 0, sizeOf<sockaddr_in>().convert())
@@ -187,7 +190,7 @@ class Socket internal constructor(given: Int) : PosixSocket(SOCK_STREAM, given) 
         override fun write(byte: Int) = write(byteArrayOf(byte.toByte()), 0, 1)
         override fun write(bytes: ByteArray, offset: Int, length: Int) {
             var sent = 0
-            while (sent < length) { val n = bytes.usePinned { send(fd, it.addressOf(offset + sent), (length - sent).convert(), 0) }.toInt(); if (n < 0) failed(); sent += n }
+            while (sent < length) { if (isClosed) throw SocketException("Socket closed"); val n = bytes.usePinned { send(fd, it.addressOf(offset + sent), (length - sent).convert(), 0) }.toInt(); if (n < 0) failed(); sent += n }
         }
         override fun close() = this@Socket.close()
     }

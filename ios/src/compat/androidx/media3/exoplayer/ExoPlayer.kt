@@ -29,6 +29,10 @@ import kotlinx.coroutines.launch
 import platform.AVFAudio.*
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_queue_attr_make_with_qos_class
+import platform.darwin.dispatch_queue_create
+import platform.posix.QOS_CLASS_USER_INITIATED
 
 interface Renderer
 class SeekParameters private constructor() { companion object { val EXACT = SeekParameters(); val DEFAULT = EXACT; val CLOSEST_SYNC = EXACT } }
@@ -50,6 +54,9 @@ open class DefaultRenderersFactory(private val context: Context) {
 /**
  * media3's player over Apple's audio. Songs in the clear are decoded here and go through the same effects as on
  * Android; protected ones play in a [ProtectedDeck]. Used from its looper only, like the original.
+ *
+ * That looper is usually the screen's, so nothing here may wait for the sound: starting, stopping or emptying the
+ * system's audio takes up to a second and happens in order on [work].
  */
 class ExoPlayer private constructor(b: Builder) : Player {
     class Builder(internal val context: Context) {
@@ -80,7 +87,13 @@ class ExoPlayer private constructor(b: Builder) : Player {
     private val renderer: MediaCodecAudioRenderer?
     private val real: Boolean
     private val observers = ArrayList<Any>()
+    /** Guards the list, for an instant at a time. */
     private val lock = Any()
+    /** Held while the sink is written to or changed, which can take long: never on the looper. */
+    private val door = Any()
+    private val work = dispatch_queue_create("com.alananasss.kittytune.player", dispatch_queue_attr_make_with_qos_class(null, QOS_CLASS_USER_INITIATED, 0))
+    /** A sink of the app's own only fills an array, and whoever made it expects the change at once. */
+    private fun sound(act: () -> Unit) { if (real) dispatch_async(work) { act() } else act() }
     private var entries: List<Entry> = emptyList()
     private var index = 0
     private var load: Load? = null
@@ -141,18 +154,21 @@ class ExoPlayer private constructor(b: Builder) : Player {
     /** Reads one song after another into the sink, on a thread of its own, until something else is wanted. */
     private inner class Load(private val first: Entry, private val startUs: Long) {
         @kotlin.concurrent.Volatile var stopped = false
+        /** Whether the sink has been emptied of what played before. */
+        @kotlin.concurrent.Volatile var begun = false
         @kotlin.concurrent.Volatile var fed = false
         @kotlin.concurrent.Volatile var finished = false
         @kotlin.concurrent.Volatile var reader: Reader? = null
         @kotlin.concurrent.Volatile var spans = listOf(Span(first, 0, startUs))
-        private var feed: Feed? = null
-        fun start() = Thread({ run() }, "player").start()
-        fun stop() { synchronized(lock) { stopped = true }; feed?.close(); reader?.close() }
+        @kotlin.concurrent.Volatile private var feed: Feed? = null
+        fun start() = sound { begun = true; if (!stopped) Thread({ run() }, "player").also { it.priority = 8 }.start() }
+        /** Nothing is written once this is set and [door] was free. */
+        fun stop() { stopped = true; feed?.close(); reader?.close() }
         private fun post(act: () -> Unit) { scope.launch { if (load === this@Load && !stopped) act() } }
 
         private fun open(entry: Entry, startUs: Long): Reader? {
             val uri = entry.address ?: entry.item.localConfiguration?.uri ?: throw IOException("Nothing to play")
-            return openReader(data, uri, startUs, { feed = it }, { entry.address = it }) { address, list ->
+            return openReader(data, uri, startUs, { feed = it; if (stopped) it.close() }, { entry.address = it }) { address, list ->
                 protect(entry, address, startUs, list.segments.last().let { it.relativeStartTimeUs + it.durationUs }); null
             }
         }
@@ -160,7 +176,7 @@ class ExoPlayer private constructor(b: Builder) : Player {
             if (!real) throw PlaybackException("Protected audio cannot be read", null, PlaybackException.ERROR_CODE_DRM_SCHEME_UNSUPPORTED)
             val manager = drm.get(entry.item) as? DefaultDrmSessionManager ?: throw PlaybackException("No key for this song", null, PlaybackException.ERROR_CODE_DRM_SCHEME_UNSUPPORTED)
             // After another song, it starts once that one is heard to its end.
-            if (entry !== first) { sink.playToEndOfStream(); while (!stopped && !sink.isEnded()) Thread.sleep(10) }
+            if (entry !== first) { synchronized(door) { if (stopped) return; sink.playToEndOfStream() }; while (!stopped && !sink.isEnded()) Thread.sleep(10) }
             post { if (entry !== first) advance(entry); entry.durationUs = lengthUs; entry.format = Format.Builder().setSampleMimeType(MimeTypes.AUDIO_AAC).setSampleRate(44100).setChannelCount(2).build(); protected(address, manager, startUs) }
         }
         private fun run() {
@@ -172,23 +188,23 @@ class ExoPlayer private constructor(b: Builder) : Player {
                         if (entry.address == null || entry.address == entry.item.localConfiguration?.uri || stopped) throw e
                         entry.address = null; open(entry, start)
                     } ?: return
-                    synchronized(lock) { reader = made; if (stopped) made.close() }
+                    reader = made; if (stopped) made.close()
                     val sound = made.sound
                     val format = Format.Builder().setSampleMimeType(sound.mime).setSampleRate(sound.rate).setChannelCount(sound.channels).setAverageBitrate(sound.bitrate).build()
                     val read = entry; post { val now = current(read); now.durationUs = made.durationUs; now.format = format; if (now === entries.getOrNull(index)) { timeline(Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE); tracks(); flush() } }
                     val pcm = format.buildUpon().setPcmEncoding(C.ENCODING_PCM_16BIT).build()
-                    synchronized(lock) { if (stopped) return; sink.configure(pcm, 0, null); renderer?.started(entry.item, pcm, start, offset, follows) }
+                    synchronized(door) { if (stopped) return; sink.configure(pcm, 0, null); renderer?.started(entry.item, pcm, start, offset, follows) }
                     var end = start
                     while (true) {
                         val next = made.read() ?: break
                         val buffer = ByteBuffer.wrap(next.bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-                        while (true) { val taken = synchronized(lock) { if (stopped) return; sink.handleBuffer(buffer, offset + next.timeUs, 1) }; if (taken) break; fed = true; Thread.sleep(10) }
+                        while (true) { val taken = synchronized(door) { if (stopped) return; sink.handleBuffer(buffer, offset + next.timeUs, 1) }; if (taken) break; fed = true; Thread.sleep(10) }
                         end = next.timeUs + next.bytes.size / (2L * sound.channels) * 1_000_000 / sound.rate
                     }
                     made.close(); fed = true
                     var after = follower(entry)
                     if (after == null) {
-                        synchronized(lock) { if (stopped) return; sink.playToEndOfStream() }
+                        synchronized(door) { if (stopped) return; sink.playToEndOfStream() }
                         while (!stopped && !sink.isEnded()) { Thread.sleep(10); after = follower(entry); if (after != null) break }
                         if (after == null) { finished = true; post { finish() }; return }
                     }
@@ -219,7 +235,7 @@ class ExoPlayer private constructor(b: Builder) : Player {
     private fun finish() { settle(); state(Player.STATE_ENDED) }
     private fun fail(error: PlaybackException) { held = currentPosition * 1000; close(); prepared = false; playerError = error; emit(Player.EVENT_PLAYER_ERROR) { it.onPlayerError(error) }; state(Player.STATE_IDLE) }
 
-    private fun close() { ticker?.cancel(); ticker = null; load?.stop(); load = null; deck?.close(); deck = null; synchronized(lock) { sink.pause(); if (lost) sink.reset() else sink.flush() }; lost = false }
+    private fun close() { ticker?.cancel(); ticker = null; load?.stop(); load = null; deck?.close(); deck = null; val gone = lost; lost = false; sound { synchronized(door) { sink.pause(); if (gone) sink.reset() else sink.flush() } } }
     private fun begin(positionUs: Long) {
         val entry = entries.getOrNull(index)
         held = positionUs.coerceAtLeast(0)
@@ -244,7 +260,7 @@ class ExoPlayer private constructor(b: Builder) : Player {
         timeline(Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE); tracks(); tick()
     }
     /** The song being heard, which the reading is ahead of. */
-    private fun settle() { val l = load ?: return; val at = sink.getCurrentPositionUs(false); if (at == AudioSink.CURRENT_POSITION_NOT_SET) return
+    private fun settle() { val l = load?.takeIf { it.begun } ?: return; val at = sink.getCurrentPositionUs(false); if (at == AudioSink.CURRENT_POSITION_NOT_SET) return
         val span = l.spans.lastOrNull { it.offsetUs + it.startUs <= at } ?: return
         if (span !== heard) { val before = heard; heard = span; if (before != null && l.spans.contains(before)) advance(span.entry) } }
     private var heard: Span? = null
@@ -266,9 +282,12 @@ class ExoPlayer private constructor(b: Builder) : Player {
     /** Sound only runs when it is wanted, possible and there is some. */
     private fun drive() {
         val on = playWhenReady && !interrupted; val run = on && playbackState == Player.STATE_READY
-        if (on && real && (load != null || deck != null)) Session.activate()
-        deck?.play(on)
-        if (load != null && run != driven) { driven = run; synchronized(lock) { if (run) sink.play() else sink.pause() } }
+        deck?.let { d -> when {
+            !on || Session.active -> d.play(on)
+            Session.due() -> sound { Session.activate(); scope.launch { if (deck === d) d.play(playWhenReady && !interrupted) } }
+            !Session.waking -> d.play(true)
+        } }
+        if (load != null && run != driven) { driven = run; sound { if (run && real) Session.activate(); synchronized(door) { if (run) sink.play() else sink.pause() } } }
         changed()
     }
     private var driven = false
@@ -338,7 +357,7 @@ class ExoPlayer private constructor(b: Builder) : Player {
     override fun play() { playWhenReady = true }
     override fun pause() { playWhenReady = false }
     override fun stop() { held = currentPosition * 1000; close(); deckEntry = null; prepared = false; state(Player.STATE_IDLE) }
-    override fun release() { if (released) return; stop(); released = true; listeners.clear(); analytics.clear(); observers.forEach { NSNotificationCenter.defaultCenter.removeObserver(it) }; observers.clear(); sink.reset(); sink.release() }
+    override fun release() { if (released) return; stop(); released = true; listeners.clear(); analytics.clear(); observers.forEach { NSNotificationCenter.defaultCenter.removeObserver(it) }; observers.clear(); sound { synchronized(door) { sink.reset(); sink.release() } } }
     override fun seekTo(positionMs: Long) = seekTo(index, positionMs)
     override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
         val old = Player.PositionInfo(index, currentMediaItem, currentPosition); val moved = mediaItemIndex != index && mediaItemIndex in entries.indices
@@ -360,9 +379,9 @@ class ExoPlayer private constructor(b: Builder) : Player {
     override var shuffleModeEnabled = false
         set(value) { if (field == value) return; field = value; emit(Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED) { it.onShuffleModeEnabledChanged(value) }; flush() }
     override var playbackParameters = PlaybackParameters.DEFAULT
-        set(value) { if (field == value) return; field = value; sink.setPlaybackParameters(value); deck?.tune(value); emit(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED) { it.onPlaybackParametersChanged(value) }; flush() }
+        set(value) { if (field == value) return; field = value; sound { sink.setPlaybackParameters(value) }; deck?.tune(value); emit(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED) { it.onPlaybackParametersChanged(value) }; flush() }
     override var volume = 1f
-        set(value) { val v = value.coerceIn(0f, 1f); if (field == v) return; field = v; sink.setVolume(v); deck?.volume(v); listeners.toList().forEach { it.onVolumeChanged(v) } }
+        set(value) { val v = value.coerceIn(0f, 1f); if (field == v) return; field = v; sound { sink.setVolume(v) }; deck?.volume(v); listeners.toList().forEach { it.onVolumeChanged(v) } }
     var skipSilenceEnabled: Boolean get() = sink.getSkipSilenceEnabled(); set(value) = sink.setSkipSilenceEnabled(value)
     /** iOS chooses the output; the person does it in Control Center. */
     fun setPreferredAudioDevice(device: android.media.AudioDeviceInfo?) = Unit
@@ -376,7 +395,7 @@ class ExoPlayer private constructor(b: Builder) : Player {
     override val duration get() = entries.getOrNull(index)?.durationUs?.takeIf { it > 0 }?.let { it / 1000 } ?: C.TIME_UNSET
     override val currentPosition: Long get() {
         deck?.let { return it.positionUs / 1000 }
-        val l = load ?: return held / 1000
+        val l = load?.takeIf { it.begun } ?: return held / 1000
         val at = sink.getCurrentPositionUs(false); if (at == AudioSink.CURRENT_POSITION_NOT_SET) return held / 1000
         val span = (heard?.takeIf { it in l.spans } ?: l.spans.first())
         return (at - span.offsetUs).coerceAtLeast(0) / 1000
@@ -387,10 +406,16 @@ class ExoPlayer private constructor(b: Builder) : Player {
     /** Without this the sound would stop with the screen. */
     private object Session {
         private var set = false
-        fun activate() { if (set && active) return; val s = AVAudioSession.sharedInstance()
+        @kotlin.concurrent.Volatile var active = false; private set
+        @kotlin.concurrent.Volatile var waking = false; private set
+        private var next = 0L
+        /** Whether to try now: a refusal is not asked about again at once. */
+        fun due(): Boolean { val now = android.os.SystemClock.elapsedRealtime(); return (!active && !waking && now >= next).also { if (it) { waking = true; next = now + 2000 } } }
+        /** The system may take a second over this. */
+        fun activate() = synchronized(this) { try { open() } finally { waking = false } }
+        private fun open() { if (set && active) return; val s = AVAudioSession.sharedInstance()
             if (!set) { set = s.setCategory(AVAudioSessionCategoryPlayback, null)
                 NSNotificationCenter.defaultCenter.addObserverForName(AVAudioSessionInterruptionNotification, null, null) { active = false } }
             active = s.setActive(true, null); if (!active) Log.w("ExoPlayer", "The audio session stays closed") }
-        private var active = false
     }
 }

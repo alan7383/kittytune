@@ -6,10 +6,14 @@ import kotlin.concurrent.Volatile
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import okio.Buffer
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_queue_create
 
-/** One accepted connection, RFC 6455 from the server's side. */
+/** One accepted connection, RFC 6455 from the server's side. As in the Java library, whoever sends or closes never waits for the network: the screen does both. */
 class WebSocket internal constructor(internal val socket: Socket, private val limit: Int) {
     private val lock = SynchronizedObject()
+    private val writer = dispatch_queue_create("kittytune.websocket", null)
+    init { socket.sendTimeout(10_000) }
     @Volatile private var closing = false
     internal var code = 1006
     internal var reason = ""
@@ -22,14 +26,17 @@ class WebSocket internal constructor(internal val socket: Socket, private val li
     fun close(code: Int, reason: String = "") {
         synchronized(lock) { if (closing) return; closing = true }
         this.code = code; this.reason = reason
-        runCatching { frame(8, Buffer().writeShort(code).writeUtf8(reason).readByteArray()) }
-        socket.close()
+        frame(8, Buffer().writeShort(code).writeUtf8(reason).readByteArray())
+        end()
     }
+    /** Lets go of the connection once what was to be said is said. */
+    internal fun end() = dispatch_async(writer) { socket.close() }
 
     private fun frame(kind: Int, body: ByteArray) {
         val out = Buffer().writeByte(0x80 or kind)
         when { body.size < 126 -> out.writeByte(body.size); body.size < 65536 -> out.writeByte(126).writeShort(body.size); else -> out.writeByte(127).writeLong(body.size.toLong()) }
-        synchronized(lock) { socket.getOutputStream().write(out.write(body).readByteArray()) }
+        val bytes = out.write(body).readByteArray()
+        dispatch_async(writer) { if (!socket.isClosed) runCatching { socket.getOutputStream().write(bytes) }.onFailure { socket.close() } }
     }
 
     /** The next text message, or null when the other side is gone. */

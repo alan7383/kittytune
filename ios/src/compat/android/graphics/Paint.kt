@@ -63,8 +63,12 @@ class BitmapShader(private val bitmap: Bitmap, private val x: TileMode, private 
     override fun make() = image.makeShader(x.skia, y.skia, if (filterMode == FILTER_MODE_NEAREST) SamplingMode.DEFAULT else SamplingMode.LINEAR, null)
 }
 /** AGSL is Skia's own shading language: the Android sources run as they are. */
+/** Compiled effects by source: the app asks for the same few again each time a layer is updated, and compiling holds up the frame. */
+private val effects = HashMap<String, RuntimeEffect>()
+private fun effect(source: String) = synchronized(effects) { effects.getOrPut(source) { RuntimeEffect.makeForShader(source) } }
+
 class RuntimeShader(source: String) : Shader() {
-    internal val builder = RuntimeShaderBuilder(RuntimeEffect.makeForShader(source))
+    internal val builder = RuntimeShaderBuilder(effect(source))
     fun setFloatUniform(name: String, a: Float) { builder.uniform(name, a) }
     fun setFloatUniform(name: String, a: Float, b: Float) { builder.uniform(name, a, b) }
     fun setFloatUniform(name: String, a: Float, b: Float, c: Float) { builder.uniform(name, a, b, c) }

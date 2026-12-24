@@ -170,6 +170,7 @@ fun LoginScreen(
                 }
             } else {
                 Log.w(TAG, "Token exchange failed after OAuth callback")
+                android.widget.Toast.makeText(context, context.getString(R.string.error_generic), android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }

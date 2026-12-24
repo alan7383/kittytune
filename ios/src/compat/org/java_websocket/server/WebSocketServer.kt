@@ -57,12 +57,12 @@ abstract class WebSocketServer(private val address: InetSocketAddress, workers: 
         try {
             conn.socket.soTimeout = 0
             // A write to a peer that vanished fails after a while, which ends the read below.
-            Thread({ while (conn.isOpen) { Thread.sleep(connectionLostTimeout * 1000L); if (conn.isOpen && runCatching { conn.ping() }.isFailure) conn.socket.close() } }).start()
+            Thread({ while (conn.isOpen) { Thread.sleep(connectionLostTimeout * 1000L); if (conn.isOpen) conn.ping() } }).start()
             onOpen(conn, handshake)
             while (true) onMessage(conn, conn.receive() ?: break)
         } catch (e: SocketTimeoutException) { onError(conn, e)
         } catch (e: Exception) { if (conn.isOpen) onError(conn, e) }
-        conn.socket.close(); open.remove(conn)
+        conn.end(); open.remove(conn)
         onClose(conn, conn.code, conn.reason, true)
     }
 

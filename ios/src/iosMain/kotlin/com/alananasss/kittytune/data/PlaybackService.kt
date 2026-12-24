@@ -24,6 +24,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.toNSData
 import org.jetbrains.skia.Image
 import platform.MediaPlayer.*
@@ -127,9 +128,10 @@ class PlaybackService : Service() {
         drawing?.cancel()
         drawing = scope.launch {
             val request = ImageRequest.Builder(PlatformContext.INSTANCE).data(url).size(600, 600).build()
-            val found = (SingletonImageLoader.get(PlatformContext.INSTANCE).execute(request) as? SuccessResult)?.image?.toBitmap() ?: return@launch
-            val data = Image.makeFromBitmap(found).encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 90)?.bytes ?: return@launch
-            val image = UIImage.imageWithData(data.toNSData()) ?: return@launch
+            val image = withContext(Dispatchers.Default) {
+                val found = (SingletonImageLoader.get(PlatformContext.INSTANCE).execute(request) as? SuccessResult)?.image?.toBitmap()
+                found?.let { Image.makeFromBitmap(it).encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 90) }?.bytes?.let { UIImage.imageWithData(it.toNSData()) }
+            } ?: return@launch
             if (artworkOf == url) { artwork = MPMediaItemArtwork(boundsSize = image.size) { image }; show() }
         }
     }
