@@ -28,6 +28,13 @@ class Screen: XCTestCase {
         element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
+    func quiet(_ seconds: TimeInterval) {
+        let clock = DateFormatter(); clock.dateFormat = "HH:mm:ss"
+        pause(3); let from = clock.string(from: Date())
+        pause(seconds); let to = clock.string(from: Date())
+        if let folder = ProcessInfo.processInfo.environment["SHOTS"] { try? "\(from) \(to)".write(toFile: "\(folder)/\(type(of: self))-quiet.txt", atomically: true, encoding: .utf8) }
+    }
+
     func pause(_ seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
 }
 
@@ -45,6 +52,8 @@ final class PlayTest: Screen {
         app.swipeUp(); app.swipeUp(); app.swipeDown(); keep("scrolled")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.83)).tap()
         pause(8); keep("player")
+        // Reading the screen stops it, so the measure is taken while nobody looks.
+        quiet(25)
         app.swipeDown(); pause(3); keep("closed")
         XCTAssertEqual(app.state, .runningForeground)
     }

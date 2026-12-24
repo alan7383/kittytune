@@ -13,6 +13,10 @@ report() {  # NAME LOG
   echo "--- $1: memory collections"; grep -oE 'collection [0-9]+: .*' "$2" | uniq | sed -n '1p;$p'
   echo "--- $1: what played"; grep -oE 'plays [0-9]+ of .*' "$2" | sed -n '1p;$p'
 }
+stalls() {  # NAME LOG FROM TO: how much of that time the screen stood still
+  awk -v name="$1" -v a="$3" -v b="$4" '{ t = substr($2, 1, 8) } t >= a && t <= b && /main thread held/ { for (i = 1; i <= NF; i++) if ($i == "held") { n++; s += $(i + 1); if ($(i + 1) > m) m = $(i + 1) } }
+    END { printf "--- %s, untouched from %s to %s: stood still %d times, %d ms in all, %d ms at most\n", name, a, b, n, s, m }' "$2"
+}
 must_play() {  # NAME LOG: at least five seconds went by in a song
   [ "$(grep -cE 'plays [1-9][0-9]{3,} of' "$2")" -ge 5 ] || { echo "error: $1 played nothing"; failed=1; }
 }
@@ -41,18 +45,24 @@ xcrun simctl spawn "$UDID" defaults write "$data/sync_state" known_devices -stri
   '[{"deviceId":"asleep","deviceName":"Asleep","host":"10.255.255.1","port":47653,"secret":"0123456789012345678901234567890123456789","platform":"android","lastSyncedAtMs":1,"pairedAtMs":1}]'
 try PlayTest
 must_play PlayTest "$out/PlayTest-app.txt"
+stalls PlayTest "$out/PlayTest-app.txt" $(cat "$out/PlayTest-quiet.txt")
 xcrun simctl terminate "$UDID" $app 2> /dev/null
 
-# A file, which plays without any network.
+# A file, which plays without any network; a song from the network follows it.
 home=$(xcrun simctl get_app_container "$UDID" $app data)  # installing the test again may have moved it
 python3 - "$home/Documents/tone.wav" << 'PY'
 import math, struct, sys, wave
 w = wave.open(sys.argv[1], 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
-w.writeframes(b''.join(struct.pack('<hh', v, v) for v in (int(3000 * math.sin(i * 0.0627)) for i in range(44100 * 60)))); w.close()
+w.writeframes(b''.join(struct.pack('<hh', v, v) for v in (int(3000 * math.sin(i * 0.0627)) for i in range(44100 * 20)))); w.close()
 PY
 [ -f "$home/Documents/tone.wav" ] || { echo "error: no file to play"; exit 1; }
 xcrun simctl launch --stdout="$out/file.out" --stderr="$out/file.err" "$UDID" $app -AppleLanguages "(en)" -open "file://$home/Documents/tone.wav"
-sleep 35; xcrun simctl io "$UDID" screenshot "$out/file.png"
+sleep 15; from=$(date '+%T'); sleep 15; xcrun simctl io "$UDID" screenshot "$out/file.png"; middle=$(date '+%T'); sleep 40; to=$(date '+%T')
+xcrun simctl io "$UDID" screenshot "$out/file-next.png"
+touch "$home/tmp/dump-please"; for i in $(seq 40); do grep -q 'dumped: ' "$out/file.err" && break; sleep 1; done
+python3 "$(dirname "$0")/memory.py" "$home/tmp/memory.dump" 2>&1 | tee "$out/memory.txt"
+gzip -1 < "$home/tmp/memory.dump" > "$out/memory.dump.gz"; rm -f "$home/tmp/memory.dump"
 report file "$out/file.err"
+stalls "a file" "$out/file.err" "$from" "$middle"; stalls "the next song" "$out/file.err" "$middle" "$to"
 must_play file "$out/file.err"
 exit $failed

@@ -35,7 +35,7 @@ import platform.UIKit.UIViewController
 /** The whole app, as the one view controller the Swift side shows. */
 fun kittyTuneViewController(): UIViewController = ComposeUIViewController(configure = { KittyTuneApp.instance.start(); openForTesting() }) { AndroidEnvironment { KittyTuneRoot() } }
 
-/** Development builds open the address given as `-open ADDRESS`, as if another app had, and say what plays: tools/ios/use.sh relies on both. */
+/** Development builds open the address given as `-open ADDRESS`, as if another app had, say what plays and write their memory out: tools/ios/use.sh relies on both. */
 @OptIn(kotlin.experimental.ExperimentalNativeApi::class, kotlin.native.runtime.NativeRuntimeApi::class)
 private fun openForTesting() {
     if (!Platform.isDebugBinary) return
@@ -45,6 +45,14 @@ private fun openForTesting() {
             kotlin.native.runtime.GC.lastGCInfo?.let { gc ->
                 val pause = (gc.firstPauseEndTimeNs - gc.firstPauseRequestTimeNs) + ((gc.secondPauseEndTimeNs ?: 0) - (gc.secondPauseRequestTimeNs ?: 0))
                 android.util.Log.d("Memory", "collection ${gc.epoch}: paused ${pause / 1_000_000} ms, kept ${gc.memoryUsageAfter.values.sumOf { it.totalObjectsSizeBytes } / 1_048_576} MB")
+            }
+            val ask = java.io.File("${platform.Foundation.NSHomeDirectory()}/tmp/dump-please")
+            if (ask.exists()) {
+                ask.delete()
+                val to = platform.posix.open("${platform.Foundation.NSHomeDirectory()}/tmp/memory.dump", platform.posix.O_WRONLY or platform.posix.O_CREAT or platform.posix.O_TRUNC, 420)
+                @OptIn(kotlin.native.runtime.NativeRuntimeApi::class)
+                android.util.Log.d("Memory", "dumped: ${kotlin.native.runtime.Debugging.dumpMemory(to.toLong())}")
+                platform.posix.close(to)
             }
             val player = com.alananasss.kittytune.data.MusicManager.player
             if (player.isPlaying) android.util.Log.d("Playback", "plays ${player.currentPosition} of ${player.duration} ms: ${player.currentMediaItem?.mediaMetadata?.title}")
