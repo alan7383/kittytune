@@ -36,7 +36,7 @@ class CustomTabsIntent private constructor() {
             if (found != null) com.alananasss.kittytune.AppLinks.open(found)
             else android.util.Log.w("CustomTabs", "The sign-in page closed: ${error?.localizedDescription}")
         }
-        session.presentationContextProvider = Anchor
+        session.presentationContextProvider = anchor
         running = session
         if (!session.start()) { running = null; android.util.Log.w("CustomTabs", "The sign-in page does not open") }
     }
@@ -44,6 +44,7 @@ class CustomTabsIntent private constructor() {
 
 /** Kept while it shows: the system does not. */
 private var running: ASWebAuthenticationSession? = null
-private object Anchor : NSObject(), ASWebAuthenticationPresentationContextProvidingProtocol {
+private val anchor = Anchor()
+private class Anchor : NSObject(), ASWebAuthenticationPresentationContextProvidingProtocol {
     override fun presentationAnchorForWebAuthenticationSession(session: ASWebAuthenticationSession): ASPresentationAnchor = UIApplication.sharedApplication.keyWindow ?: UIWindow()
 }
