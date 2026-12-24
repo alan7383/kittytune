@@ -10,6 +10,7 @@ failed=0
 
 report() {  # NAME LOG
   echo "--- $1: times the screen stood still"; grep -oE 'KittyTune (main thread held|held by) .*' "$2" | cut -c1-1500 | tail -80
+  echo "--- $1: memory collections"; grep -oE 'collection [0-9]+: .*' "$2" | uniq | sed -n '1p;$p'
   echo "--- $1: what played"; grep -oE 'plays [0-9]+ of .*' "$2" | sed -n '1p;$p'
 }
 must_play() {  # NAME LOG: at least five seconds went by in a song

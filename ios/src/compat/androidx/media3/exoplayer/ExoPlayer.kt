@@ -161,7 +161,7 @@ class ExoPlayer private constructor(b: Builder) : Player {
         @kotlin.concurrent.Volatile var reader: Reader? = null
         @kotlin.concurrent.Volatile var spans = listOf(Span(first, 0, startUs))
         @kotlin.concurrent.Volatile private var feed: Feed? = null
-        fun start() = sound { begun = true; if (!stopped) Thread({ run() }, "player").also { it.priority = 8 }.start() }
+        fun start() = sound { begun = true; if (!stopped) Thread({ run() }, "player").also { if (real) it.priority = 8 }.start()  /* an analysis is no rush: the screen comes first */ }
         /** Nothing is written once this is set and [door] was free. */
         fun stop() { stopped = true; feed?.close(); reader?.close() }
         private fun post(act: () -> Unit) { scope.launch { if (load === this@Load && !stopped) act() } }

@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+
 package java.nio
 
 class ByteOrder private constructor(private val name: String) {
@@ -44,6 +46,13 @@ class ByteBuffer internal constructor(internal val data: ByteArray, internal val
     fun arrayOffset() = offset
 
     private fun load(i: Int, n: Int): Long {
+        // Every sample of every effect goes through here: whole words, not bytes. The device itself is little-endian.
+        val from = offset + i
+        if (little) when (n) {
+            2 -> return data.getShortAt(from).toLong()
+            4 -> return data.getIntAt(from).toLong()
+            8 -> return data.getLongAt(from)
+        }
         var v = 0L
         if (little) for (k in n - 1 downTo 0) v = v shl 8 or (data[offset + i + k].toLong() and 0xff)
         else for (k in 0 until n) v = v shl 8 or (data[offset + i + k].toLong() and 0xff)
@@ -51,7 +60,14 @@ class ByteBuffer internal constructor(internal val data: ByteArray, internal val
     }
     private fun store(i: Int, n: Int, v: Long): ByteBuffer {
         check(!readOnly) { "Read-only buffer" }
-        for (k in 0 until n) data[offset + i + k] = (v shr 8 * (if (little) k else n - 1 - k)).toByte()
+        val to = offset + i
+        if (n == 1) { data[to] = v.toByte(); return this }
+        if (little) when (n) {
+            2 -> { data.setShortAt(to, v.toShort()); return this }
+            4 -> { data.setIntAt(to, v.toInt()); return this }
+            8 -> { data.setLongAt(to, v); return this }
+        }
+        for (k in 0 until n) data[to + k] = (v shr 8 * (if (little) k else n - 1 - k)).toByte()
         return this
     }
 

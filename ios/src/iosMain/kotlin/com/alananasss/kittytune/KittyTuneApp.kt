@@ -36,6 +36,7 @@ class KittyTuneApp private constructor() : Application() {
     fun start() {
         if (started) return
         started = true
+        calmCollector()
         android.Manifest.refresh()
         com.alananasss.kittytune.utils.AppLogManager.init(this)
         androidx.activity.result.contract.Folders.reopen()
@@ -60,6 +61,16 @@ class KittyTuneApp private constructor() : Application() {
             runCatching { com.alananasss.kittytune.data.sync.SyncApply.reconcile() }
                 .onFailure { android.util.Log.e("SyncApply", "Could not recover listening statistics", it) }
         }
+    }
+
+    /**
+     * Kotlin's collector starts from a heap of a few megabytes and holds every thread, the screen's included, when songs are
+     * decoded faster than it cleans up. Here it runs less often, and what it missed waits for its next turn.
+     */
+    @OptIn(kotlin.native.runtime.NativeRuntimeApi::class)
+    private fun calmCollector() {
+        kotlin.native.runtime.GC.minHeapBytes = 96L * 1024 * 1024
+        kotlin.native.runtime.GC.pauseOnTargetHeapOverflow = false
     }
 
     companion object { val instance: KittyTuneApp by lazy { KittyTuneApp() } }

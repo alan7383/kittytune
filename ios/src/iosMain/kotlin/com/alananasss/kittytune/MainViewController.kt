@@ -36,12 +36,16 @@ import platform.UIKit.UIViewController
 fun kittyTuneViewController(): UIViewController = ComposeUIViewController(configure = { KittyTuneApp.instance.start(); openForTesting() }) { AndroidEnvironment { KittyTuneRoot() } }
 
 /** Development builds open the address given as `-open ADDRESS`, as if another app had, and say what plays: tools/ios/use.sh relies on both. */
-@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class, kotlin.native.runtime.NativeRuntimeApi::class)
 private fun openForTesting() {
     if (!Platform.isDebugBinary) return
     CoroutineScope(Dispatchers.Main).launch {
         while (true) {
             delay(1_000)
+            kotlin.native.runtime.GC.lastGCInfo?.let { gc ->
+                val pause = (gc.firstPauseEndTimeNs - gc.firstPauseRequestTimeNs) + ((gc.secondPauseEndTimeNs ?: 0) - (gc.secondPauseRequestTimeNs ?: 0))
+                android.util.Log.d("Memory", "collection ${gc.epoch}: paused ${pause / 1_000_000} ms, kept ${gc.memoryUsageAfter.values.sumOf { it.totalObjectsSizeBytes } / 1_048_576} MB")
+            }
             val player = com.alananasss.kittytune.data.MusicManager.player
             if (player.isPlaying) android.util.Log.d("Playback", "plays ${player.currentPosition} of ${player.duration} ms: ${player.currentMediaItem?.mediaMetadata?.title}")
         }

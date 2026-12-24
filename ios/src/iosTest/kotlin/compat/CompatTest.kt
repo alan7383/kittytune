@@ -28,6 +28,19 @@ class CompatTest {
     }
 
     @Test
+    fun readsBuffersInBothOrders() {
+        val b = java.nio.ByteBuffer.allocate(19); b.put(9)
+        b.putShort(-2); b.putInt(0x01020304); b.putLong(0x1122334455667788); b.putFloat(1.5f)
+        assertContentEquals(byteArrayOf(9, -1, -2, 1, 2, 3, 4, 0x11, 0x22), b.array().copyOf(9))
+        b.flip(); b.get()
+        assertEquals(listOf<Number>(-2, 0x01020304, 0x1122334455667788, 1.5f), listOf<Number>(b.getShort().toInt(), b.getInt(), b.getLong(), b.getFloat()))
+        val part = java.nio.ByteBuffer.wrap(byteArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8)).also { it.position(1) }.slice().order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        assertEquals(listOf<Number>(0x0201, 0x04030201, 0x0807060504030201), listOf<Number>(part.getShort(0).toInt(), part.getInt(0), part.getLong(0)))
+        part.putInt(4, 0x0a0b0c0d); assertContentEquals(byteArrayOf(4, 13, 12, 11, 10), part.array().copyOfRange(4, 9))
+        runCatching { part.getInt(5) }.let { assertTrue(it.exceptionOrNull() is IndexOutOfBoundsException) }
+    }
+
+    @Test
     fun formatsLikeTheJvm() {
         assertEquals("3:07", "%d:%02d".format(3, 7))
         assertEquals("1.50", String.format(Locale.US, "%.2f", 1.5))
