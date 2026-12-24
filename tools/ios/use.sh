@@ -43,11 +43,13 @@ must_play PlayTest "$out/PlayTest-app.txt"
 xcrun simctl terminate "$UDID" $app 2> /dev/null
 
 # A file, which plays without any network.
+home=$(xcrun simctl get_app_container "$UDID" $app data)  # installing the test again may have moved it
 python3 - "$home/Documents/tone.wav" << 'PY'
 import math, struct, sys, wave
 w = wave.open(sys.argv[1], 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
 w.writeframes(b''.join(struct.pack('<hh', v, v) for v in (int(3000 * math.sin(i * 0.0627)) for i in range(44100 * 60)))); w.close()
 PY
+[ -f "$home/Documents/tone.wav" ] || { echo "error: no file to play"; exit 1; }
 xcrun simctl launch --stdout="$out/file.out" --stderr="$out/file.err" "$UDID" $app -AppleLanguages "(en)" -open "file://$home/Documents/tone.wav"
 sleep 35; xcrun simctl io "$UDID" screenshot "$out/file.png"
 report file "$out/file.err"

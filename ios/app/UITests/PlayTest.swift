@@ -32,26 +32,15 @@ class Screen: XCTestCase {
 }
 
 final class PlayTest: Screen {
-    /// The rows between the search bar and the navigation bar.
-    private func rows() -> [XCUIElement] {
-        let screen = app.frame
-        return app.buttons.allElementsBoundByIndex.filter {
-            let f = $0.frame
-            return f.width > screen.width * 0.6 && f.minY > 160 && f.maxY < screen.height - 110 && !$0.label.isEmpty
-        }
-    }
-
     func testPlaysASong() {
         tap(labelled("Search tracks"), "search-field")
         pause(3); keep("search")
         app.typeText("ncs\n")
-        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tracks'")).firstMatch, "tracks-filter")
-        var found: XCUIElement?
-        for _ in 0..<20 where found == nil { pause(3); found = rows().first }
+        // The best match comes on a card with a button of its own.
+        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play,'")).firstMatch
+        _ = play.waitForExistence(timeout: 60)
         keep("results")
-        guard let song = found else { return XCTFail("No search result appeared") }
-        print("Taps: \(song.label)")
-        song.tap()
+        tap(play, "play-button", wait: 5)
         pause(15); keep("playing")
         app.swipeUp(); app.swipeUp(); app.swipeDown(); keep("scrolled")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.83)).tap()
@@ -69,6 +58,7 @@ final class SignInTest: Screen {
         let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Continue"]
         if alert.waitForExistence(timeout: 15) { keep("asks"); alert.tap() }
         pause(20); keep("page")
+        pause(40); keep("page-later")
         XCTAssertEqual(app.state, .runningForeground)
     }
 }
