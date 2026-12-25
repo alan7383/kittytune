@@ -214,7 +214,6 @@
         <item quantity="other">%1$d szám</item>
     </plurals>
     <string name="playlist_by_user">Készítő: %1$s</string>
-    <string name="playlist_downloading_progress">Letöltés… %1$d%%</string>
     <string name="add_to_playlist_new">Új playlist</string>
     <string name="add_to_playlist_title_single">Hozzáadás…</string>
     <plurals name="add_to_playlist_title_multi">
@@ -4938,4 +4937,25 @@
     <string name="alarm_dnd_text">A „Ne zavarjanak” az ébresztőket is elnémítja. Ezt nem hallanád.</string>
     <string name="alarm_fix">Javítás</string>
     <string name="alarms_settings_subtitle">Ébredés lejátszási listára, dalra vagy a Hullámom-re</string>
+    <string name="download_pick_title">Mely dalok?</string>
+    <string name="download_pick_all">Mind</string>
+    <string name="download_pick_first">Első %1$d</string>
+    <string name="download_pick_none">Egyik sem</string>
+    <string name="download_pick_search">Dal keresése a listában</string>
+    <string name="download_pick_action">Letöltés (%1$d)</string>
+    <string name="download_in_progress">Folyamatban</string>
+    <string name="download_progress_count">%1$d / %2$d</string>
+    <string name="download_progress_paused">Szüneteltetve • %1$d / %2$d</string>
+    <string name="download_progress_library">Letöltés • %1$d / %2$d</string>
+    <string name="download_progress_failed">nem elérhető: %1$d</string>
+    <string name="download_failed_count">Nem letölthető dalok: %1$d</string>
+    <string name="download_pause">Letöltés szüneteltetése</string>
+    <string name="download_resume">Letöltés folytatása</string>
+    <string name="playlist_menu_cancel_download">Letöltés leállítása</string>
+    <string name="playlist_menu_remove_download">Letöltés törlése</string>
+    <string name="download_menu_options">Letöltési lehetőségek</string>
+    <string name="download_menu_choose">Dalok kiválasztása…</string>
+    <string name="download_menu_count">Egy kattintás letölti</string>
+    <string name="download_menu_all">Összes dal</string>
+    <string name="download_menu_settings">Letöltési beállítások</string>
 </resources>

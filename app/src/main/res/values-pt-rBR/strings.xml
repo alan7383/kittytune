@@ -224,7 +224,6 @@
         <item quantity="other">%1$d faixas</item>
     </plurals>
     <string name="playlist_by_user">Por %1$s</string>
-    <string name="playlist_downloading_progress">Baixando… %1$d%%</string>
     <string name="add_to_playlist_new">Nova playlist</string>
     <string name="add_to_playlist_title_single">Adicionar a…</string>
     <plurals name="add_to_playlist_title_multi">
@@ -4940,4 +4939,25 @@
     <string name="alarm_dnd_text">O “Não perturbe” também está silenciando os alarmes. Você não ouviria este.</string>
     <string name="alarm_fix">Corrigir</string>
     <string name="alarms_settings_subtitle">Acorde com uma playlist, uma música ou a Minha onda</string>
+    <string name="download_pick_title">Quais músicas?</string>
+    <string name="download_pick_all">Todas</string>
+    <string name="download_pick_first">Primeiras %1$d</string>
+    <string name="download_pick_none">Nenhuma</string>
+    <string name="download_pick_search">Buscar uma música nesta lista</string>
+    <string name="download_pick_action">Baixar (%1$d)</string>
+    <string name="download_in_progress">Em andamento</string>
+    <string name="download_progress_count">%1$d de %2$d</string>
+    <string name="download_progress_paused">Pausado • %1$d de %2$d</string>
+    <string name="download_progress_library">Baixando • %1$d de %2$d</string>
+    <string name="download_progress_failed">indisponíveis: %1$d</string>
+    <string name="download_failed_count">Músicas que não puderam ser baixadas: %1$d</string>
+    <string name="download_pause">Pausar o download</string>
+    <string name="download_resume">Retomar o download</string>
+    <string name="playlist_menu_cancel_download">Parar download</string>
+    <string name="playlist_menu_remove_download">Remover download</string>
+    <string name="download_menu_options">Opções de download</string>
+    <string name="download_menu_choose">Escolher músicas…</string>
+    <string name="download_menu_count">Um clique baixa</string>
+    <string name="download_menu_all">Todas as músicas</string>
+    <string name="download_menu_settings">Configurações de download</string>
 </resources>

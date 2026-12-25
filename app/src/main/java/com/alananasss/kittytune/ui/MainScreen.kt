@@ -1308,6 +1308,7 @@ fun MainScreen(
                                 onBackClick = { navController.popBackStack() },
                                 onNavigate = { id ->
                                     when {
+                                        id == "storage" -> navController.navigate("storage")
                                         id.startsWith("tag:") -> {
                                             navController.navigate("tag/${id.removePrefix("tag:")}")
                                         }
@@ -3070,6 +3071,7 @@ fun MainScreen(
         // "Like everything" asks for confirmation no matter where the request comes from (album or playlist):
         // a single host here, above the window.
         com.alananasss.kittytune.ui.library.LikeAllPromptHost()
+        com.alananasss.kittytune.ui.library.DownloadPromptHost()
 
         // "Eat this playlist": the snake game, asked from any playlist menu or the wave card,
         // one host above the window.

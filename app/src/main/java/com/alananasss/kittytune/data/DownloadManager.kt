@@ -502,8 +502,15 @@ object DownloadManager {
     private val _downloadProgress = MutableStateFlow<Map<Long, Int>>(emptyMap())
     val downloadProgress = _downloadProgress.asStateFlow()
 
-    private val _playlistDownloadProgress = MutableStateFlow<Map<Long, Float>>(emptyMap())
-    val playlistDownloadProgress = _playlistDownloadProgress.asStateFlow()
+    private val _batches = MutableStateFlow<Map<Long, DownloadBatch>>(emptyMap())
+
+    /** The lists being downloaded, paused ones included, oldest first. */
+    val batches = _batches.asStateFlow()
+
+    private val _singleDownloads = MutableStateFlow<Map<Long, Track>>(emptyMap())
+
+    /** The songs being downloaded on their own rather than from a list. */
+    val singleDownloads = _singleDownloads.asStateFlow()
 
     private val _storageTrigger = MutableStateFlow(0)
     val storageTrigger = _storageTrigger.asStateFlow()
@@ -524,7 +531,6 @@ object DownloadManager {
 
     private val activeJobs = ConcurrentHashMap<Long, Job>()
     private val activePlaylistJobs = ConcurrentHashMap<Long, Job>()
-    private val batchTrackIds = ConcurrentHashMap<Long, Set<Long>>()
 
     fun init(ctx: Context) {
         initialization.initialize {
@@ -1973,81 +1979,107 @@ object DownloadManager {
         }
     }
 
-    fun downloadPlaylist(playlist: Playlist, tracks: List<Track>) {
-        scope.launch {
-            val hydrated = hydrateTracksIfNeeded(tracks)
-            importPlaylistToLibrary(playlist, hydrated, isDownloaded = true)
-            val folderName = sanitizeFilename(playlist.title ?: "Playlist_${playlist.id}")
-            downloadBatch(hydrated, playlist.id, folderName)
+    /** Saves [playlist] with all its [tracks] in the library and downloads the [chosen] ones. */
+    fun downloadPlaylist(playlist: Playlist, tracks: List<Track>, chosen: List<Track> = tracks) {
+        val folderName = sanitizeFilename(playlist.title ?: "Playlist_${playlist.id}")
+        downloadBatch(chosen, playlist.id, playlist.title.orEmpty(), playlist.artworkUrl ?: playlist.calculatedArtworkUrl, folderName) {
+            importPlaylistToLibrary(playlist, hydrateTracksIfNeeded(tracks), isDownloaded = true)
         }
     }
 
-    @OptIn(kotlinx.coroutines.FlowPreview::class)
-    fun downloadBatch(tracks: List<Track>, batchId: Long, subFolderName: String? = null) {
-        val existingJob = activePlaylistJobs[batchId]
-        if (existingJob != null && existingJob.isActive) return
+    /** Downloads [tracks] in their order. [prepare] runs first, inside the download, so stopping it stops that too. */
+    fun downloadBatch(
+        tracks: List<Track>,
+        batchId: Long,
+        title: String,
+        cover: String? = null,
+        subFolderName: String? = null,
+        prepare: suspend () -> Unit = {},
+    ) {
+        val chosen = tracks.distinctBy { it.id }
+        if (chosen.isEmpty() || isPlaylistDownloading(batchId)) return
+        _batches.update { it + (batchId to DownloadBatch(batchId, title, cover, chosen.size)) }
 
-        val batchJob = scope.launch {
-            val hydratedTracks = hydrateTracksIfNeeded(tracks)
-            val trackIdsToDownload = hydratedTracks.map { it.id }.toSet()
-            batchTrackIds[batchId] = trackIdsToDownload
+        val batchJob = scope.launch(start = CoroutineStart.LAZY) {
+            val self = coroutineContext[Job]!!
             try {
-                _playlistDownloadProgress.update { it + (batchId to 0f) }
-
-                supervisorScope {
-                    val individualJobs = hydratedTracks.map { track ->
-                        launch {
-                            downloadSemaphore.withPermit {
-                                val existing = database.downloadDao().getTrack(track.id)
-                                if (existing == null || existing.localAudioPath.isEmpty()) {
-                                    startDownloadJob(track, subFolderName, this).join()
-                                }
+                prepare()
+                runDownloads(
+                    items = hydrateTracksIfNeeded(chosen),
+                    workers = CONCURRENT_DOWNLOAD_LIMIT,
+                    gate = downloadSemaphore,
+                    isPaused = {
+                        // One message and a pause, rather than one failure for every song left.
+                        if (!hasEnoughFreeStorage() && _batches.value[batchId]?.paused == false) {
+                            pauseBatch(batchId)
+                            launch(Dispatchers.Main) { showMessage(context.getString(R.string.error_not_enough_space)) }
+                        }
+                        _batches.value[batchId]?.paused == true
+                    },
+                    awaitResumed = { _batches.first { it[batchId]?.paused != true } },
+                ) { track ->
+                    updateBatch(batchId, self) { it.copy(running = it.running + track.id) }
+                    if (!isTrackSaved(track.id)) {
+                        coroutineScope {
+                            val download = startDownloadJob(track, subFolderName, this, quiet = true)
+                            try {
+                                download.join()
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                // Stopped just as this one began: cancelBatch() may not have seen it.
+                                download.cancel()
+                                throw e
                             }
                         }
                     }
-
-                    val progressJob = launch {
-                        combine(_downloadProgress, downloadedIds) { progressMap, downloadedSet ->
-                            var totalPercent = 0L
-                            trackIdsToDownload.forEach { id ->
-                                val currentProgress = progressMap[id]
-                                when {
-                                    currentProgress != null -> totalPercent += currentProgress.toLong()
-                                    downloadedSet.contains(id) -> totalPercent += 100L
-                                    else -> totalPercent += 0L
-                                }
-                            }
-                            val count = trackIdsToDownload.size.coerceAtLeast(1)
-                            (totalPercent.toFloat() / (count * 100f)).coerceIn(0f, 1f)
-                        }
-                        .debounce(300L)
-                        .collect { overallPercentage ->
-                            _playlistDownloadProgress.update { it + (batchId to overallPercentage) }
-                        }
+                    val saved = isTrackSaved(track.id)
+                    val offline = !saved && !com.alananasss.kittytune.utils.NetworkUtils.isInternetAvailable(context)
+                    updateBatch(batchId, self) {
+                        it.copy(
+                            running = it.running - track.id,
+                            done = it.done + if (saved) 1 else 0,
+                            failed = it.failed + if (saved || offline) 0 else 1,
+                            paused = it.paused || offline,
+                        )
                     }
-
-                    individualJobs.joinAll()
-                    progressJob.cancel()
+                    !offline
                 }
 
-                if (batchId > 0 || (batchId < 0 && batchId != LIKES_BATCH_ID)) {
-                    database.downloadDao().setPlaylistDownloaded(batchId, true)
-                }
-
-                _playlistDownloadProgress.update { it + (batchId to 1f) }
-                delay(500)
-                _storageTrigger.update { it + 1 }
-
+                val result = _batches.value[batchId]
+                if (batchId != LIKES_BATCH_ID && (result?.done ?: 0) > 0) database.downloadDao().setPlaylistDownloaded(batchId, true)
+                val failed = result?.failed ?: 0
+                if (failed > 0) withContext(Dispatchers.Main) { showMessage(context.getString(R.string.download_failed_count, failed)) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // cancelBatch() cancels the batch job; swallowing it here made the batch finish
+                // "normally" with half the tracks missing. Rethrown so cancellation is honoured.
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
-                _playlistDownloadProgress.update { it - batchId }
-                activePlaylistJobs.remove(batchId)
+                // A stopped batch can end after the next one for the same list has begun; that one is not its to clear.
+                if (activePlaylistJobs.remove(batchId, self)) _batches.update { it - batchId }
                 _storageTrigger.update { it + 1 }
+                _libraryUpdated.tryEmit(Unit)
             }
         }
         activePlaylistJobs[batchId] = batchJob
+        batchJob.start()
     }
+
+    private fun updateBatch(batchId: Long, job: Job, change: (DownloadBatch) -> DownloadBatch) {
+        if (activePlaylistJobs[batchId] !== job) return
+        _batches.update { all -> all[batchId]?.let { all + (batchId to change(it)) } ?: all }
+    }
+
+    private fun setBatchPaused(batchId: Long, paused: Boolean) =
+        _batches.update { all -> all[batchId]?.let { all + (batchId to it.copy(paused = paused)) } ?: all }
+
+    /** Lets the songs in flight finish and starts no other until [resumeBatch]. */
+    fun pauseBatch(batchId: Long) = setBatchPaused(batchId, true)
+    fun resumeBatch(batchId: Long) = setBatchPaused(batchId, false)
+
+    private suspend fun isTrackSaved(trackId: Long) = !database.downloadDao().getTrack(trackId)?.localAudioPath.isNullOrEmpty()
+
+    private fun showMessage(message: String) = android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
 
     fun hasEnoughFreeStorage(minBytes: Long = 25L * 1024 * 1024): Boolean {
         return try {
@@ -2066,7 +2098,8 @@ object DownloadManager {
                 return@launch
             }
             val trackToDownload = hydrateTracksIfNeeded(listOf(track)).firstOrNull() ?: track
-            startDownloadJob(trackToDownload, null, null)
+            _singleDownloads.update { it + (track.id to trackToDownload) }
+            startDownloadJob(trackToDownload).invokeOnCompletion { _singleDownloads.update { it - track.id } }
         }
     }
 
@@ -2090,12 +2123,13 @@ object DownloadManager {
         subFolderName: String? = null,
         parentScope: CoroutineScope? = null,
         repair: Boolean = false,
+        quiet: Boolean = repair,
     ): Job {
         val launchScope = parentScope ?: scope
         val job = launchScope.launch {
             if (!hasEnoughFreeStorage()) {
                 Log.e("DownloadManager", "Not enough storage space to download track: ${track.title}")
-                if (!repair) withContext(Dispatchers.Main) {
+                if (!quiet) withContext(Dispatchers.Main) {
                     android.widget.Toast.makeText(
                         context,
                         context.getString(R.string.error_not_enough_space),
@@ -2502,7 +2536,7 @@ object DownloadManager {
         _libraryUpdated.tryEmit(Unit)
     }
 
-    fun isPlaylistDownloading(playlistId: Long): Boolean = activePlaylistJobs.containsKey(playlistId)
+    fun isPlaylistDownloading(playlistId: Long): Boolean = _batches.value.containsKey(playlistId)
     fun isTrackDownloading(trackId: Long): Boolean = activeJobs.containsKey(trackId)
     suspend fun getLocalTrack(id: Long): LocalTrack? = database.downloadDao().getTrack(id)
 
@@ -2587,18 +2621,18 @@ object DownloadManager {
         }
     }
 
+    /** Stops the download of a list. The songs already saved stay. */
     fun cancelBatch(batchId: Long) {
-        val job = activePlaylistJobs[batchId]
-        if (job != null) {
-            job.cancel()
-            activePlaylistJobs.remove(batchId)
-            _playlistDownloadProgress.update { it - batchId }
+        activePlaylistJobs.remove(batchId)?.cancel()
+        // Only the few that are running: cancelling each song of a long list went through the cache folder every time.
+        val running = _batches.value[batchId]?.running.orEmpty()
+        _batches.update { it - batchId }
+        running.forEach(::cancelDownload)
+        scope.launch {
+            // Stopped before the first song was saved, a playlist is not a downloaded one.
+            database.downloadDao().cleanEmptyDownloadedPlaylists()
+            _storageTrigger.update { it + 1 }
+            _libraryUpdated.tryEmit(Unit)
         }
-        batchTrackIds[batchId]?.forEach { trackId ->
-            cancelDownload(trackId)
-        }
-        batchTrackIds.remove(batchId)
-        _storageTrigger.update { it + 1 }
-        _libraryUpdated.tryEmit(Unit)
     }
 }

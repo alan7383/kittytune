@@ -498,6 +498,7 @@ class PlayerPreferences(context: Context) {
         private const val KEY_SHUFFLE_MODE = "shuffle_mode_enabled"
         private const val KEY_REPEAT_MODE = "repeat_mode_state"
         private const val KEY_DOWNLOAD_DIR = "download_directory_uri"
+        private const val KEY_DOWNLOAD_COUNT = "download_songs_per_click"
         private const val KEY_AUTOPLAY_STATION = "autoplay_station_enabled"
         private const val KEY_AUDIO_QUALITY = "audio_quality_pref"
         private const val KEY_PERSISTENT_QUEUE = "persistent_queue_enabled"
@@ -3016,6 +3017,10 @@ class PlayerPreferences(context: Context) {
     }
 
     fun getDownloadLocation(): String? = prefs.getString(KEY_DOWNLOAD_DIR, null)
+    /** How many songs of a list one click on Download fetches; 0 is all of them. */
+    fun getDownloadCount(): Int = prefs.getInt(KEY_DOWNLOAD_COUNT, 0).coerceAtLeast(0)
+    fun setDownloadCount(count: Int) = prefs.edit { putInt(KEY_DOWNLOAD_COUNT, count) }
+
     fun getLastTrack(): Track? {
         if (!getPersistentQueueEnabled()) return null
         val json = prefs.getString(KEY_TRACK_JSON, null) ?: return null

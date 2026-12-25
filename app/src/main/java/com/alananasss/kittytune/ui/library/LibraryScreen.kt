@@ -325,7 +325,8 @@ fun LibraryScreen(
     val downloadedIds by DownloadManager.downloadedIds.collectAsState()
     val userDbPlaylists by DownloadManager.getUserPlaylistsFlow().collectAsState(initial = emptyList())
 
-    val isLikesDownloading = DownloadManager.isPlaylistDownloading(DownloadManager.LIKES_BATCH_ID)
+    val downloadBatches by DownloadManager.batches.collectAsState()
+    val isLikesDownloading = DownloadManager.LIKES_BATCH_ID in downloadBatches
     val downloadedLikesCount = remember(likedTracks, downloadedIds) {
         likedTracks.count { downloadedIds.contains(it.id) }
     }
@@ -1086,7 +1087,7 @@ fun LibraryScreen(
     if (showLikedTracksMenu) {
         val primaryColor = MaterialTheme.colorScheme.primary
         val likedActionItems =
-            remember(isLikedPinned, isLikesFullyDownloaded, isLikesDownloading, likedTracks, primaryColor, trackRemovalMethod) {
+            remember(isLikedPinned, isLikesFullyDownloaded, isLikesDownloading, downloadedLikesCount, likedTracks, primaryColor, trackRemovalMethod) {
                 mutableListOf<PlaylistActionItem>().apply {
                     add(
                         PlaylistActionItem(
@@ -1112,9 +1113,11 @@ fun LibraryScreen(
                         })
 
                     val dlIcon =
-                        if (isLikesFullyDownloaded) Icons.Rounded.Delete else if (isLikesDownloading) Icons.Rounded.Downloading else Icons.Rounded.Download
+                        if (isLikesFullyDownloaded) Icons.Rounded.Delete else if (isLikesDownloading) Icons.Rounded.Close else Icons.Rounded.Download
                     val dlText =
-                        if (isLikesFullyDownloaded) context.getString(R.string.btn_delete) else context.getString(R.string.btn_download)
+                        if (isLikesFullyDownloaded) context.getString(R.string.btn_delete)
+                        else if (isLikesDownloading) context.getString(R.string.playlist_menu_cancel_download)
+                        else context.getString(R.string.btn_download)
                     val dlTint = if (isLikesFullyDownloaded) Color(0xFFE53935) else null
 
                     add(
@@ -1129,9 +1132,21 @@ fun LibraryScreen(
                             } else if (isLikesDownloading) {
                                 DownloadManager.cancelBatch(DownloadManager.LIKES_BATCH_ID)
                             } else {
-                                DownloadManager.downloadBatch(likedTracks, DownloadManager.LIKES_BATCH_ID)
+                                DownloadPrompt.askLikes(context.getString(R.string.lib_liked_tracks), likedTracks)
                             }
                         })
+                    // Picking some songs or stopping early leaves the likes half saved, which can be removed as well.
+                    if (!isLikesFullyDownloaded && !isLikesDownloading && downloadedLikesCount > 0) {
+                        add(
+                            PlaylistActionItem(
+                                icon = Icons.Rounded.Delete,
+                                text = context.getString(R.string.playlist_menu_remove_download),
+                                tint = Color(0xFFE53935)
+                            ) {
+                                showLikedTracksMenu = false
+                                showDeleteLikedTracksDialog = true
+                            })
+                    }
                 }
             }
 
@@ -2534,9 +2549,11 @@ fun LibraryContentGrid(
 
             item(span = { GridItemSpan(1) }, key = "downloads") {
                 Box(modifier = Modifier.animateItem()) {
+                    val batches by DownloadManager.batches.collectAsState()
                     StaticLibraryCard(
                         title = stringResource(R.string.lib_downloads),
-                        subtitle = "${stringResource(R.string.lib_playlists)} • ${stringResource(R.string.lib_downloads_subtitle)}",
+                        subtitle = if (batches.isEmpty()) "${stringResource(R.string.lib_playlists)} • ${stringResource(R.string.lib_downloads_subtitle)}"
+                        else stringResource(R.string.download_progress_library, batches.values.sumOf { it.done }, batches.values.sumOf { it.total }),
                         icon = Icons.Rounded.Folder,
                         isGrid = viewModel.isGridLayout,
                         onClick = onDownloadsClick,

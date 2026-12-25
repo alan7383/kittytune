@@ -219,7 +219,6 @@
         <item quantity="other">%1$d titres</item>
     </plurals>
     <string name="playlist_by_user">Par %1$s</string>
-    <string name="playlist_downloading_progress">Téléchargement en cours… %1$d%%</string>
     <string name="add_to_playlist_new">Nouvelle playlist</string>
     <string name="add_to_playlist_title_single">Ajouter à…</string>
     <plurals name="add_to_playlist_title_multi">
@@ -4944,4 +4943,25 @@
     <string name="alarm_dnd_text">« Ne pas déranger » coupe aussi les alarmes. Vous n\'entendriez pas celle-ci.</string>
     <string name="alarm_fix">Régler</string>
     <string name="alarms_settings_subtitle">Se réveiller avec une playlist, un titre ou Ma vague</string>
+    <string name="download_pick_title">Quels titres ?</string>
+    <string name="download_pick_all">Tous</string>
+    <string name="download_pick_first">%1$d premiers</string>
+    <string name="download_pick_none">Aucun</string>
+    <string name="download_pick_search">Chercher un titre dans la liste</string>
+    <string name="download_pick_action">Télécharger (%1$d)</string>
+    <string name="download_in_progress">En cours</string>
+    <string name="download_progress_count">%1$d sur %2$d</string>
+    <string name="download_progress_paused">En pause • %1$d sur %2$d</string>
+    <string name="download_progress_library">Téléchargement • %1$d sur %2$d</string>
+    <string name="download_progress_failed">indisponibles : %1$d</string>
+    <string name="download_failed_count">Titres impossibles à télécharger : %1$d</string>
+    <string name="download_pause">Mettre le téléchargement en pause</string>
+    <string name="download_resume">Reprendre le téléchargement</string>
+    <string name="playlist_menu_cancel_download">Arrêter le téléchargement</string>
+    <string name="playlist_menu_remove_download">Supprimer le téléchargement</string>
+    <string name="download_menu_options">Options de téléchargement</string>
+    <string name="download_menu_choose">Choisir les titres…</string>
+    <string name="download_menu_count">Un clic télécharge</string>
+    <string name="download_menu_all">Tous les titres</string>
+    <string name="download_menu_settings">Paramètres de téléchargement</string>
 </resources>

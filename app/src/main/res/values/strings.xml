@@ -224,7 +224,6 @@
     <item quantity="other">%1$d tracks</item>
 </plurals>
 <string name="playlist_by_user">By %1$s</string>
-<string name="playlist_downloading_progress">Downloading&#8230; %1$d%%</string>
 <string name="add_to_playlist_new">New playlist</string>
 <string name="add_to_playlist_title_single">Add to&#8230;</string>
 <plurals name="add_to_playlist_title_multi">
@@ -4954,4 +4953,25 @@
     <string name="alarm_dnd_text">“Do not disturb” is silencing alarms too. You wouldn\'t hear this one.</string>
     <string name="alarm_fix">Fix</string>
     <string name="alarms_settings_subtitle">Wake up to a playlist, a song or My Wave</string>
+    <string name="download_pick_title">Which songs?</string>
+    <string name="download_pick_all">All</string>
+    <string name="download_pick_first">First %1$d</string>
+    <string name="download_pick_none">None</string>
+    <string name="download_pick_search">Find a song in this list</string>
+    <string name="download_pick_action">Download (%1$d)</string>
+    <string name="download_in_progress">In progress</string>
+    <string name="download_progress_count">%1$d of %2$d</string>
+    <string name="download_progress_paused">Paused • %1$d of %2$d</string>
+    <string name="download_progress_library">Downloading • %1$d of %2$d</string>
+    <string name="download_progress_failed">unavailable: %1$d</string>
+    <string name="download_failed_count">Songs that could not be downloaded: %1$d</string>
+    <string name="download_pause">Pause the download</string>
+    <string name="download_resume">Resume the download</string>
+    <string name="playlist_menu_cancel_download">Stop downloading</string>
+    <string name="playlist_menu_remove_download">Remove download</string>
+    <string name="download_menu_options">Download options</string>
+    <string name="download_menu_choose">Choose songs…</string>
+    <string name="download_menu_count">One click downloads</string>
+    <string name="download_menu_all">All songs</string>
+    <string name="download_menu_settings">Download settings</string>
 </resources>

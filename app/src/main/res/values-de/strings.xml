@@ -223,7 +223,6 @@
         <item quantity="other">%1$d Titel</item>
     </plurals>
     <string name="playlist_by_user">Von %1$s</string>
-    <string name="playlist_downloading_progress">Herunterladen… %1$d%%</string>
     <string name="add_to_playlist_new">Neue Wiedergabeliste</string>
     <string name="add_to_playlist_title_single">Hinzufügen…</string>
     <plurals name="add_to_playlist_title_multi">
@@ -4947,4 +4946,25 @@
     <string name="alarm_dnd_text">„Bitte nicht stören“ schaltet auch Wecker stumm. Diesen würdest du nicht hören.</string>
     <string name="alarm_fix">Beheben</string>
     <string name="alarms_settings_subtitle">Mit einer Playlist, einem Song oder Meine Welle aufwachen</string>
+    <string name="download_pick_title">Welche Titel?</string>
+    <string name="download_pick_all">Alle</string>
+    <string name="download_pick_first">Erste %1$d</string>
+    <string name="download_pick_none">Keine</string>
+    <string name="download_pick_search">Titel in dieser Liste suchen</string>
+    <string name="download_pick_action">Herunterladen (%1$d)</string>
+    <string name="download_in_progress">Läuft gerade</string>
+    <string name="download_progress_count">%1$d von %2$d</string>
+    <string name="download_progress_paused">Pausiert • %1$d von %2$d</string>
+    <string name="download_progress_library">Download • %1$d von %2$d</string>
+    <string name="download_progress_failed">nicht verfügbar: %1$d</string>
+    <string name="download_failed_count">Nicht herunterladbare Titel: %1$d</string>
+    <string name="download_pause">Download pausieren</string>
+    <string name="download_resume">Download fortsetzen</string>
+    <string name="playlist_menu_cancel_download">Download stoppen</string>
+    <string name="playlist_menu_remove_download">Download entfernen</string>
+    <string name="download_menu_options">Download-Optionen</string>
+    <string name="download_menu_choose">Titel auswählen…</string>
+    <string name="download_menu_count">Ein Klick lädt</string>
+    <string name="download_menu_all">Alle Titel</string>
+    <string name="download_menu_settings">Download-Einstellungen</string>
 </resources>
