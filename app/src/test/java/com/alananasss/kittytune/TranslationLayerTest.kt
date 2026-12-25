@@ -471,6 +471,18 @@ class TranslationLayerTest {
     }
 
     @Test
+    fun `only Perplexity gets its attribution header`() = runBlocking {
+        service = { openAiAnswer(listOf("Hello")) }
+        config = TranslationConfig("Perplexity", apiKey = "k", endpoint = "https://api.perplexity.ai/chat/completions", model = "sonar")
+        engine.translate(listOf("Привет"), "en")
+        assertEquals("kittytune", sent.last().request.header("X-Pplx-Integration"))
+        config = TranslationConfig("CustomOpenAI", endpoint = "https://api.perplexity.ai.example/v1/chat/completions", model = "m")
+        engine.translate(listOf("Спасибо"), "en")
+        assertEquals("api.perplexity.ai.example", sent.last().request.url.host)
+        assertNull(sent.last().request.header("X-Pplx-Integration"))
+    }
+
+    @Test
     fun `the Anthropic format steps down from a forced tool`() = runBlocking {
         config = TranslationConfig("Anthropic", apiKey = "k", endpoint = "https://api.anthropic.com/v1/messages")
         service = {
