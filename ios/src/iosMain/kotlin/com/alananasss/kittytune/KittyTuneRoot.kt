@@ -91,8 +91,7 @@ private fun Shown(preferences: PlayerPreferences) {
 
     val search by AppLinks.search.collectAsState()
     val together by AppLinks.together.collectAsState()
-    val player = androidx.lifecycle.viewmodel.compose.viewModel<com.alananasss.kittytune.ui.player.PlayerViewModel>()
-    LaunchedEffect(player) { AppLinks.player.collect { if (it) player.isPlayerExpanded = true } }
+    LaunchedEffect(Unit) { AppLinks.player.collect { if (it) KittyTuneApp.instance.playerViewModel.isPlayerExpanded = true } }
     ProvideWallpaper {
         MainScreen(
             shouldOpenSearch = search != null,
