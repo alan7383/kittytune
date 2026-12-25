@@ -49,7 +49,6 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Style
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -330,6 +329,8 @@ private fun Swatch(color: Color, name: String, isSelected: Boolean, icon: ImageV
 
 // ---------------------------------------------------------------- the Material 3 style
 
+private val PaletteStyle.label: String get() = name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " ")
+
 private val styleNotes = mapOf(
     PaletteStyle.TonalSpot to R.string.theme_style_tonalspot,
     PaletteStyle.Neutral to R.string.theme_style_neutral,
@@ -347,23 +348,19 @@ private fun StyleCard(prefs: PlayerPreferences, theme: KittyTheme, seed: Int, is
     SettingsCard(stringResource(R.string.theme_style_title), highlightKey = "theme_style_title") {
         Muted(stringResource(R.string.theme_style_sub))
         val current = parseMaterialKolorPaletteStyle(theme.style)
-        // Each style painted with what it really makes of the current colour. Nine whole schemes are worked out for
-        // that, so off the UI thread: the whole app is taking on the new colours at that very moment.
-        val tiles by produceState(emptyMap<PaletteStyle, ColorScheme>(), seed, isDark, theme.pureBlack, theme.spec) {
+        // What each style really makes of the current colour. Nine whole schemes are worked out for that, so off the
+        // UI thread: the whole app is taking on the new colours at that very moment.
+        val swatches by produceState(emptyMap<PaletteStyle, SwatchColors>(), seed, isDark, theme.pureBlack, theme.spec) {
             value = withContext(Dispatchers.Default) {
-                PaletteStyle.entries.associateWith { previewScheme(isDark, theme.pureBlack, seed, it.name, null, emptyMap(), theme.spec) }
+                PaletteStyle.entries.associateWith { previewScheme(isDark, theme.pureBlack, seed, it.name, null, emptyMap(), theme.spec).swatch() }
             }
         }
-        val waiting = MaterialTheme.colorScheme
-        AdaptiveGrid(PaletteStyle.entries, minWidth = 150.dp, spacing = 8.dp, maxColumns = 4, evenRows = true) { style ->
-            StyleTile(
-                name = style.name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " "),
-                description = stringResource(styleNotes.getValue(style)),
-                scheme = tiles[style] ?: waiting,
-                shapes = styleShapes.getValue(style),
-                isSelected = style == current,
-            ) { prefs.setColorStyle(style.name) }
-        }
+        SwatchGrid(
+            PaletteStyle.entries, current, name = { it.label }, colors = { swatches[it] },
+            // Nine in one line or three by three, never a lonely one at the end.
+            columns = { if (it >= 720.dp) 9 else 3 },
+        ) { prefs.setColorStyle(it.name) }
+        SwatchCaption(current.label, stringResource(styleNotes.getValue(current)))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.theme_spec_title), style = MaterialTheme.typography.titleSmall)
