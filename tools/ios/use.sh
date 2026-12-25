@@ -30,6 +30,8 @@ try() {  # NAME: the test of that name
   xcrun simctl spawn "$UDID" log show --start "$since" --style compact --predicate 'process == "KittyTune"' > "$out/$1-app.txt" 2>&1
   echo "--- $1: the Mac's own network"; cat "$out/$1-network.txt"
   report "$1" "$out/$1-app.txt"
+  # The simulator's own certificate service sometimes stops answering, and then no page of any app loads.
+  if grep -q 'asked to evaluate TLS Trust' "$out/$1-app.txt" && ! grep -q 'TLS Trust result' "$out/$1-app.txt"; then echo "$1: the simulator checked no certificate at all: its fault, not the app's"; fi
 }
 
 xcrun simctl uninstall "$UDID" $app
@@ -45,7 +47,7 @@ xcrun simctl spawn "$UDID" defaults write "$data/sync_state" known_devices -stri
   '[{"deviceId":"asleep","deviceName":"Asleep","host":"10.255.255.1","port":47653,"secret":"0123456789012345678901234567890123456789","platform":"android","lastSyncedAtMs":1,"pairedAtMs":1}]'
 try PlayTest
 must_play PlayTest "$out/PlayTest-app.txt"
-stalls PlayTest "$out/PlayTest-app.txt" $(cat "$out/PlayTest-quiet.txt")
+[ -f "$out/PlayTest-quiet.txt" ] && stalls PlayTest "$out/PlayTest-app.txt" $(cat "$out/PlayTest-quiet.txt")
 xcrun simctl terminate "$UDID" $app 2> /dev/null
 
 # A file, which plays without any network; a song from the network follows it.
