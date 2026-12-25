@@ -3276,7 +3276,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val notice = status.providerId to failure
         if (!asked && noticedFailure == notice) return
         noticedFailure = notice
-        viewModelScope.launch { emitUiEvent(str(failure.messageKey, status.provider.label)) }
+        viewModelScope.launch { emitUiEvent(str(failure.messageKey, status.serviceLabel)) }
     }
 
     /** The button next to the status: finish what is missing, or, when all is there, translate every line afresh. */

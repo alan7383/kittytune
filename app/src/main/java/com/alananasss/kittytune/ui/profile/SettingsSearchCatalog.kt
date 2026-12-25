@@ -334,6 +334,17 @@ internal fun rememberSettingsSearchCatalog(
             createSearchEntry(
                 context = context,
                 englishContext = englishContext,
+                titleRes = R.string.translation_smart,
+                subtitleRes = R.string.translation_smart_sub,
+                categoryName = catPlayer,
+                icon = Icons.Rounded.Translate,
+                route = "translation_settings",
+                highlightKey = "translation_smart",
+                keywords = listOf("translation", "traduction", "automatic", "fallback", "order", "deepl", "google")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
                 titleRes = R.string.translation_provider,
                 subtitleRes = null,
                 categoryName = catPlayer,

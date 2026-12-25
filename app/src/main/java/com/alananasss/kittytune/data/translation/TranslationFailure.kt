@@ -25,7 +25,10 @@ enum class TranslationFailure(val messageKey: String) {
     TIMEOUT("translation_error_timeout"),
     INVALID_RESPONSE("translation_error_response"),
     INCOMPLETE_RESPONSE("translation_error_incomplete"),
-    REQUEST_FAILED("translation_error_failed");
+    REQUEST_FAILED("translation_error_failed"),
+
+    /** Every service of the automatic choice was asked, and each had its own reason. */
+    ALL_FAILED("translation_error_all");
 
     /** Waiting is what helps, so automatic requests stop for a while instead of making the refusal last longer. */
     val isLimit: Boolean get() = this == RATE_LIMIT || this == DAILY_LIMIT

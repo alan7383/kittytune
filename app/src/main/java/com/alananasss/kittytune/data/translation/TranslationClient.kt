@@ -57,43 +57,45 @@ internal class TranslationClient(
     private val ai = AiTranslationClient(http, now)
     private val keyless by lazy(keylessProfile)
 
+    /** @param retry false when somebody else can be asked instead: a second try would only make the user wait for them. */
     suspend fun translate(
         texts: List<String>,
         target: String,
         kind: TranslationKind,
         config: TranslationConfig,
+        retry: Boolean = true,
         onBatch: suspend (Map<String, String>) -> Unit,
     ) {
         requireReady(config)
         when (config.providerId) {
             TranslationProvider.GOOGLE -> batches(texts, GOOGLE_BATCH_CHARS, maxLines = 200) { batch ->
-                onBatch(withRetry { google(batch, target) })
+                onBatch(withRetry(retry) { google(batch, target) })
             }
             TranslationProvider.DEEPL -> batches(texts, 60_000, maxLines = 50) { batch ->
-                onBatch(withRetry { deepL(batch, target, config) })
+                onBatch(withRetry(retry) { deepL(batch, target, config) })
             }
             TranslationProvider.DEEPL_FREE -> batches(texts, KEYLESS_BATCH_CHARS, maxLines = 50) { batch ->
-                onBatch(withRetry { deepLKeyless(batch, target, config) })
+                onBatch(withRetry(retry) { deepLKeyless(batch, target, config) })
             }
             TranslationProvider.YANDEX -> batches(texts, 9_000, maxLines = 50) { batch ->
-                onBatch(withRetry { yandex(batch, target) })
+                onBatch(withRetry(retry) { yandex(batch, target) })
             }
             TranslationProvider.MICROSOFT -> batches(texts, 9_000, maxLines = 50) { batch ->
-                onBatch(withRetry { microsoft(batch, target) })
+                onBatch(withRetry(retry) { microsoft(batch, target) })
             }
             else -> batches(texts, AI_BATCH_CHARS, AI_BATCH_LINES) { batch ->
-                onBatch(withRetry { ai.translate(batch, target, kind, config) })
+                onBatch(withRetry(retry) { ai.translate(batch, target, kind, config) })
             }
         }
     }
 
     /** The texts in Latin letters. An AI service does it itself; the others cannot, so Google does it for them. */
-    suspend fun romanize(texts: List<String>, config: TranslationConfig, onBatch: suspend (Map<String, String>) -> Unit) {
+    suspend fun romanize(texts: List<String>, config: TranslationConfig, retry: Boolean = true, onBatch: suspend (Map<String, String>) -> Unit) {
         if (config.provider.isAi) {
             requireReady(config)
-            batches(texts, AI_BATCH_CHARS, AI_BATCH_LINES) { batch -> onBatch(withRetry { ai.romanize(batch, config) }) }
+            batches(texts, AI_BATCH_CHARS, AI_BATCH_LINES) { batch -> onBatch(withRetry(retry) { ai.romanize(batch, config) }) }
         } else {
-            batches(texts, GOOGLE_BATCH_CHARS, maxLines = 50) { batch -> onBatch(withRetry { googleRomanization(batch) }) }
+            batches(texts, GOOGLE_BATCH_CHARS, maxLines = 50) { batch -> onBatch(withRetry(retry) { googleRomanization(batch) }) }
         }
     }
 
@@ -426,12 +428,12 @@ internal class TranslationClient(
     }
 
     /** One more try for what may have been a hiccup. A refusal is not one: asking again only makes it last. */
-    private suspend fun withRetry(request: suspend () -> Map<String, String>): Map<String, String> = try {
+    private suspend fun withRetry(retry: Boolean, request: suspend () -> Map<String, String>): Map<String, String> = try {
         request()
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (first: Exception) {
-        if (!first.toTranslationException().failure.isPassing) throw first.toTranslationException()
+        if (!retry || !first.toTranslationException().failure.isPassing) throw first.toTranslationException()
         pause(RETRY_DELAY_MS)
         try {
             request()

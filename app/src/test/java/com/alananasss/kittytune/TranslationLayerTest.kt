@@ -19,6 +19,8 @@ import com.alananasss.kittytune.data.translation.TranslationHttp
 import com.alananasss.kittytune.data.translation.TranslationKind
 import com.alananasss.kittytune.data.translation.TranslationLanguages
 import com.alananasss.kittytune.data.translation.TranslationProvider
+import com.alananasss.kittytune.data.translation.encodeTranslationOrder
+import com.alananasss.kittytune.data.translation.decodeTranslationOrder
 import com.alananasss.kittytune.data.translation.TranslationStyle
 import com.alananasss.kittytune.data.translation.TranslationTrigger
 import com.google.gson.JsonArray
@@ -609,5 +611,114 @@ class TranslationLayerTest {
         assertTrue(codes.containsAll(listOf("zh-CN", "zh-TW", "pt-BR", "pt-PT", "ru", "vi")))
         assertTrue(TranslationLanguages.isSelected("zh-CN", "zh"))
         assertFalse(TranslationLanguages.isSelected("zh-TW", "zh"))
+    }
+
+    // --- The automatic choice -------------------------------------------------------------------------------------------
+
+    private fun route(vararg ids: String, style: TranslationStyle = TranslationStyle.MEANING): TranslationConfig {
+        val steps = ids.map { id ->
+            val provider = TranslationProvider.find(id)
+            TranslationConfig(id, apiKey = if (provider.takesKey) "k" else "", endpoint = provider.endpoint, model = "m", style = style)
+        }
+        return steps.first().copy(route = steps)
+    }
+
+    private val Sent.isGoogle get() = "translate.googleapis.com" in url
+    private val Sent.isDeepL get() = "deepl.com" in url
+
+    private fun deepLAnswer(sent: Sent, translate: (String) -> String): Answer = Answer(200, JsonObject().apply {
+        add("translations", JsonArray().apply {
+            sent.json.getAsJsonArray("text").forEach { add(JsonObject().apply { addProperty("text", translate(it.asString)) }) }
+        })
+    }.toString())
+
+    @Test
+    fun `when the first service fails the next one translates, and is named`() = runBlocking {
+        config = route(TranslationProvider.DEEPL_FREE, TranslationProvider.GOOGLE)
+        service = { if (it.isDeepL) Answer(500, "") else google()(it) }
+        val (shown, status) = lyrics(russian)
+        assertEquals(Stage.DONE, status.stage)
+        assertNull(status.failure)
+        assertEquals("en ${russian[0]}", shown[russian[0]])
+        assertEquals("Google Translate", status.serviceLabel)
+        assertEquals("the next service is the second try", 1, sent.count { it.isDeepL })
+    }
+
+    @Test
+    fun `a service that failed goes last for a while, then first again`() = runBlocking {
+        config = route(TranslationProvider.DEEPL_FREE, TranslationProvider.GOOGLE)
+        service = { if (it.isDeepL) Answer(500, "") else google()(it) }
+        lyrics(russian)
+        sent.clear()
+        lyrics(listOf("Другая песня совсем"))
+        assertEquals(listOf(true), sent.map { it.isGoogle })
+
+        sent.clear()
+        clock += 3 * 60_000
+        service = { if (it.isDeepL) deepLAnswer(it) { text -> "deep $text" } else Answer(500, "") }
+        assertEquals("deep Третья песня здесь", lyrics(listOf("Третья песня здесь")).first["Третья песня здесь"])
+        assertEquals(listOf(true), sent.map { it.isDeepL })
+    }
+
+    @Test
+    fun `the next service only finishes what the first one left, and both are remembered`() = runBlocking {
+        val song = (1..60).map { "Строка $it " + "слово ".repeat(20).trim() }
+        config = route(TranslationProvider.GOOGLE, TranslationProvider.DEEPL_FREE)
+        var asked = 0
+        service = { if (it.isDeepL) deepLAnswer(it) { text -> "deep $text" } else if (++asked == 1) google()(it) else Answer(429, "") }
+        val (shown, status) = lyrics(song)
+        assertEquals(Stage.DONE, status.stage)
+        assertEquals(60, shown.size)
+        val byGoogle = shown.values.count { it.startsWith("en ") }
+        assertTrue(byGoogle in 1 until 60)
+        assertEquals(60 - byGoogle, sent.filter { it.isDeepL }.sumOf { it.json.getAsJsonArray("text").size() })
+        assertEquals("Google Translate + DeepL (no key)", status.serviceLabel)
+
+        sent.clear()
+        val (again, known) = lyrics(song, engine = newEngine())
+        assertEquals(shown, again)
+        assertEquals(status.serviceLabel, known.serviceLabel)
+        assertEquals("all of it was remembered", 0, sent.size)
+    }
+
+    @Test
+    fun `asked to do it again, an old answer of the first service does not pass for a new one`() = runBlocking {
+        config = route(TranslationProvider.GOOGLE, TranslationProvider.DEEPL_FREE)
+        service = google { "old $it" }
+        lyrics(russian)
+        service = { if (it.isDeepL) deepLAnswer(it) { text -> "new $text" } else Answer(429, "") }
+        val (shown, status) = lyrics(russian, ask = TranslationAsk.AGAIN)
+        assertNull(status.failure)
+        assertEquals("new ${russian[0]}", shown[russian[0]])
+    }
+
+    @Test
+    fun `when every service fails it says so, and one service alone never asks another`() = runBlocking {
+        config = route(TranslationProvider.DEEPL_FREE, TranslationProvider.GOOGLE)
+        service = { if (it.isDeepL) Answer(500, "") else Answer(429, "") }
+        val (_, status) = lyrics(russian)
+        assertEquals(Stage.FAILED, status.stage)
+        assertEquals(TranslationFailure.ALL_FAILED, status.failure)
+
+        sent.clear()
+        config = TranslationConfig(TranslationProvider.DEEPL_FREE)
+        lyrics(russian, engine = newEngine())
+        assertTrue(sent.isNotEmpty() && sent.all { it.isDeepL })
+    }
+
+    @Test
+    fun `the pronunciation is only asked of services that can write it`() = runBlocking {
+        config = route(TranslationProvider.GOOGLE, "Groq", style = TranslationStyle.PRONUNCIATION)
+        service = { openAiAnswer(askedLines(userMessage(it)).map { line -> "sounds $line" }) }
+        assertEquals("sounds ${russian[0]}", lyrics(russian).first[russian[0]])
+        assertTrue(sent.none { it.isGoogle })
+    }
+
+    @Test
+    fun `the order survives being stored, without services this version does not have`() {
+        val steps = listOf(TranslationProvider.DEEPL_FREE to true, TranslationProvider.YANDEX to false, "Groq" to true)
+        assertEquals(steps, decodeTranslationOrder(encodeTranslationOrder(steps)))
+        assertEquals(listOf(TranslationProvider.GOOGLE to true), decodeTranslationOrder("Gone, Google,-Google,,-"))
+        assertTrue(decodeTranslationOrder(null).isEmpty())
     }
 }

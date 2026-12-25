@@ -1131,7 +1131,7 @@
                                 SettingsItem(
                                     shape = shape,
                                     title = stringResource(R.string.translation_settings_title),
-                                    subtitle = "$language · ${translation.provider.label}",
+                                    subtitle = "$language · ${translationServiceLabel(translation)}",
                                     onClick = hapticAction(HapticKind.UI, onOpenTranslation)
                                 )
                             }

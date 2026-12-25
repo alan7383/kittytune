@@ -12,6 +12,8 @@ data class LyricsTranslationStatus(
     val failure: TranslationFailure? = null,
     /** Lines whose translation came with the lyrics instead of from the service. */
     val fromSource: Int = 0,
+    /** Who really translated, with the automatic choice: not always the first of the list, and not always only one. */
+    val services: List<String> = emptyList(),
 ) {
     enum class Stage {
         OFF,
@@ -29,7 +31,7 @@ data class LyricsTranslationStatus(
         FAILED,
     }
 
-    val provider: TranslationProvider get() = TranslationProvider.find(providerId)
+    val serviceLabel: String get() = services.ifEmpty { listOf(providerId) }.joinToString(" + ") { TranslationProvider.find(it).label }
 
     /** Everything on screen came with the lyrics, so the service had no part in it. */
     val allFromSource: Boolean get() = stage == Stage.DONE && fromSource > 0 && fromSource == wanted
@@ -73,7 +75,7 @@ object LyricsTranslation {
 
         // "Again" is about the service's own answer, and a pronunciation is something no source carries.
         val wantsSource = config.preferSource && ask != TranslationAsk.AGAIN &&
-            !(config.provider.isAi && config.style == TranslationStyle.PRONUNCIATION)
+            !config.pronounces
         val known = when {
             !wantsSource -> emptyMap()
             lyrics.sourceIsOwn -> lyrics.source
@@ -99,7 +101,7 @@ object LyricsTranslation {
             val failure = result.failure ?: TranslationFailure.INCOMPLETE_RESPONSE.takeIf {
                 stage == LyricsTranslationStatus.Stage.FAILED || stage == LyricsTranslationStatus.Stage.PARTIAL
             }
-            return status.copy(stage = stage, done = done, wanted = result.wanted, failure = failure, fromSource = result.fromSource)
+            return status.copy(stage = stage, done = done, wanted = result.wanted, failure = failure, fromSource = result.fromSource, services = result.services)
         }
 
         val result = SmartTranslation.forLines(lyrics.lines, target, known, mode, ask ?: TranslationAsk.NORMAL, engine) { partial ->

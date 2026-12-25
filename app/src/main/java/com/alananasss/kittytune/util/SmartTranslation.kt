@@ -46,6 +46,8 @@ object SmartTranslation {
         val missing: Int,
         val fromSource: Int = 0,
         val failure: TranslationFailure? = null,
+        /** Who translated [lines], or, before it is finished, who is at it. Empty when nobody had to. */
+        val services: List<String> = emptyList(),
     )
 
     /**
@@ -77,6 +79,7 @@ object SmartTranslation {
         val toTranslate = whole.filter { it !in fromSource }
         val words = wordsOf.values.flatten().distinctBy { it.lowercase() }
 
+        var services = everything?.contributors.orEmpty()
         fun resultOf(translated: Map<String, String>, meanings: Map<String, String>, failure: TranslationFailure? = null): Result {
             val shown = mutableMapOf<String, String>()
             // A translation that is the line again says nothing, so it is not shown.
@@ -93,32 +96,46 @@ object SmartTranslation {
             }
             val missing = toTranslate.count { it !in translated } +
                 wordsOf.values.count { line -> line.any { it.lowercase() !in meaningOf } }
-            return Result(shown, whole.size + wordsOf.size, missing, fromSource.size, failure)
+            return Result(shown, whole.size + wordsOf.size, missing, fromSource.size, failure, services)
         }
 
-        var translated = everything?.filterKeys { it !in fromSource }.orEmpty()
+        var translated = everything?.lines?.filterKeys { it !in fromSource }.orEmpty()
         var meanings = emptyMap<String, String>()
         if (fromSource.isNotEmpty() || translated.isNotEmpty()) onPartial(resultOf(translated, meanings))
         var failure: TranslationFailure? = null
 
         if (mode == Mode.KNOWN_ONLY) {
-            if (everything == null) translated = engine.cached(toTranslate, readerLanguage, TranslationKind.LYRICS).orEmpty()
-            meanings = engine.cached(words, readerLanguage, TranslationKind.TEXT).orEmpty()
+            if (everything == null) engine.cached(toTranslate, readerLanguage, TranslationKind.LYRICS)?.let {
+                translated = it.lines
+                services = it.contributors
+            }
+            engine.cached(words, readerLanguage, TranslationKind.TEXT)?.let {
+                meanings = it.lines
+                services = (services + it.contributors).distinct()
+            }
         } else {
+            val done = mutableListOf<String>().apply { addAll(services) }
+            val onService: suspend (String) -> Unit = {
+                services = listOf(it)
+                onPartial(resultOf(translated, meanings))
+            }
             if (everything == null && toTranslate.isNotEmpty()) {
-                val outcome = engine.translate(toTranslate, readerLanguage, TranslationKind.LYRICS, ask) {
+                val outcome = engine.translate(toTranslate, readerLanguage, TranslationKind.LYRICS, ask, onService = onService) {
                     translated = it
                     onPartial(resultOf(translated, meanings))
                 }
                 translated = outcome.lines
                 failure = outcome.failure
+                done += outcome.contributors
             }
             // The service just said no: asking it for the words as well would only be refused again.
             if (words.isNotEmpty() && failure == null) {
-                val outcome = engine.translate(words, readerLanguage, TranslationKind.TEXT, ask) {}
+                val outcome = engine.translate(words, readerLanguage, TranslationKind.TEXT, ask, onService = onService)
                 meanings = outcome.lines
                 failure = outcome.failure
+                done += outcome.contributors
             }
+            services = done.distinct()
         }
         resultOf(translated, meanings, failure)
     }
