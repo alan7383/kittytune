@@ -59,10 +59,12 @@ PY
 xcrun simctl launch --stdout="$out/file.out" --stderr="$out/file.err" "$UDID" $app -AppleLanguages "(en)" -open "file://$home/Documents/tone.wav"
 sleep 15; from=$(date '+%T'); sleep 15; xcrun simctl io "$UDID" screenshot "$out/file.png"; middle=$(date '+%T'); sleep 40; to=$(date '+%T')
 xcrun simctl io "$UDID" screenshot "$out/file-next.png"
+touch "$home/tmp/open-player"; sleep 5; open=$(date '+%T'); sleep 40; close=$(date '+%T'); xcrun simctl io "$UDID" screenshot "$out/file-player.png"
 touch "$home/tmp/dump-please"; for i in $(seq 40); do grep -q 'dumped: ' "$out/file.err" && break; sleep 1; done
 python3 "$(dirname "$0")/memory.py" "$home/tmp/memory.dump" 2>&1 | tee "$out/memory.txt"
 gzip -1 < "$home/tmp/memory.dump" > "$out/memory.dump.gz"; rm -f "$home/tmp/memory.dump"
 report file "$out/file.err"
 stalls "a file" "$out/file.err" "$from" "$middle"; stalls "the next song" "$out/file.err" "$middle" "$to"
+stalls "the player open" "$out/file.err" "$open" "$close"
 must_play file "$out/file.err"
 exit $failed

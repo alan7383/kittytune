@@ -8,6 +8,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
 import java.io.IOException
+import java.nio.copyBytes
 import kotlinx.cinterop.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +48,7 @@ internal class FileReader(path: String, startUs: Long) : Reader {
         if (at >= file.length) return null
         val buffer = AVAudioPCMBuffer(format, 4096u)
         if (!file.readIntoBuffer(buffer, null) || buffer.frameLength == 0u) return null
-        return Pcm(buffer.int16ChannelData!![0]!!.reinterpret<ByteVar>().readBytes(buffer.frameLength.toInt() * sound.channels * 2), (at * 1e6 / rate).toLong())
+        return Pcm(buffer.int16ChannelData!![0]!!.copyBytes(buffer.frameLength.toInt() * sound.channels * 2), (at * 1e6 / rate).toLong())
     }
     override fun close() = Unit
 }
@@ -162,7 +163,7 @@ internal class StreamParser(hint: UInt) {
         val cookie = memScoped {
             val size = alloc<UIntVar>()
             if (AudioFileStreamGetPropertyInfo(id, kAudioFileStreamProperty_MagicCookieData, size.ptr, null) != 0 || size.value == 0u) null
-            else allocArray<ByteVar>(size.value.toInt()).let { p -> if (AudioFileStreamGetProperty(id, kAudioFileStreamProperty_MagicCookieData, size.ptr, p) == 0) p.readBytes(size.value.toInt()) else null }
+            else allocArray<ByteVar>(size.value.toInt()).let { p -> if (AudioFileStreamGetProperty(id, kAudioFileStreamProperty_MagicCookieData, size.ptr, p) == 0) p.copyBytes(size.value.toInt()) else null }
         }
         get<AudioStreamBasicDescription>(id, kAudioFileStreamProperty_DataFormat) { d ->
             codec = Codec(d.mFormatID, d.mSampleRate.toInt(), d.mChannelsPerFrame.toInt(), d.mFramesPerPacket.toInt(), cookie, when (d.mFormatID) { kAudioFormatMPEGLayer3 -> MimeTypes.AUDIO_MPEG; kAudioFormatFLAC -> MimeTypes.AUDIO_FLAC; kAudioFormatLinearPCM -> MimeTypes.AUDIO_WAV; else -> MimeTypes.AUDIO_AAC })
@@ -170,8 +171,8 @@ internal class StreamParser(hint: UInt) {
     }
     private fun add(size: Int, count: Int, data: COpaquePointer?, list: CPointer<AudioStreamPacketDescription>?) {
         val from = data?.reinterpret<ByteVar>() ?: return
-        if (list == null) packets += from.readBytes(size)
-        else for (i in 0 until count) packets += (from + list[i].mStartOffset)!!.readBytes(list[i].mDataByteSize.toInt())
+        if (list == null) packets += from.copyBytes(size)
+        else for (i in 0 until count) packets += (from + list[i].mStartOffset)!!.copyBytes(list[i].mDataByteSize.toInt())
     }
     fun feed(bytes: ByteArray, jumped: Boolean = false) {
         if (bytes.isEmpty()) return

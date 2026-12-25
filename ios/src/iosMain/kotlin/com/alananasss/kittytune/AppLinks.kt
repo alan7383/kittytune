@@ -17,6 +17,8 @@ import platform.Foundation.NSURL
 object AppLinks {
     internal val search = MutableStateFlow<String?>(null)
     internal val together = MutableStateFlow<String?>(null)
+    /** Asked by tools/ios/use.sh, to measure the player with nobody reading the screen. */
+    internal val player = MutableStateFlow(false)
 
     fun open(url: NSURL) {
         if (url.fileURL) return play(url)

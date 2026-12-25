@@ -12,9 +12,9 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.openReader
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.copyTo
 import kotlin.math.log2
 import kotlinx.cinterop.get
-import kotlinx.cinterop.set
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -96,7 +96,8 @@ class Transformer private constructor(private val sources: DefaultMediaSourceFac
             fun schedule(data: ByteBuffer) {
                 val channels = format.channelCount; val frames = data.remaining() / format.bytesPerFrame; if (frames == 0) { data.position(data.limit()); return }
                 val made = AVAudioPCMBuffer(sound, frames.toUInt()); val to = made.floatChannelData!!; data.order(ByteOrder.LITTLE_ENDIAN); val at = data.position()
-                for (c in 0 until channels) { val line = to[c]!!; for (i in 0 until frames) line[i] = if (format.encoding == C.ENCODING_PCM_FLOAT) data.getFloat(at + (i * channels + c) * 4) else data.getShort(at + (i * channels + c) * 2) / 32768f }
+                val line = FloatArray(frames)
+                for (c in 0 until channels) { for (i in 0 until frames) line[i] = if (format.encoding == C.ENCODING_PCM_FLOAT) data.getFloat(at + (i * channels + c) * 4) else data.getShort(at + (i * channels + c) * 2) / 32768f; line.copyTo(to[c]!!, frames) }
                 data.position(data.limit()); made.frameLength = frames.toUInt(); node.scheduleBuffer(made, completionHandler = null); queued += frames
             }
             fun push(index: Int, data: ByteBuffer) {

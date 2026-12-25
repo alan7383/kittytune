@@ -46,6 +46,7 @@ private fun openForTesting() {
                 val pause = (gc.firstPauseEndTimeNs - gc.firstPauseRequestTimeNs) + ((gc.secondPauseEndTimeNs ?: 0) - (gc.secondPauseRequestTimeNs ?: 0))
                 android.util.Log.d("Memory", "collection ${gc.epoch}: paused ${pause / 1_000_000} ms, kept ${gc.memoryUsageAfter.values.sumOf { it.totalObjectsSizeBytes } / 1_048_576} MB")
             }
+            java.io.File("${platform.Foundation.NSHomeDirectory()}/tmp/open-player").let { if (it.exists()) { it.delete(); AppLinks.player.value = true } }
             val ask = java.io.File("${platform.Foundation.NSHomeDirectory()}/tmp/dump-please")
             if (ask.exists()) {
                 ask.delete()

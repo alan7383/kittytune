@@ -11,13 +11,13 @@ import androidx.media3.common.audio.AudioProcessor
 import android.util.Log
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.copyTo
 import kotlin.math.log2
 import kotlinx.cinterop.ObjCObjectVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.get
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
-import kotlinx.cinterop.set
 import kotlinx.cinterop.value
 import platform.AVFAudio.*
 import platform.Foundation.NSError
@@ -153,14 +153,18 @@ class DefaultAudioSink private constructor(private val chain: AudioProcessorChai
     }
     private fun drain() { for (i in active.indices) { active[i].queueEndOfStream(); while (true) { val out = active[i].getOutput(); if (!out.hasRemaining()) break; push(i + 1, out) } } }
 
+    private var line = FloatArray(0)
     private fun schedule(data: ByteBuffer) {
         val channels = outFormat.channelCount; val frames = data.remaining() / outFormat.bytesPerFrame
         if (frames == 0) { data.position(data.limit()); return }
         val buffer = AVAudioPCMBuffer(output!!, frames.toUInt()); val target = buffer.floatChannelData!!
         data.order(ByteOrder.LITTLE_ENDIAN); val at = data.position(); var peak = 0f
-        for (c in 0 until channels) { val line = target[c]!!
+        if (line.size < frames) line = FloatArray(frames)
+        val line = line
+        for (c in 0 until channels) {
             if (outFormat.encoding == C.ENCODING_PCM_FLOAT) for (i in 0 until frames) { val v = data.getFloat(at + (i * channels + c) * 4); line[i] = v; if (v > peak) peak = v else if (-v > peak) peak = -v }
-            else for (i in 0 until frames) { val v = data.getShort(at + (i * channels + c) * 2) / 32768f; line[i] = v; if (v > peak) peak = v else if (-v > peak) peak = -v } }
+            else for (i in 0 until frames) { val v = data.getShort(at + (i * channels + c) * 2) / 32768f; line[i] = v; if (v > peak) peak = v else if (-v > peak) peak = -v }
+            line.copyTo(target[c]!!, frames) }
         data.position(data.limit())
         // The same rule as media3: a silence is shortened once it has lasted.
         quiet = if (peak < SILENCE) quiet + frames else 0

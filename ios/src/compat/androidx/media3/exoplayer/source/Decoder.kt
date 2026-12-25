@@ -3,6 +3,7 @@
 package androidx.media3.exoplayer.source
 
 import java.io.IOException
+import java.nio.copyBytes
 import kotlinx.cinterop.*
 import okhttp3.toNSData
 import platform.AVFAudio.*
@@ -49,7 +50,7 @@ internal class PacketDecoder(private val codec: Codec) {
                 if (given) null else source.also { given = true }
             }
             val n = target.frameLength.toInt() * codec.channels * 2
-            if (n > 0) out += target.int16ChannelData!![0]!!.reinterpret<ByteVar>().readBytes(n)
+            if (n > 0) out += target.int16ChannelData!![0]!!.copyBytes(n)
             if (status == AVAudioConverterOutputStatus_Error) { if (out.isEmpty()) throw IOException("Cannot decode ${codec.mime}: ${error.value?.localizedDescription}"); return out }
             if (status != AVAudioConverterOutputStatus_HaveData || n == 0) return out
         }
