@@ -223,7 +223,6 @@
         <item quantity="other">%1$d bài hát</item>
     </plurals>
     <string name="playlist_by_user">Bởi %1$s</string>
-    <string name="playlist_downloading_progress">Đang tải xuống… %1$d%%</string>
     <string name="add_to_playlist_new">Danh sách phát mới</string>
     <string name="add_to_playlist_title_single">Thêm vào…</string>
     <plurals name="add_to_playlist_title_multi">
@@ -4928,4 +4927,25 @@
     <string name="alarm_dnd_text">“Không làm phiền” cũng tắt tiếng báo thức. Bạn sẽ không nghe thấy báo thức này.</string>
     <string name="alarm_fix">Sửa</string>
     <string name="alarms_settings_subtitle">Thức dậy cùng playlist, bài hát hoặc Làn sóng của tôi</string>
+    <string name="download_pick_title">Tải bài nào?</string>
+    <string name="download_pick_all">Tất cả</string>
+    <string name="download_pick_first">%1$d bài đầu</string>
+    <string name="download_pick_none">Không chọn</string>
+    <string name="download_pick_search">Tìm bài trong danh sách này</string>
+    <string name="download_pick_action">Tải xuống (%1$d)</string>
+    <string name="download_in_progress">Đang tải</string>
+    <string name="download_progress_count">%1$d / %2$d</string>
+    <string name="download_progress_paused">Tạm dừng • %1$d / %2$d</string>
+    <string name="download_progress_library">Đang tải • %1$d / %2$d</string>
+    <string name="download_progress_failed">không có sẵn: %1$d</string>
+    <string name="download_failed_count">Số bài không tải được: %1$d</string>
+    <string name="download_pause">Tạm dừng tải xuống</string>
+    <string name="download_resume">Tiếp tục tải xuống</string>
+    <string name="playlist_menu_cancel_download">Dừng tải xuống</string>
+    <string name="playlist_menu_remove_download">Xóa bản tải xuống</string>
+    <string name="download_menu_options">Tùy chọn tải xuống</string>
+    <string name="download_menu_choose">Chọn bài hát…</string>
+    <string name="download_menu_count">Một lần nhấn sẽ tải</string>
+    <string name="download_menu_all">Tất cả bài hát</string>
+    <string name="download_menu_settings">Cài đặt tải xuống</string>
 </resources>
