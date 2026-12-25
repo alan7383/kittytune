@@ -550,6 +550,8 @@ class PlayerPreferences(context: Context) {
         private const val KEY_ANDROID_AUTO_SYNCED_LYRICS = "android_auto_synced_lyrics"
         const val KEY_ANIMATED_COVERS_ENABLED = "animated_covers_enabled"
         const val KEY_ANIMATED_COVERS_FADE_UI = "animated_covers_fade_ui"
+        private const val KEY_MUSIC_VIDEO_BACKGROUND = "music_video_background_enabled"
+        private const val KEY_MUSIC_VIDEO_BLUR = "music_video_blur_enabled"
         const val KEY_FEED_OFFICIAL_ONLY_ENABLED = "feed_official_only_enabled"
         const val KEY_GYROSCOPE_COVERS_ENABLED = "gyroscope_covers_enabled"
         const val KEY_GYROSCOPE_FLAT_COVER = "gyroscope_flat_cover"
@@ -1715,6 +1717,24 @@ class PlayerPreferences(context: Context) {
             if (key == KEY_ANIMATED_COVERS_ENABLED) {
                 trySend(getAnimatedCoversEnabled())
             }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    /** The playing song's music video, without its sound, behind the player. */
+    fun getMusicVideoBackgroundEnabled(): Boolean = prefs.getBoolean(KEY_MUSIC_VIDEO_BACKGROUND, false)
+    fun setMusicVideoBackgroundEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_MUSIC_VIDEO_BACKGROUND, enabled) }
+    fun getMusicVideoBackgroundFlow(): Flow<Boolean> = switchFlow(KEY_MUSIC_VIDEO_BACKGROUND)
+    fun getMusicVideoBlurEnabled(): Boolean = prefs.getBoolean(KEY_MUSIC_VIDEO_BLUR, false)
+    fun setMusicVideoBlurEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_MUSIC_VIDEO_BLUR, enabled) }
+    fun getMusicVideoBlurFlow(): Flow<Boolean> = switchFlow(KEY_MUSIC_VIDEO_BLUR)
+
+    /** A switch that is off until turned on, as it changes. */
+    private fun switchFlow(switch: String): Flow<Boolean> = callbackFlow {
+        trySend(prefs.getBoolean(switch, false))
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == switch) trySend(prefs.getBoolean(switch, false))
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }

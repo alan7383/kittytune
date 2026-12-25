@@ -2403,6 +2403,10 @@
     <string name="pref_animated_covers_desc">Отображать анимированные обложки из Apple Music и TIDAL в плеере</string>
     <string name="pref_animated_covers_fade_ui">Плавный переход обложки в фон</string>
     <string name="pref_animated_covers_fade_ui_desc">Использовать вертикальные анимированные обложки в качестве динамического фона</string>
+    <string name="pref_music_video_background">Клип на фоне плеера</string>
+    <string name="pref_music_video_background_desc">Показывает клип с YouTube без звука. Он идёт вместе с песней, если длительность совпадает, иначе повторяется отрывок. Расходует больше трафика</string>
+    <string name="pref_music_video_blur">Размыть клип</string>
+    <string name="pref_music_video_blur_desc">Мягче и экономнее по трафику и ресурсам</string>
     <string name="pref_haptics_enable">Музыкальный тактильный отклик</string>
     <string name="pref_haptics_enable_sub">Вибрация устройства в реальном времени под басы и ритм музыки</string>
     <string name="pref_haptics_interactions">Тактильный отклик интерфейса</string>

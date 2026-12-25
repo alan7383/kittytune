@@ -1,6 +1,8 @@
 package com.alananasss.kittytune.ui.player.lyrics
 
 import androidx.activity.compose.BackHandler
+import com.alananasss.kittytune.ui.player.cover.MusicVideoBackground
+import com.alananasss.kittytune.ui.player.cover.rememberMusicVideo
 import com.alananasss.kittytune.domain.deduplicateArtistString
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
@@ -170,6 +172,7 @@ fun LyricsScreen(
         }
     }
     val backgroundStyle = viewModel.fullPlayerBgStyle
+    val musicVideo = rememberMusicVideo(viewModel)
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         when (backgroundStyle) {
@@ -178,7 +181,7 @@ fun LyricsScreen(
                     artworkUrl = currentTrack?.fullResArtwork,
                     modifier = Modifier.fillMaxSize(),
                     extraBlur = true,
-                    animate = viewModel.uiIsPlaying
+                    animate = viewModel.uiIsPlaying && !musicVideo.isShowing
                 ) {
                     LyricsMeshBackground { }
                 }
@@ -233,6 +236,7 @@ fun LyricsScreen(
                 Box(Modifier.fillMaxSize().background(Color.Black))
             }
         }
+        MusicVideoBackground(musicVideo, viewModel)
 
         val isThemeBg = false
         val topContentColor = Color.White

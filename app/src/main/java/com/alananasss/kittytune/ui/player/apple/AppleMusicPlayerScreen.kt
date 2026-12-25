@@ -347,7 +347,11 @@ fun AppleMusicPlayerScreen(
     val fadeUiEnabled by prefs.getAnimatedCoversFadeUiFlow().collectAsState(
         initial = prefs.getAnimatedCoversFadeUiEnabled()
     )
-    val backdropCanvasUrl = if (fadeUiEnabled) canvasUrl else null
+    val musicVideo = com.alananasss.kittytune.ui.player.cover.rememberMusicVideo(
+        viewModel,
+        covered = viewModel.showLyricsSheet || viewModel.showNightScreen,
+    )
+    val backdropCanvasUrl = if (fadeUiEnabled && !musicVideo.isShowing) canvasUrl else null
 
     // Track clipping (ClipWindow): progress is counted in "shown" milliseconds
     val clip = viewModel.uiClipWindow
@@ -425,6 +429,7 @@ fun AppleMusicPlayerScreen(
             isPlaying = viewModel.uiIsPlaying,
             modifier = Modifier.fillMaxSize()
         )
+        com.alananasss.kittytune.ui.player.cover.MusicVideoBackground(musicVideo, viewModel)
 
         if (isTabletLandscape) {
             // =================================================================

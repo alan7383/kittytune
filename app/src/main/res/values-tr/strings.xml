@@ -923,6 +923,10 @@
     <string name="pref_animated_covers_desc">Oynatıcıda Apple Music ve TIDAL hareketli kapak görsellerini göster</string>
     <string name="pref_animated_covers_fade_ui">Hareketli kapağı arayüz arka planına kaynaştır</string>
     <string name="pref_animated_covers_fade_ui_desc">Dikey hareketli kapak görselini dinamik bir arka plan olarak kullanır</string>
+    <string name="pref_music_video_background">Oynatıcının arkasında müzik videosu</string>
+    <string name="pref_music_video_background_desc">Şarkının YouTube videosunu sessiz gösterir. Süreler aynıysa şarkıyı takip eder, değilse bir kesit döngüye girer. Daha fazla veri kullanır</string>
+    <string name="pref_music_video_blur">Müzik videosunu bulanıklaştır</string>
+    <string name="pref_music_video_blur_desc">Daha yumuşak, veri ve performans açısından daha hafif</string>
     <string name="pref_gyroscope_covers">3B jiroskop albüm kapakları</string>
     <string name="pref_gyroscope_covers_desc">Derin bir 3B paralaks efekti için telefonu eğerek kapak katmanlarını hareket ettirin</string>
     <string name="pref_gyro_flat_cover">Kaplamasız kapak</string>

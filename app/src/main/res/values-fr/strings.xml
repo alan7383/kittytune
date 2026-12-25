@@ -894,6 +894,10 @@
     <string name="pref_animated_covers_desc">Affiche les pochettes animées Apple Music et TIDAL sur le lecteur</string>
     <string name="pref_animated_covers_fade_ui">Fondu de la pochette en arrière-plan</string>
     <string name="pref_animated_covers_fade_ui_desc">Utilise la pochette animée verticale comme fond d\'écran dynamique</string>
+    <string name="pref_music_video_background">Clip vidéo derrière le lecteur</string>
+    <string name="pref_music_video_background_desc">Affiche le clip YouTube sans le son. Il suit la chanson quand les durées correspondent, sinon un extrait tourne en boucle. Consomme plus de données</string>
+    <string name="pref_music_video_blur">Flouter le clip vidéo</string>
+    <string name="pref_music_video_blur_desc">Plus doux, et plus léger en données et en performances</string>
     <string name="pref_gyroscope_covers">Pochettes 3D au gyroscope</string>
     <string name="pref_gyroscope_covers_desc">Inclinez le téléphone pour déplacer les calques de la pochette avec un effet parallaxe 3D</string>
     <string name="pref_gyro_flat_cover">Pochette sans superposition</string>

@@ -2385,6 +2385,10 @@
     <string name="pref_animated_covers_desc">Mozgó borítók megjelenítése az Apple Music és TIDAL forrásokból a lejátszóban</string>
     <string name="pref_animated_covers_fade_ui">Animált borító beúsztatása a háttérbe</string>
     <string name="pref_animated_covers_fade_ui_desc">Magas mozgó borító használata dinamikus háttérként</string>
+    <string name="pref_music_video_background">Videóklip a lejátszó mögött</string>
+    <string name="pref_music_video_background_desc">Hang nélkül mutatja a dal YouTube-klipjét. Azonos hossz esetén követi a dalt, egyébként egy részlet ismétlődik. Több adatot használ</string>
+    <string name="pref_music_video_blur">Videóklip elmosása</string>
+    <string name="pref_music_video_blur_desc">Lágyabb, kevesebb adatot és teljesítményt igényel</string>
     <string name="pref_haptics_enable">Zenei haptika</string>
     <string name="pref_haptics_enable_sub">A készülék valós idejű rezgése a basszusra és a ritmusra</string>
     <string name="pref_haptics_interactions">Interakciós haptika</string>

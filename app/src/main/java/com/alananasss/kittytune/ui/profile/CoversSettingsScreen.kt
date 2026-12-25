@@ -31,6 +31,11 @@ fun CoversSettingsScreen(onBackClick: () -> Unit) {
         .collectAsState(initial = prefs.getGyroscopeFlatCover())
     var animatedArtistProfiles by remember { mutableStateOf(prefs.getAnimatedArtistProfilesEnabled()) }
 
+    val musicVideo by remember(prefs) { prefs.getMusicVideoBackgroundFlow() }
+        .collectAsState(initial = prefs.getMusicVideoBackgroundEnabled())
+    val musicVideoBlur by remember(prefs) { prefs.getMusicVideoBlurFlow() }
+        .collectAsState(initial = prefs.getMusicVideoBlurEnabled())
+
     val listState = rememberLazyListState()
 
     AutoScrollToHighlightedItem(
@@ -38,6 +43,8 @@ fun CoversSettingsScreen(onBackClick: () -> Unit) {
         keyToIndex = mapOf(
             "pref_animated_covers" to 0,
             "pref_animated_covers_fade_ui" to 0,
+            "pref_music_video_background" to 0,
+            "pref_music_video_blur" to 0,
             "pref_gyroscope_covers" to 0,
             "pref_gyro_flat_cover" to 0,
             "pref_animated_artist_profiles" to 0,
@@ -88,6 +95,32 @@ fun CoversSettingsScreen(onBackClick: () -> Unit) {
                                         prefs.setAnimatedCoversFadeUiEnabled(it)
                                     },
                                     highlightKey = "pref_animated_covers_fade_ui"
+                                )
+                            }
+                        }
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_music_video_background),
+                                subtitle = stringResource(R.string.pref_music_video_background_desc),
+                                icon = Icons.Rounded.Movie,
+                                hasSwitch = true,
+                                switchState = musicVideo,
+                                onSwitchChange = prefs::setMusicVideoBackgroundEnabled,
+                                highlightKey = "pref_music_video_background"
+                            )
+                        }
+                        if (musicVideo) {
+                            add { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.pref_music_video_blur),
+                                    subtitle = stringResource(R.string.pref_music_video_blur_desc),
+                                    icon = Icons.Rounded.BlurOn,
+                                    hasSwitch = true,
+                                    switchState = musicVideoBlur,
+                                    onSwitchChange = prefs::setMusicVideoBlurEnabled,
+                                    highlightKey = "pref_music_video_blur"
                                 )
                             }
                         }

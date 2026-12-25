@@ -49,6 +49,8 @@ internal fun rememberSettingsSearchCatalog(
         var pureBlack = prefs.getPureBlack()
         var animatedCovers = prefs.getAnimatedCoversEnabled()
         var animatedCoversFadeUi = prefs.getAnimatedCoversFadeUiEnabled()
+        var musicVideo = prefs.getMusicVideoBackgroundEnabled()
+        var musicVideoBlur = prefs.getMusicVideoBlurEnabled()
         var feedOfficialOnly = prefs.getFeedOfficialOnlyEnabled()
         var feedVideoSamples = prefs.getFeedVideoSamplesEnabled()
         var animatedArtistProfiles = prefs.getAnimatedArtistProfilesEnabled()
@@ -605,6 +607,42 @@ internal fun rememberSettingsSearchCatalog(
                 onSwitchChange = {
                     animatedCoversFadeUi = it
                     prefs.setAnimatedCoversFadeUiEnabled(it)
+                    onPreferenceChange()
+                }
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.pref_music_video_background,
+                subtitleRes = R.string.pref_music_video_background_desc,
+                categoryName = catAppearance,
+                icon = Icons.Rounded.Movie,
+                route = "covers_settings",
+                highlightKey = "pref_music_video_background",
+                keywords = listOf("music video", "clip", "clip vidéo", "youtube", "background", "fond", "клип"),
+                hasSwitch = true,
+                switchState = musicVideo,
+                onSwitchChange = {
+                    musicVideo = it
+                    prefs.setMusicVideoBackgroundEnabled(it)
+                    onPreferenceChange()
+                }
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.pref_music_video_blur,
+                subtitleRes = R.string.pref_music_video_blur_desc,
+                categoryName = catAppearance,
+                icon = Icons.Rounded.BlurOn,
+                route = "covers_settings",
+                highlightKey = if (musicVideo) "pref_music_video_blur" else "pref_music_video_background",
+                keywords = listOf("blur", "flou", "clip"),
+                hasSwitch = true,
+                switchState = musicVideoBlur,
+                onSwitchChange = {
+                    musicVideoBlur = it
+                    prefs.setMusicVideoBlurEnabled(it)
                     onPreferenceChange()
                 }
             ),

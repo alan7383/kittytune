@@ -927,6 +927,10 @@
     <string name="pref_animated_covers_desc">Mostre no player as capas animadas do Apple Music e do TIDAL</string>
     <string name="pref_animated_covers_fade_ui">Integrar capa animada ao fundo da interface</string>
     <string name="pref_animated_covers_fade_ui_desc">Usa capas animadas verticais como plano de fundo dinâmico</string>
+    <string name="pref_music_video_background">Clipe atrás do player</string>
+    <string name="pref_music_video_background_desc">Mostra o clipe do YouTube sem som. Ele acompanha a música quando as durações coincidem; caso contrário, um trecho se repete. Usa mais dados</string>
+    <string name="pref_music_video_blur">Desfocar o clipe</string>
+    <string name="pref_music_video_blur_desc">Mais suave e mais leve em dados e desempenho</string>
     <string name="pref_gyroscope_covers">Capas de álbum 3D com giroscópio</string>
     <string name="pref_gyroscope_covers_desc">Incline o celular para mover as camadas da capa em paralaxe 3D</string>
     <string name="pref_gyro_flat_cover">Capa sem sobreposição</string>

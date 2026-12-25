@@ -895,6 +895,10 @@
     <string name="pref_animated_covers_desc">Zeigt bewegte Cover von Apple Music und TIDAL im Player an</string>
     <string name="pref_animated_covers_fade_ui">Animiertes Cover in den Hintergrund einblenden</string>
     <string name="pref_animated_covers_fade_ui_desc">Nutzt hochformatige bewegte Cover als dynamischen Hintergrund</string>
+    <string name="pref_music_video_background">Musikvideo hinter dem Player</string>
+    <string name="pref_music_video_background_desc">Zeigt das YouTube-Video des Songs ohne Ton. Es folgt dem Song, wenn beide gleich lang sind, sonst läuft ein Ausschnitt in Schleife. Verbraucht mehr Daten</string>
+    <string name="pref_music_video_blur">Musikvideo weichzeichnen</string>
+    <string name="pref_music_video_blur_desc">Ruhiger und sparsamer bei Daten und Leistung</string>
     <string name="pref_gyroscope_covers">3D-Gyroskop-Albumcover</string>
     <string name="pref_gyroscope_covers_desc">Neige dein Smartphone, um die Ebenen des Albumcovers mit einem 3D-Parallax-Effekt zu bewegen</string>
     <string name="pref_gyro_flat_cover">Cover ohne Overlay</string>

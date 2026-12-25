@@ -1,6 +1,8 @@
 package com.alananasss.kittytune.ui.player
 
 import androidx.compose.foundation.clickable
+import com.alananasss.kittytune.ui.player.cover.MusicVideoBackground
+import com.alananasss.kittytune.ui.player.cover.rememberMusicVideo
 import com.alananasss.kittytune.ui.player.lyrics.lyricsSwitchTransitionSpec
 import com.alananasss.kittytune.ui.common.EmojiImage
 import com.alananasss.kittytune.ui.common.EmojiText
@@ -1058,7 +1060,8 @@ fun NewPlayerScreen(
     }
     val backgroundStyle = viewModel.fullPlayerBgStyle
     val fadeUiEnabled by prefs.getAnimatedCoversFadeUiFlow().collectAsState(initial = prefs.getAnimatedCoversFadeUiEnabled())
-    val backdropAnimatedUrl = if (fadeUiEnabled) {
+    val musicVideo = rememberMusicVideo(viewModel, covered = viewModel.showLyricsSheet || viewModel.showNightScreen)
+    val backdropAnimatedUrl = if (fadeUiEnabled && !musicVideo.isShowing) {
         viewModel.currentAnimatedCoverTallUrl ?: viewModel.currentAnimatedCoverUrl
     } else null
     var showLyricsButtonEnabled by remember { mutableStateOf(prefs.getShowLyricsButtonEnabled()) }
@@ -1224,7 +1227,7 @@ fun NewPlayerScreen(
                     artworkUrl = track.fullResArtwork,
                     modifier = Modifier.fillMaxSize(),
                     motionSuppressed = viewModel.showNightScreen,
-                    animate = viewModel.uiIsPlaying
+                    animate = viewModel.uiIsPlaying && !musicVideo.isShowing
                 ) {
                     AsyncImage(
                         model = track.fullResArtwork,
@@ -1256,6 +1259,11 @@ fun NewPlayerScreen(
                 )
             }
         }
+        MusicVideoBackground(
+            musicVideo,
+            viewModel,
+            scrim = if (isBlurMode) Color.Black else MaterialTheme.colorScheme.background,
+        )
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val windowSizeInfo = rememberWindowSizeInfo(maxWidth, maxHeight)
@@ -11538,7 +11546,8 @@ fun OldPlayerScreen(
     }
     val backgroundStyle = viewModel.fullPlayerBgStyle
     val fadeUiEnabled by prefs.getAnimatedCoversFadeUiFlow().collectAsState(initial = prefs.getAnimatedCoversFadeUiEnabled())
-    val backdropAnimatedUrl = if (fadeUiEnabled) {
+    val musicVideo = rememberMusicVideo(viewModel, covered = viewModel.showLyricsSheet || viewModel.showNightScreen)
+    val backdropAnimatedUrl = if (fadeUiEnabled && !musicVideo.isShowing) {
         viewModel.currentAnimatedCoverTallUrl ?: viewModel.currentAnimatedCoverUrl
     } else null
     var showLyricsButtonEnabled by remember { mutableStateOf(prefs.getShowLyricsButtonEnabled()) }
@@ -11701,7 +11710,7 @@ fun OldPlayerScreen(
                     artworkUrl = track.fullResArtwork,
                     modifier = Modifier.fillMaxSize(),
                     motionSuppressed = viewModel.showNightScreen,
-                    animate = viewModel.uiIsPlaying
+                    animate = viewModel.uiIsPlaying && !musicVideo.isShowing
                 ) {
                     AsyncImage(
                         model = track.fullResArtwork,
@@ -11733,6 +11742,11 @@ fun OldPlayerScreen(
                 )
             }
         }
+        MusicVideoBackground(
+            musicVideo,
+            viewModel,
+            scrim = if (isBlurMode) Color.Black else MaterialTheme.colorScheme.background,
+        )
 
         // Orientation MUST come from the real layout constraints, not LocalConfiguration:
         // on several tablets Configuration keeps reporting the natural (landscape) width/height

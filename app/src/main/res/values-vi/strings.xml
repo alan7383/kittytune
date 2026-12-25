@@ -877,6 +877,10 @@
     <string name="pref_animated_covers_desc">Hiển thị ảnh bìa chuyển động từ Apple Music và TIDAL trên trình phát</string>
     <string name="pref_animated_covers_fade_ui">Làm mờ ảnh bìa động vào nền giao diện</string>
     <string name="pref_animated_covers_fade_ui_desc">Sử dụng ảnh bìa chuyển động dạng dọc làm hình nền động</string>
+    <string name="pref_music_video_background">Video nhạc phía sau trình phát</string>
+    <string name="pref_music_video_background_desc">Hiển thị video YouTube của bài hát không có tiếng. Video chạy theo bài hát khi cùng độ dài, nếu không sẽ lặp lại một đoạn. Tốn nhiều dữ liệu hơn</string>
+    <string name="pref_music_video_blur">Làm mờ video nhạc</string>
+    <string name="pref_music_video_blur_desc">Dịu hơn, nhẹ hơn về dữ liệu và hiệu năng</string>
     <string name="pref_gyroscope_covers">Ảnh bìa 3D con quay hồi chuyển</string>
     <string name="pref_gyroscope_covers_desc">Nghiêng điện thoại để di chuyển các lớp ảnh bìa tạo hiệu ứng thị sai 3D sâu</string>
     <string name="pref_gyro_flat_cover">Ảnh bìa không lớp phủ</string>
