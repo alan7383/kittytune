@@ -135,6 +135,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import com.alananasss.kittytune.utils.Config
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
@@ -392,6 +393,8 @@ fun MainScreen(
 
     LaunchedEffect(playerViewModel.navigateToPlaylistId) {
         playerViewModel.navigateToPlaylistId?.let { requested ->
+            // Asked for by the notification that started the app, this can come before there is anywhere to go from.
+            navController.currentBackStackEntryFlow.first()
             // A part of a longer playlist opens as that playlist, the one the library shows (issue #128).
             val destinationId = requested.toLongOrNull()
                 ?.let { com.alananasss.kittytune.data.PlaylistPartsStore.headOf(it)?.toString() } ?: requested
@@ -403,6 +406,7 @@ fun MainScreen(
                 destinationId.startsWith("together:") -> navController.navigate("together_room/${destinationId.removePrefix("together:")}")
                 destinationId == "your_mix" || destinationId == "my_wave" || destinationId == "home" -> navController.navigate(Screen.Home.route)
                 destinationId == "charts" -> navController.navigate("charts")
+                destinationId == "alarms" -> navController.navigate("alarms") { launchSingleTop = true }
                 destinationId == "history" -> navController.navigate("history")
                 destinationId == "genres" -> navController.navigate("genres")
                 destinationId.startsWith("spotify_artist:") -> navController.navigate("spotify_artist/${destinationId.removePrefix("spotify_artist:")}")
@@ -591,6 +595,7 @@ fun MainScreen(
                 currentRoute == "proxy_settings" ||
                 currentRoute == "zapret_settings" ||
                 currentRoute == "pet_settings" ||
+                currentRoute == "alarms" ||
                 currentRoute == "discord_login" ||
                 currentRoute == "vk_login" ||
                 currentRoute == "deezer_login" ||
@@ -2042,6 +2047,9 @@ fun MainScreen(
                                 playerViewModel = playerViewModel
                             )
                         }
+                        clippedComposable("alarms") {
+                            com.alananasss.kittytune.ui.alarm.AndroidAlarmsScreen(onBackClick = { navController.popBackStack() })
+                        }
                         clippedComposable(Screen.History.route) {
                             com.alananasss.kittytune.ui.history.HistoryScreen(
                                 onBackClick = { navController.popBackStack() },
@@ -2948,6 +2956,7 @@ fun MainScreen(
                     },
                     onAchievementsClick = { navController.navigate("achievements") },
                     onListeningStatsClick = { navController.navigate("listening_stats") },
+                    onAlarmsClick = { navController.navigate("alarms") },
                     onKittyPetClick = { navController.navigate("pet_settings") },
                     onYearlyPlaybackClick = { navController.navigate("wrapped_hub") },
                     onMessagesClick = { navController.navigate("conversations") },

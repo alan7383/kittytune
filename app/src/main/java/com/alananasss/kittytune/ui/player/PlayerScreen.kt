@@ -2770,6 +2770,16 @@ fun MenuSheetContent(viewModel: PlayerViewModel) {
             // needs a playhead to mark from (issue #33).
             add(
                 DockOptionItem(
+                    Icons.Rounded.Alarm,
+                    stringResource(R.string.alarm_wake_up_with),
+                    id = "alarm"
+                ) {
+                    viewModel.showMenuSheet = false
+                    com.alananasss.kittytune.data.alarm.AlarmCenter.draftSource.value = com.alananasss.kittytune.ui.alarm.AlarmLibrary.source(track)
+                    viewModel.navigateToPlaylistId = "alarms"
+                })
+            add(
+                DockOptionItem(
                     Icons.Rounded.ContentCut,
                     stringResource(R.string.trim_title),
                     id = "trim"

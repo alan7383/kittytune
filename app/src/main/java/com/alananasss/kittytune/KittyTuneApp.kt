@@ -50,12 +50,18 @@ class KittyTuneApp : Application(), ImageLoaderFactory {
     }
 
     override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(LocaleUtils.updateBaseContextLocale(base))
+        super.attachBaseContext(LocaleUtils.updateBaseContextLocale(com.alananasss.kittytune.data.alarm.BeforeUnlock.storage(base)))
     }
 
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // Only there to ring an alarm on a phone nobody has unlocked yet: nothing else can run.
+        if (com.alananasss.kittytune.data.alarm.BeforeUnlock.isThisProcess) {
+            LocaleUtils.applyAppLanguage(this)
+            com.alananasss.kittytune.data.alarm.AlarmCenter.init(this)
+            return
+        }
         com.alananasss.kittytune.audio.haptics.HapticUtil.initialize(this)
         com.alananasss.kittytune.utils.AppLogManager.init(this)
         LocaleUtils.applyAppLanguage(this)
@@ -103,6 +109,7 @@ class KittyTuneApp : Application(), ImageLoaderFactory {
             // it was.
             com.alananasss.kittytune.data.sync.SyncService.startIfWanted()
         }
+        com.alananasss.kittytune.data.alarm.AlarmCenter.init(this)
         com.alananasss.kittytune.ui.widget.PetWidget.observeConnectIfPresent(this)
         // The journal can recover listens even with the other device disconnected or unpaired.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {

@@ -40,6 +40,7 @@ object MenuTiles {
         Tile("send_message", R.string.messages_send_in_message),
         Tile("remove_from_playlist", R.string.menu_remove),
         Tile("sleep_timer", R.string.sleep_timer_title),
+        Tile("alarm", R.string.alarm_wake_up_with),
         Tile("trim", R.string.trim_title),
         Tile("dj_flow", R.string.dj_flow_title),
         Tile("block_track", R.string.menu_block_track),
@@ -109,6 +110,7 @@ object MenuTiles {
         "send_message" -> Icons.AutoMirrored.Rounded.Send
         "remove_from_playlist" -> Icons.Rounded.DeleteOutline
         "sleep_timer" -> Icons.Rounded.Bedtime
+        "alarm" -> Icons.Rounded.Alarm
         "trim" -> Icons.Rounded.ContentCut
         "download" -> Icons.Rounded.Download
         "share_card" -> Icons.Outlined.PhotoLibrary

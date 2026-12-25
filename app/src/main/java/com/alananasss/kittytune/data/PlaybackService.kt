@@ -588,6 +588,10 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        // The alarm's screen closes itself once it is answered, which is not the app being closed: "stop and keep
+        // listening" would end there. Nor does closing the app silence an alarm.
+        if (com.alananasss.kittytune.data.alarm.AlarmCenter.ringing.value != null) return
+        if (rootIntent?.component?.className == com.alananasss.kittytune.ui.alarm.AlarmActivity::class.java.name) return
         // Clearing the phone's task must not end the session controlling another renderer.
         if (ConnectManager.selectedDevice.value != null) return
         if (prefs.getStopOnTaskClear()) {

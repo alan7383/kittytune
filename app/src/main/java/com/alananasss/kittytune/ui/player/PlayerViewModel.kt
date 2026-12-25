@@ -6152,6 +6152,7 @@ query CommentsWithReactions(
         }
         // Whatever starts now wins over a station still loading for the end of the previous queue.
         radioOwner.invalidate()
+        playbackFailed = false
         val candidate = _queue[index]
         if (BlockManager.isBlocked(candidate)) {
             _queue.removeAt(index)
@@ -9548,6 +9549,32 @@ query CommentsWithReactions(
         ConnectManager.publish(connectSnapshot())
     }
 
+    /** Whether the current song was given up on, after every source and retry. */
+    internal var playbackFailed = false
+        private set
+
+    private var alarmDrivesVolume = false
+
+    /**
+     * An alarm drives the volume from here to [endAlarmPlayback], as a sleep timer's fade does: the one there was
+     * comes back afterwards.
+     */
+    internal fun beginAlarmPlayback() {
+        cancelSleepTimer()
+        preFadeVolume = player.volume
+        alarmDrivesVolume = true
+    }
+
+    internal fun setAlarmLevel(level: Float) {
+        if (alarmDrivesVolume) player.volume = level.coerceIn(0f, 1f)
+    }
+
+    internal fun endAlarmPlayback() {
+        if (!alarmDrivesVolume) return
+        alarmDrivesVolume = false
+        player.volume = preFadeVolume
+    }
+
     fun cancelSleepTimer() {
         if (routeRemote("sleep_timer", 0L)) {
             showSleepTimerDialog = false
@@ -10309,6 +10336,7 @@ query CommentsWithReactions(
     }
 
     private fun stopOnPlaybackFailure(track: Track, message: String) {
+        playbackFailed = true
         skippedFailuresInARow = 0
         dropPreloadedNext()
         MusicManager.cancelCrossfade()

@@ -10,6 +10,10 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Kitty pet: New Year countdown refreshed on the second (optional, falls back gracefully) -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Music alarms: on time without having to ask, over the lock screen, and set again after a reboot -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!--
       Reaching the desktop over the local network. Android 16 introduced Local Network
       Protection: without this, a connection to a 192.168.x.x address is dropped silently and
@@ -1395,6 +1399,58 @@
                     android:name="androidx.media3.session.DefaultMediaNotificationProvider.SmallIcon"
                     android:resource="@drawable/ic_notification" />
             </service>
+
+            <!-- Music alarms -->
+            <activity
+                android:name=".ui.alarm.AlarmActivity"
+                android:exported="false"
+                android:excludeFromRecents="true"
+                android:launchMode="singleInstance"
+                android:showWhenLocked="true"
+                android:taskAffinity=""
+                android:turnScreenOn="true" />
+            <service
+                android:name=".data.alarm.AlarmService"
+                android:exported="false"
+                android:foregroundServiceType="mediaPlayback" />
+            <receiver
+                android:name=".data.alarm.AlarmReceiver"
+                android:exported="false">
+                <intent-filter>
+                    <action android:name="android.intent.action.BOOT_COMPLETED" />
+                    <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                    <action android:name="android.intent.action.TIME_SET" />
+                    <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                    <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+                </intent-filter>
+            </receiver>
+
+            <!-- The same alarms between a reboot and the first unlock: see BeforeUnlock -->
+            <activity
+                android:name=".ui.alarm.LockedAlarmActivity"
+                android:directBootAware="true"
+                android:exported="false"
+                android:excludeFromRecents="true"
+                android:launchMode="singleInstance"
+                android:process=":beforeunlock"
+                android:showWhenLocked="true"
+                android:taskAffinity=""
+                android:turnScreenOn="true" />
+            <service
+                android:name=".data.alarm.LockedAlarmService"
+                android:directBootAware="true"
+                android:exported="false"
+                android:foregroundServiceType="mediaPlayback"
+                android:process=":beforeunlock" />
+            <receiver
+                android:name=".data.alarm.LockedAlarmReceiver"
+                android:directBootAware="true"
+                android:exported="false"
+                android:process=":beforeunlock">
+                <intent-filter>
+                    <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                </intent-filter>
+            </receiver>
 
             <!-- Wear OS companion playback control message listener -->
             <service

@@ -3,6 +3,7 @@ package com.alananasss.kittytune.ui.profile
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SdStorage
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Block
@@ -68,6 +69,7 @@ internal enum class SettingsSubPage(
     AUDIO_QUALITY(R.string.settings_audio_quality_title, R.string.settings_audio_quality_sub, Icons.Rounded.GraphicEq),
     AUDIO_TRANSITIONS(R.string.settings_audio_transitions_title, R.string.settings_audio_transitions_sub, Icons.Rounded.Tune),
     AUDIO_SLEEP_TIMER(R.string.sleep_timer_title, R.string.settings_audio_sleep_sub, Icons.Rounded.Schedule),
+    AUDIO_ALARMS(R.string.alarms_title, R.string.alarms_settings_subtitle, Icons.Rounded.Alarm),
     AUDIO_HAPTICS(R.string.pref_haptics_title, R.string.pref_haptics_subtitle, Icons.Rounded.Vibration),
 
     // Accounts and sources
@@ -130,7 +132,7 @@ internal enum class SettingsCategory(
         R.string.settings_cat_sound,
         listOf(
             SettingsSubPage.AUDIO_PLAYBACK, SettingsSubPage.AUDIO_QUALITY, SettingsSubPage.AUDIO_TRANSITIONS,
-            SettingsSubPage.AUDIO_SLEEP_TIMER, SettingsSubPage.AUDIO_HAPTICS,
+            SettingsSubPage.AUDIO_SLEEP_TIMER, SettingsSubPage.AUDIO_ALARMS, SettingsSubPage.AUDIO_HAPTICS,
         )
     ),
     SOURCES(
@@ -182,6 +184,7 @@ internal val SettingsSubPage.route: String
         SettingsSubPage.AUDIO_QUALITY -> "audio_quality_settings"
         SettingsSubPage.AUDIO_TRANSITIONS -> "audio_transitions_settings"
         SettingsSubPage.AUDIO_SLEEP_TIMER -> "audio_sleep_settings"
+        SettingsSubPage.AUDIO_ALARMS -> "alarms"
         SettingsSubPage.AUDIO_HAPTICS -> "haptic_settings"
 
         SettingsSubPage.SOURCES_SERVICES -> "accounts_settings"
