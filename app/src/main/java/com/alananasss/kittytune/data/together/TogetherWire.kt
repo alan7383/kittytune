@@ -145,6 +145,33 @@ data class SharedListener(
     val avatarUrl: String? = null,
 )
 
+private val normalizeGson = Gson()
+
+/**
+ * R8 can erase the generic type of a List<SharedTrack> field, letting Gson hand back raw maps for its
+ * entries. Turn them into the types Together uses, instead of crashing when a room is read.
+ */
+internal fun normalizeSharedTrack(value: Any?): SharedTrack? = when (value) {
+    null -> null
+    is SharedTrack -> value
+    is Map<*, *> -> runCatching { normalizeGson.fromJson(normalizeGson.toJsonTree(value), SharedTrack::class.java) }.getOrNull()
+    is JsonObject -> runCatching { normalizeGson.fromJson(value, SharedTrack::class.java) }.getOrNull()
+    else -> null
+}
+
+internal fun normalizeSharedTracks(value: Any?): List<SharedTrack> =
+    (value as? List<*>)?.mapNotNull(::normalizeSharedTrack).orEmpty()
+
+internal fun normalizeSharedListeners(value: Any?): List<SharedListener>? =
+    (value as? List<*>)?.mapNotNull { item ->
+        when (item) {
+            is SharedListener -> item
+            is Map<*, *> -> runCatching { normalizeGson.fromJson(normalizeGson.toJsonTree(item), SharedListener::class.java) }.getOrNull()
+            is JsonObject -> runCatching { normalizeGson.fromJson(item, SharedListener::class.java) }.getOrNull()
+            else -> null
+        }
+    }
+
 /** One message between the members of a shared playlist. Every one says who sent it and when. */
 sealed interface TogetherMessage {
     val from: String
@@ -253,7 +280,23 @@ sealed interface TogetherMessage {
 
         fun fromJson(obj: JsonObject): TogetherMessage? {
             val type = types[obj.get("type")?.asString] ?: return null
-            return gson.fromJson(obj, type)
+            return gson.fromJson(obj, type)?.normalized()
+        }
+
+        private fun TogetherMessage.normalized(): TogetherMessage? = when (this) {
+            is Queue -> copy(
+                upcoming = normalizeSharedTracks(upcoming),
+                playlist = normalizeSharedTracks(playlist),
+            )
+            is Playlist -> copy(tracks = normalizeSharedTracks(tracks))
+            is PlayNextBatch -> copy(tracks = normalizeSharedTracks(tracks))
+            is PlayNext -> normalizeSharedTrack(track)?.let { copy(track = it) }
+            is Suggest -> normalizeSharedTrack(track)?.let { copy(track = it) }
+            is State -> copy(
+                track = normalizeSharedTrack(track),
+                listeners = normalizeSharedListeners(listeners),
+            )
+            else -> this
         }
 
         const val CONTROL_PAUSE = "pause"
