@@ -1,10 +1,15 @@
 package com.alananasss.kittytune.ui.player
 
+import com.alananasss.kittytune.data.playbackKey
 import com.alananasss.kittytune.domain.Comment
 import com.alananasss.kittytune.domain.GraphQlCommentsVariables
 import com.alananasss.kittytune.domain.GraphQlRepliesOptionsInput
 import com.alananasss.kittytune.domain.GraphQlRepliesVariables
 import com.alananasss.kittytune.domain.GraphQlRequest
+import com.alananasss.kittytune.domain.Track
+
+/** Only SoundCloud songs have comments. An id of another service or of a local file must never be sent there. */
+internal fun Track.hasSoundCloudComments(): Boolean = id > 0L && playbackKey().source == "soundcloud"
 
 /** What the signed-in person may do with a comment, by the same rules as SoundCloud's own app. */
 internal data class CommentRights(

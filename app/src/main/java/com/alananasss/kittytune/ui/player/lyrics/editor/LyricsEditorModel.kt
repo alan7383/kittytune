@@ -123,16 +123,43 @@ class LyricsEditorState(
     val timedCount: Int get() = lines.count { it.isTimed }
     val isComplete: Boolean get() = lines.isNotEmpty() && lines.all { it.isTimed }
 
-    /** The text becomes the lines to time; stamps already on an unchanged line are kept. */
+    private var appliedText: String? = initialText.takeIf { initialLines.isNotEmpty() }
+    private var needsTimingAfterEdit = false
+
+    /** Match repeated lines by occurrence, not just by their words. Never reuse an occurrence twice. */
     fun applyText() {
-        val old = lines.associateBy { it.text to it.isBackground }
-        // Section labels never become lines to tap, even when typed by hand.
-        val fresh = LyricsEditorText.toLines(LyricsEditorText.clean(text)).map { l -> old[l.text to l.isBackground]?.copy() ?: l }
+        if (text == appliedText) return
+        val old = mutableMapOf<Pair<String, Boolean>, ArrayDeque<EditorLine>>()
+        for (line in lines) {
+            old.getOrPut(line.text to line.isBackground) { ArrayDeque() }.addLast(line)
+        }
+        var introducedLine = false
+        val fresh = LyricsEditorText.toLines(LyricsEditorText.clean(text)).map { line ->
+            old[line.text to line.isBackground]?.removeFirstOrNull() ?: line.also { introducedLine = true }
+        }
+        if (introducedLine && timedCount > 0) needsTimingAfterEdit = true
+        appliedText = text
         lines.clear()
         lines.addAll(fresh)
         history.clear()
         cursor = lines.indexOfFirst { !it.isTimed }.let { if (it < 0) lines.size else it }
         wordCursor = 0
+    }
+
+    /** Reconcile visible edits before saving or publishing; do not silently export only the unchanged lines. */
+    fun prepareOutput(requireComplete: Boolean): Boolean {
+        if (stage == EditorStage.TEXT) applyText()
+        val complete = isComplete && (mode != SyncMode.WORD || lines.none { line ->
+            line.words.any { it.start != null } && line.words.any { it.start == null }
+        })
+        if (complete) {
+            needsTimingAfterEdit = false
+            return true
+        }
+        // Keep the existing partial-save workflow for drafts whose timed text was not edited.
+        if (!requireComplete && !needsTimingAfterEdit && timedCount > 0) return true
+        stage = if (lines.isEmpty()) EditorStage.TEXT else EditorStage.SYNC
+        return false
     }
 
     private fun remember() {

@@ -4257,6 +4257,7 @@
     <string name="lyrics_editor_back">Quay lại trình chỉnh</string>
     <string name="lyrics_editor_save">Lưu</string>
     <string name="lyrics_editor_saved">Đã lưu lời cho bài này</string>
+    <string name="lyrics_editor_retime_before_save">Hãy căn thời gian cho lời bài hát đã sửa trước khi lưu.</string>
     <string name="lyrics_editor_delete_custom">Xóa lời của tôi cho bài này</string>
     <string name="lyrics_editor_publish">Đăng</string>
     <string name="lyrics_editor_publishing">Đang đăng…</string>
@@ -4418,7 +4419,8 @@
     <string name="messages_notification_hidden">Tin nhắn mới</string>
     <string name="messages_refresh">Làm mới</string>
     <string name="messages_search_hint">Tìm cuộc trò chuyện</string>
-    <string name="messages_send_failed">Không gửi được</string>
+    <string name="messages_send_failed_to">Không thể gửi đến %1$s.</string>
+    <string name="messages_more_conversations">Tải các cuộc trò chuyện cũ hơn</string>
     <string name="messages_send_in_message">Gửi qua tin nhắn</string>
     <string name="messages_send_to">Nhắn tin cho %1$s</string>
     <string name="messages_send_to_count">Gửi đến %1$d</string>

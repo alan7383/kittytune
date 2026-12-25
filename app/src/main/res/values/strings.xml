@@ -4277,6 +4277,7 @@
     <string name="lyrics_editor_back">Back to the editor</string>
     <string name="lyrics_editor_save">Save</string>
     <string name="lyrics_editor_saved">Lyrics saved for this track</string>
+    <string name="lyrics_editor_retime_before_save">Time the edited lyrics before saving.</string>
     <string name="lyrics_editor_delete_custom">Delete my lyrics for this track</string>
     <string name="lyrics_editor_publish">Publish</string>
     <string name="lyrics_editor_publishing">Publishing…</string>
@@ -4439,7 +4440,8 @@
     <string name="messages_notification_hidden">New message</string>
     <string name="messages_refresh">Refresh</string>
     <string name="messages_search_hint">Search conversations</string>
-    <string name="messages_send_failed">Couldn\'t send it</string>
+    <string name="messages_send_failed_to">Couldn\'t send to %1$s.</string>
+    <string name="messages_more_conversations">Load older conversations</string>
     <string name="messages_send_in_message">Send in a message</string>
     <string name="messages_send_to">Send %1$s a message</string>
     <string name="messages_send_to_count">Send to %1$d</string>

@@ -471,7 +471,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var shuffleEnabled by mutableStateOf(playerPrefs.getLastShuffleEnabled())
     var isQueuePreserveUpcomingEnabled by mutableStateOf(playerPrefs.getQueuePreserveUpcomingOnJump())
     var isQueueAutoArchiveEnabled by mutableStateOf(playerPrefs.getQueueAutoArchiveEnabled())
-    private var isAutoplayRadioLoading by mutableStateOf(false)
+    private val radioOwner = QueueRadioOwner()
     private var boundPlayer: ExoPlayer? = null
 
     fun toggleQueuePreserveUpcoming(enabled: Boolean? = null) {
@@ -2270,28 +2270,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                             val crossfadeEnabled = playerPrefs.getCrossfadeEnabled()
                             playTrackAtIndex(0, addToHistory = false, isCrossfade = crossfadeEnabled)
                         } else {
-                            val autoPlayEnabled = playerPrefs.getAutoplayEnabled()
                             val radioKind = RadioEligibility.radioKind(currentTrack)
-                            val isYoutube = radioKind == RadioEligibility.Kind.YOUTUBE
-                            if ((autoPlayEnabled || isYoutube) && radioKind != RadioEligibility.Kind.NONE) {
-                                viewModelScope.launch {
-                                    val youtubeFallback = playerPrefs.getYouTubeFallbackEnabled()
-                                    when (radioKind) {
-                                        RadioEligibility.Kind.SPOTIFY -> fetchAndQueueSpotifyRadio()
-                                        RadioEligibility.Kind.TIDAL -> fetchAndQueueTidalRadio()
-                                        RadioEligibility.Kind.DEEZER -> fetchAndQueueDeezerRadio()
-                                        RadioEligibility.Kind.QOBUZ -> fetchAndQueueQobuzRadio()
-                                        RadioEligibility.Kind.YOUTUBE -> fetchAndPlayYoutubeRadio()
-                                        RadioEligibility.Kind.SOUND_CLOUD -> {
-                                            if (currentTrack?.source == "soundcloud" && youtubeFallback) {
-                                                fetchAndPlayYoutubeRadio()
-                                            } else {
-                                                fetchAndQueueRadio()
-                                            }
-                                        }
-                                        RadioEligibility.Kind.NONE -> Unit
-                                    }
-                                }
+                            if (RadioEligibility.mayAutoplay(playerPrefs.getAutoplayEnabled(), radioKind)) {
+                                queueAutoplayRadio(radioKind)
                             } else {
                                 resetPlaybackState(closePlayer = true)
                             }
@@ -4071,6 +4052,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     /** Keeps the lyrics for the track and shows them; they win over every provider from now on. */
     fun saveLyricsEditor() {
         val editor = lyricsEditor ?: return
+        if (!editor.prepareOutput(requireComplete = false)) {
+            lyricsEditorPreview = false
+            emitUiEvent(getString(R.string.lyrics_editor_retime_before_save))
+            return
+        }
         val lines = editor.build(duration)
         if (lines.isEmpty()) return
         val yaml = com.alananasss.kittytune.ui.player.lyrics.editor.LyricsEditorExport.toYaml(lines)
@@ -4505,6 +4491,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun openComments(targetTrack: Track? = null) {
         val target = targetTrack ?: selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
+        if (!target.hasSoundCloudComments()) return
         selectedTrackForSheet = target
         showMenuSheet = false
         showDetailsSheet = false
@@ -6081,8 +6068,9 @@ query CommentsWithReactions(
             val cleanTracks = BlockManager.filterBlocked(tracks)
             if (cleanTracks.isEmpty()) return@launch
             val context = com.alananasss.kittytune.data.QueueHistoryRepository.deserializeContext(entry.contextJson)
-            val targetIndex = entry.currentIndex.coerceIn(0, cleanTracks.lastIndex)
-            val targetPosition = entry.currentPositionMs
+            val (targetIndex, targetPosition) = historyPlaybackTarget(tracks, entry.currentIndex, entry.currentPositionMs) {
+                !BlockManager.isBlocked(it)
+            } ?: return@launch
 
             withContext(Dispatchers.Main) {
                 val currentTracks = if (_queue.isNotEmpty()) _queue.toList() else _originalQueue.toList()
@@ -6105,11 +6093,7 @@ query CommentsWithReactions(
                 currentContext = context
                 MusicManager.updateContext(context)
 
-                playTrackAtIndex(targetIndex, addToHistory = false, autoPlay = true)
-                if (targetPosition > 0L) {
-                    pendingSeekPosition = targetPosition
-                    seekTo(targetPosition)
-                }
+                playTrackAtIndex(targetIndex, addToHistory = false, autoPlay = true, startAtPositionMs = targetPosition)
                 updateQueueState()
                 saveStateAsync(saveQueue = true)
                 showQueueHistorySheet = false
@@ -6166,6 +6150,8 @@ query CommentsWithReactions(
             currentContext = null
             return
         }
+        // Whatever starts now wins over a station still loading for the end of the previous queue.
+        radioOwner.invalidate()
         val candidate = _queue[index]
         if (BlockManager.isBlocked(candidate)) {
             _queue.removeAt(index)
@@ -6518,7 +6504,7 @@ query CommentsWithReactions(
             return
         }
         if (manual && routeRemote("next")) return
-        if (isAutoplayRadioLoading) return
+        if (radioOwner.busy) return
         if (manual) {
             SyncPlayback.claimLocal()
             sessionSuperseded = true
@@ -6574,30 +6560,9 @@ query CommentsWithReactions(
                 playTrackAtIndex(0, addToHistory = false, isCrossfade = blend, autoPlay = true)
             } else {
                 if (interruptedMix) cancelTrackTransition()
-                val autoPlayEnabled = playerPrefs.getAutoplayEnabled()
                 val radioKind = RadioEligibility.radioKind(currentTrack)
-                val isYoutube = radioKind == RadioEligibility.Kind.YOUTUBE
-
-                if ((autoPlayEnabled || isYoutube) && radioKind != RadioEligibility.Kind.NONE) {
-                    viewModelScope.launch {
-                        val youtubeFallback = playerPrefs.getYouTubeFallbackEnabled()
-
-                        when (radioKind) {
-                            RadioEligibility.Kind.SPOTIFY -> fetchAndQueueSpotifyRadio()
-                            RadioEligibility.Kind.TIDAL -> fetchAndQueueTidalRadio()
-                            RadioEligibility.Kind.DEEZER -> fetchAndQueueDeezerRadio()
-                            RadioEligibility.Kind.QOBUZ -> fetchAndQueueQobuzRadio()
-                            RadioEligibility.Kind.YOUTUBE -> fetchAndPlayYoutubeRadio()
-                            RadioEligibility.Kind.SOUND_CLOUD -> {
-                                if (currentTrack?.source == "soundcloud" && youtubeFallback) {
-                                    fetchAndPlayYoutubeRadio()
-                                } else {
-                                    fetchAndQueueRadio()
-                                }
-                            }
-                            RadioEligibility.Kind.NONE -> Unit
-                        }
-
+                if (RadioEligibility.mayAutoplay(playerPrefs.getAutoplayEnabled(), radioKind)) {
+                    queueAutoplayRadio(radioKind) {
                         val newNextIndex = currentQueueIndex + 1
                         if (newNextIndex < _queue.size) {
                             playTrackAtIndex(
@@ -6622,14 +6587,44 @@ query CommentsWithReactions(
         }
     }
 
-    private suspend fun fetchAndPlayYoutubeRadio() {
+    /** Extends the finished queue with a station around its last song, then runs [then] unless something else took over. */
+    private fun queueAutoplayRadio(kind: RadioEligibility.Kind, then: () -> Unit = {}) {
+        val ticket = radioOwner.begin()
+        val seedId = currentTrack?.id
+        val stillCurrent = { radioOwner.owns(ticket) && currentTrack?.id == seedId }
+        viewModelScope.launch {
+            try {
+                if (!stillCurrent()) return@launch
+                when (kind) {
+                    RadioEligibility.Kind.SPOTIFY -> fetchAndQueueSpotifyRadio(stillCurrent)
+                    RadioEligibility.Kind.TIDAL -> fetchAndQueueTidalRadio(stillCurrent)
+                    RadioEligibility.Kind.DEEZER -> fetchAndQueueDeezerRadio(stillCurrent)
+                    RadioEligibility.Kind.QOBUZ -> fetchAndQueueQobuzRadio(stillCurrent)
+                    RadioEligibility.Kind.YOUTUBE -> fetchAndPlayYoutubeRadio(stillCurrent)
+                    RadioEligibility.Kind.SOUND_CLOUD -> {
+                        if (currentTrack?.source == "soundcloud" && playerPrefs.getYouTubeFallbackEnabled()) {
+                            fetchAndPlayYoutubeRadio(stillCurrent)
+                        } else {
+                            fetchAndQueueRadio(stillCurrent)
+                        }
+                    }
+                    RadioEligibility.Kind.NONE -> Unit
+                }
+                if (stillCurrent()) then()
+            } finally {
+                radioOwner.finish(ticket)
+            }
+        }
+    }
+
+    private suspend fun fetchAndPlayYoutubeRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
-        isAutoplayRadioLoading = true
         try {
             val videoId = lastTrack.permalinkUrl?.substringAfter("v=")?.substringBefore("&") ?: return
             val radioUrl = "https://www.youtube.com/watch?v=$videoId&list=RD$videoId"
 
             withContext(Dispatchers.Main) {
+                if (!stillCurrent()) return@withContext
                 val ctx = PlaybackContext(
                     displayText = "YouTube Mix • ${lastTrack.title}",
                     navigationId = "yt_radio:${Uri.encode(lastTrack.permalinkUrl)}",
@@ -6666,6 +6661,7 @@ query CommentsWithReactions(
                 )
             }
 
+            if (!stillCurrent()) return
             if (radioTracks.isNotEmpty()) {
                 val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
                 val newTracks = radioTracks.filter { track -> track.id !in queuedIds && !BlockManager.isBlocked(track) }
@@ -6682,19 +6678,17 @@ query CommentsWithReactions(
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
-    private suspend fun fetchAndQueueRadio() {
+    private suspend fun fetchAndQueueRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
         if (!RadioEligibility.canStartRadio(lastTrack)) return
-        isAutoplayRadioLoading = true
         try {
             val station = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
                 .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.trackStationUrn(lastTrack.id))
                 .playlist
+            if (!stillCurrent()) return
             val partialTracks = station.tracks
             if (!partialTracks.isNullOrEmpty()) {
                 val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
@@ -6704,6 +6698,7 @@ query CommentsWithReactions(
                     val hydratedMap = com.alananasss.kittytune.data.fetchTrackBatches<Track>(
                         missingIds, { it.id }
                     ) { api.fetchTracksByIdStringMobile(it) }
+                    if (!stillCurrent()) return
                     // Manual queue edits can arrive while the requests are suspended.
                     val currentIds = _queue.mapTo(hashSetOf()) { it.id }
                     val orderedFullTracks = newTracks.mapNotNull { hydratedMap[it.id] ?: it.takeIf { t -> !t.title.isNullOrBlank() } }
@@ -6727,14 +6722,11 @@ query CommentsWithReactions(
                 }
             }
         } catch (_: Exception) {
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
-    private suspend fun fetchAndQueueSpotifyRadio() {
+    private suspend fun fetchAndQueueSpotifyRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
-        isAutoplayRadioLoading = true
         try {
             val rawId = lastTrack.permalink?.takeIf { it.isNotBlank() && !it.contains("/") }
                 ?: lastTrack.permalinkUrl?.let { com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(it) }
@@ -6751,6 +6743,7 @@ query CommentsWithReactions(
                     spotifyId
                 )
 
+            if (!stillCurrent()) return
             val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
             val tracksToAdd =
                 rawTracks.drop(1).map { it.toTrack() }.filter { track -> track.id !in queuedIds && !BlockManager.isBlocked(track) }
@@ -6779,8 +6772,6 @@ query CommentsWithReactions(
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
@@ -6789,14 +6780,14 @@ query CommentsWithReactions(
      * around the seed, append its tracks (skipping the seed itself) and register
      * the station context so it lands in history like the other radios.
      */
-    private suspend fun fetchAndQueueTidalRadio() {
+    private suspend fun fetchAndQueueTidalRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
         val tidalId = com.alananasss.kittytune.data.tidal.TidalSearchRepository.extractTrackId(lastTrack) ?: return
-        isAutoplayRadioLoading = true
         try {
             val radioTracks = com.alananasss.kittytune.data.tidal.TidalSearchRepository
                 .getRadio(getApplication(), tidalId)
 
+            if (!stillCurrent()) return
             val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
             val tracksToAdd = radioTracks
                 .filter { it.id != lastTrack.id }
@@ -6828,8 +6819,6 @@ query CommentsWithReactions(
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
@@ -6838,13 +6827,13 @@ query CommentsWithReactions(
      * artist radio around the seed and append its tracks, so the queue keeps
      * playing music of the same kind instead of stopping dead.
      */
-    private suspend fun fetchAndQueueDeezerRadio() {
+    private suspend fun fetchAndQueueDeezerRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
         val artistId = deezerArtistId(lastTrack) ?: return
-        isAutoplayRadioLoading = true
         try {
             val radioTracks = com.alananasss.kittytune.data.deezer.DeezerSearchRepository.getRadio(artistId)
 
+            if (!stillCurrent()) return
             val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
             val tracksToAdd = radioTracks
                 .filter { it.id != lastTrack.id }
@@ -6870,8 +6859,6 @@ query CommentsWithReactions(
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
@@ -6880,13 +6867,13 @@ query CommentsWithReactions(
      * the seed from Qobuz's own catalogue (the album it belongs to, the artist,
      * and the artists Qobuz lists as similar) and append it to the queue.
      */
-    private suspend fun fetchAndQueueQobuzRadio() {
+    private suspend fun fetchAndQueueQobuzRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
         val trackId = qobuzTrackId(lastTrack) ?: return
-        isAutoplayRadioLoading = true
         try {
             val radioTracks = com.alananasss.kittytune.data.qobuz.QobuzSearchRepository.getRadio(trackId)
 
+            if (!stillCurrent()) return
             val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
             val tracksToAdd = radioTracks
                 .filter { it.id != lastTrack.id }
@@ -6912,8 +6899,6 @@ query CommentsWithReactions(
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 

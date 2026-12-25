@@ -2583,7 +2583,7 @@ fun MenuSheetContent(viewModel: PlayerViewModel) {
                 )
             }
         }
-        if (!isLocalFile && track.source != "youtube" && !isSpotify) {
+        if (track.hasSoundCloudComments()) {
             add(
                 DockOptionItem(
                     Icons.AutoMirrored.Rounded.Comment,
@@ -5278,12 +5278,8 @@ private fun PlayerSlotButton(
 ) {
     val view = LocalView.current
     val currentTrack = viewModel.uiCurrentTrack
-    val isSpotifyCurrent = currentTrack?.let {
-        it.source == "spotify" || it.user?.urn?.startsWith("spotify") == true || it.artists?.isNotEmpty() == true
-    } ?: false
-    val isYoutubeCurrent = currentTrack?.source == "youtube"
 
-    val effectiveSlot = if ((isSpotifyCurrent || isYoutubeCurrent) && slot == PlayerActionButtonSlot.COMMENTS) {
+    val effectiveSlot = if (currentTrack?.hasSoundCloudComments() == false && slot == PlayerActionButtonSlot.COMMENTS) {
         PlayerActionButtonSlot.AUDIO_FX
     } else {
         slot
@@ -14744,7 +14740,7 @@ fun SoundCloudPlayerView(
                         StaticWaveformPlaceholder(track = pageTrack, viewModel = viewModel)
                     }
 
-                    if (showReactionsBar && !isSpotifyTrack && pageTrack.source != "youtube") {
+                    if (showReactionsBar && pageTrack.hasSoundCloudComments()) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Surface(
                             shape = RoundedCornerShape(28.dp),
@@ -14804,7 +14800,7 @@ fun SoundCloudPlayerView(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 slots.forEach { slot ->
-                    val effectiveSlot = if ((isSpotifyTrack || pageTrack.source == "youtube") && slot == PlayerActionButtonSlot.COMMENTS) {
+                    val effectiveSlot = if (!pageTrack.hasSoundCloudComments() && slot == PlayerActionButtonSlot.COMMENTS) {
                         if (!slots.contains(PlayerActionButtonSlot.AUDIO_FX)) {
                             PlayerActionButtonSlot.AUDIO_FX
                         } else if (!slots.contains(PlayerActionButtonSlot.LYRICS)) {
