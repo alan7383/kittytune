@@ -49,6 +49,10 @@ class CompatTest {
         assertEquals("b a", "%2\$s %1\$s".format("a", "b"))
         assertEquals("1,234,567", String.format(Locale.US, "%,d", 1234567))
         assertEquals("ff", "%02x".format((-1).toByte()))
+        assertEquals("+3 007 2.5 ABC\n", "%+d %03d %.1f %S%n".format(Locale.US, 3, 7, 2.5, "abc"))
+        assertEquals("1.50 1.5", String.format(Locale.US, "%.2f %.1f", 1.5, 1.5))
+        assertEquals("50 % é 100%", "50 % é %d%".format(100))
+        assertEquals("", "".format())
     }
 
     @Test

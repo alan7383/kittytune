@@ -6,15 +6,12 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSNumberFormatter
 import platform.Foundation.numberWithDouble
 
-private val specifier = Regex("""%(?:(\d+)\$)?([-#+ 0,(]*)(\d+)?(?:\.(\d+))?([a-zA-Z%])""")
-
 /** java.util.Formatter's %s %d %f %x %c %b %%, with flags, width, precision and argument index. */
 fun String.format(locale: Locale?, vararg args: Any?): String {
     var next = 0
-    return specifier.replace(this) { m ->
-        val (index, flags, width, precision, type) = m.destructured
-        if (type == "%") return@replace "%"
-        if (type == "n") return@replace "\n"
+    return fill(this) { index, flags, width, precision, type ->
+        if (type == "%") return@fill "%"
+        if (type == "n") return@fill "\n"
         val arg = args[if (index.isEmpty()) next++ else index.toInt() - 1]
         val number = (arg as? Number)?.toDouble()
         var text = when (type.lowercase()) {
@@ -40,14 +37,44 @@ fun String.format(locale: Locale?, vararg args: Any?): String {
     }
 }
 
+private fun String.afterDigits(from: Int): Int { var i = from; while (i < length && this[i] in '0'..'9') i++; return i }
+
+/** Puts [value]'s answer in place of each %[index$][flags][width][.precision]type. Read by hand: times on screen are written many times a second. */
+private inline fun fill(text: String, value: (index: String, flags: String, width: String, precision: String, type: String) -> String): String {
+    val out = StringBuilder(text.length + 16); var at = 0
+    while (at < text.length) {
+        val start = text.indexOf('%', at); if (start < 0) break
+        out.append(text, at, start)
+        var i = start + 1; var index = ""
+        text.afterDigits(i).let { if (it > i && it < text.length && text[it] == '$') { index = text.substring(i, it); i = it + 1 } }
+        val flags = i; while (i < text.length && text[i] in "-#+ 0,(") i++
+        val width = i; i = text.afterDigits(i)
+        val dot = i; if (i < text.length && text[i] == '.') text.afterDigits(i + 1).let { if (it > i + 1) i = it }
+        val type = text.getOrNull(i)
+        // Anything else stays as it is written.
+        if (type == null || !(type in 'a'..'z' || type in 'A'..'Z' || type == '%')) { out.append('%'); at = start + 1; continue }
+        out.append(value(index, text.substring(flags, width), text.substring(width, dot), if (i > dot) text.substring(dot + 1, i) else "", type.toString()))
+        at = i + 1
+    }
+    return out.append(text, at, text.length).toString()
+}
+
 fun String.format(vararg args: Any?): String = format(Locale.getDefault(), *args)
 fun String.Companion.format(format: String, vararg args: Any?): String = format.format(*args)
 fun String.Companion.format(locale: Locale?, format: String, vararg args: Any?): String = format.format(locale, *args)
 fun String.lowercase(locale: Locale): String = lowercase()
 fun String.uppercase(locale: Locale): String = uppercase()
 
-private fun formatter(locale: Locale?, digits: Int, grouping: Boolean) = NSNumberFormatter().apply {
-    this.locale = NSLocale(if (locale == null || locale == Locale.ROOT) "en_US_POSIX" else locale.toLanguageTag())
+private val formatters = HashMap<String, NSNumberFormatter>()
+
+/** Making one takes far longer than using it, and none is changed once made. */
+private fun formatter(locale: Locale?, digits: Int, grouping: Boolean): NSNumberFormatter {
+    val language = if (locale == null || locale == Locale.ROOT) "en_US_POSIX" else locale.toLanguageTag()
+    return synchronized(formatters) { formatters.getOrPut("$language $digits $grouping") { newFormatter(language, digits, grouping) } }
+}
+
+private fun newFormatter(language: String, digits: Int, grouping: Boolean) = NSNumberFormatter().apply {
+    this.locale = NSLocale(language)
     minimumIntegerDigits = 1u
     minimumFractionDigits = digits.toULong()
     maximumFractionDigits = digits.toULong()
