@@ -227,7 +227,6 @@
         <item quantity="other">%1$d треков</item>
     </plurals>
     <string name="playlist_by_user">От %1$s</string>
-    <string name="playlist_downloading_progress">Загрузка… %1$d%%</string>
     <string name="add_to_playlist_new">Новый плейлист</string>
     <string name="add_to_playlist_title_single">Добавить в…</string>
     <plurals name="add_to_playlist_title_multi">
@@ -4992,4 +4991,25 @@
     <string name="alarm_dnd_text">Режим «Не беспокоить» отключает и будильники. Этот вы не услышите.</string>
     <string name="alarm_fix">Исправить</string>
     <string name="alarms_settings_subtitle">Просыпайтесь под плейлист, трек или «Мою волну»</string>
+    <string name="download_pick_title">Какие треки?</string>
+    <string name="download_pick_all">Все</string>
+    <string name="download_pick_first">Первые %1$d</string>
+    <string name="download_pick_none">Ничего</string>
+    <string name="download_pick_search">Найти трек в списке</string>
+    <string name="download_pick_action">Скачать (%1$d)</string>
+    <string name="download_in_progress">Загружается</string>
+    <string name="download_progress_count">%1$d из %2$d</string>
+    <string name="download_progress_paused">Пауза • %1$d из %2$d</string>
+    <string name="download_progress_library">Загрузка • %1$d из %2$d</string>
+    <string name="download_progress_failed">недоступно: %1$d</string>
+    <string name="download_failed_count">Не удалось скачать треков: %1$d</string>
+    <string name="download_pause">Приостановить загрузку</string>
+    <string name="download_resume">Возобновить загрузку</string>
+    <string name="playlist_menu_cancel_download">Остановить загрузку</string>
+    <string name="playlist_menu_remove_download">Удалить загрузку</string>
+    <string name="download_menu_options">Параметры загрузки</string>
+    <string name="download_menu_choose">Выбрать треки…</string>
+    <string name="download_menu_count">Одно нажатие скачивает</string>
+    <string name="download_menu_all">Все треки</string>
+    <string name="download_menu_settings">Настройки загрузки</string>
 </resources>
