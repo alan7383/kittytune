@@ -4226,6 +4226,7 @@
     <string name="lyrics_editor_back">Vissza a szerkesztőbe</string>
     <string name="lyrics_editor_save">Mentés</string>
     <string name="lyrics_editor_saved">Dalszöveg elmentve ehhez a számhoz</string>
+    <string name="lyrics_editor_retime_before_save">Mentés előtt időzítsd a módosított dalszöveget.</string>
     <string name="lyrics_editor_delete_custom">Saját dalszövegem törlése ehhez a számhoz</string>
     <string name="lyrics_editor_publish">Közzététel</string>
     <string name="lyrics_editor_publishing">Közzététel…</string>
@@ -4387,7 +4388,8 @@
     <string name="messages_notification_hidden">Új üzenet</string>
     <string name="messages_refresh">Frissítés</string>
     <string name="messages_search_hint">Beszélgetések keresése</string>
-    <string name="messages_send_failed">Nem sikerült elküldeni</string>
+    <string name="messages_send_failed_to">Sikertelen küldés a következőnek: %1$s.</string>
+    <string name="messages_more_conversations">Régebbi beszélgetések betöltése</string>
     <string name="messages_send_in_message">Küldés üzenetben</string>
     <string name="messages_send_to">Üzenet küldése neki: %1$s</string>
     <string name="messages_send_to_count">Küldés %1$d embernek</string>
