@@ -125,13 +125,15 @@ object BackupManager {
                 data.history.forEach { db.insertHistory(it) }
 
                 val foldersDao = database.folderDao()
+                val existingFolders = RepeatRestore.foldersByContent(foldersDao.getAllFolders().first())
                 val remapped = mutableMapOf<Long, Long>()
                 val remaining = data.folders.orEmpty().toMutableList()
                 while (remaining.isNotEmpty()) {
                     val ready = remaining.filter { it.parentFolderId == null || remapped.containsKey(it.parentFolderId) }
                     require(ready.isNotEmpty()) { "Invalid backup folder hierarchy" }
                     for (folder in ready) {
-                        remapped[folder.id] = foldersDao.insertFolder(folder.copy(id = 0, parentFolderId = folder.parentFolderId?.let { remapped.getValue(it) }))
+                        val wanted = folder.copy(id = 0, parentFolderId = folder.parentFolderId?.let { remapped.getValue(it) })
+                        remapped[folder.id] = existingFolders[wanted]?.removeFirstOrNull() ?: foldersDao.insertFolder(wanted)
                         remaining.remove(folder)
                     }
                 }
@@ -140,7 +142,10 @@ object BackupManager {
                 }
                 data.trims.orEmpty().forEach { db.putTrackTrim(it) }
 
-                val stats = data.listeningStats.orEmpty().map { it.copy(id = 0) }
+                val stats = data.listeningStats.orEmpty().let { saved ->
+                    val oldest = saved.minOfOrNull { it.timestamp }
+                    RepeatRestore.missingListens(saved, if (oldest == null) emptyList() else db.getEventsAfter(oldest))
+                }
                 stats.isNotEmpty() && db.insertStatsEvents(stats).any { it >= 0 }
             }
             if (statsChanged) ListeningStatsRepository.onStatsChanged()
