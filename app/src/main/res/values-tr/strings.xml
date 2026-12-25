@@ -220,7 +220,6 @@
     <string name="lib_create_playlist_title">Yeni Çalma Listesi</string>
     <string name="lib_create_playlist_hint">Çalma listesi adı</string>
     <string name="playlist_by_user">%1$s tarafından</string>
-    <string name="playlist_downloading_progress">İndiriliyor… %1$d%%</string>
     <string name="add_to_playlist_new">Yeni çalma listesi</string>
     <string name="add_to_playlist_title_single">Şuraya ekle…</string>
     <string name="select_tracks_title">Parçaları seç</string>
@@ -4894,4 +4893,25 @@
     <string name="alarm_dnd_text">“Rahatsız etmeyin” alarmları da susturuyor. Bunu duymazdınız.</string>
     <string name="alarm_fix">Düzelt</string>
     <string name="alarms_settings_subtitle">Bir liste, şarkı ya da MyWave ile uyan</string>
+    <string name="download_pick_title">Hangi şarkılar?</string>
+    <string name="download_pick_all">Tümü</string>
+    <string name="download_pick_first">İlk %1$d</string>
+    <string name="download_pick_none">Hiçbiri</string>
+    <string name="download_pick_search">Bu listede şarkı ara</string>
+    <string name="download_pick_action">İndir (%1$d)</string>
+    <string name="download_in_progress">Devam ediyor</string>
+    <string name="download_progress_count">%1$d / %2$d</string>
+    <string name="download_progress_paused">Duraklatıldı • %1$d / %2$d</string>
+    <string name="download_progress_library">İndiriliyor • %1$d / %2$d</string>
+    <string name="download_progress_failed">kullanılamıyor: %1$d</string>
+    <string name="download_failed_count">İndirilemeyen şarkılar: %1$d</string>
+    <string name="download_pause">İndirmeyi duraklat</string>
+    <string name="download_resume">İndirmeyi sürdür</string>
+    <string name="playlist_menu_cancel_download">İndirmeyi durdur</string>
+    <string name="playlist_menu_remove_download">İndirmeyi kaldır</string>
+    <string name="download_menu_options">İndirme seçenekleri</string>
+    <string name="download_menu_choose">Şarkıları seç…</string>
+    <string name="download_menu_count">Tek tıkla indirilen</string>
+    <string name="download_menu_all">Tüm şarkılar</string>
+    <string name="download_menu_settings">İndirme ayarları</string>
 </resources>
