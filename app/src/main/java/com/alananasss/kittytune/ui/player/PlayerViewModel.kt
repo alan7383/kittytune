@@ -3790,7 +3790,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val results = if (providerId == PreferredLyricsProvider.UNISON) {
                     listOfNotNull(ManualLyricsSearch.lookupUnison(lookup, target.title, target.artist))
                 } else {
-                    ManualLyricsSearch.searchSimpMusic("${target.title} ${target.artist}", trackDurationMs, target)
+                    ManualLyricsSearch.searchSimpMusic(
+                        query = "${target.title} ${target.artist}",
+                        durationMs = trackDurationMs,
+                        target = target,
+                        videoId = track.id.toString(),
+                    )
                 }
                 ManualLyricsSearch.merge(emptyList(), results, target)
                     .firstOrNull {

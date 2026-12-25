@@ -1,5 +1,9 @@
 package com.alananasss.kittytune.data.lyrics.clients
 
+import com.alananasss.kittytune.data.LyricsMatcher
+import com.alananasss.kittytune.data.lyrics.models.LyricsData
+import com.alananasss.kittytune.data.lyrics.models.SimpMusicApiResponse
+import com.alananasss.kittytune.data.zapret.withDpiBypass
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -13,17 +17,26 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
-import com.alananasss.kittytune.data.LyricsMatcher
-import com.alananasss.kittytune.data.lyrics.models.LyricsData
-import com.alananasss.kittytune.data.lyrics.models.SimpMusicApiResponse
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
-import com.alananasss.kittytune.data.zapret.withDpiBypass
 
 object SimpMusicClient {
     private const val BASE_URL = "https://api-lyrics.simpmusic.org/v1/"
+    // The official APK names its lyrics client exactly this. The read gate answers 403 to any other UA.
+    private const val CLIENT_USER_AGENT = "SimpMusicLyrics/1.0"
+    private const val CACHE_TTL_MS = 10 * 60 * 1000L
+    private const val CACHE_LIMIT = 256
+    private const val RATE_LIMIT_COOLDOWN_MS = 60 * 1000L
+
+    private data class Cached(val value: List<LyricsData>, val expiresAt: Long)
+
+    private val cache = ConcurrentHashMap<String, Cached>()
+    private val requestLock = Mutex()
+    @Volatile
+    private var rateLimitedUntil = 0L
 
     private val client by lazy {
         HttpClient(OkHttp) {
@@ -47,9 +60,7 @@ object SimpMusicClient {
             defaultRequest {
                 url(BASE_URL)
                 header(HttpHeaders.Accept, "application/json")
-                // The api-lyrics endpoint gates on the client UA (403 otherwise).
-                // Same UA as ArchiveTune's SimpMusicLyrics so the API accepts us.
-                header(HttpHeaders.UserAgent, "SimpMusicLyrics/1.0")
+                header(HttpHeaders.UserAgent, CLIENT_USER_AGENT)
                 header(HttpHeaders.ContentType, "application/json")
             }
 
@@ -57,53 +68,63 @@ object SimpMusicClient {
         }
     }
 
-    suspend fun search(query: String): List<LyricsData> =
-        try {
-            val cleanQuery = query.trim()
-            if (cleanQuery.isBlank()) return emptyList()
+    suspend fun search(query: String): List<LyricsData> {
+        val cleanQuery = query.trim()
+        if (cleanQuery.isBlank()) return emptyList()
+        return fetch("search", query = cleanQuery).orEmpty()
+    }
 
-            val response = client.get("${BASE_URL}search") {
-                parameter("q", cleanQuery)
-            }
+    suspend fun getLyricsByVideoId(videoId: String): List<LyricsData> {
+        val cleanId = videoId.trim()
+        if (cleanId.isBlank()) return emptyList()
+        return fetch(cleanId).orEmpty()
+    }
 
-            if (response.status == HttpStatusCode.OK) {
-                val apiResponse = response.body<SimpMusicApiResponse>()
-                if (apiResponse.success) {
-                    apiResponse.data
-                } else {
-                    emptyList()
+    /**
+     * Reads go through one cache and one lock: the API applies a tiny per-IP quota (429), so a lyric
+     * lookup must not turn into a burst of search requests and per-candidate fetches.
+     */
+    private suspend fun fetch(path: String, query: String? = null): List<LyricsData>? {
+        val key = if (query != null) "search:${query.lowercase()}" else "video:$path"
+        val now = System.currentTimeMillis()
+        cache[key]?.takeIf { it.expiresAt > now }?.let { return it.value }
+        if (now < rateLimitedUntil) return null
+
+        return requestLock.withLock {
+            val current = System.currentTimeMillis()
+            cache[key]?.takeIf { it.expiresAt > current }?.let { return@withLock it.value }
+            if (current < rateLimitedUntil) return@withLock null
+
+            try {
+                val response = client.get(BASE_URL + path) {
+                    if (query != null) parameter("q", query)
                 }
-            } else {
-                emptyList()
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            emptyList()
-        }
-
-    suspend fun getLyricsByVideoId(videoId: String): List<LyricsData> =
-        try {
-            val cleanId = videoId.trim()
-            if (cleanId.isBlank()) return emptyList()
-
-            val response = client.get(BASE_URL + cleanId)
-
-            if (response.status == HttpStatusCode.OK) {
-                val apiResponse = response.body<SimpMusicApiResponse>()
-                if (apiResponse.success) {
-                    apiResponse.data
-                } else {
-                    emptyList()
+                when (response.status) {
+                    HttpStatusCode.OK -> {
+                        val apiResponse = response.body<SimpMusicApiResponse>()
+                        if (!apiResponse.success) return@withLock null
+                        if (cache.size >= CACHE_LIMIT) cache.clear()
+                        cache[key] = Cached(apiResponse.data, current + CACHE_TTL_MS)
+                        apiResponse.data
+                    }
+                    HttpStatusCode.TooManyRequests -> {
+                        val retryAfter = response.headers["Retry-After"]
+                            ?.toLongOrNull()
+                            ?.takeIf { it > 0 }
+                            ?.times(1000L)
+                            ?: RATE_LIMIT_COOLDOWN_MS
+                        rateLimitedUntil = current + retryAfter
+                        null
+                    }
+                    else -> null
                 }
-            } else {
-                emptyList()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            emptyList()
         }
+    }
 
     internal fun lyricsText(track: LyricsData?): String? =
         track?.richSyncLyrics?.takeIf { it.isNotBlank() }
@@ -126,22 +147,18 @@ object SimpMusicClient {
         title: String? = null,
         artist: String? = null,
         duration: Int = 0,
-    ): Result<String> {        return try {
-            // 1. Direct videoId fetch if it is a valid 11-char YouTube video ID
+    ): Result<String> =
+        try {
+            // The official client resolves a song by its YouTube video ID and calls /v1/{id} once.
             val cleanVideoId = videoId?.trim().orEmpty()
             val isValidYoutubeId = cleanVideoId.length == 11 && cleanVideoId.matches(Regex("^[a-zA-Z0-9_-]{11}$"))
             if (isValidYoutubeId) {
-                val tracks = getLyricsByVideoId(cleanVideoId)
-                if (tracks.isNotEmpty()) {
-                    val bestMatch = selectBestTrack(tracks, duration)
-                    val text = lyricsText(bestMatch)
-                    if (!text.isNullOrBlank()) {
-                        return Result.success(text)
-                    }
+                val text = lyricsText(selectBestTrack(getLyricsByVideoId(cleanVideoId), duration))
+                if (!text.isNullOrBlank()) {
+                    return Result.success(text)
                 }
             }
 
-            // 2. Search using candidate title and artist
             val cleanTitle = title?.trim().orEmpty()
             val cleanArtist = artist?.trim().orEmpty()
             if (cleanTitle.isBlank() && cleanArtist.isBlank()) {
@@ -156,58 +173,38 @@ object SimpMusicClient {
                 alternativeArtists = listOfNotNull(cleanArtist, LyricsMatcher.cleanArtist(cleanArtist)).filter { it.isNotBlank() }.distinct(),
             )
 
-            val candidatePairs = LyricsMatcher.generateCandidatePairs(cleanTitle, cleanArtist)
-            val queryList = mutableListOf<String>()
-            for ((cTitle, cArtist) in candidatePairs) {
-                val combined = "$cTitle $cArtist".trim()
-                if (combined.isNotBlank() && combined !in queryList) {
-                    queryList.add(combined)
+            val query = LyricsMatcher.generateCandidatePairs(cleanTitle, cleanArtist)
+                .map { (candidateTitle, candidateArtist) ->
+                    listOf(candidateTitle, candidateArtist).filter { it.isNotBlank() }.joinToString(" ").trim()
                 }
-                if (cTitle.isNotBlank() && cTitle !in queryList) {
-                    queryList.add(cTitle)
+                .firstOrNull { it.isNotBlank() }
+                ?: listOf(cleanTitle, cleanArtist).filter { it.isNotBlank() }.joinToString(" ").trim()
+            val searchResults = search(query)
+            val bestCandidate = searchResults.mapNotNull { item ->
+                val candidateVideoId = item.videoId?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val itemTitle = item.title.orEmpty()
+                val itemArtist = item.artist.orEmpty()
+                val itemDuration = (item.duration ?: 0).toDouble()
+                val score = LyricsMatcher.score(itemTitle, itemArtist, itemDuration, target)
+                val titleSim = LyricsMatcher.titleSimilarity(itemTitle, target)
+                val durDiff = if (duration > 0 && item.duration != null && item.duration > 0) {
+                    abs(item.duration - duration)
+                } else {
+                    0
                 }
-            }
-
-            for (query in queryList.take(3)) {
-                if (!currentCoroutineContext().isActive) {
-                    throw CancellationException("Lyrics search cancelled")
+                var totalScore = score * 0.6f + titleSim * 0.4f
+                if (duration > 0 && durDiff > 20) {
+                    totalScore -= 0.3f
+                } else if (duration > 0 && durDiff <= 5) {
+                    totalScore += 0.1f
                 }
+                candidateVideoId to totalScore
+            }.maxByOrNull { it.second }
 
-                val searchResults = search(query)
-                if (searchResults.isEmpty()) continue
-
-                val scored = searchResults.mapNotNull { item ->
-                    val vId = item.videoId?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    val itemTitle = item.title.orEmpty()
-                    val itemArtist = item.artist.orEmpty()
-                    val itemDuration = (item.duration ?: 0).toDouble()
-
-                    val score = LyricsMatcher.score(itemTitle, itemArtist, itemDuration, target)
-                    val titleSim = LyricsMatcher.titleSimilarity(itemTitle, target)
-                    val durDiff = if (duration > 0 && item.duration != null && item.duration > 0) {
-                        abs(item.duration - duration)
-                    } else 0
-
-                    var totalScore = score * 0.6f + titleSim * 0.4f
-                    if (duration > 0 && durDiff > 20) {
-                        totalScore -= 0.3f
-                    } else if (duration > 0 && durDiff <= 5) {
-                        totalScore += 0.1f
-                    }
-
-                    Triple(vId, totalScore, durDiff)
-                }.sortedByDescending { it.second }
-
-                for ((candidateVideoId, candScore, _) in scored.take(3)) {
-                    if (candScore < 0.35f) continue
-                    val tracks = getLyricsByVideoId(candidateVideoId)
-                    if (tracks.isNotEmpty()) {
-                        val best = selectBestTrack(tracks, duration)
-                        val text = lyricsText(best)
-                        if (!text.isNullOrBlank()) {
-                            return Result.success(text)
-                        }
-                    }
+            if (bestCandidate != null && bestCandidate.second >= 0.35f) {
+                val text = lyricsText(selectBestTrack(getLyricsByVideoId(bestCandidate.first), duration))
+                if (!text.isNullOrBlank()) {
+                    return Result.success(text)
                 }
             }
 
@@ -217,7 +214,6 @@ object SimpMusicClient {
         } catch (e: Exception) {
             Result.failure(e)
         }
-    }
 
     suspend fun getAllLyrics(
         videoId: String,
