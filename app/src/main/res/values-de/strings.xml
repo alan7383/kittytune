@@ -4274,6 +4274,7 @@
     <string name="lyrics_editor_back">Zurück zum Editor</string>
     <string name="lyrics_editor_save">Speichern</string>
     <string name="lyrics_editor_saved">Songtext für diesen Titel gespeichert</string>
+    <string name="lyrics_editor_retime_before_save">Synchronisiere den bearbeiteten Liedtext vor dem Speichern.</string>
     <string name="lyrics_editor_delete_custom">Meinen Songtext für diesen Titel löschen</string>
     <string name="lyrics_editor_publish">Veröffentlichen</string>
     <string name="lyrics_editor_publishing">Wird veröffentlicht…</string>
@@ -4435,7 +4436,8 @@
     <string name="messages_notification_hidden">Neue Nachricht</string>
     <string name="messages_refresh">Aktualisieren</string>
     <string name="messages_search_hint">Unterhaltungen suchen</string>
-    <string name="messages_send_failed">Konnte nicht gesendet werden</string>
+    <string name="messages_send_failed_to">Senden an %1$s fehlgeschlagen.</string>
+    <string name="messages_more_conversations">Ältere Unterhaltungen laden</string>
     <string name="messages_send_in_message">Als Nachricht senden</string>
     <string name="messages_send_to">%1$s eine Nachricht senden</string>
     <string name="messages_send_to_count">An %1$d senden</string>
