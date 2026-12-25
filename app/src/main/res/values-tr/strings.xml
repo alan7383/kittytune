@@ -4219,6 +4219,7 @@
     <string name="lyrics_editor_back">Düzenleyiciye dön</string>
     <string name="lyrics_editor_save">Kaydet</string>
     <string name="lyrics_editor_saved">Sözler bu parça için kaydedildi</string>
+    <string name="lyrics_editor_retime_before_save">Kaydetmeden önce düzenlenen şarkı sözlerini zamanlayın.</string>
     <string name="lyrics_editor_delete_custom">Bu parçadaki sözlerimi sil</string>
     <string name="lyrics_editor_publish">Yayınla</string>
     <string name="lyrics_editor_publishing">Yayınlanıyor…</string>
@@ -4380,7 +4381,8 @@
     <string name="messages_notification_hidden">Yeni mesaj</string>
     <string name="messages_refresh">Yenile</string>
     <string name="messages_search_hint">Sohbetlerde ara</string>
-    <string name="messages_send_failed">Gönderilemedi</string>
+    <string name="messages_send_failed_to">Şu kişilere gönderilemedi: %1$s.</string>
+    <string name="messages_more_conversations">Eski konuşmaları yükle</string>
     <string name="messages_send_in_message">Mesajla gönder</string>
     <string name="messages_send_to">%1$s kişisine mesaj gönder</string>
     <string name="messages_send_to_count">%1$d kişiye gönder</string>
