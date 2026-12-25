@@ -4271,6 +4271,7 @@
     <string name="lyrics_editor_back">Retour à l\'éditeur</string>
     <string name="lyrics_editor_save">Enregistrer</string>
     <string name="lyrics_editor_saved">Paroles enregistrées pour ce morceau</string>
+    <string name="lyrics_editor_retime_before_save">Synchronise les paroles modifiées avant d’enregistrer.</string>
     <string name="lyrics_editor_delete_custom">Supprimer mes paroles pour ce morceau</string>
     <string name="lyrics_editor_publish">Publier</string>
     <string name="lyrics_editor_publishing">Publication…</string>
@@ -4432,7 +4433,8 @@
     <string name="messages_notification_hidden">Nouveau message</string>
     <string name="messages_refresh">Actualiser</string>
     <string name="messages_search_hint">Rechercher une conversation</string>
-    <string name="messages_send_failed">Impossible de l\'envoyer</string>
+    <string name="messages_send_failed_to">Envoi impossible à %1$s.</string>
+    <string name="messages_more_conversations">Charger les conversations plus anciennes</string>
     <string name="messages_send_in_message">Envoyer en message</string>
     <string name="messages_send_to">Envoyer un message à %1$s</string>
     <string name="messages_send_to_count">Envoyer à %1$d</string>
