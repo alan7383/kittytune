@@ -42,12 +42,14 @@ final class PlayTest: Screen {
     func testPlaysASong() {
         tap(labelled("Search tracks"), "search-field")
         pause(3); keep("search")
-        app.typeText("ncs\n")
-        // The best match comes on a card with a button of its own.
-        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play,'")).firstMatch
-        _ = play.waitForExistence(timeout: 60)
+        app.typeText("DEAF KEV Invincible\n")
+        // The best match can be a playlist, even an empty one, so only songs are asked for.
+        tap(app.switches["Tracks"], "tracks-filter")
+        pause(3)
+        let song = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Invincible' AND NOT label BEGINSWITH 'Top result'")).firstMatch
+        _ = song.waitForExistence(timeout: 60)
         keep("results")
-        tap(play, "play-button", wait: 5)
+        tap(song, "song", wait: 5)
         pause(15); keep("playing")
         app.swipeUp(); app.swipeUp(); app.swipeDown(); keep("scrolled")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.83)).tap()

@@ -69,4 +69,5 @@ report file "$out/file.err"
 stalls "a file" "$out/file.err" "$from" "$middle"; stalls "the next song" "$out/file.err" "$middle" "$to"
 stalls "the player open" "$out/file.err" "$open" "$close"
 must_play file "$out/file.err"
+grep 'Playback: plays' "$out/file.err" | grep -vq ': tone$' || { echo "error: no song from the network followed the file"; failed=1; }
 exit $failed

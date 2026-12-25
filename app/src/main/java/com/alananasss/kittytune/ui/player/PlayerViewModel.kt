@@ -6646,6 +6646,7 @@ query CommentsWithReactions(
             val extractor = youtubeService.getPlaylistExtractor(radioUrl)
 
             withContext(Dispatchers.IO) {
+                com.alananasss.kittytune.data.StreamResolver.ensureExtractorReady()
                 extractor.fetchPage()
             }
 
