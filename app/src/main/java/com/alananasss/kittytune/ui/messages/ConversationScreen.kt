@@ -108,6 +108,7 @@ import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.profile.artistGutter
 import com.alananasss.kittytune.ui.theme.animatePaletteColor
 import com.alananasss.kittytune.utils.LocaleUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -169,7 +170,7 @@ fun ConversationScreen(
         val known = messages.mapTo(HashSet()) { it.urn }
         val fresh = MessagesRepository.deduplicateMessages(newest).filter { it.urn !in known }
         if (fresh.isEmpty()) return
-        fresh.forEach { f -> messages.removeAll { it.pending && it.text == f.text && f.senderId == myId } }
+        // A bubble still being sent is replaced by its own answer, not by any message with the same words.
         messages.addAll(0, fresh)
         messages.sortByDescending { it.sentAtMs }
     }
@@ -179,21 +180,29 @@ fun ConversationScreen(
             launch { other = MessagesRepository.user(id) }
             launch { canSend = MessagesRepository.canSend(id) }
         }
-        runCatching { MessagesRepository.messages(target) }.onSuccess { page ->
-            messages.clear()
-            messages.addAll(MessagesRepository.deduplicateMessages(page.items))
-            next = page.next
-        }
-        loading = false
-        conversationId?.let { MessagesRepository.markRead(it) }
+        var opened = false
+        var lastMarkedRead: String? = null
         while (true) {
-            delay(8_000)
-            val known = messages.mapTo(HashSet()) { it.urn }
-            runCatching { MessagesRepository.messagesSince(target, known) }.onSuccess { newer ->
-                val before = messages.firstOrNull()?.urn
-                merge(newer)
-                if (messages.firstOrNull()?.urn != before) conversationId?.let { MessagesRepository.markRead(it) }
+            try {
+                if (opened) {
+                    merge(MessagesRepository.messagesSince(target, messages.mapTo(HashSet()) { it.urn }))
+                } else {
+                    // Also after a failed opening: only the first page says where the older messages start.
+                    val page = MessagesRepository.messages(target)
+                    merge(page.items)
+                    next = page.next
+                    opened = true
+                }
+                val latest = messages.firstOrNull { !it.pending && !it.failed }?.urn
+                val id = conversationId
+                if (latest != null && id != null && latest != lastMarkedRead && MessagesRepository.markRead(id)) lastMarkedRead = latest
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Asked again below.
             }
+            loading = false
+            delay(8_000)
         }
     }
 
@@ -209,7 +218,7 @@ fun ConversationScreen(
             runCatching { MessagesRepository.messages(target, more) }.onSuccess { page ->
                 val known = messages.mapTo(HashSet()) { it.urn }
                 messages.addAll(MessagesRepository.deduplicateMessages(page.items).filter { it.urn !in known })
-                next = page.next
+                next = page.next?.takeIf { it != more }
             }
             loadingOlder = false
         }

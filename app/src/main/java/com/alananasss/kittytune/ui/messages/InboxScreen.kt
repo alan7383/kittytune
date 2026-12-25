@@ -101,10 +101,15 @@ import com.alananasss.kittytune.ui.profile.agoLabel
 import com.alananasss.kittytune.ui.profile.artistGroupShape
 import com.alananasss.kittytune.ui.profile.artistGutter
 import com.alananasss.kittytune.ui.theme.animatePaletteColor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class InboxFilter { ALL, UNREAD }
+
+/** Fresh rows replace their old versions; the older pages already loaded stay below them. */
+internal fun mergeInboxRefresh(fresh: List<Conversation>, loaded: List<Conversation>): List<Conversation> =
+    (fresh + loaded).distinctBy { it.id }
 
 /**
  * Adaptive Messages hub:
@@ -191,6 +196,8 @@ fun InboxScreen(
     var loading by remember { mutableStateOf(true) }
     var loadingMore by remember { mutableStateOf(false) }
     var reloadGeneration by remember { mutableStateOf(0) }
+    var pagingGeneration by remember { mutableStateOf(0) }
+    var hasOlderPages by remember(myId) { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(InboxFilter.ALL) }
@@ -201,20 +208,33 @@ fun InboxScreen(
     val isTablet = rememberWindowSizeInfo().isTablet
 
     suspend fun reload(quiet: Boolean) {
-        if (!quiet) loading = true
+        if (!quiet) {
+            loading = true
+            pagingGeneration++
+        }
         val gen = ++reloadGeneration
         runCatching { MessagesRepository.conversations(myId) }
             .onSuccess { page ->
                 if (gen != reloadGeneration) return@onSuccess
                 val clean = MessagesRepository.deduplicateConversations(page.items)
+                // The refresh in the background only knows the first page: what was scrolled to stays.
+                val keepOlder = quiet && (hasOlderPages || loadingMore)
+                val rows = if (keepOlder) mergeInboxRefresh(clean, conversations) else clean
                 conversations.clear()
-                conversations.addAll(clean)
-                next = page.next
+                conversations.addAll(rows)
+                if (!keepOlder) {
+                    next = page.next
+                    hasOlderPages = false
+                }
                 failed = false
-                MessagesRepository.setUnread(clean.count { !it.read })
             }
-            .onFailure { if (!quiet && gen == reloadGeneration) failed = true }
+            .onFailure {
+                if (it is CancellationException) throw it
+                if (!quiet && gen == reloadGeneration) failed = true
+            }
         if (gen == reloadGeneration) loading = false
+        // Counted by SoundCloud: an unread conversation can be past the first page.
+        MessagesRepository.refreshUnread()
     }
 
     LaunchedEffect(myId) {
@@ -240,12 +260,13 @@ fun InboxScreen(
         val more = next
         if (nearEnd && more != null && !loadingMore) {
             loadingMore = true
-            val gen = reloadGeneration
+            val gen = pagingGeneration
             runCatching { MessagesRepository.conversations(myId, more) }.onSuccess { page ->
-                if (gen == reloadGeneration) {
+                if (gen == pagingGeneration) {
                     val known = conversations.mapTo(HashSet()) { it.id }
                     conversations.addAll(MessagesRepository.deduplicateConversations(page.items).filter { it.id !in known })
-                    next = page.next
+                    next = page.next?.takeIf { it != more }
+                    hasOlderPages = true
                 }
             }
             loadingMore = false

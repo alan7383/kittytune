@@ -75,6 +75,7 @@ import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.rememberWindowSizeInfo
 import com.alananasss.kittytune.ui.profile.artistGroupShape
 import com.alananasss.kittytune.ui.share.ShareLink
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -83,8 +84,24 @@ private data class Recipient(val user: MessageUser, val target: String, val conv
 @Composable
 fun SendToOverlay(myId: Long) {
     val item by MessageShare.pending
-    item?.let { SendToDialog(it, myId) { MessageShare.dismiss() } }
+    item?.let { share ->
+        androidx.compose.runtime.key(share, myId) {
+            SendToDialog(share, myId) { MessageShare.dismiss(share) }
+        }
+    }
 }
+
+internal fun matchesRecipient(user: MessageUser, query: String): Boolean =
+    user.username.contains(query, ignoreCase = true) || user.permalink?.contains(query, ignoreCase = true) == true
+
+internal data class RecipientOutcomes<T>(val sent: List<T>, val refused: List<T>, val failed: List<T>)
+
+internal fun <T> summarizeRecipientOutcomes(results: List<Pair<T, SendResult>>): RecipientOutcomes<T> =
+    RecipientOutcomes(
+        results.filter { it.second is SendResult.Sent }.map { it.first },
+        results.filter { it.second == SendResult.NotAllowed }.map { it.first },
+        results.filter { it.second == SendResult.Failed }.map { it.first },
+    )
 
 @Composable
 private fun SendToDialog(item: ShareInMessage, myId: Long, onDismiss: () -> Unit) {
@@ -101,34 +118,58 @@ private fun SendToDialog(item: ShareInMessage, myId: Long, onDismiss: () -> Unit
     var searching by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
 
-    LaunchedEffect(myId) {
-        runCatching { MessagesRepository.conversations(myId) }.onSuccess { page ->
-            conversations.addAll(MessagesRepository.deduplicateConversations(page.items).mapNotNull { c -> c.other?.let { Recipient(it, c.id, true) } })
+    var next by remember { mutableStateOf<String?>(null) }
+    var loadFailed by remember { mutableStateOf(false) }
+    var sendStatus by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    suspend fun loadRecipients(cursor: String?) {
+        loading = true
+        loadFailed = false
+        try {
+            val page = MessagesRepository.conversations(myId, cursor)
+            val known = conversations.mapTo(HashSet()) { it.user.id }
+            conversations.addAll(page.items.mapNotNull { c ->
+                c.other?.takeIf { known.add(it.id) }?.let { Recipient(it, c.id, true) }
+            })
+            next = page.next?.takeIf { it != cursor }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            loadFailed = true
+        } finally {
+            loading = false
         }
-        loading = false
     }
+
+    LaunchedEffect(myId) { loadRecipients(null) }
 
     LaunchedEffect(query) {
         found.clear()
+        searching = false
         val name = query.trim().removePrefix("@").trim()
         if (!query.trim().startsWith("@") || name.length < 2) return@LaunchedEffect
         delay(300)
         searching = true
-        val users = runCatching { api.searchUsers(name, limit = 12).collection }.getOrDefault(emptyList())
-        val known = conversations.mapTo(HashSet()) { it.user.id }
-        found.addAll(
-            users.filter { it.id != myId && it.id !in known }
-                .distinctBy { it.id }
-                .map {
-                    Recipient(MessageUser(it.id, it.username.orEmpty(), it.avatarUrl, it.permalink, it.verified, it.followersCount), it.id.toString(), false)
-                }
-        )
-        searching = false
+        try {
+            val users = api.searchUsers(name, limit = 12).collection
+            val known = conversations.associateBy { it.user.id }
+            found.addAll(users.filter { it.id != myId }.distinctBy { it.id }.map {
+                known[it.id] ?: Recipient(
+                    MessageUser(it.id, it.username.orEmpty(), it.avatarUrl, it.permalink, it.verified, it.followersCount),
+                    it.id.toString(), false,
+                )
+            })
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The people already written to can still be searched.
+        } finally {
+            searching = false
+        }
     }
 
     val filter = query.trim().removePrefix("@").trim()
-    val shown = (conversations.filter { filter.isEmpty() || it.user.username.contains(filter, ignoreCase = true) } + found)
-        .distinctBy { it.target }
+    val shown = (conversations.filter { matchesRecipient(it.user, filter) } + found).distinctBy { it.user.id }
     val isTablet = rememberWindowSizeInfo().isTablet
 
     val sheetContent: @Composable (Modifier) -> Unit = { containerMod ->
@@ -154,6 +195,7 @@ private fun SendToDialog(item: ShareInMessage, myId: Long, onDismiss: () -> Unit
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
+                enabled = !sending,
                 placeholder = { Text(stringResource(R.string.messages_send_to_search), maxLines = 1) },
                 leadingIcon = { Icon(if (query.startsWith("@")) Icons.Rounded.AlternateEmail else Icons.Rounded.Search, null) },
                 singleLine = true,
@@ -163,16 +205,16 @@ private fun SendToDialog(item: ShareInMessage, myId: Long, onDismiss: () -> Unit
             )
             Box(Modifier.fillMaxWidth().heightIn(min = 120.dp, max = if (isTablet) 300.dp else 250.dp)) {
                 when {
-                    loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(40.dp)) }
-                    shown.isEmpty() && !searching -> Text(
+                    loading && conversations.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(40.dp)) }
+                    shown.isEmpty() && !searching && next == null && !loadFailed -> Text(
                         stringResource(if (query.startsWith("@")) R.string.messages_send_to_nobody else R.string.messages_send_to_hint),
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
                     )
                     else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        itemsIndexed(shown, key = { _, r -> "recipient:${if (r.conversation) "c" else "u"}:${r.target}" }) { index, r ->
-                            val selected = picked.any { it.target == r.target }
+                        itemsIndexed(shown, key = { _, r -> "recipient:${r.user.id}" }) { index, r ->
+                            val selected = picked.any { it.user.id == r.user.id }
                             val firstNew = !r.conversation && (index == 0 || shown[index - 1].conversation)
                             if (firstNew) {
                                 Text(
@@ -188,8 +230,8 @@ private fun SendToDialog(item: ShareInMessage, myId: Long, onDismiss: () -> Unit
                                     .fillMaxWidth()
                                     .clip(artistGroupShape(index, shown.size, outer = 18.dp))
                                     .background(if (selected) scheme.secondaryContainer else scheme.surfaceContainer)
-                                    .clickable(onClick = hapticAction(HapticKind.UI) {
-                                        if (selected) picked.removeAll { it.target == r.target } else picked.add(r)
+                                    .clickable(enabled = !sending, onClick = hapticAction(HapticKind.UI) {
+                                        if (selected) picked.removeAll { it.user.id == r.user.id } else picked.add(r)
                                     })
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -206,7 +248,18 @@ private fun SendToDialog(item: ShareInMessage, myId: Long, onDismiss: () -> Unit
                                 ) { if (selected) Icon(Icons.Rounded.Check, null, tint = scheme.onPrimary, modifier = Modifier.size(16.dp)) }
                             }
                         }
-                        if (searching) item(key = "searching") {
+                        if (next != null || loadFailed) item(key = "more_conversations") {
+                            TextButton(
+                                onClick = hapticAction(HapticKind.UI) {
+                                    val cursor = next
+                                    loading = true
+                                    scope.launch { loadRecipients(cursor) }
+                                },
+                                enabled = !loading && !sending,
+                                shapes = ButtonDefaults.shapes(),
+                            ) { Text(stringResource(if (loadFailed) R.string.btn_retry else R.string.messages_more_conversations)) }
+                        }
+                        if (searching || loading) item(key = "searching") {
                             Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(32.dp)) }
                         }
                     }
@@ -215,14 +268,17 @@ private fun SendToDialog(item: ShareInMessage, myId: Long, onDismiss: () -> Unit
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
+                enabled = !sending,
                 placeholder = { Text(stringResource(R.string.messages_send_to_note), maxLines = 1) },
                 maxLines = 3,
                 shape = RoundedCornerShape(20.dp),
                 colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = scheme.outline.copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth(),
             )
+            sendStatus.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
+                    enabled = !sending,
                     onClick = hapticAction(HapticKind.UI) {
                         onDismiss()
                         ShareLink.request(context, item.shareable, item.link, copy = true)
@@ -237,18 +293,29 @@ private fun SendToDialog(item: ShareInMessage, myId: Long, onDismiss: () -> Unit
                 Button(
                     onClick = hapticAction(HapticKind.UI) {
                         sending = true
+                        val recipients = picked.toList()
+                        val text = listOf(note.trim(), item.link).filter { it.isNotEmpty() }.joinToString("\n")
                         scope.launch {
-                            val text = listOf(note.trim(), item.link).filter { it.isNotEmpty() }.joinToString("\n")
-                            val results = picked.map { r -> r to MessagesRepository.send(r.target, text) }
-                            sending = false
-                            val sent = results.filter { it.second is SendResult.Sent }.map { it.first.user.username }
-                            val refused = results.filter { it.second is SendResult.NotAllowed }.map { it.first.user.username }
-                            when {
-                                sent.isNotEmpty() -> Toaster.show(context.getString(R.string.messages_sent_to, sent.joinToString(", ")))
-                                refused.isNotEmpty() -> Toaster.show(context.getString(R.string.messages_not_allowed, refused.joinToString(", ")))
-                                else -> Toaster.show(context.getString(R.string.messages_send_failed))
+                            try {
+                                val outcome = summarizeRecipientOutcomes(recipients.map { r -> r to MessagesRepository.send(r.target, text) })
+                                // Whoever got it is no longer picked, so trying again reaches only the others.
+                                val sentIds = outcome.sent.mapTo(HashSet()) { it.user.id }
+                                picked.removeAll { it.user.id in sentIds }
+                                fun names(group: List<Recipient>) = group.joinToString(", ") {
+                                    it.user.username.ifBlank { it.user.permalink ?: it.user.id.toString() }
+                                }
+                                sendStatus = buildList {
+                                    if (outcome.sent.isNotEmpty()) add(context.getString(R.string.messages_sent_to, names(outcome.sent)))
+                                    if (outcome.refused.isNotEmpty()) add(context.getString(R.string.messages_not_allowed, names(outcome.refused)))
+                                    if (outcome.failed.isNotEmpty()) add(context.getString(R.string.messages_send_failed_to, names(outcome.failed)))
+                                }
+                                if (outcome.sent.size == recipients.size) {
+                                    Toaster.show(context.getString(R.string.messages_sent_to, names(outcome.sent)))
+                                    onDismiss()
+                                }
+                            } finally {
+                                sending = false
                             }
-                            if (sent.isNotEmpty()) onDismiss()
                         }
                     },
                     enabled = picked.isNotEmpty() && !sending,
