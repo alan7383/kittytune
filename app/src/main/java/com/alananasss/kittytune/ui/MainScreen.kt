@@ -1221,20 +1221,21 @@ fun MainScreen(
 
                         clippedComposable("home_clips") {
                             val likes by com.alananasss.kittytune.data.LikeRepository.likedTracks.collectAsState()
-                            val shelfClips by com.alananasss.kittytune.data.artist.ArtistClips.homeClips.collectAsState()
+                            val artists = remember(likes) {
+                                com.alananasss.kittytune.data.artist.ArtistClips.homeClipArtists(
+                                    likes, com.alananasss.kittytune.data.artist.ArtistClips.HOME_ALL_CLIP_ARTISTS,
+                                )
+                            }
                             val expandedClips by com.alananasss.kittytune.data.artist.ArtistClips.allHomeClips.collectAsState()
                             var loading by remember { mutableStateOf(expandedClips.isEmpty()) }
-                            LaunchedEffect(likes) {
+                            LaunchedEffect(artists) {
                                 loading = true
                                 com.alananasss.kittytune.data.artist.ArtistClips.loadAllHomeClips(likes)
                                 loading = false
                             }
-                            val displayed = remember(expandedClips, shelfClips) {
-                                (expandedClips + shelfClips).distinctBy { it.url }
-                            }
                             com.alananasss.kittytune.ui.profile.AllClipsScreen(
                                 title = stringResource(R.string.home_clips_title),
-                                clips = displayed,
+                                clips = expandedClips,
                                 playerViewModel = playerViewModel,
                                 onBack = { navController.popBackStack() },
                                 isLoading = loading,

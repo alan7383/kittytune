@@ -183,10 +183,9 @@ fun HomeScreen(
     val homeClips by com.alananasss.kittytune.data.artist.ArtistClips.homeClips.collectAsState()
     val likes by com.alananasss.kittytune.data.LikeRepository.likedTracks.collectAsState()
 
-    LaunchedEffect(likes) {
-        if (likes.isNotEmpty() && com.alananasss.kittytune.data.artist.ArtistClips.homeClips.value.isEmpty()) {
-            com.alananasss.kittytune.data.artist.ArtistClips.loadHomeClips(likes)
-        }
+    val clipArtists = remember(likes) { com.alananasss.kittytune.data.artist.ArtistClips.homeClipArtists(likes) }
+    LaunchedEffect(clipArtists) {
+        com.alananasss.kittytune.data.artist.ArtistClips.loadHomeClips(likes)
     }
 
     val isKeyboardOpen = WindowInsets.isImeVisible

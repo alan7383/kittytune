@@ -183,33 +183,30 @@ object HomeLayoutResolver {
         val unseen = defaults.withIndex().filter { !orderIndex.containsKey(keyOf(it.value)) }
         if (unseen.isEmpty()) return placed
 
-        when (config.newSectionsPlacement) {
-            HomeNewSectionsPlacement.BOTTOM -> {
-                unseen.forEach { placed.add(it.value) }
-            }
-            HomeNewSectionsPlacement.TOP_OF_FEED -> {
-                var insertAt = placed.indexOfFirst { isSoundCloudOf(it) }
-                if (insertAt < 0) insertAt = placed.size
-                unseen.forEach {
-                    placed.add(insertAt, it.value)
-                    insertAt++
+        fun placeAtDefaultSpot(entry: IndexedValue<T>) {
+            for (prev in entry.index - 1 downTo 0) {
+                val found = placed.indexOfLast { keyOf(it) == keyOf(defaults[prev]) }
+                if (found >= 0) {
+                    placed.add(found + 1, entry.value)
+                    return
                 }
             }
-            HomeNewSectionsPlacement.DEFAULT_SPOT -> {
-                for (entry in unseen) {
-                    var anchorIdx = -1
-                    for (prev in entry.index - 1 downTo 0) {
-                        val prevKey = keyOf(defaults[prev])
-                        val found = placed.indexOfFirst { keyOf(it) == prevKey }
-                        if (found >= 0) {
-                            anchorIdx = found + 1
-                            break
-                        }
-                    }
-                    if (anchorIdx in 0..placed.size) placed.add(anchorIdx, entry.value)
-                    else placed.add(0, entry.value)
-                }
+            placed.add(0, entry.value)
+        }
+
+        if (config.newSectionsPlacement == HomeNewSectionsPlacement.DEFAULT_SPOT) {
+            unseen.forEach(::placeAtDefaultSpot)
+        } else {
+            // Hidden built-ins can be absent from a saved visible order; the SoundCloud-only
+            // preference must not pull them away from the default position when re-enabled.
+            unseen.filterNot { isSoundCloudOf(it.value) }.forEach(::placeAtDefaultSpot)
+            val addedSoundCloud = unseen.filter { isSoundCloudOf(it.value) }
+            val insertAt = when (config.newSectionsPlacement) {
+                HomeNewSectionsPlacement.TOP_OF_FEED -> placed.indexOfFirst { isSoundCloudOf(it) }
+                    .takeIf { it >= 0 } ?: placed.size
+                else -> placed.size
             }
+            placed.addAll(insertAt, addedSoundCloud.map { it.value })
         }
         return placed
     }
