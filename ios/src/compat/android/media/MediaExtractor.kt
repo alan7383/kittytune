@@ -7,6 +7,7 @@ import android.net.Uri
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.copyInto
 import kotlinx.cinterop.get
 import platform.AVFAudio.AVAudioFile
 import platform.AVFAudio.AVAudioPCMBuffer
@@ -20,6 +21,7 @@ class AudioFormat internal constructor(val sampleRate: Int, val encoding: Int) {
 class MediaFormat internal constructor(values: Map<String, Any>) {
     private val values = values.toMutableMap()
     fun setInteger(key: String, value: Int) { values[key] = value }
+    internal fun inShorts() = MediaFormat(values + (KEY_PCM_ENCODING to AudioFormat.ENCODING_PCM_16BIT))
     fun containsKey(key: String) = key in values
     fun getString(key: String): String? = values[key] as? String
     fun getInteger(key: String): Int = values[key] as? Int ?: throw NullPointerException(key)
@@ -35,6 +37,8 @@ class MediaExtractor {
     private var at = 0L
     private var frames = 0
     private var rate = 0.0
+    private var line = FloatArray(0)
+    private var out = ByteArray(0)
 
     fun setDataSource(context: Context, uri: Uri, headers: Map<String, String>?) {
         if (uri.scheme == "http" || uri.scheme == "https") throw IOException("Only files can be read")
@@ -65,10 +69,16 @@ class MediaExtractor {
         if (frames == 0) return -1
         val b = block!!; val channels = b.format.channelCount.toInt(); val data = b.floatChannelData ?: return -1
         val order = buffer.order(); buffer.order(ByteOrder.LITTLE_ENDIAN); buffer.position(offset)
-        val out = ByteArray(frames * channels * 2); var i = 0
-        for (n in 0 until frames) for (c in 0 until channels) { val v = (data[c]!![n] * 32767f).toInt().coerceIn(-32768, 32767); out[i++] = v.toByte(); out[i++] = (v shr 8).toByte() }
-        buffer.put(out); buffer.position(offset); buffer.order(order)
-        return out.size
+        val size = frames * channels * 2
+        if (out.size < size) out = ByteArray(size)
+        if (line.size < frames) line = FloatArray(frames)
+        val out = out; val line = line
+        for (c in 0 until channels) {
+            data[c]!!.copyInto(line, frames); var i = c * 2
+            for (n in 0 until frames) { val v = (line[n] * 32767f).toInt().coerceIn(-32768, 32767); out[i] = v.toByte(); out[i + 1] = (v shr 8).toByte(); i += channels * 2 }
+        }
+        buffer.put(out, 0, size); buffer.position(offset); buffer.order(order)
+        return size
     }
     fun release() { file = null; block = null; frames = 0 }
     companion object { const val SEEK_TO_PREVIOUS_SYNC = 0; const val SEEK_TO_CLOSEST_SYNC = 2; internal const val FRAMES = 4096 }
@@ -80,7 +90,7 @@ class MediaCodec private constructor() {
     private var pending: BufferInfo? = null
     private var format: MediaFormat? = null
     val outputFormat: MediaFormat get() = format ?: throw IllegalStateException("Not configured")
-    fun configure(format: MediaFormat, surface: Any?, crypto: Any?, flags: Int) { this.format = format }
+    fun configure(format: MediaFormat, surface: Any?, crypto: Any?, flags: Int) { this.format = format.inShorts() }  /* whatever was asked for, this is what comes out */
     fun start() = Unit
     fun dequeueInputBuffer(timeoutUs: Long) = if (pending == null) 0 else -1
     fun getInputBuffer(index: Int): ByteBuffer? = buffer.also { it.clear() }

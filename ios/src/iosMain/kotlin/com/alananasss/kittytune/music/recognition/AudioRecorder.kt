@@ -4,6 +4,7 @@ package com.alananasss.kittytune.music.recognition
 
 import android.media.projection.MediaProjection
 import java.io.ByteArrayOutputStream
+import java.nio.copyInto
 import kotlin.coroutines.coroutineContext
 import kotlinx.cinterop.get
 import kotlinx.coroutines.Dispatchers
@@ -27,10 +28,11 @@ class AudioRecorder {
         var place = 0.0; var sum = 0f; var count = 0
         input.installTapOnBus(0u, 4096u, from) { buffer, _ ->
             val data = buffer?.floatChannelData?.get(0) ?: return@installTapOnBus
+            val heard = FloatArray(buffer.frameLength.toInt()).also { data.copyInto(it, it.size) }
             val made = ByteArray(((buffer.frameLength.toInt() / step).toInt() + 2) * 2); var n = 0
             // Each sample out is the mean of those it stands for, which also keeps higher sounds from folding down.
-            for (i in 0 until buffer.frameLength.toInt()) {
-                sum += data[i]; count++; place += 1.0
+            for (i in heard.indices) {
+                sum += heard[i]; count++; place += 1.0
                 if (place >= step) { place -= step; val v = (sum / count * 32767).toInt().coerceIn(-32768, 32767); made[n++] = v.toByte(); made[n++] = (v shr 8).toByte(); sum = 0f; count = 0 }
             }
             synchronized(lock) { out.write(made, 0, n) }

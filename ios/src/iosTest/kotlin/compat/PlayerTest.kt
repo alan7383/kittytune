@@ -53,6 +53,24 @@ class PlayerTest {
         } finally { on { player.release() } }
     }
 
+    @Test fun readsSamplesForAnalysis() {
+        val extractor = android.media.MediaExtractor().apply { setDataSource(wav("read.wav", 1, 440.0).path!!) }
+        val format = extractor.getTrackFormat(0); val codec = android.media.MediaCodec.createDecoderByType("audio/raw")
+        // Asked for decimals, the decoder says that it gives whole numbers and does.
+        format.setInteger(android.media.MediaFormat.KEY_PCM_ENCODING, android.media.AudioFormat.ENCODING_PCM_FLOAT)
+        codec.configure(format, null, null, 0)
+        assertEquals(android.media.AudioFormat.ENCODING_PCM_16BIT, codec.outputFormat.getInteger(android.media.MediaFormat.KEY_PCM_ENCODING))
+        val buffer = codec.getInputBuffer(0)!!; var at = 0
+        while (true) {
+            val size = extractor.readSampleData(buffer, 0); if (size < 0) break
+            buffer.position(0); buffer.limit(size); val shorts = buffer.order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            for (n in 0 until size / 4) { val want = (sin(2 * PI * 440.0 * at / 44100) * 3000).toInt()
+                for (c in 0..1) assertTrue(kotlin.math.abs(shorts.get(n * 2 + c) - want) <= 1, "sample $at of channel $c: ${shorts.get(n * 2 + c)}, not $want"); at++ }
+            buffer.clear(); extractor.advance()
+        }
+        assertEquals(44100, at); extractor.release()
+    }
+
     @Test fun reportsAMissingFile() {
         var error: PlaybackException? = null
         val player = on { ExoPlayer.Builder(Context.app).setLooper(thread.looper).build().also { it.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) { error = e } }) } }
