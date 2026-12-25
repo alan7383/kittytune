@@ -520,6 +520,7 @@ fun SyncOptionsScreen(onBackClick: () -> Unit) {
                             if (it) {
                                 scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                                     SyncLikes.seedAllMissing()
+                                    com.alananasss.kittytune.data.sync.SyncApply.replayFavorites()
                                     SyncScheduler.triggerImmediateSync("likes_toggled")
                                 }
                             }

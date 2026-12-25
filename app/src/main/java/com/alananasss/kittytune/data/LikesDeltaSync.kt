@@ -65,6 +65,7 @@ internal object LikesDeltaSync {
         val addedTracks: List<Track>,
         val updatedTimestamps: Map<Long, Long>,
         val removedIds: Set<Long>,
+        private val removalBaseline: Map<Long, Track>,
         val baselineMatchedUser: Boolean,
         val usedPaginated: Boolean,
         val deltaCalls: Int,
@@ -72,6 +73,10 @@ internal object LikesDeltaSync {
         val missingCount: Int,
         val elapsedMs: Long,
     ) {
+        // The repository re-reads the live list in its atomic update. A re-like is a new
+        // Track instance, even if it happens in the same millisecond as the snapshot.
+        fun canRemove(current: Track): Boolean = removalBaseline[current.id] === current
+
         val hasChanges: Boolean
             get() = !baselineMatchedUser ||
                 addedTracks.isNotEmpty() ||
@@ -243,6 +248,7 @@ internal object LikesDeltaSync {
             addedTracks = fetchedTracks,
             updatedTimestamps = updatedTimestamps,
             removedIds = removedIds,
+            removalBaseline = removedIds.mapNotNull { id -> localById[id]?.let { id to it } }.toMap(),
             baselineMatchedUser = baselineMatchedUser,
             usedPaginated = usedPaginated,
             deltaCalls = deltaCalls,

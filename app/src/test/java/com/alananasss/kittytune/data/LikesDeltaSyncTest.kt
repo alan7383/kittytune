@@ -54,6 +54,20 @@ class LikesDeltaSyncTest {
         MobileApiTrack::class.java,
     )
 
+    @Test fun aRemovalOnlyTargetsTheLikeCapturedByTheRequest() = runBlocking {
+        val before = localTrack(100)
+        val result = LikesDeltaSync.syncWithTransport(
+            deltaV2 = { MobileDeltaSyncResponse(updates = MobileDeltaUpdatedCollections(
+                likes = MobileDeltaUpdatedEntities(tracks = listOf(MobileDeltaUpdate("REMOVE", "soundcloud:tracks:100", null)))
+            )) },
+            deltaV3 = { error("unexpected v3") }, fetchTracks = { error("unexpected hydration") },
+            localTracks = listOf(before), blacklist = emptySet(), previousSyncedUserId = 42, currentUserId = 42,
+        )
+        assertTrue(result.canRemove(before))
+        assertFalse(result.canRemove(before.copy(likedAt = before.likedAt!! + 1)))
+        assertFalse(result.canRemove(before.copy())) // two rapid edits can share a millisecond
+    }
+
     @Test
     fun noChangesReturnsZeroFetchesAndHasChangesFalse() = runBlocking {
         var fetchCalled = false

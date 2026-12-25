@@ -146,7 +146,9 @@ object SyncLog {
     @Synchronized
     fun eventsToSend(marks: Map<String, Long>, peerDeviceId: String? = null, ranges: Map<String, List<SyncSeqRange>> = emptyMap()): List<SyncEvent> {
         ensureLoaded()
-        return journal.eventsToSend(marks, peerDeviceId, peerRanges = ranges)
+        // Filter before paging: a page of held-back likes must not crowd out listening history.
+        return journal.eventsToSend(marks, peerDeviceId, peerRanges = ranges,
+            includeFavorites = com.alananasss.kittytune.data.local.PlayerPreferences().getSyncLikesEnabled())
     }
 
     /**

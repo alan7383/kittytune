@@ -550,7 +550,7 @@ object LikeRepository {
                 for (existing in currentLocalList) {
                     val isForeign = (existing.source != null && existing.source != "soundcloud") || existing.id <= 0L
                     if (existing.id in blacklist) continue
-                    if (!isForeign && existing.id in outcome.removedIds) continue
+                    if (!isForeign && outcome.canRemove(existing)) continue
                     val updatedTs = if (!isForeign) outcome.updatedTimestamps[existing.id] else null
                     val validTs = (updatedTs ?: existing.likedAt)?.takeIf { it in 1..maxAllowedTime }
                     val slimmed = if (!isForeign && (existing.media != null || existing.description != null || existing.tagList != null)) {
