@@ -326,20 +326,6 @@ fun CreditsScreen(
                 )
             }
 
-            // Crowdin Card
-            item {
-                ContributeActionCard(
-                    icon = Icons.Rounded.Translate,
-                    title = stringResource(R.string.about_credits_crowdin_title),
-                    subtitle = stringResource(R.string.about_credits_crowdin_desc),
-                    badge = "Crowdin",
-                    onClick = {
-                        view.performAppHaptic(HapticFeedbackConstants.VIRTUAL_KEY)
-                        uriHandler.openUri("https://crowdin.com/project/kittytune")
-                    }
-                )
-            }
-
             // GitHub Card
             item {
                 ContributeActionCard(

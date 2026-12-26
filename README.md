@@ -64,7 +64,7 @@ On Windows, run `.\gradlew.bat :app:assembleDebug`. The APKs land in `app/build/
 
 ## Credits
 
-Thanks to everyone who has worked on the app, sent in bugs or helped with translations. [Contributors](https://github.com/alan7383/kittytune/graphs/contributors) · [Contributing guide](CONTRIBUTING.md) · [Crowdin](https://crowdin.com/project/kittytune)
+Thanks to everyone who has worked on the app, sent in bugs or helped with translations. [Contributors](https://github.com/alan7383/kittytune/graphs/contributors) · [Contributing guide](CONTRIBUTING.md)
 
 <details>
 <summary>Projects KittyTune builds on</summary>
