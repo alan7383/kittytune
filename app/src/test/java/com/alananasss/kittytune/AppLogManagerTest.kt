@@ -17,6 +17,12 @@ class AppLogManagerTest {
         val oauth = "oauth_token=token_abc_xyz"
         assertEquals("oauth_token=[REDACTED]", AppLogManager.sanitizeLogLine(oauth))
 
+        val json = """{"user_auth_token":"aB3-x\/9+z=","user":{"id":7},"token" : "t0k"}"""
+        assertEquals(
+            """{"user_auth_token":"[REDACTED]","user":{"id":7},"token" : "[REDACTED]"}""",
+            AppLogManager.sanitizeLogLine(json),
+        )
+
         val cleanLine = "Normal logcat message from ExoPlayer"
         assertEquals(cleanLine, AppLogManager.sanitizeLogLine(cleanLine))
     }

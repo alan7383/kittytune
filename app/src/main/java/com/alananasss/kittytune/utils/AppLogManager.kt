@@ -57,7 +57,9 @@ object AppLogManager {
         Regex("(?i)(oauth_token=)[a-zA-Z0-9_.-]+"),
         Regex("(?i)(cookie\\s*:\\s*)[^\\r\\n]+"),
         Regex("(?i)(token=)[a-zA-Z0-9_.-]+"),
-        Regex("(?i)(password=)[^&\\s\\r\\n]+")
+        Regex("(?i)(password=)[^&\\s\\r\\n]+"),
+        // The same secrets in a JSON answer: "user_auth_token":"…"
+        Regex("(?i)(\"[a-z_]*(?:token|secret|password)\"\\s*:\\s*\")(?:[^\"\\\\]|\\\\.)+")
     )
 
     fun init(context: Context) {
