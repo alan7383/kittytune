@@ -20,4 +20,13 @@ class AppLogManagerTest {
         val cleanLine = "Normal logcat message from ExoPlayer"
         assertEquals(cleanLine, AppLogManager.sanitizeLogLine(cleanLine))
     }
+
+    @Test
+    fun systemChatterIsLeftOutOfReportsButItsErrorsStay() {
+        assertEquals(true, AppLogManager.isNoise("12-26 11:03:35.827 D/CCodecConfig( 6743):   c2::u32 raw.channel-count.value = 1"))
+        assertEquals(true, AppLogManager.isNoise("12-26 11:03:37.209 D/VRI[LauncherIcon]( 6743): getMiuiFreeformStackInfo"))
+        assertEquals(false, AppLogManager.isNoise("12-26 11:03:35.827 E/MediaCodec( 6743): Codec reported err"))
+        assertEquals(false, AppLogManager.isNoise("12-26 11:03:35.827 W/OfflineDrmLicenses( 6743): Could not renew"))
+        assertEquals(false, AppLogManager.isNoise("12-26 11:03:35.740 I/ExoPlayerImpl( 6743): Init 4044acb"))
+    }
 }

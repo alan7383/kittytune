@@ -1677,7 +1677,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
         @UnstableApi
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-            Log.e("PlayerViewModel", "ExoPlayer error: ${error.errorCodeName}", error)
+            val failedItem = player.currentMediaItem
+            // The address without its signature: it names the rendition that failed.
+            val failedSource = failedItem?.localConfiguration?.uri?.toString()?.substringBefore('?')
+            com.alananasss.kittytune.utils.AppLogManager.recordError(
+                "PlayerViewModel", "ExoPlayer error: ${error.errorCodeName} on ${failedItem?.mediaId} ($failedSource)", error
+            )
             SoundCloudTelemetryTracker.onPlaybackError(currentPosition)
 
             val cause = error.cause
