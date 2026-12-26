@@ -1716,11 +1716,25 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             // 6000..6999 is Media3's range for DRM errors.
             val isDrmError = error.errorCode in 6000..6999 ||
                 cause is androidx.media3.exoplayer.drm.DrmSession.DrmSessionException
+            // Keys the device cannot use surface as either a DRM or a decoder error, depending on the device.
+            val isProtected = player.currentMediaItem?.localConfiguration?.drmConfiguration != null
+            val isProtectedAudioError = isProtected && (isDrmError || isDecodeOrDrmError)
+            // Not a rendition's fault: the license server or the network did not answer, or time ran out.
+            val isLicenseError = error.errorCode in listOf(
+                androidx.media3.common.PlaybackException.ERROR_CODE_DRM_PROVISIONING_FAILED,
+                androidx.media3.common.PlaybackException.ERROR_CODE_DRM_LICENSE_ACQUISITION_FAILED,
+                androidx.media3.common.PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED,
+            )
+            if (isProtectedAudioError && !isLicenseError) {
+                com.alananasss.kittytune.data.ProtectedRenditions.onFailure(
+                    context, track.id, player.currentMediaItem?.localConfiguration?.uri?.toString()
+                )
+            }
             // Remembered even without a retry, or the next press on play would reopen the same download
             // with the same dead license.
             // False when nothing else can be tried: the user's own file is all there is of that song.
             suspend fun noteDownloadFailure(): Boolean =
-                noteDownloadFailure(track, playsFile, isAuthError || isGone || isSourceError || isParseError, isDrmError)
+                noteDownloadFailure(track, playsFile, isAuthError || isGone || isSourceError || isParseError, isDrmError || isProtectedAudioError)
             playbackErrorPositionMs = currentPosition
             if (retryable && MusicManager.playWhenReadyRequested &&
                 _queue.getOrNull(retryIndex)?.playbackKey() == selectedKey &&
@@ -10292,6 +10306,9 @@ query CommentsWithReactions(
     /** Real playback again: earlier failures no longer count against the queue or this song. */
     private fun notePlaybackHealthy(positionMs: Long) {
         if (skippedFailuresInARow > 0 && positionMs >= PLAYBACK_HEALTHY_MS) skippedFailuresInARow = 0
+        if (positionMs - playbackErrorPositionMs >= PLAYBACK_HEALTHY_MS) {
+            currentTrack?.id?.let(com.alananasss.kittytune.data.ProtectedRenditions::onPlaying)
+        }
         if (playbackErrorPositionMs > 0 && positionMs - playbackErrorPositionMs >= RETRIES_RESTORED_MS) {
             playbackErrorPositionMs = 0L
             playbackRecoveryBudget.reset()

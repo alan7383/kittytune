@@ -887,7 +887,10 @@
             // capability: the API policy and license server enforce account entitlement.
             val allowDrm = !forceHighQualityNonDrm && isWidevineSupported &&
                 (!forDownload || prefs.getDownloadDrmStreamsEnabled())
-            val candidates = buildTranscodingCandidates(transcodings, qualityPref, forDownload, allowDrm)
+            val candidates = buildTranscodingCandidates(
+                transcodings, qualityPref, forDownload, allowDrm,
+                bestProtectedPlays = ProtectedRenditions.canPlayBest(context),
+            )
 
             if (candidates.isEmpty()) {
                 Log.w(TAG, "Track ${trackToUse.id} — no matching transcoding found!")
@@ -1170,7 +1173,8 @@
             transcodings: List<com.alananasss.kittytune.domain.Transcoding>,
             qualityPref: String,
             forDownload: Boolean,
-            allowDrm: Boolean
+            allowDrm: Boolean,
+            bestProtectedPlays: Boolean = true,
         ): List<com.alananasss.kittytune.domain.Transcoding> {
             val candidates = mutableListOf<com.alananasss.kittytune.domain.Transcoding>()
             // Exclude snipped transcodings so preview teasers (~30s) are never played as full tracks
@@ -1214,13 +1218,15 @@
                 // SoundCloud only includes Widevine PSSH in ctr-encrypted-hls manifests
                 // (cbc-encrypted-hls is FairPlay for Apple).
                 val cencPresets = if (qualityPref == "LOW") listOf("aac_96k", "aac_160k", "abr_sq") else listOf("aac_256k", "aac_160k", "aac_96k", "abr_sq")
+                    .filter { bestProtectedPlays || it != ProtectedRenditions.BEST }
                 for (preset in cencPresets) {
                     playableTranscodings.filter { it.preset == preset && it.format?.protocol == "ctr-encrypted-hls" }.forEach {
                         if (it !in candidates) candidates.add(it)
                     }
                 }
-                // Retain new presets, but never select FairPlay's CBC rendition.
-                playableTranscodings.filter { it.format?.protocol == "ctr-encrypted-hls" }.forEach {
+                // Retain new presets, but never select FairPlay's CBC rendition. The best one is among them when
+                // this device cannot play it: last, for the song that has no other.
+                playableTranscodings.filter { it.format?.protocol == "ctr-encrypted-hls" }.sortedBy { it.preset == ProtectedRenditions.BEST }.forEach {
                     if (it !in candidates) candidates.add(it)
                 }
             }

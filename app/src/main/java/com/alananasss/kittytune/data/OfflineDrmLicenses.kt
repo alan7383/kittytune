@@ -156,7 +156,9 @@ internal object OfflineDrmLicenses {
         val license = download.license
         // One renewal per license is worth trying. If the new one fails too, the license was not the problem.
         val alreadyRenewed = trackId in renewedTracks
-        if (isDrmError && license != null && !alreadyRenewed) {
+        // Nor is it when this device cannot play the rendition: another one has to be downloaded.
+        val unplayableRendition = ProtectedRenditions.isBest(download.url) && !ProtectedRenditions.canPlayBest(context)
+        if (isDrmError && license != null && !alreadyRenewed && !unplayableRendition) {
             refusedLicenses.add(license)
             false
         } else {

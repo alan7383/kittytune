@@ -4,6 +4,7 @@ import com.alananasss.kittytune.data.DrmAuthorization
 import com.alananasss.kittytune.data.HlsDownload
 import com.alananasss.kittytune.data.LicenseRefusedException
 import com.alananasss.kittytune.data.OfflineDrmLicenses
+import com.alananasss.kittytune.data.ProtectedRenditions
 import com.alananasss.kittytune.data.SoundCloudDrmCallback
 import com.alananasss.kittytune.data.StreamResolver
 import com.alananasss.kittytune.domain.Format
@@ -95,5 +96,25 @@ class SoundCloudDrmLicenseTest {
         val full = listOf(rendition("aac_160k", type = "stream"), rendition("aac_256k"))
         val selected = StreamResolver.buildTranscodingCandidates(listOf(story) + full, "HIGH", false, true)
         assertEquals(full.reversed(), selected)
+    }
+
+    @Test
+    fun `the best protected rendition comes last on a device that cannot play it`() {
+        val all = listOf("aac_256k", "aac_new", "aac_96k", "aac_160k").map { rendition(it) }
+        val selected = StreamResolver.buildTranscodingCandidates(all, "HIGH", true, true, bestProtectedPlays = false)
+        assertEquals(listOf("aac_160k", "aac_96k", "aac_new", "aac_256k"), selected.map { it.preset })
+        // Still used by the song that offers nothing else.
+        assertEquals(all.take(1), StreamResolver.buildTranscodingCandidates(all.take(1), "HIGH", true, true, bestProtectedPlays = false))
+    }
+
+    @Test
+    fun `a rendition is only blamed when the same song fails twice without playing`() {
+        val song = 4_242L
+        assertFalse(ProtectedRenditions.isRepeatedFailure(song))
+        ProtectedRenditions.onPlaying(song)
+        assertFalse(ProtectedRenditions.isRepeatedFailure(song))
+        assertTrue(ProtectedRenditions.isRepeatedFailure(song))
+        assertTrue(ProtectedRenditions.isBest("https://cdn.test/cenc/x/aac_256k/y/playlist.m3u8?a=b"))
+        assertFalse(ProtectedRenditions.isBest("https://cdn.test/cenc/x/aac_160k/y/playlist.m3u8?a=b"))
     }
 }
