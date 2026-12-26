@@ -343,45 +343,6 @@ fun AboutScreen(
             }
 
             item {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp)) {
-                    Card(
-                        onClick = hapticAction(HapticKind.UI) { uriHandler.openUri("https://crowdin.com/project/kittytune") },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                        shape = RoundedCornerShape(24.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = "( ◕▿◕ )",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(end = 16.dp)
-                            )
-                            Column(horizontalAlignment = Alignment.Start) {
-                                Text(
-                                    text = stringResource(R.string.about_translate_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                                Text(
-                                    text = stringResource(R.string.about_translate_desc).substringAfter("\n"),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            item {
                 SettingsGroup(
                     items = listOf(
                         {

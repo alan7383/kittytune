@@ -1254,11 +1254,11 @@
 <string name="about_role_dev">Creator &amp; Lead Developer</string>
 <string name="about_role_dev_desc">App architecture, features &amp; UI design</string>
 <string name="about_role_translation_ru">Russian Translation</string>
-<string name="about_role_translation_ru_desc">Full Russian localization on Crowdin</string>
+<string name="about_role_translation_ru_desc">Full Russian localization</string>
 <string name="about_role_translation_vi">Vietnamese Translation</string>
 <string name="about_role_translation_vi_desc">Vietnamese localization &amp; contributions</string>
 <string name="about_role_translation_hu">Hungarian Translation</string>
-<string name="about_role_translation_hu_desc">Full Hungarian localization on Crowdin</string>
+<string name="about_role_translation_hu_desc">Full Hungarian localization</string>
 <string name="about_role_translation_qa">Translations &amp; QA</string>
 <string name="about_role_translation_qa_desc">Translations, testing &amp; suggestions</string>
 <string name="about_role_right_hand">Creator’s right-hand man</string>
@@ -1268,14 +1268,10 @@
 <string name="about_role_community_contrib">Code &amp; Community</string>
 <string name="about_role_community_contrib_desc">Contributions, feedback &amp; suggestions</string>
 <string name="about_credits_contribute_section">Want to contribute?</string>
-<string name="about_credits_crowdin_title">Translate KittyTune</string>
-<string name="about_credits_crowdin_desc">Help bring KittyTune to your language on Crowdin</string>
 <string name="about_credits_github_title">Contribute Code</string>
 <string name="about_credits_github_desc">Report bugs, submit PRs and suggest features</string>
 <string name="about_credits_kofi_title">Support on Ko-fi</string>
 <string name="about_credits_kofi_desc">Support development and server maintenance</string>
-<string name="about_translate_title">Translate the app</string>
-<string name="about_translate_desc">Help translate on Crowdin!</string>
 <string name="about_made_with">Developed by Alan &gt;.&lt;</string>
 <string name="update_available_title">Update Available</string>
 <string name="update_btn_download">Download &amp; Install</string>
@@ -2994,7 +2990,7 @@
 <string name="volume_option_cut_in_fade_out">Cut in, fade out</string>
 <string name="volume_option_fade_in_cut_out">Fade in, cut out</string>
 <string name="volume_option_center_cut">Center cut crossfade</string>
-<!-- Legacy single-curve option names: CrowdIN carries translations for these
+<!-- Legacy single-curve option names: older translation exports carried these
      keys, but the default values were missing, so aapt stripped the resource
      from the APK with a "without required default value" build warning. -->
 <string name="eq_option_centre_bass_swap">Centre bass swap</string>
