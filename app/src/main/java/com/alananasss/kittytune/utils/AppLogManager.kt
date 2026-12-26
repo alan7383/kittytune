@@ -267,10 +267,10 @@ object AppLogManager {
     }
 
     /** Logs an error that a bug report must contain, however much is logged after it. */
-    fun recordError(tag: String, message: String, error: Throwable) {
+    fun recordError(tag: String, message: String, error: Throwable? = null) {
         android.util.Log.e(tag, message, error)
         val time = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
-        val entry = "$time E/$tag: $message\n${error.stackTraceToString().trimEnd()}"
+        val entry = "$time E/$tag: $message" + error?.let { "\n" + it.stackTraceToString().trimEnd() }.orEmpty()
         synchronized(recordedErrors) {
             if (recordedErrors.size >= MAX_RECORDED_ERRORS) recordedErrors.removeFirst()
             recordedErrors.addLast(entry)

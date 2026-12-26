@@ -10127,6 +10127,12 @@ query CommentsWithReactions(
             }
 
             if (resolvedUrl == null) {
+                val saved = findLocalTrack(trackToPlay)?.localAudioPath?.substringBefore(':')
+                com.alananasss.kittytune.utils.AppLogManager.recordError(
+                    "PlayerViewModel",
+                    "Nothing to play for ${trackToPlay.id}: source=${trackToPlay.source}, policy=${trackToPlay.policy}, " +
+                        "download=${saved?.ifEmpty { "none" } ?: "not found"}",
+                )
                 withContext(Dispatchers.Main) {
                     if (currentQueueIndex == index && currentTrack?.playbackKey() == selectedKey) {
                         val message = if (StreamResolver.isKnownRestricted(trackToPlay)) {
