@@ -165,8 +165,9 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       # ── Discord Release Notification ────────────────────────────────────────
+      # Write [silent] in the message of the last commit pushed to release without it.
       - name: Send Discord Release Notification
-        if: success() && steps.version.outputs.skip != 'true'
+        if: success() && steps.version.outputs.skip != 'true' && !contains(github.event.head_commit.message, '[silent]')
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
           TAG_NAME: ${{ steps.version.outputs.tag }}
