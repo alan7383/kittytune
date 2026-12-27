@@ -59,6 +59,12 @@ typedef struct {         /* Data structure for polyphase FIR interpolator */
 typedef double filter_state[FILTER_STATE_SIZE];
 
 struct ebur128_state_internal {
+  /* KittyTune: cache complete 100 ms spans for mono/stereo level queries.
+   * Keep the original accumulation order for integrated gating and LRA. */
+  double span_energy[2][30];
+  unsigned int valid_spans[2];
+  int integrated_valid;
+  double integrated;
   /** Filtered audio data (used as ring buffer). */
   double* audio_data;
   /** Size of audio_data array. */
@@ -507,6 +513,8 @@ ebur128_init(unsigned int channels, unsigned long samplerate, int mode) {
   /* the first block needs 400ms of audio data */
   st->d->needed_frames = st->d->samples_in_100ms * 4;
   /* start at the beginning of the buffer */
+  st->d->valid_spans[0] = st->d->valid_spans[1] = 0;
+  st->d->integrated_valid = 0;
   st->d->audio_data_index = 0;
 
   /* initialize static constants */
@@ -616,6 +624,45 @@ static void ebur128_check_true_peak(ebur128_state* st, size_t frames) {
   st->d->v[c][1] = fabs(st->d->v[c][1]) < DBL_MIN ? 0.0 : st->d->v[c][1];
 #endif
 
+/* A filter write never straddles the end of the ring. */
+static void invalidate_spans(ebur128_state* st, size_t frames) {
+  const size_t span = st->d->samples_in_100ms;
+  const size_t start = st->d->audio_data_index / st->channels;
+  if (!frames || st->channels > 2 || st->d->audio_data_frames > 30 * span) return;
+  for (size_t i = start / span; i <= (start + frames - 1) / span; ++i) {
+    st->d->valid_spans[0] &= ~(1u << i);
+    st->d->valid_spans[1] &= ~(1u << i);
+  }
+}
+
+static double span_sum(ebur128_state* st, size_t c, size_t start, size_t end) {
+  const size_t span = st->d->samples_in_100ms;
+  double sum = 0.0;
+  while (start < end) {
+    const size_t index = start / span;
+    const size_t boundary = (index + 1) * span;
+    const size_t limit = boundary < end ? boundary : end;
+    const unsigned int bit = 1u << index;
+    const int full = limit - start == span;
+    if (full && (st->d->valid_spans[c] & bit)) {
+      sum += st->d->span_energy[c][index];
+      start = limit;
+    } else {
+      double energy = 0.0;
+      for (; start < limit; ++start) {
+        const double sample = st->d->audio_data[start * st->channels + c];
+        energy += sample * sample;
+      }
+      if (full) {
+        st->d->span_energy[c][index] = energy;
+        st->d->valid_spans[c] |= bit;
+      }
+      sum += energy;
+    }
+  }
+  return sum;
+}
+
 #define EBUR128_FILTER(type, min_scale, max_scale)                             \
   static void ebur128_filter_##type(ebur128_state* st, const type* src,        \
                                     size_t frames) {                           \
@@ -625,6 +672,7 @@ static void ebur128_check_true_peak(ebur128_state* st, size_t frames) {
     double* audio_data = st->d->audio_data + st->d->audio_data_index;          \
     size_t i, c;                                                               \
                                                                                \
+    invalidate_spans(st, frames);                                              \
     TURN_ON_FTZ                                                                \
                                                                                \
     if ((st->mode & EBUR128_MODE_SAMPLE_PEAK) == EBUR128_MODE_SAMPLE_PEAK) {   \
@@ -716,7 +764,18 @@ static int ebur128_calc_gating_block(ebur128_state* st,
       continue;
     }
     channel_sum = 0.0;
-    if (st->d->audio_data_index < frames_per_block * st->channels) {
+    if (optional_output && st->channels <= 2 &&
+        (st->mode & EBUR128_MODE_LRA) != EBUR128_MODE_LRA &&
+        st->d->audio_data_frames <= 30 * st->d->samples_in_100ms) {
+      const size_t end = st->d->audio_data_index / st->channels;
+      if (end < frames_per_block) {
+        channel_sum = span_sum(st, c, 0, end) +
+            span_sum(st, c, st->d->audio_data_frames - (frames_per_block - end),
+                     st->d->audio_data_frames);
+      } else {
+        channel_sum = span_sum(st, c, end - frames_per_block, end);
+      }
+    } else if (st->d->audio_data_index < frames_per_block * st->channels) {
       for (i = 0; i < st->d->audio_data_index / st->channels; ++i) {
         channel_sum += st->d->audio_data[i * st->channels + c] *
                        st->d->audio_data[i * st->channels + c];
@@ -757,6 +816,7 @@ static int ebur128_calc_gating_block(ebur128_state* st,
   if (sum >= histogram_energy_boundaries[0]) {
     if (st->d->use_histogram) {
       ++st->d->block_energy_histogram[find_histogram_index(sum)];
+      st->d->integrated_valid = 0;
     } else {
       struct ebur128_dq_entry* block;
       if (st->d->block_list_size == st->d->block_list_max) {
@@ -884,6 +944,8 @@ int ebur128_change_parameters(ebur128_state* st,
   /* the first block needs 400ms of audio data */
   st->d->needed_frames = st->d->samples_in_100ms * 4;
   /* start at the beginning of the buffer */
+  st->d->valid_spans[0] = st->d->valid_spans[1] = 0;
+  st->d->integrated_valid = 0;
   st->d->audio_data_index = 0;
   /* reset short term frame counter */
   st->d->short_term_frame_counter = 0;
@@ -937,6 +999,8 @@ int ebur128_set_max_window(ebur128_state* st, unsigned long window) {
   /* the first block needs 400ms of audio data */
   st->d->needed_frames = st->d->samples_in_100ms * 4;
   /* start at the beginning of the buffer */
+  st->d->valid_spans[0] = st->d->valid_spans[1] = 0;
+  st->d->integrated_valid = 0;
   st->d->audio_data_index = 0;
   /* reset short term frame counter */
   st->d->short_term_frame_counter = 0;
@@ -1172,7 +1236,14 @@ int ebur128_relative_threshold(ebur128_state* st, double* out) {
 }
 
 int ebur128_loudness_global(ebur128_state* st, double* out) {
-  return ebur128_gated_loudness(&st, 1, out);
+  if (!st->d->use_histogram) return ebur128_gated_loudness(&st, 1, out);
+  if (!st->d->integrated_valid) {
+    int result = ebur128_gated_loudness(&st, 1, &st->d->integrated);
+    if (result != EBUR128_SUCCESS) return result;
+    st->d->integrated_valid = 1;
+  }
+  *out = st->d->integrated;
+  return EBUR128_SUCCESS;
 }
 
 int ebur128_loudness_global_multiple(ebur128_state** sts,
