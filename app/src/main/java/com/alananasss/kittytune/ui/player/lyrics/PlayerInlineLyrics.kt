@@ -149,9 +149,13 @@ fun PlayerInlineLyrics(
         }
     }
 
-    val currentLine = remember(lyricsLines, throttledPositionMs) {
+    val validLines = remember(lyricsLines) {
+        androidx.compose.runtime.derivedStateOf {
+            lyricsLines.filter { it.text.isNotBlank() && !it.isInstrumental }
+        }
+    }.value
+    val currentLine = remember(validLines, throttledPositionMs) {
         val adjustedPosition = throttledPositionMs + 80L
-        val validLines = lyricsLines.filter { it.text.isNotBlank() && !it.isInstrumental }
         if (validLines.isEmpty()) null
         else {
             val idx = validLines.indexOfLast { it.startTime <= adjustedPosition }
