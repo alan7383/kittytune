@@ -130,6 +130,7 @@ import com.alananasss.kittytune.data.SocialProofRepository
 import com.alananasss.kittytune.ui.player.PlaybackContext
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -389,9 +390,14 @@ fun PlaylistDetailScreen(
         }
     }
 
-    val playlistInDbCanonical by DownloadManager.isPlaylistInLibraryFlow(stableId).collectAsState(initial = null)
-    val playlistInDbLegacy by DownloadManager.isPlaylistInLibraryFlow(legacyStableId).collectAsState(initial = null)
-    val playlistInDb = playlistInDbCanonical ?: playlistInDbLegacy
+    val playlistInDbCanonical by remember(stableId) {
+        DownloadManager.isPlaylistInLibraryFlow(stableId)
+    }.collectAsState(initial = null)
+    val playlistInDb = playlistInDbCanonical ?: if (legacyStableId != stableId) {
+        remember(legacyStableId) {
+            DownloadManager.isPlaylistInLibraryFlow(legacyStableId)
+        }.collectAsState(initial = null).value
+    } else null
 
     val effectiveBatchId = if (playlistId == "likes") DownloadManager.LIKES_BATCH_ID else stableId
 
@@ -1856,7 +1862,9 @@ fun PlaylistDetailScreen(
                 val droppedRefs = ownedRemoteTrackIds?.let { remoteIds ->
                     DownloadManager.reconcileOwnedPlaylistRefs(stableId, remoteIds, ownedRemoteFetchedAt)
                 }.orEmpty()
-                val localDbTracks = db.getTracksForPlaylistSync(stableId).filter { it.id !in droppedRefs }
+                val localDbTracks = db.getTracksForPlaylistSync(stableId).filter {
+                    it.id !in droppedRefs && (!isDownloadedView || it.localAudioPath.isNotEmpty())
+                }
                 if (localDbTracks.isNotEmpty()) {
                     val localMappedTracks = localDbTracks.map { local -> local.toTrack() }
                     if (newTracks.isEmpty()) {
@@ -4009,8 +4017,11 @@ fun TrackListItem(
         if (showLikeIndicator) likedTrackIds.contains(track.id) else false
     }
 
-    val socialLikersMap by SocialProofRepository.socialLikersMap.collectAsState()
-    val socialLikers = socialLikersMap[track.id]
+    val socialLikers = key(track.id) {
+        remember(track.id) {
+            SocialProofRepository.socialLikersMap.map { it[track.id] }.distinctUntilChanged()
+        }.collectAsState(initial = SocialProofRepository.getLikersForTrack(track.id)).value
+    }
 
     LaunchedEffect(track.id) {
         if (track.id > 0 && track.source != "youtube") {
