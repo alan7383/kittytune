@@ -15,6 +15,9 @@
     import androidx.sqlite.db.SupportSQLiteDatabase
     import kotlinx.coroutines.flow.Flow
 
+    data class HistoryStamp(val id: String, val timestamp: Long)
+    data class ScannedLevel(val id: Long, val lufs: Float?, val truePeak: Float?)
+
     data class ArtworkRefs(val localArtworkPath: String, val artworkUrl: String)
 
     data class DownloadedPlaylistSummary(
@@ -140,14 +143,30 @@
         @Query("SELECT * FROM downloaded_tracks WHERE localAudioPath != '' ORDER BY downloadedAt DESC")
         suspend fun getAllTracksList(): List<LocalTrack>
 
+        @Query("SELECT id, lufs, truePeak FROM downloaded_tracks WHERE lufs > -70 AND lufs <= 0")
+        suspend fun scannedLevels(): List<ScannedLevel>
+
         @Query("SELECT * FROM downloaded_tracks WHERE localAudioPath != '' AND lufs IS NULL")
         suspend fun getTracksWithNullLufs(): List<LocalTrack>
 
         @Query("SELECT * FROM downloaded_tracks")
         suspend fun getAllStoredTracksList(): List<LocalTrack>
 
-        @Query("UPDATE downloaded_tracks SET title = :title, artist = :artist, duration = :duration, artworkUrl = :artwork, localArtworkPath = :localArtwork, lufs = NULL, truePeak = NULL WHERE id = :id AND localAudioPath = :path")
-        suspend fun refreshImportedMetadata(id: Long, path: String, title: String, artist: String, duration: Long, artwork: String, localArtwork: String)
+        @Query("""
+            UPDATE downloaded_tracks SET title = :title, artist = :artist, duration = :duration,
+                artworkUrl = :artwork, localArtworkPath = :localArtwork, importRevision = :revision,
+                lufs = CASE WHEN importRevision = :revision AND duration = :duration THEN lufs END,
+                truePeak = CASE WHEN importRevision = :revision AND duration = :duration THEN truePeak END
+            WHERE id = :id AND localAudioPath = :path
+        """)
+        suspend fun refreshImportedMetadata(id: Long, path: String, title: String, artist: String,
+            duration: Long, artwork: String, localArtwork: String, revision: String?)
+
+        @Query("""
+            UPDATE downloaded_tracks SET lufs = :lufs, truePeak = :peak
+            WHERE id = :id AND localAudioPath = :path AND importRevision IS :revision AND lufs IS NULL
+        """)
+        suspend fun saveScanResult(id: Long, path: String, revision: String?, lufs: Float, peak: Float): Int
 
         // playlists
         @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -206,10 +225,12 @@
         suspend fun setPlaylistDownloaded(playlistId: Long, isDownloaded: Boolean)
 
         @Query("""
-            SELECT DISTINCT P.* FROM downloaded_playlists P
-            LEFT JOIN playlist_track_cross_ref R ON R.playlistId = P.id
-            LEFT JOIN downloaded_tracks T ON T.id = R.trackId AND T.localAudioPath != ''
-            WHERE P.isDownloaded = 1 OR T.id IS NOT NULL
+            SELECT P.* FROM downloaded_playlists P
+            WHERE P.isDownloaded = 1 OR EXISTS (
+                SELECT 1 FROM playlist_track_cross_ref R
+                JOIN downloaded_tracks T ON T.id = R.trackId
+                WHERE R.playlistId = P.id AND T.localAudioPath != ''
+            )
             ORDER BY P.addedAt DESC
         """)
         fun getDownloadedPlaylists(): Flow<List<LocalPlaylist>>
@@ -298,7 +319,21 @@
         suspend fun insertHistory(item: HistoryItem)
 
         @Insert(onConflict = OnConflictStrategy.REPLACE)
-        suspend fun insertHistoryList(items: List<HistoryItem>)
+        suspend fun replaceHistoryRows(items: List<HistoryItem>)
+
+        @Query("SELECT id, timestamp FROM play_history WHERE id IN (:ids)")
+        suspend fun historyStamps(ids: List<String>): List<HistoryStamp>
+
+        @Transaction
+        suspend fun insertHistoryList(items: List<HistoryItem>) {
+            // Server pages can overlap, and each track has only one local history row.
+            val newest = items.groupingBy { it.id }.reduce { _, a, b -> if (a.timestamp >= b.timestamp) a else b }
+            for (ids in newest.keys.chunked(900)) {
+                val existing = historyStamps(ids).associate { it.id to it.timestamp }
+                val updates = ids.map { newest.getValue(it) }.filter { it.timestamp > (existing[it.id] ?: Long.MIN_VALUE) }
+                if (updates.isNotEmpty()) replaceHistoryRows(updates)
+            }
+        }
 
         @Query("SELECT * FROM play_history ORDER BY timestamp DESC LIMIT 1000")
         fun getHistory(): Flow<List<HistoryItem>>
@@ -669,7 +704,7 @@
             BlockedContent::class,
             QueueHistoryEntity::class
         ],
-        version = 29,
+        version = 30,
         exportSchema = false
     )
     abstract class AppDatabase : RoomDatabase() {
@@ -860,6 +895,14 @@
                 }
             }
 
+            val MIGRATION_29_30 = object : Migration(29, 30) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE downloaded_tracks ADD COLUMN importRevision TEXT")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_playlist_track_cross_ref_trackId ON playlist_track_cross_ref(trackId)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_play_history_timestamp ON play_history(timestamp)")
+                }
+            }
+
             @Volatile private var INSTANCE: AppDatabase? = null
             fun getDatabase(context: Context): AppDatabase {
                 return INSTANCE ?: synchronized(this) {
@@ -868,7 +911,7 @@
                         AppDatabase::class.java,
                         "soundtune_db"
                     )
-                        .addMigrations(MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29)
+                        .addMigrations(MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30)
                         .fallbackToDestructiveMigration()
                         .build()
                     INSTANCE = instance

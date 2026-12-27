@@ -360,6 +360,7 @@ Java_com_alananasss_kittytune_audio_normalization_SafetyLimiterProcessor_nativeP
 
 typedef struct {
     ebur128_state* ebur128;
+    bool failed;
     int channels;
 } AnalyzerState;
 
@@ -393,8 +394,13 @@ Java_com_alananasss_kittytune_data_AudioScannerManager_nativeAddFramesFloat(
     AnalyzerState* s = (AnalyzerState*)(intptr_t)handle;
     if (!s || !s->ebur128) return;
     jfloat* data = env->GetFloatArrayElements(samples, NULL);
-    if (!data) return;
-    ebur128_add_frames_float(s->ebur128, data, (size_t)numFrames);
+    if (!data) {
+        s->failed = true;
+        return;
+    }
+    if (ebur128_add_frames_float(s->ebur128, data, (size_t)numFrames) != EBUR128_SUCCESS) {
+        s->failed = true;
+    }
     env->ReleaseFloatArrayElements(samples, data, JNI_ABORT);
 }
 
@@ -402,13 +408,10 @@ JNIEXPORT jfloat JNICALL
 Java_com_alananasss_kittytune_data_AudioScannerManager_nativeGetAnalyzedLoudness(
     JNIEnv* env, jclass clazz, jlong handle) {
     AnalyzerState* s = (AnalyzerState*)(intptr_t)handle;
-    if (!s || !s->ebur128) return -70.0f;
+    if (!s || !s->ebur128 || s->failed) return NAN;
     double integrated = -HUGE_VAL;
-    if (ebur128_loudness_global(s->ebur128, &integrated) == EBUR128_SUCCESS
-        && isfinite(integrated) && integrated > -HUGE_VAL) {
-        return (jfloat)integrated;
-    }
-    return -70.0f;
+    if (ebur128_loudness_global(s->ebur128, &integrated) != EBUR128_SUCCESS) return NAN;
+    return integrated == -HUGE_VAL ? -70.0f : (jfloat)integrated;
 }
 
 JNIEXPORT jfloat JNICALL

@@ -5,7 +5,7 @@ import kotlinx.coroutines.ensureActive
 
 internal const val LOCAL_MEDIA_DIRECTORY_MIME = "vnd.android.document/directory"
 
-internal data class LocalMediaTreeEntry(val id: String, val name: String?, val mime: String)
+internal data class LocalMediaTreeEntry(val id: String, val name: String?, val mime: String, val revision: String? = null)
 
 private val localAudioExtensions = setOf("mp3", "flac", "wav", "m4a", "aac", "ogg", "wma", "opus", "amr", "mp4")
 
@@ -44,3 +44,7 @@ internal suspend fun collectLocalMediaTree(
     }
     return audio
 }
+
+
+internal fun importRevision(size: Long, modified: Long): String? =
+    if (size > 0 && modified > 0) "$size:$modified" else null
