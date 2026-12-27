@@ -96,6 +96,10 @@ object AppNotifiers {
 
     private suspend fun checkActivities(context: Context, prefs: PlayerPreferences) {
         NotificationsRepository.refreshUnread()
+        if (!prefs.getActivityNotificationsEnabled() || !canPostNotifications(context)) {
+            activitiesSeeded = false
+            return
+        }
         val newest = NotificationsRepository.page(first = 10).items
         val top = newest.maxOfOrNull { it.createdAtMs } ?: return
         if (!activitiesSeeded) {

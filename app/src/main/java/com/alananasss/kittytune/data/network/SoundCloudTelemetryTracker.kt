@@ -681,15 +681,15 @@ object SoundCloudTelemetryTracker {
         val storage = journal ?: return
         val ctx = appContext ?: return
         val client = httpClient ?: return
-        if (prefs()?.getScTelemetryWifiOnly() == true && connectionType(ctx) != "wifi") {
-            // Waits for Wi-Fi without counting it as a failure.
-            scheduleFlush(60_000L)
-            return
-        }
         while (true) {
             val batch = storage.batch(BATCH_SIZE)
             if (batch.isEmpty()) {
                 backoffMs = 0L
+                return
+            }
+            if (prefs()?.getScTelemetryWifiOnly() == true && connectionType(ctx) != "wifi") {
+                // Waits for Wi-Fi without counting it as a failure.
+                scheduleFlush(60_000L)
                 return
             }
             val tm = tokenManager ?: TokenManager(ctx)
