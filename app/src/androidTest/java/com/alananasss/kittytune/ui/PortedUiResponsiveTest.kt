@@ -232,15 +232,14 @@ class PortedUiResponsiveTest {
 
     @Test
     fun sendToOverlayDisplaysSharedItemAndDismissesOnClose() {
+        val item = ShareInMessage(
+            title = "Midnight City",
+            subtitle = "M83",
+            artworkUrl = null,
+            link = "https://soundcloud.com/m83/midnight-city",
+        )
         try {
-            MessageShare.open(
-                ShareInMessage(
-                    title = "Midnight City",
-                    subtitle = "M83",
-                    artworkUrl = null,
-                    link = "https://soundcloud.com/m83/midnight-city",
-                )
-            )
+            MessageShare.open(item)
             compose.runOnUiThread {
                 compose.activity.setContent {
                     MaterialTheme {
@@ -252,7 +251,7 @@ class PortedUiResponsiveTest {
             compose.onNodeWithText(compose.activity.getString(R.string.messages_send_to_title)).assertIsDisplayed()
             compose.onNodeWithText(compose.activity.getString(R.string.artist_share_copy_link)).assertIsDisplayed()
         } finally {
-            MessageShare.dismiss()
+            MessageShare.dismiss(item)
         }
     }
 
