@@ -272,6 +272,7 @@ internal fun ArtistTrackRow(
                                 maxLines = 1,
                             )
                         }
+                        com.alananasss.kittytune.ui.common.SaleMark(track)
                     }
                 }
                 if (showDateCol) {

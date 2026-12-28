@@ -609,6 +609,7 @@ fun HistoryTrackRow(
                         Text(text = "·", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         com.alananasss.kittytune.ui.common.MiniSocialProofAvatars(likers = socialLikers)
                     }
+                    com.alananasss.kittytune.ui.common.SaleMark(track)
                 }
             }
 

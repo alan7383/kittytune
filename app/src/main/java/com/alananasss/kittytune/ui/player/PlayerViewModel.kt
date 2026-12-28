@@ -5178,16 +5178,36 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         pending = { PendingSupport.of(playerPrefs.getPendingSupport()) },
         keepPending = { playerPrefs.setPendingSupport(it?.toString()) },
         onEnd = { end ->
-            val text = when (end) {
-                ArtistSupport.Outcome.NOT_OPENED -> R.string.error_generic
-                ArtistSupport.Outcome.PAID -> R.string.support_thanks
-                ArtistSupport.Outcome.NOT_PAID -> R.string.support_not_paid
-                ArtistSupport.Outcome.FAILED -> R.string.support_unchecked
-            }
-            android.widget.Toast.makeText(getApplication(), getString(text), android.widget.Toast.LENGTH_LONG).show()
+            sayHowSupportEnded(end)
             if (reactionsTrackId > 0L) loadTrackReactions(reactionsTrackId)
         },
     )
+
+    private fun sayHowSupportEnded(end: ArtistSupport.Outcome) {
+        val text = when (end) {
+            ArtistSupport.Outcome.NOT_OPENED -> R.string.error_generic
+            ArtistSupport.Outcome.PAID -> R.string.support_thanks
+            ArtistSupport.Outcome.NOT_PAID -> R.string.support_not_paid
+            ArtistSupport.Outcome.FAILED -> R.string.support_unchecked
+        }
+        android.widget.Toast.makeText(getApplication(), getString(text), android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    val trackSupport: TrackSupport = TrackSupport(
+        viewModelScope, api,
+        openPage = ::openSupportPage,
+        pending = { playerPrefs.getPendingPurchase() },
+        keepPending = { playerPrefs.setPendingPurchase(it) },
+        onEnd = ::sayHowSupportEnded,
+        onDownloadFailed = ::trackSupportFailed,
+    )
+
+    internal fun trackSupportFailed() = sayItFailed()
+
+    /** Opens the payment page for a track its artist sells, unless signed out. */
+    fun buyTrack(trackId: Long, extra: Int, onOpened: () -> Unit) {
+        if (requireSignedInForCommentAction(getString(R.string.login_to_interact))) trackSupport.buy(trackId, extra, onOpened)
+    }
 
     private fun openSupportPage(url: String) {
         val tab = androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build()

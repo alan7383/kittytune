@@ -11263,7 +11263,10 @@ fun DetailsSheetContent(track: Track, onClose: () -> Unit, onOpenComments: () ->
                 Row(
                     Modifier.fillMaxWidth().padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                ) { TrackHonoursPills(viewModel, track) }
+                ) {
+                    TrackHonoursPills(viewModel, track)
+                    TrackSupportPill(viewModel, track)
+                }
                 Spacer(Modifier.height(24.dp))
             }
             item {

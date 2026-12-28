@@ -487,6 +487,8 @@ class PlayerPreferences(context: Context) {
         const val KEY_SOUNDCLOUD_REACTIONS_BAR = "soundcloud_reactions_bar_enabled"
         const val KEY_PANEL_TOP_FANS = "panel_top_fans_shown"
         const val KEY_PANEL_BADGES = "panel_badges_shown"
+        const val KEY_PANEL_SUPPORT = "panel_support_shown"
+        const val KEY_PENDING_PURCHASE = "pending_track_purchase"
         const val KEY_FREE_SUPPORT = "send_support_emoji_unpaid"
         const val KEY_PENDING_SUPPORT = "pending_artist_support"
         const val KEY_SOUNDCLOUD_PARALLAX = "soundcloud_parallax_enabled"
@@ -2604,6 +2606,12 @@ class PlayerPreferences(context: Context) {
     /** The top fans and the badges beside a track's numbers, both off until asked for. */
     fun getPanelTopFansShown(): Boolean = prefs.getBoolean(KEY_PANEL_TOP_FANS, false)
     fun setPanelTopFansShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_TOP_FANS, shown) }
+    /** The way to help the artist, beside the numbers of a track. */
+    fun getPanelSupportShown(): Boolean = prefs.getBoolean(KEY_PANEL_SUPPORT, true)
+    fun setPanelSupportShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_SUPPORT, shown) }
+    fun getPendingPurchase(): String? = prefs.getString(KEY_PENDING_PURCHASE, null)
+    fun setPendingPurchase(value: String?) = prefs.edit { if (value == null) remove(KEY_PENDING_PURCHASE) else putString(KEY_PENDING_PURCHASE, value) }
+
     fun getPanelBadgesShown(): Boolean = prefs.getBoolean(KEY_PANEL_BADGES, false)
     fun setPanelBadgesShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_BADGES, shown) }
 
@@ -2748,6 +2756,7 @@ class PlayerPreferences(context: Context) {
                     remove(KEY_FREE_SUPPORT)
                     remove(KEY_PANEL_TOP_FANS)
                     remove(KEY_PANEL_BADGES)
+                    remove(KEY_PANEL_SUPPORT)
                     remove(KEY_SOUNDCLOUD_PARALLAX)
                     for (i in 0..4) {
                         remove("${KEY_SOUNDCLOUD_SLOT_PREFIX}$i")
@@ -2801,6 +2810,7 @@ class PlayerPreferences(context: Context) {
             remove(KEY_FREE_SUPPORT)
             remove(KEY_PANEL_TOP_FANS)
             remove(KEY_PANEL_BADGES)
+            remove(KEY_PANEL_SUPPORT)
             remove(KEY_SOUNDCLOUD_PARALLAX)
             for (i in 0..4) {
                 remove("${KEY_SOUNDCLOUD_SLOT_PREFIX}$i")

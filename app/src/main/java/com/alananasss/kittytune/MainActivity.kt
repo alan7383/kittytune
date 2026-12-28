@@ -348,6 +348,13 @@ import com.zionhuang.innertube.models.YouTubeLocale
                     return
                 }
 
+                // The end of its page for buying a track.
+                if (data.scheme == "soundcloud" && data.host == "paid-download") {
+                    KittyTuneApp.instance.playerViewModel.trackSupport.onReturn(data.toString())
+                    intent.data = null
+                    return
+                }
+
                 // A SoundCloud link (track, playlist, profile, on.soundcloud.com short link, or the
                 // official app's soundcloud:// uri) opens in KittyTune through the search, which
                 // resolves it like a pasted link. Login callbacks keep their own handling below.

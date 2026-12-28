@@ -1795,6 +1795,7 @@ fun PopularTrackListItem(
                     Spacer(Modifier.width(4.dp))
                     com.alananasss.kittytune.ui.common.MiniSocialProofAvatars(likers = socialLikers)
                 }
+                com.alananasss.kittytune.ui.common.SaleMark(track)
             }
         }
 

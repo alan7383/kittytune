@@ -117,7 +117,7 @@ internal fun TrackHonoursPills(vm: PlayerViewModel, track: Track) {
 
 /** Sized like the pills of numbers it sits with. */
 @Composable
-private fun HonoursPill(label: String, onClick: () -> Unit, pictures: @Composable () -> Unit) {
+internal fun HonoursPill(label: String, onClick: () -> Unit, pictures: @Composable () -> Unit) {
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -172,7 +172,7 @@ private fun BadgePicture(badge: TrackBadge, size: Dp) {
 }
 
 @Composable
-private fun HonoursDialog(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun HonoursDialog(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = onClose) {
         Surface(
             shape = RoundedCornerShape(32.dp),
@@ -192,7 +192,7 @@ private fun HonoursDialog(title: String, onClose: () -> Unit, content: @Composab
     }
 }
 
-private fun rowShape(index: Int, last: Int): Shape {
+internal fun rowShape(index: Int, last: Int): Shape {
     val top = if (index == 0) 20.dp else 4.dp
     val bottom = if (index == last) 20.dp else 4.dp
     return RoundedCornerShape(top, top, bottom, bottom)

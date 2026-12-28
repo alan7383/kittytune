@@ -2435,6 +2435,7 @@ fun LibraryContentGrid(
     val downloadedIds by DownloadManager.downloadedIds.collectAsState()
     val downloadProgress by DownloadManager.downloadProgress.collectAsState()
 
+    val purchases = com.alananasss.kittytune.ui.player.rememberPurchases(playerViewModel)
     val shouldShowPlaylists =
         (viewModel.selectedFilter == null || viewModel.selectedFilter == LibraryFilter.PLAYLISTS) && viewModel.currentFolderId == null
 
@@ -2561,6 +2562,23 @@ fun LibraryContentGrid(
                         isLoading = false,
                         isPinned = isDownloadsPinned
                     )
+                }
+            }
+
+            if (purchases != null) {
+                item(span = { GridItemSpan(1) }, key = "purchases") {
+                    Box(modifier = Modifier.animateItem()) {
+                        StaticLibraryCard(
+                            title = stringResource(R.string.purchases_title),
+                            subtitle = pluralStringResource(R.plurals.playlist_num_tracks, purchases.first, purchases.first),
+                            icon = Icons.Rounded.Verified,
+                            isGrid = viewModel.isGridLayout,
+                            onClick = purchases.second,
+                            onLongClick = {},
+                            isLoading = false,
+                            isPinned = false
+                        )
+                    }
                 }
             }
 

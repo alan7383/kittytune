@@ -669,6 +669,7 @@ private fun TrackDetailHeroCard(
                             )
                         }
                         com.alananasss.kittytune.ui.player.TrackHonoursPills(playerViewModel, track)
+                        com.alananasss.kittytune.ui.player.TrackSupportPill(playerViewModel, track)
                     }
 
                     Row(

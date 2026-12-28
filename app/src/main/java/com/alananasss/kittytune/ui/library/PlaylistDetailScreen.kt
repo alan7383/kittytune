@@ -4190,6 +4190,7 @@ fun TrackListItem(
                             Spacer(Modifier.width(4.dp))
                             MiniSocialProofAvatars(likers = socialLikers)
                         }
+                        com.alananasss.kittytune.ui.common.SaleMark(track)
                     }
                 }
                 // Mix-mode metadata, to the right of the title: tempo on top, the Camelot wheel
