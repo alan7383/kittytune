@@ -9658,6 +9658,7 @@ query CommentsWithReactions(
                                 duration = cleanTrack.actualDurationMs
                                 if (currentQueueIndex >= 0) {
                                     playRobustly(currentQueueIndex, autoPlay = false, startPosition = lastPosition)
+                                    SoundCloudTelemetryTracker.onTrackRestored(cleanTrack, currentContext, lastPosition, currentQueueIndex)
                                 }
                             }
                         }

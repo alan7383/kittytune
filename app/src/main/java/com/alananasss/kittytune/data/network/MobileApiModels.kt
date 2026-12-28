@@ -408,7 +408,7 @@ data class MobileApiUserProfileInfo(
 )
 
 data class MobileApiFollowingItem(
-    @SerializedName("target_urn") val targetUrn: String? = null,
+    @SerializedName("target", alternate = ["target_urn"]) val targetUrn: String? = null,
 )
 
 data class MobileApiCommentRequest(
