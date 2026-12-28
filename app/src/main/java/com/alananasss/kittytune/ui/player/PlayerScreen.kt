@@ -9649,7 +9649,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
     var commentText by remember(targetTrack?.id) { viewModel.commentDraft(targetTrack?.id ?: 0L) }
     var commentToDelete by remember { mutableStateOf<Comment?>(null) }
     val commentSort = viewModel.commentSort
-    val tabs = remember { CommentSort.values() }
+    val tabs = viewModel.popularComments.sorts
     var isSortMenuExpanded by remember { mutableStateOf(false) }
 
     var isViewingReactions by remember { mutableStateOf(false) }

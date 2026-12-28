@@ -126,6 +126,7 @@ enum class CommentSort(val value: String, @param:StringRes val labelResId: Int) 
     NEWEST("newest", R.string.sort_newest),
     TIMESTAMP("track-timestamp", R.string.sort_timestamp),
     OLDEST("oldest", R.string.sort_oldest),
+    POPULAR("popular", R.string.profile_tab_popular),
 }
 
 enum class LyricsMode { SYNCED, PLAIN }
@@ -5047,74 +5048,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     CommentSort.NEWEST -> "NEWEST"
                     CommentSort.OLDEST -> "OLDEST"
                     CommentSort.TIMESTAMP -> "TIMESTAMP"
+                    CommentSort.POPULAR -> null
                 }
 
                 if (refresh || (cursor != null && nextHref?.startsWith("graphql_cursor:") == true)) {
                     try {
-                        val query = """
-query CommentsWithReactions(
-  ${'$'}trackUrn: ID!
-  ${'$'}creatorUrn: String
-  ${'$'}options: TrackCommentsOptionsInput
-) {
-  trackComments(trackUrn: ${'$'}trackUrn, options: ${'$'}options) {
-    comments {
-      body
-      trackTime
-      createdAtTimestamp
-      urn
-      user {
-        urn
-        username
-        permalink
-        userAvatarUrlTemplate
-        verified
-      }
-      reactions {
-        creatorReaction(creatorUrn: ${'$'}creatorUrn)
-        reactionCounts {
-          reactionTypeValueUrn
-          count
-        }
-        userReaction
-      }
-      replies {
-        comments {
-          body
-          trackTime
-          createdAtTimestamp
-          urn
-          user {
-            urn
-            username
-            permalink
-            userAvatarUrlTemplate
-            verified
-          }
-          reactions {
-            creatorReaction(creatorUrn: ${'$'}creatorUrn)
-            reactionCounts {
-              reactionTypeValueUrn
-              count
-            }
-            userReaction
-          }
-        }
-        total
-        pageInfo {
-          endCursor
-          hasNextPage
-        }
-      }
-    }
-    pageInfo {
-      endCursor
-      hasNextPage
-    }
-  }
-}
-                        """.trimIndent()
-
                         val options = GraphQlCommentsOptionsInput(
                             sort = gqlSort,
                             first = 20,
@@ -5128,7 +5066,7 @@ query CommentsWithReactions(
                             creatorUrn = creatorUrn,
                             options = options
                         )
-                        val request = GraphQlRequest("CommentsWithReactions", query, variables)
+                        val request = commentsRequest(sort, variables, replies = sort != CommentSort.POPULAR || popularComments.withReplies)
                         val responseJson = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
                         if (!commentPageRequests.isCurrent(requestId)) return@launch
                         val data = gson.fromJson(responseJson, GraphQlCommentsResponse::class.java)
@@ -5140,6 +5078,7 @@ query CommentsWithReactions(
                             val mappedComments = rawComments.map { it.toComment(creatorArtwork, creatorName) }
                             val newComments = unseenComments(mappedComments)
                             commentsList.addAll(newComments)
+                            if (rawComments.isNotEmpty()) popularComments.check(trackUrn, t.secretToken)
 
                             val pageInfo = trackComments.pageInfo
                             if (pageInfo?.hasNextPage == true && !pageInfo.endCursor.isNullOrBlank()) {
@@ -5228,6 +5167,7 @@ query CommentsWithReactions(
     private val loadingMoreReactionUsers = mutableSetOf<String>()
     val reactionMoments = ReactionMoments(viewModelScope, api)
     val repostReactions = RepostReactions(viewModelScope, api)
+    val popularComments = PopularComments(viewModelScope) { api.postGraphQl("https://graph.soundcloud.com/graphql", it) }
     val topFanSteps = TopFanSteps(viewModelScope, api, onMe = { currentUser = it }, onFailed = ::sayItFailed)
 
     internal fun newTrackHonours() = TrackHonours(viewModelScope, api, ::sayItFailed)

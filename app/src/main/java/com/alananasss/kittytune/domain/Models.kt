@@ -336,7 +336,7 @@ data class GraphQlRepliesOptionsInput(
 )
 
 data class GraphQlCommentsOptionsInput(
-    @SerializedName("sort") val sort: String,
+    @SerializedName("sort") val sort: String?,
     @SerializedName("first") val first: Int = 25,
     @SerializedName("repliesSort") val repliesSort: String = "DESCENDING",
     @SerializedName("repliesFirst") val repliesFirst: Int = 3,
