@@ -93,6 +93,10 @@
 -keep class com.alananasss.kittytune.data.vk.** { *; }
 -keep class com.alananasss.kittytune.data.audio.** { *; }
 -keep class com.alananasss.kittytune.data.network.** { *; }
+# Read from JSON: renamed, the inbox and conversations could not be loaded in release builds.
+-keep class com.alananasss.kittytune.data.messages.** { *; }
+# Its field names are those of the backup file: renamed, a release build refused the backups it had just made.
+-keep class com.alananasss.kittytune.data.FullBackupData { *; }
 -keep class com.alananasss.kittytune.data.sync.** { *; }
 -keep class com.alananasss.kittytune.ui.player.** { *; }
 -keep class com.alananasss.kittytune.ui.history.** { *; }

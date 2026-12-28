@@ -102,9 +102,9 @@ object BackupManager {
                 BufferedReader(InputStreamReader(inputStream)).readText()
             } ?: throw Exception(context.getString(R.string.error_backup_read))
 
-            val root = com.google.gson.JsonParser.parseString(jsonString).asJsonObject
+            val root = com.google.gson.JsonParser.parseString(jsonString).asJsonObject.let(::withFieldNames)
             validateBackupStructure(root)
-            val data: FullBackupData = gson.fromJson(jsonString, FullBackupData::class.java)
+            val data: FullBackupData = gson.fromJson(root, FullBackupData::class.java)
             val achievements = BackupPreferenceValues.decode("achievements_prefs", root.getAsJsonObject("achievements"), data.preferenceTypes?.get("achievements_prefs").orEmpty())
             val playerPrefs = BackupPreferenceValues.decode("player_state", root.getAsJsonObject("playerPrefs"), data.preferenceTypes?.get("player_state").orEmpty())
 
