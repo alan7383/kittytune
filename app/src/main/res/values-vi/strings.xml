@@ -5336,4 +5336,11 @@
     <string name="scacc_delete_unknown">Không kết nối được SoundCloud nên chưa rõ tài khoản đã bị xóa hay chưa. Kiểm tra mạng rồi thử lại.</string>
     <string name="scacc_deleted_title">Đã xóa tài khoản SoundCloud của bạn</string>
     <string name="scacc_deleted_msg">Bạn đã đăng xuất khỏi KittyTune. Các bản tải xuống và danh sách phát tạo ở đây vẫn còn trên thiết bị. Bạn có thể tiếp tục với tư cách khách hoặc dùng tài khoản khác.</string>
+    <string name="release_upcoming">Sắp ra mắt</string>
+    <string name="release_latest">Bản phát hành mới nhất</string>
+    <string name="release_album_in">Album ra mắt sau</string>
+    <string name="release_days">ngày</string>
+    <string name="release_hours">giờ</string>
+    <string name="release_minutes">phút</string>
+    <string name="release_seconds">giây</string>
 </resources>

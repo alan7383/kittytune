@@ -5357,4 +5357,11 @@
     <string name="scacc_delete_unknown">SoundCloud cannot be reached, so the account may or may not be deleted. Check your connection and try again.</string>
     <string name="scacc_deleted_title">Your SoundCloud account is deleted</string>
     <string name="scacc_deleted_msg">You are signed out of KittyTune. Your downloads and the playlists made here are still on this device. You can go on as a guest or sign in with another account.</string>
+    <string name="release_upcoming">Coming soon</string>
+    <string name="release_latest">Latest release</string>
+    <string name="release_album_in">Album drops in</string>
+    <string name="release_days">days</string>
+    <string name="release_hours">hrs</string>
+    <string name="release_minutes">mins</string>
+    <string name="release_seconds">secs</string>
 </resources>

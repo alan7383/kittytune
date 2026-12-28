@@ -5341,4 +5341,11 @@
     <string name="scacc_delete_unknown">A SoundCloud nem elérhető, így nem tudni, törlődött-e a fiók. Ellenőrizd a kapcsolatot, és próbáld újra.</string>
     <string name="scacc_deleted_title">A SoundCloud-fiókod törölve</string>
     <string name="scacc_deleted_msg">Kijelentkeztél a KittyTune-ból. A letöltéseid és az itt készült listák továbbra is ezen az eszközön vannak. Folytathatod vendégként vagy másik fiókkal.</string>
+    <string name="release_upcoming">Hamarosan</string>
+    <string name="release_latest">Legújabb megjelenés</string>
+    <string name="release_album_in">Az album megjelenéséig</string>
+    <string name="release_days">nap</string>
+    <string name="release_hours">óra</string>
+    <string name="release_minutes">perc</string>
+    <string name="release_seconds">mp</string>
 </resources>

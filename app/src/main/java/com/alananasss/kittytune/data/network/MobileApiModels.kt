@@ -293,6 +293,8 @@ data class MobileApiPlaylist(
     @SerializedName("set_type") val setType: String? = null,
     @SerializedName("playlist_type") val playlistType: String? = null,
     @SerializedName("release_date") val releaseDate: String? = null,
+    /** In seconds, on an album announced before it is out. */
+    @SerializedName("release_time_for_countdown") val releaseCountdown: Long? = null,
     @SerializedName("secret_token") val secretToken: String? = null,
     @SerializedName("updated_at") val updatedAt: String? = null,
     @SerializedName("description") val description: String? = null,
@@ -330,6 +332,7 @@ data class MobileApiPlaylist(
             likesCount = embedded?.stats?.likesCount ?: 0,
             durationMs = duration.takeIf { it > 0L },
             repostsCount = embedded?.stats?.repostsCount,
+            releaseCountdown = releaseCountdown,
         )
     }
 }

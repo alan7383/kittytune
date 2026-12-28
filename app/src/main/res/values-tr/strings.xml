@@ -5334,4 +5334,11 @@
     <string name="scacc_delete_unknown">SoundCloud\'a ulaşılamıyor, hesabın silinip silinmediği bilinmiyor. Bağlantını kontrol edip tekrar dene.</string>
     <string name="scacc_deleted_title">SoundCloud hesabın silindi</string>
     <string name="scacc_deleted_msg">KittyTune oturumun kapatıldı. İndirmelerin ve burada oluşturduğun listeler hâlâ bu cihazda. Misafir olarak devam edebilir veya başka bir hesapla giriş yapabilirsin.</string>
+    <string name="release_upcoming">Yakında</string>
+    <string name="release_latest">Son çıkan</string>
+    <string name="release_album_in">Albümün çıkmasına</string>
+    <string name="release_days">gün</string>
+    <string name="release_hours">sa</string>
+    <string name="release_minutes">dk</string>
+    <string name="release_seconds">sn</string>
 </resources>

@@ -5347,4 +5347,11 @@
     <string name="scacc_delete_unknown">SoundCloud est injoignable : impossible de savoir si le compte est supprimé. Vérifiez votre connexion et réessayez.</string>
     <string name="scacc_deleted_title">Votre compte SoundCloud est supprimé</string>
     <string name="scacc_deleted_msg">La session KittyTune est fermée. Vos téléchargements et les playlists créées ici sont toujours sur cet appareil. Vous pouvez continuer en invité ou utiliser un autre compte.</string>
+    <string name="release_upcoming">Bientôt disponible</string>
+    <string name="release_latest">Dernière sortie</string>
+    <string name="release_album_in">L\'album sort dans</string>
+    <string name="release_days">jours</string>
+    <string name="release_hours">h</string>
+    <string name="release_minutes">min</string>
+    <string name="release_seconds">s</string>
 </resources>

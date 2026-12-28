@@ -5395,4 +5395,11 @@
     <string name="scacc_delete_unknown">SoundCloud недоступен, поэтому неизвестно, удалён ли аккаунт. Проверьте соединение и попробуйте снова.</string>
     <string name="scacc_deleted_title">Ваш аккаунт SoundCloud удалён</string>
     <string name="scacc_deleted_msg">Вы вышли из KittyTune. Загрузки и созданные здесь плейлисты остались на устройстве. Можно продолжить как гость или войти в другой аккаунт.</string>
+    <string name="release_upcoming">Скоро выйдет</string>
+    <string name="release_latest">Последний релиз</string>
+    <string name="release_album_in">До выхода альбома</string>
+    <string name="release_days">дн.</string>
+    <string name="release_hours">ч</string>
+    <string name="release_minutes">мин</string>
+    <string name="release_seconds">с</string>
 </resources>

@@ -214,6 +214,7 @@ fun PlaylistDetailScreen(
     var playlistGenre by remember(playlistId) { mutableStateOf<String?>(cachedSnapshot?.playlistGenre) }
     var playlistSetType by remember(playlistId) { mutableStateOf<String?>(cachedSnapshot?.playlistSetType) }
     var playlistReleaseDate by remember(playlistId) { mutableStateOf<String?>(cachedSnapshot?.playlistReleaseDate) }
+    var playlistCountdown by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistCountdown) }
     var playlistPermalink by remember(playlistId) { mutableStateOf<String?>(cachedSnapshot?.playlistPermalink) }
     var playlistUrn by remember(playlistId) { mutableStateOf<String?>(cachedSnapshot?.playlistUrn) }
     var playlistLikes by remember(playlistId) { mutableStateOf<Int?>(cachedSnapshot?.playlistLikes) }
@@ -1603,6 +1604,7 @@ fun PlaylistDetailScreen(
                                         playlistGenre = diskCached.genre
                                         playlistSetType = diskCached.setType
                                         playlistReleaseDate = diskCached.releaseDate
+                                        playlistCountdown = diskCached.releaseCountdown
                                         playlistPermalink = diskCached.permalink
                                         playlistPermalinkUrl = diskCached.permalinkUrl
                                         playlistUrn = diskCached.urn
@@ -1768,6 +1770,7 @@ fun PlaylistDetailScreen(
                             playlistGenre = playlistObj.genre
                             playlistSetType = playlistObj.setType
                             playlistReleaseDate = playlistObj.releaseDate
+                            playlistCountdown = playlistObj.releaseCountdown
                             playlistPermalink = playlistObj.permalink
                             playlistUrn = playlistObj.urn
                             playlistDurationMs = playlistObj.durationMs
@@ -1906,6 +1909,7 @@ fun PlaylistDetailScreen(
                             playlistTagList = playlistTagList,
                             playlistSetType = playlistSetType,
                             playlistReleaseDate = playlistReleaseDate,
+                            playlistCountdown = playlistCountdown,
                             playlistPermalink = playlistPermalink,
                             playlistPermalinkUrl = playlistPermalinkUrl,
                             playlistUrn = playlistUrn,
@@ -2640,6 +2644,10 @@ fun PlaylistDetailScreen(
                                         }
                                     }
                                 }
+                            }
+
+                            if (playlistCountdown != null) item(key = "release_countdown") {
+                                com.alananasss.kittytune.ui.release.AlbumReleaseCountdown(playlistCountdown, playlistCover, Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp))
                             }
 
                             item {

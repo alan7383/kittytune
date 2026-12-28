@@ -5343,4 +5343,11 @@
     <string name="scacc_delete_unknown">Não foi possível falar com o SoundCloud, então não se sabe se a conta foi excluída. Verifique a conexão e tente de novo.</string>
     <string name="scacc_deleted_title">Sua conta do SoundCloud foi excluída</string>
     <string name="scacc_deleted_msg">Você saiu do KittyTune. Seus downloads e as playlists criadas aqui continuam neste aparelho. Você pode continuar como convidado ou entrar com outra conta.</string>
+    <string name="release_upcoming">Em breve</string>
+    <string name="release_latest">Último lançamento</string>
+    <string name="release_album_in">O álbum sai em</string>
+    <string name="release_days">dias</string>
+    <string name="release_hours">h</string>
+    <string name="release_minutes">min</string>
+    <string name="release_seconds">s</string>
 </resources>

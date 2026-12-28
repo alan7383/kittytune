@@ -241,6 +241,9 @@ fun ProfileScreen(
                                 onAbout = { showAbout = true },
                             )
                         }
+                        if (!com.alananasss.kittytune.data.TokenManager(com.alananasss.kittytune.KittyTuneApp.instance).isGuestMode()) item(key = "release_countdown") {
+                            com.alananasss.kittytune.ui.release.ArtistReleaseCountdown(user.id, onOpen = { onNavigate(externalCollectionDestination(it)) }, modifier = Modifier.padding(horizontal = artistGutter(), vertical = 10.dp))
+                        }
                         profileSpotlight(
                             profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate,
                             onEdit = if (profileViewModel.allTracks.isNotEmpty() || profileViewModel.spotlight.isNotEmpty()) ({ editSpotlight = true }) else null,
@@ -278,6 +281,9 @@ fun ProfileScreen(
                         }
                         if (!profileViewModel.isExternalProfile && !com.alananasss.kittytune.data.TokenManager(com.alananasss.kittytune.KittyTuneApp.instance).isGuestMode()) item(key = "followed_by") {
                             FollowedByFriends(user.id, onOpen = { onNavigate("friends:${user.id}") }, modifier = Modifier.padding(horizontal = artistGutter(), vertical = 10.dp))
+                        }
+                        if (!profileViewModel.isExternalProfile && !com.alananasss.kittytune.data.TokenManager(com.alananasss.kittytune.KittyTuneApp.instance).isGuestMode()) item(key = "release_countdown") {
+                            com.alananasss.kittytune.ui.release.ArtistReleaseCountdown(user.id, onOpen = { onNavigate(externalCollectionDestination(it)) }, modifier = Modifier.padding(horizontal = artistGutter(), vertical = 10.dp))
                         }
                         profileSpotlight(profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate)
                         artistPageBody(

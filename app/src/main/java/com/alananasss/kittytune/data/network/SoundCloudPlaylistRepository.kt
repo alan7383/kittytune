@@ -915,6 +915,7 @@ class SoundCloudPlaylistFetcher(
                 old.setType != fresh.setType ||
                 old.playlistType != fresh.playlistType ||
                 old.releaseDate != fresh.releaseDate ||
+                old.releaseCountdown != fresh.releaseCountdown ||
                 old.lastModified != fresh.lastModified ||
                 old.permalinkUrl != fresh.permalinkUrl ||
                 old.user?.username != fresh.user?.username ||
