@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.alananasss.kittytune.data.network.SoundCloudApi
+import com.alananasss.kittytune.data.studio.Amplify
 import com.alananasss.kittytune.data.studio.AmplifyCredits
 import com.alananasss.kittytune.data.studio.ArtistStudioSource
 import com.alananasss.kittytune.data.studio.Insights
@@ -44,9 +45,96 @@ internal const val WEB_INSIGHTS_URL = "https://soundcloud.com/n/you/insights"
 
 enum class StudioSort { RECENT, OLDEST, TITLE, PLAYS, LIKES, COMMENTS }
 
-/** What the Studio's pages show. [failed] is said when something the artist asked for was refused. */
-class ArtistStudio(private val scope: CoroutineScope, private val api: SoundCloudApi, private val userId: Long, private val failed: () -> Unit) {
+/** What can be done to several tracks in one go. */
+sealed interface TrackChange {
+    data object Delete : TrackChange
+    data class Access(val access: StudioAccess) : TrackChange
+    data class Details(val edit: BatchEdit) : TrackChange
+}
+
+/** How far a change to several tracks is. */
+data class ChangeProgress(val done: Int, val total: Int)
+
+/**
+ * What the Studio's pages show. [failed] is said when something the artist asked for was refused. [apply] does one
+ * change on SoundCloud and says whether it was accepted, and [changed] is told how many were and how many were not.
+ */
+class ArtistStudio(
+    private val scope: CoroutineScope,
+    private val api: SoundCloudApi,
+    private val userId: Long,
+    private val apply: suspend (StudioTrack, TrackChange) -> Boolean = { _, _ -> false },
+    private val changed: (TrackChange, done: Int, refused: Int) -> Unit = { _, _, _ -> },
+    private val failed: () -> Unit,
+) {
     private val source = ArtistStudioSource(api)
+
+    /** The tracks picked in the list, or null while none is being picked. */
+    var selection by mutableStateOf<Set<Long>?>(null)
+        private set
+    var changing by mutableStateOf<ChangeProgress?>(null)
+        private set
+
+    /** Deleted from here. SoundCloud's own list can name them for a while longer. */
+    private val gone = mutableSetOf<Long>()
+
+    fun select(ids: Collection<Long> = emptyList()) {
+        if (changing == null) selection = selection.orEmpty() + ids
+    }
+
+    fun toggle(id: Long) {
+        if (changing == null) selection = selection.orEmpty().let { if (id in it) it - id else it + id }
+    }
+
+    fun stopSelecting() {
+        if (changing == null) selection = null
+    }
+
+    /** One track after the other. Those SoundCloud refuses stay picked, to try again. */
+    fun change(targets: List<StudioTrack>, change: TrackChange) {
+        if (changing != null || targets.isEmpty()) return
+        changing = ChangeProgress(0, targets.size)
+        scope.launch {
+            val refused = mutableSetOf<Long>()
+            try {
+                targets.forEachIndexed { index, track ->
+                    if (!apply(track, change)) {
+                        refused += track.id
+                    } else when (change) {
+                        TrackChange.Delete -> {
+                            gone += track.id
+                            tracks = tracks.filter { it.id != track.id }
+                            show(home?.copy(tracks = home?.tracks?.filter { it.id != track.id }))
+                        }
+                        is TrackChange.Access -> replace(track.id) { it.copy(access = change.access) }
+                        is TrackChange.Details -> replace(track.id) { it.copy(title = change.edit.titleOf(it.title)) }
+                    }
+                    changing = ChangeProgress(index + 1, targets.size)
+                }
+            } finally {
+                changing = null
+                if (selection != null) selection = refused.takeIf { it.isNotEmpty() }
+            }
+            changed(change, targets.size - refused.size, refused.size)
+            // The next newest take the place of those that left, and the minutes they used are given back.
+            if (change == TrackChange.Delete && refused.size < targets.size) {
+                loadHome()
+                loadAllowance()
+            }
+            // For the new covers.
+            if (change is TrackChange.Details && change.edit.artwork != null) loadTracks()
+        }
+    }
+
+    private fun show(shown: StudioHome?) {
+        home = shown
+        lastHome = shown
+    }
+
+    private fun replace(id: Long, with: (StudioTrack) -> StudioTrack) {
+        tracks = tracks.map { if (it.id == id) with(it) else it }
+        home?.let { shown -> show(shown.copy(tracks = shown.tracks?.map { if (it.id == id) with(it) else it })) }
+    }
 
     var home by mutableStateOf(lastHome?.takeIf { it.userId == userId })
         private set
@@ -105,7 +193,7 @@ class ArtistStudio(private val scope: CoroutineScope, private val api: SoundClou
         if (!changingFans) scope.launch { source.showsFans(userId)?.let { if (!changingFans) showsFans = it } }
         scope.launch {
             try {
-                source.home()?.let { home = it; lastHome = it }
+                source.home()?.let { now -> show(now.copy(tracks = now.tracks?.filter { it.id !in gone })) }
             } finally {
                 homeLoading = false
             }
@@ -130,12 +218,13 @@ class ArtistStudio(private val scope: CoroutineScope, private val api: SoundClou
                         break
                     }
                     val before = all.size
-                    all = (all + next.tracks).distinctBy { it.id }
+                    all = (all + next.tracks).distinctBy { it.id }.filter { it.id !in gone }
                     if (first) tracks = all
                     // A page with nothing new ends the list, whatever the cursor says.
                     cursor = next.cursor?.takeIf { all.size > before } ?: break
                 }
-                if (!tracksFailed) tracks = all
+                // Some may have been deleted while the last page was on its way.
+                if (!tracksFailed) tracks = all.filter { it.id !in gone }
             } finally {
                 tracksLoading = false
             }
@@ -169,12 +258,12 @@ class ArtistStudio(private val scope: CoroutineScope, private val api: SoundClou
         amplifying = true
         scope.launch {
             try {
-                val now = source.amplify(track.id)
+                // Just asked for: it is on its way even while SoundCloud still checks the track.
+                val now = source.amplify(track.id)?.let { if (it.amplify == Amplify.NONE) it.copy(amplify = Amplify.PENDING) else it }
                 if (now == null) {
                     failed()
                 } else {
-                    tracks = tracks.map { if (it.id == now.id) now else it }
-                    home = home?.let { shown -> shown.copy(tracks = shown.tracks?.map { if (it.id == now.id) now else it }) }?.also { lastHome = it }
+                    replace(now.id) { now }
                     credits = source.credits()
                 }
                 done()

@@ -176,7 +176,7 @@ data class CreateTrackInputPayload(
 )
 
 data class TrackInputData(
-    @SerializedName("title") val title: String,
+    @SerializedName("title") val title: String? = null,
     @SerializedName("originalFilename") val originalFilename: String? = null,
     @SerializedName("permalink") val permalink: String? = null,
     @SerializedName("description") val description: String? = null,

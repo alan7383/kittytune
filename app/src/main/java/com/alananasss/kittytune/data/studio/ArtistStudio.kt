@@ -251,7 +251,8 @@ internal fun amplifyState(status: String?, enabled: Boolean, leftMs: Long, enrol
     enabled && leftMs > 0 -> Amplify.ACTIVE
     enabled -> Amplify.COMPLETE
     status == null -> if (enrolled) Amplify.PENDING else Amplify.NONE
-    status == "PROCESSING" -> Amplify.PENDING
+    // SoundCloud is still checking whether the track can be amplified, which starts nothing by itself.
+    status == "PROCESSING" -> if (enrolled) Amplify.PENDING else Amplify.NONE
     status.startsWith("NOT_ELIGIBLE") -> Amplify.NOT_ELIGIBLE
     enrolled -> Amplify.PENDING
     recent -> Amplify.AVAILABLE

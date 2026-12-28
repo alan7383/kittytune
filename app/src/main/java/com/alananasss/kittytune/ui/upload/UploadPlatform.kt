@@ -2,6 +2,9 @@
 
 package com.alananasss.kittytune.ui.upload
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
@@ -19,12 +22,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,14 +42,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -50,7 +65,13 @@ import com.alananasss.kittytune.core.Toaster
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.StreamResolver
 import com.alananasss.kittytune.domain.Track
+import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.KittyModalBottomSheet
+import com.alananasss.kittytune.ui.common.hapticAction
+import com.alananasss.kittytune.ui.studio.StudioBlock
+import com.alananasss.kittytune.ui.studio.StudioGroup
+import java.io.ByteArrayOutputStream
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,8 +79,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
-import java.io.File
 
 /*
  * What the upload page needs from the phone: choosing files, reading them, playing the preview, and sheets.
@@ -164,7 +183,7 @@ private suspend fun copyOf(uri: Uri): File? = withContext(Dispatchers.IO) {
     }
 }
 
-internal class UploadPickers(val audio: () -> Unit, val artwork: () -> Unit, val storefront: () -> Unit)
+internal class UploadPickers(val audio: () -> Unit, val artwork: () -> Unit, val storefront: () -> Unit, val more: () -> Unit = {})
 
 @Composable
 internal fun rememberUploadPickers(viewModel: UploadViewModel): UploadPickers {
@@ -172,11 +191,80 @@ internal fun rememberUploadPickers(viewModel: UploadViewModel): UploadPickers {
     fun take(uri: Uri?, chosen: (File) -> Unit) {
         if (uri != null) scope.launch { copyOf(uri)?.let(chosen) ?: Toaster.show(str("error_generic")) }
     }
-    val audio = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { take(it, viewModel::onFileSelected) }
-    val artwork = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { take(it, viewModel::onArtworkSelected) }
-    val storefront = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { take(it, viewModel::onStorefrontImageSelected) }
-    val image = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-    return UploadPickers({ audio.launch("audio/*") }, { artwork.launch(image) }, { storefront.launch(image) })
+    fun songs(uris: List<Uri>, chosen: (List<File>) -> Unit) {
+        if (uris.isNotEmpty()) scope.launch {
+            val files = uris.mapNotNull { copyOf(it) }
+            if (files.size < uris.size) Toaster.show(str("error_generic"))
+            chosen(files)
+        }
+    }
+    val audio = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { songs(it, viewModel::onFilesSelected) }
+    val more = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { songs(it, viewModel::addWaiting) }
+    val artwork = rememberPictureSource(str("upload_artwork_label")) { take(it, viewModel::onArtworkSelected) }
+    val storefront = rememberPictureSource(str("upload_storefront_image")) { take(it, viewModel::onStorefrontImageSelected) }
+    return UploadPickers({ audio.launch("audio/*") }, artwork, storefront) { more.launch("audio/*") }
+}
+
+@Composable
+internal fun rememberPicturePicker(chosen: (File) -> Unit): () -> Unit {
+    val scope = rememberCoroutineScope()
+    return rememberPictureSource(str("upload_artwork_label")) { uri -> scope.launch { copyOf(uri)?.let(chosen) ?: Toaster.show(str("error_generic")) } }
+}
+
+/** Asks where a picture comes from, a new photo or the gallery, and gives it to [chosen]. A phone without a camera goes straight to the gallery. */
+@Composable
+private fun rememberPictureSource(title: String, chosen: (Uri) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    var asking by remember { mutableStateOf(false) }
+    // Kept as text: the camera can push this app out of memory while it is open.
+    var photo by rememberSaveable { mutableStateOf<String?>(null) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(chosen) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        photo?.takeIf { taken }?.let { chosen(Uri.parse(it)) }
+        photo = null
+    }
+    fun openGallery() = gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    fun openCamera() {
+        try {
+            // In the folder of the copies, which clears itself.
+            val folder = File(context.cacheDir, "uploads/${java.util.UUID.randomUUID()}").apply { mkdirs() }
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", File(folder, "photo.jpg"))
+            photo = uri.toString()
+            camera.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            photo = null
+            openGallery()
+        }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) openCamera() else openGallery() }
+    if (asking) {
+        UploadPanel(title, { asking = false }) {
+            StudioGroup(listOf(
+                { shape ->
+                    PictureSource(shape, Icons.Rounded.PhotoCamera, str("profile_image_take_photo")) {
+                        asking = false
+                        // The app declares the camera for its pairing code, so Android wants it granted even to open another app's.
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) openCamera()
+                        else permission.launch(Manifest.permission.CAMERA)
+                    }
+                },
+                { shape -> PictureSource(shape, Icons.Rounded.PhotoLibrary, str("pet_photo_gallery")) { asking = false; openGallery() } },
+            ))
+        }
+    }
+    val hasCamera = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
+    return { if (hasCamera) asking = true else openGallery() }
+}
+
+@Composable
+private fun PictureSource(shape: Shape, icon: ImageVector, label: String, onClick: () -> Unit) {
+    StudioBlock(shape, onClick = hapticAction(HapticKind.UI, onClick)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(16.dp))
+            Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        }
+    }
 }
 
 /** Files are dropped on computers only. */

@@ -85,21 +85,24 @@ private fun PickHeader(text: String) =
     Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp, top = 14.dp, bottom = 6.dp))
 
 @Composable
-internal fun GenreDialog(viewModel: UploadViewModel, onClose: () -> Unit) {
+internal fun GenreDialog(viewModel: UploadViewModel, onClose: () -> Unit) = GenreDialog(viewModel.account, viewModel.genre, { viewModel.genre = it }, onClose)
+
+@Composable
+internal fun GenreDialog(account: UploadAccount, chosen: String, onChoose: (String) -> Unit, onClose: () -> Unit) {
     var query by remember { mutableStateOf("") }
     // Searched by the names shown, and by SoundCloud's own.
-    val names = (viewModel.account.musicGenres + viewModel.account.audioGenres).associateWith { genreLabel(it) }
+    val names = (account.musicGenres + account.audioGenres).associateWith { genreLabel(it) }
     fun matching(list: List<String>) = list.filter { it.contains(query.trim(), ignoreCase = true) || names[it].orEmpty().contains(query.trim(), ignoreCase = true) }
-    val music = matching(viewModel.account.musicGenres)
-    val audio = matching(viewModel.account.audioGenres)
-    fun choose(genre: String) { viewModel.genre = genre; onClose() }
+    val music = matching(account.musicGenres)
+    val audio = matching(account.audioGenres)
+    fun choose(genre: String) { onChoose(genre); onClose() }
     UploadPanel(str("upload_field_genre_pick"), onClose) {
         AppSearchField(query, { query = it }, str("upload_genre_search_placeholder"), Modifier.fillMaxWidth())
         LazyColumn(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(GROUP_GAP)) {
             if (music.isNotEmpty()) item { PickHeader(str("upload_genre_category_music")) }
-            itemsIndexed(music, key = { _, it -> "m$it" }) { index, genre -> PickRow(names[genre] ?: genre, viewModel.genre == genre, index, music.size) { choose(genre) } }
+            itemsIndexed(music, key = { _, it -> "m$it" }) { index, genre -> PickRow(names[genre] ?: genre, chosen == genre, index, music.size) { choose(genre) } }
             if (audio.isNotEmpty()) item { PickHeader(str("upload_genre_category_audio")) }
-            itemsIndexed(audio, key = { _, it -> "a$it" }) { index, genre -> PickRow(names[genre] ?: genre, viewModel.genre == genre, index, audio.size) { choose(genre) } }
+            itemsIndexed(audio, key = { _, it -> "a$it" }) { index, genre -> PickRow(names[genre] ?: genre, chosen == genre, index, audio.size) { choose(genre) } }
         }
     }
 }

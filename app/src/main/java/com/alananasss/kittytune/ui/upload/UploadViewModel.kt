@@ -152,6 +152,25 @@ class UploadViewModel(knownAccount: UploadAccount? = null) {
     var selectedFileSizeBytes by mutableStateOf(0L)
     var uploadFileProgress by mutableStateOf(0f)
 
+    /** The files to send after this one. */
+    var waiting by mutableStateOf<List<File>>(emptyList())
+        private set
+
+    /** Whether they go one after the other without stopping at the form. */
+    var sendsAll by mutableStateOf(false)
+    var sentCount by mutableIntStateOf(0)
+        private set
+    val isSeries: Boolean get() = sendsAll && waiting.isNotEmpty()
+
+    /** The cover came with the file, so the next one does not take it. */
+    private var isFileCover = false
+
+    /** Filled in from a deleted track, which knows better than the file. */
+    private var isReused = false
+
+    var template by mutableStateOf<UploadMetadata?>(null)
+        private set
+
     // Checklist
     val isTitleDone: Boolean get() = title.isNotBlank()
     val isArtworkDone: Boolean get() = artworkBitmap != null || !existingArtworkUrl.isNullOrBlank()
@@ -258,29 +277,122 @@ class UploadViewModel(knownAccount: UploadAccount? = null) {
             Toaster.show(str("upload_replace_locked"))
             return
         }
+        choose(file)
+        scope.launch { readTags(file) }
+        _uploadState.value = UploadState.FileSelected(selectedFileName, selectedFileSizeBytes)
+    }
+
+    /** The first is the one of the form, and the others wait for their turn. */
+    fun onFilesSelected(files: List<File>) {
+        val first = files.firstOrNull() ?: return
+        onFileSelected(first)
+        addWaiting(files.drop(1))
+    }
+
+    fun addWaiting(files: List<File>) {
+        if (!isEditMode) waiting = (waiting + files).distinctBy { it.path }.filter { it != selectedFile }
+    }
+
+    fun removeWaiting(file: File) {
+        waiting = waiting - file
+    }
+
+    /** Puts the next file in the form with what the series shares. */
+    private suspend fun loadNext() {
+        val next = waiting.first()
+        waiting = waiting.drop(1)
+        fill(buildUploadMetadata().forNextFile())
+        clearStorefront()
+        isPermalinkManuallyEdited = false
+        fallbackTitle = null
+        isReused = false
+        if (isFileCover) artworkBitmap = null
+        choose(next)
+        readTags(next)
+    }
+
+    /** From the end of one upload to the form of the next. */
+    fun next() {
+        if (waiting.isEmpty() || isUploading) return
+        scope.launch {
+            loadNext()
+            uploadWarnings = emptyList()
+            _uploadState.value = UploadState.FileSelected(selectedFileName, selectedFileSizeBytes)
+        }
+    }
+
+    fun saveTemplate() {
+        val now = buildUploadMetadata()
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) { runCatching { TrackNotes.here.saveTemplate(now) }.isSuccess }
+            if (saved) template = now.asTemplate()
+            Toaster.show(str(if (saved) "upload_template_saved" else "error_generic"))
+        }
+    }
+
+    /** What the template says replaces the form, but never what names this track, nor something by nothing. */
+    fun useTemplate() {
+        val saved = template ?: return
+        val now = buildUploadMetadata()
+        fill(
+            saved.copy(
+                title = now.title, permalink = now.permalink, caption = now.caption, releaseTitle = now.releaseTitle, releaseDate = now.releaseDate,
+                isrc = now.isrc, iswc = now.iswc, upcOrEan = now.upcOrEan, amplify = now.amplify,
+                isScheduled = now.isScheduled, scheduledDateEpochMs = now.scheduledDateEpochMs, scheduledTimezone = now.scheduledTimezone,
+                artist = saved.artist.ifBlank { now.artist }, description = saved.description.ifBlank { now.description }, genre = saved.genre.ifBlank { now.genre },
+                tags = saved.tags.ifEmpty { now.tags }, albumTitle = saved.albumTitle.ifBlank { now.albumTitle }, labelName = saved.labelName.ifBlank { now.labelName },
+                composer = saved.composer.ifBlank { now.composer }, publisher = saved.publisher.ifBlank { now.publisher },
+                pLine = saved.pLine.ifBlank { now.pLine }, cLine = saved.cLine.ifBlank { now.cLine },
+                purchaseTitle = saved.purchaseTitle.ifBlank { now.purchaseTitle }, purchaseUrl = saved.purchaseUrl.ifBlank { now.purchaseUrl },
+            ),
+        )
+        geoBlockingMode = saved.geoBlockingMode
+        geoBlockingRegions = saved.geoBlockingRegions
+        Toaster.show(str("upload_template_used"))
+    }
+
+    /** Fills the form with a deleted track's details. False when the form is already taken. */
+    fun reuse(saved: SavedTrack, artwork: File?): Boolean {
+        if (isUploading || hasUnsavedChanges) {
+            Toaster.show(str("upload_form_busy"))
+            return false
+        }
+        reset()
+        fill(saved.track.copy(isScheduled = false, scheduledDateEpochMs = null, scheduledTimezone = null, amplify = false))
+        isReused = true
+        isPermalinkManuallyEdited = true
+        checkLink()
+        artwork?.let { file -> scope.launch { artworkBitmap = withContext(Dispatchers.IO) { decodePicture(file) } } }
+        return true
+    }
+
+    private suspend fun readTags(file: File) {
+        val tags = withContext(Dispatchers.IO) { readAudioTags(file) }
+        // Another file may have been chosen while this one was read.
+        if (selectedFile != file) return
+        trackDurationSeconds = tags?.seconds ?: 0
+        moveSnippet(0)
+        isSnippetCustomized = false
+        // An edited track keeps what it says already, whatever the new file says.
+        if (tags == null || isEditMode) return
+        if (tags.title != null && title == fallbackTitle) onTitleChanged(tags.title)
+        if (!isReused) tags.artist?.let { artist = it }
+        if (albumTitle.isBlank()) albumTitle = tags.album.orEmpty()
+        if (genre.isBlank()) genre = (account.musicGenres + account.audioGenres).firstOrNull { it.equals(tags.genre, ignoreCase = true) }.orEmpty()
+        if (releaseDate.isBlank()) releaseDate = tags.year?.let { if (it.length == 4) "$it-01-01" else it.take(10) }.orEmpty()
+        if (composer.isBlank()) composer = tags.composer.orEmpty()
+        if (isrc.isBlank()) isrc = tags.isrc.orEmpty()
+        if (artworkBitmap == null && tags.artwork != null) {
+            artworkBitmap = tags.artwork
+            isFileCover = true
+        }
+    }
+
+    private fun choose(file: File) {
         selectedFile = file
         selectedFileName = file.name
         selectedFileSizeBytes = file.length()
-
-        scope.launch {
-            val tags = withContext(Dispatchers.IO) { readAudioTags(file) }
-            // Another file may have been chosen while this one was read.
-            if (selectedFile != file) return@launch
-            trackDurationSeconds = tags?.seconds ?: 0
-            moveSnippet(0)
-            isSnippetCustomized = false
-            // An edited track keeps what it says already, whatever the new file says.
-            if (tags == null || isEditMode) return@launch
-            if (tags.title != null && title == fallbackTitle) onTitleChanged(tags.title)
-            tags.artist?.let { artist = it }
-            if (albumTitle.isBlank()) albumTitle = tags.album.orEmpty()
-            if (genre.isBlank()) genre = (account.musicGenres + account.audioGenres).firstOrNull { it.equals(tags.genre, ignoreCase = true) }.orEmpty()
-            if (releaseDate.isBlank()) releaseDate = tags.year?.let { if (it.length == 4) "$it-01-01" else it.take(10) }.orEmpty()
-            if (composer.isBlank()) composer = tags.composer.orEmpty()
-            if (isrc.isBlank()) isrc = tags.isrc.orEmpty()
-            if (artworkBitmap == null) artworkBitmap = tags.artwork
-        }
-
+        trackDurationSeconds = 0
         if (title.isBlank()) {
             val baseName = selectedFileName
                 .substringBeforeLast(".")
@@ -290,7 +402,6 @@ class UploadViewModel(knownAccount: UploadAccount? = null) {
             onTitleChanged(baseName)
             fallbackTitle = baseName
         }
-        _uploadState.value = UploadState.FileSelected(selectedFileName, selectedFileSizeBytes)
     }
 
     /** The twenty seconds listeners hear first, from [start]. */
@@ -329,12 +440,18 @@ class UploadViewModel(knownAccount: UploadAccount? = null) {
         }
     }
 
+    fun setArtwork(picture: Picture) {
+        artworkBitmap = picture
+        isFileCover = false
+    }
+
     fun onArtworkSelected(file: File) {
         scope.launch { withContext(Dispatchers.IO) { decodePicture(file) }?.let { tempArtworkBitmap = it } ?: Toaster.show(str("upload_error_image")) }
     }
 
     /** Goes back to no cover, or to the one an edited track has on SoundCloud. */
     fun removeArtwork() {
+        isFileCover = false
         artworkBitmap = null
         tempArtworkBitmap = null
     }
@@ -440,71 +557,96 @@ class UploadViewModel(knownAccount: UploadAccount? = null) {
      * that fails before that leaves a track behind, so trying again never makes a second one.
      */
     fun startUpload() {
-        val file = selectedFile ?: return
         if (!canUpload || isUploading) return
         uploadWarnings = emptyList()
         isAmplified = false
-        uploadFileProgress = 0f
-        _uploadState.value = UploadState.Uploading(UploadStep.FETCHING_POLICY, 0.02f)
+        starting()
         keepUploading(this)
         uploadJob = scope.launch {
-            fun at(step: UploadStep, progress: Float) { _uploadState.value = UploadState.Uploading(step, progress) }
-            fun fail(key: String, why: Throwable? = null) { _uploadState.value = UploadState.Error(key, why?.message) }
-            try {
-                val eligibility = repo.checkEligibility().getOrNull()
-                if (eligibility != null && !eligibility.canUpload) return@launch fail(UploadBlock.of(eligibility.reasons.orEmpty()).messageKey)
-
-                val policy = repo.fetchUploadPolicy(file.name, file.length()).getOrElse { return@launch fail("upload_error_policy", it) }
-
-                at(UploadStep.UPLOADING_FILE, 0.05f)
-                val uid = repo.uploadFileToS3(file, policy) { sent ->
-                    // Told from the sending thread.
-                    scope.launch {
-                        val now = _uploadState.value
-                        if (now is UploadState.Uploading && now.step == UploadStep.UPLOADING_FILE) {
-                            uploadFileProgress = sent
-                            at(UploadStep.UPLOADING_FILE, 0.05f + sent * 0.6f)
-                        }
-                    }
-                }.getOrElse { return@launch fail("upload_error_s3", it) }
-
-                at(UploadStep.TRANSCODING, 0.65f)
-                repo.createTranscoding(uid).getOrElse { return@launch fail("upload_error_transcoding", it) }
-                var ready = false
-                repo.pollTranscodingStatus(uid).collect { (status, percent) ->
-                    ready = status == TranscodingStatus.FINISHED
-                    at(UploadStep.TRANSCODING, 0.65f + 0.2f * (percent ?: 0).coerceIn(0, 100) / 100f)
+            // The state stays "uploading" from one file to the next: that is what keeps a phone at it.
+            while (send() && isSeries) {
+                loadNext()
+                // SoundCloud finds a free link by itself; nobody is there to choose another.
+                permalink = ""
+                checkLink()
+                if (!canUpload) {
+                    _uploadState.value = UploadState.FileSelected(selectedFileName, selectedFileSizeBytes)
+                    Toaster.show(str("upload_series_stopped", title))
+                    return@launch
                 }
-                if (!ready) return@launch fail("upload_error_transcoding_server")
-
-                at(UploadStep.CREATING_TRACK, 0.88f)
-                val metadata = buildUploadMetadata()
-                val urn = repo.createTrack(uid, metadata, file.name).getOrElse {
-                    return@launch fail(if (metadata.isScheduled) "upload_error_schedule_next_pro" else "upload_error_creation", it)
-                }.urn
-
-                artworkBitmap?.let { artwork ->
-                    at(UploadStep.UPLOADING_ARTWORK, 0.94f)
-                    val jpeg = withContext(Dispatchers.Default) { artwork.toJpegBase64() }
-                    if (repo.uploadArtwork(urn, jpeg).isFailure) uploadWarnings = uploadWarnings + "upload_error_artwork"
-                }
-                if (selectedCommerceOption == CommerceOption.STOREFRONT && hasStorefront && storefrontLink.isNotBlank()) {
-                    try {
-                        saveStorefrontInternal(urn)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        uploadWarnings = uploadWarnings + "upload_error_storefront_save"
-                    }
-                }
-                ProfileViewModel.triggerRefresh()
-                _uploadState.value = UploadState.Success(urn, metadata.title)
-                if (!isPageOpen) Toaster.show(str("upload_background_done", metadata.title))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                fail("upload_error_unknown", e)
+                starting()
             }
+        }
+    }
+
+    private fun starting() {
+        uploadFileProgress = 0f
+        _uploadState.value = UploadState.Uploading(UploadStep.FETCHING_POLICY, 0.02f)
+    }
+
+    /** Sends the file of the form, and says whether its track exists. */
+    private suspend fun send(): Boolean {
+        val file = selectedFile ?: return false
+        fun at(step: UploadStep, progress: Float) { _uploadState.value = UploadState.Uploading(step, progress) }
+        fun fail(key: String, why: Throwable? = null): Boolean { _uploadState.value = UploadState.Error(key, why?.message); return false }
+        try {
+            val eligibility = repo.checkEligibility().getOrNull()
+            if (eligibility != null && !eligibility.canUpload) return fail(UploadBlock.of(eligibility.reasons.orEmpty()).messageKey)
+
+            val policy = repo.fetchUploadPolicy(file.name, file.length()).getOrElse { return fail("upload_error_policy", it) }
+
+            at(UploadStep.UPLOADING_FILE, 0.05f)
+            val uid = repo.uploadFileToS3(file, policy) { sent ->
+                // Told from the sending thread.
+                scope.launch {
+                    val now = _uploadState.value
+                    if (now is UploadState.Uploading && now.step == UploadStep.UPLOADING_FILE) {
+                        uploadFileProgress = sent
+                        at(UploadStep.UPLOADING_FILE, 0.05f + sent * 0.6f)
+                    }
+                }
+            }.getOrElse { return fail("upload_error_s3", it) }
+
+            at(UploadStep.TRANSCODING, 0.65f)
+            repo.createTranscoding(uid).getOrElse { return fail("upload_error_transcoding", it) }
+            var ready = false
+            repo.pollTranscodingStatus(uid).collect { (status, percent) ->
+                ready = status == TranscodingStatus.FINISHED
+                at(UploadStep.TRANSCODING, 0.65f + 0.2f * (percent ?: 0).coerceIn(0, 100) / 100f)
+            }
+            if (!ready) return fail("upload_error_transcoding_server")
+
+            at(UploadStep.CREATING_TRACK, 0.88f)
+            val metadata = buildUploadMetadata()
+            val urn = repo.createTrack(uid, metadata, file.name).getOrElse {
+                return fail(if (metadata.isScheduled) "upload_error_schedule_next_pro" else "upload_error_creation", it)
+            }.urn
+
+            artworkBitmap?.let { artwork ->
+                at(UploadStep.UPLOADING_ARTWORK, 0.94f)
+                val jpeg = withContext(Dispatchers.Default) { artwork.toJpegBase64() }
+                if (repo.uploadArtwork(urn, jpeg).isFailure) uploadWarnings = uploadWarnings + "upload_error_artwork"
+            }
+            if (selectedCommerceOption == CommerceOption.STOREFRONT && hasStorefront && storefrontLink.isNotBlank()) {
+                try {
+                    saveStorefrontInternal(urn)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    uploadWarnings = uploadWarnings + "upload_error_storefront_save"
+                }
+            }
+            ProfileViewModel.triggerRefresh()
+            sentCount++
+            if (!isSeries) {
+                _uploadState.value = UploadState.Success(urn, metadata.title)
+                if (!isPageOpen) Toaster.show(if (sentCount > 1) str("upload_series_done", sentCount) else str("upload_background_done", metadata.title))
+            }
+            return true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return fail("upload_error_unknown", e)
         }
     }
 
@@ -809,6 +951,11 @@ class UploadViewModel(knownAccount: UploadAccount? = null) {
         isAmplified = false
         uploadWarnings = emptyList()
         fallbackTitle = null
+        waiting = emptyList()
+        sendsAll = false
+        sentCount = 0
+        isFileCover = false
+        isReused = false
         selectedFile = null
         selectedFileName = ""
         selectedFileSizeBytes = 0L
@@ -887,6 +1034,7 @@ class UploadViewModel(knownAccount: UploadAccount? = null) {
     /** The account may have changed, or have been used elsewhere, since the page was last open. */
     fun opened() {
         isPageOpen = true
+        scope.launch { template = withContext(Dispatchers.IO) { TrackNotes.here.template() } }
         if (!isLoggedIn) return
         loadUserProfile()
         account.load()

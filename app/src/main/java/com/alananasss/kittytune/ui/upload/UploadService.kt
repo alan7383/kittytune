@@ -91,7 +91,7 @@ class UploadService : Service() {
 
     private fun outcome(state: UploadState) {
         when (state) {
-            is UploadState.Success -> notify(FINISHED, builder(str("upload_screen_title")).setContentText(str("upload_background_done", state.trackTitle)).setAutoCancel(true).build())
+            is UploadState.Success -> notify(FINISHED, builder(str("upload_screen_title")).setContentText(UploadViewModel.current().sentCount.let { if (it > 1) str("upload_series_done", it) else str("upload_background_done", state.trackTitle) }).setAutoCancel(true).build())
             is UploadState.Error -> {
                 val why = str(state.messageKey, state.formatArg.orEmpty())
                 notify(FINISHED, builder(str("upload_error_title")).setContentText(why).setStyle(NotificationCompat.BigTextStyle().bigText(why)).setAutoCancel(true).build())

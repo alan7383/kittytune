@@ -50,6 +50,8 @@ class ArtistStudioTest {
         assertEquals(Amplify.NOT_ELIGIBLE, state("NOT_ELIGIBLE_DURATION_SHORT"))
         assertEquals(Amplify.PENDING, state("ELIGIBLE", enrolled = true))
         assertEquals(Amplify.NONE, state(null))
+        assertEquals("a check under way starts nothing", Amplify.NONE, state("PROCESSING"))
+        assertEquals(Amplify.PENDING, state("PROCESSING", enrolled = true))
     }
 
     @Test

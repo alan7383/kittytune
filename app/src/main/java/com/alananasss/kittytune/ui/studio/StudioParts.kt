@@ -4,6 +4,7 @@ package com.alananasss.kittytune.ui.studio
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -149,11 +150,11 @@ internal fun StudioGroup(blocks: List<@Composable (Shape) -> Unit>, modifier: Mo
 @Composable
 internal fun StudioBlock(
     shape: Shape, modifier: Modifier = Modifier, padding: Dp = 16.dp, color: Color = MaterialTheme.colorScheme.surfaceContainer,
-    onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+    onClick: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier.fillMaxWidth().clip(shape).background(color)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = hapticAction(HapticKind.UI, onClick)) else Modifier)
+            .then(if (onClick != null) Modifier.combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = hapticAction(HapticKind.UI, onClick)) else Modifier)
             .padding(padding),
         content = content,
     )

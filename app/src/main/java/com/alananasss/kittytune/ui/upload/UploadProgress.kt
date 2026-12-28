@@ -98,6 +98,7 @@ private fun InProgress(viewModel: UploadViewModel, state: UploadState.Uploading,
     LoadingIndicator(Modifier.size(132.dp))
     Spacer(Modifier.height(16.dp))
     Text(viewModel.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 2)
+    if (viewModel.isSeries) Text(str("upload_series_waiting", viewModel.waiting.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("${(progress * 100).toInt()} %", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(12.dp))
     LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
@@ -138,7 +139,7 @@ private fun InProgress(viewModel: UploadViewModel, state: UploadState.Uploading,
 @Composable
 private fun Done(viewModel: UploadViewModel, state: UploadState.Success, links: UploadLinks) {
     val id = state.trackUrn.substringAfterLast(":").toLongOrNull() ?: 0L
-    Headline(str("upload_success_title"), str("upload_background_done", state.trackTitle), Icons.Rounded.CheckCircle)
+    Headline(str("upload_success_title"), if (viewModel.sentCount > 1) str("upload_series_done", viewModel.sentCount) else str("upload_background_done", state.trackTitle), Icons.Rounded.CheckCircle)
     val warnings = viewModel.uploadWarnings.map { str(it) }
     val offersAmplify = viewModel.amplifyProblem == null && !viewModel.amplify
     val notes = buildList<@Composable (androidx.compose.ui.graphics.Shape) -> Unit> {
@@ -171,6 +172,11 @@ private fun Done(viewModel: UploadViewModel, state: UploadState.Success, links: 
     }
     fun leave(where: () -> Unit) { viewModel.reset(); where() }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (viewModel.waiting.isNotEmpty()) {
+            Button(onClick = hapticAction(HapticKind.UI, viewModel::next), shapes = ButtonDefaults.shapes(), modifier = Modifier.height(56.dp)) { ButtonLabel(Icons.Rounded.CloudUpload, str("upload_series_next", viewModel.waiting.size)) }
+            FilledTonalButton(onClick = hapticAction(HapticKind.UI) { links.share(id) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(56.dp)) { ButtonLabel(Icons.Rounded.Share, str("studio_share")) }
+            return@FlowRow
+        }
         Button(onClick = hapticAction(HapticKind.UI) { links.share(id) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(56.dp)) { ButtonLabel(Icons.Rounded.Share, str("studio_share")) }
         FilledTonalButton(onClick = hapticAction(HapticKind.UI) { leave { links.track(id) } }, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(56.dp)) { ButtonLabel(Icons.Rounded.MusicNote, str("upload_btn_view_track")) }
         FilledTonalButton(onClick = hapticAction(HapticKind.UI) { leave(links.studio) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(56.dp)) { ButtonLabel(Icons.Rounded.BarChart, str("studio_title")) }

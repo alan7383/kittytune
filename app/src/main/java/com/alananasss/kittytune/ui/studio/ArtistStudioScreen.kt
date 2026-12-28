@@ -29,8 +29,11 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -45,6 +48,7 @@ import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RestoreFromTrash
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
@@ -58,14 +62,17 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,9 +83,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.ui.upload.PAGE_BOTTOM
@@ -91,6 +102,8 @@ import com.alananasss.kittytune.data.studio.StudioPlan
 import com.alananasss.kittytune.data.studio.StudioTotals
 import com.alananasss.kittytune.data.studio.StudioTrack
 import com.alananasss.kittytune.data.studio.StudioWindow
+import com.alananasss.kittytune.data.upload.SavedTrack
+import com.alananasss.kittytune.data.upload.TrackNotes
 import com.alananasss.kittytune.ui.common.AppSearchField
 import com.alananasss.kittytune.ui.common.ShimmerBox
 import com.alananasss.kittytune.ui.common.ShimmerHost
@@ -102,6 +115,9 @@ import com.alananasss.kittytune.ui.profile.GROUP_GAP
 import com.alananasss.kittytune.ui.profile.agoLabel
 import com.alananasss.kittytune.ui.profile.artistGroupShape
 import com.alananasss.kittytune.ui.profile.compactCount
+import com.alananasss.kittytune.ui.upload.UploadViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal val StudioMetric.icon: ImageVector
     get() = when (this) {
@@ -143,6 +159,7 @@ internal fun StudioAccess.label(): String = when (this) {
 fun ArtistStudioScreen(studio: ArtistStudio, links: StudioLinks) {
     LaunchedEffect(studio) { studio.loadHome() }
     val home = studio.home
+    val changes = rememberTrackChanges(studio)
     var amplifying by remember { mutableStateOf<StudioTrack?>(null) }
 
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding(), contentPadding = PaddingValues(start = artistGutter(), end = artistGutter(), top = 12.dp, bottom = PAGE_BOTTOM)) {
@@ -170,7 +187,7 @@ fun ArtistStudioScreen(studio: ArtistStudio, links: StudioLinks) {
                         tracks.isEmpty() -> StudioNotice(Icons.Rounded.CloudUpload, str("studio_no_uploads"), str("studio_no_uploads_desc"), str("upload_screen_title"), links.upload)
                         else -> Column(verticalArrangement = Arrangement.spacedBy(GROUP_GAP)) {
                             tracks.forEachIndexed { index, track ->
-                                StudioTrackRow(track, home.plan, artistGroupShape(index, tracks.size, outer = 24.dp), links) { amplifying = track }
+                                StudioTrackRow(track, home.plan, artistGroupShape(index, tracks.size, outer = 24.dp), links, { changes.ask(listOf(track), it) }) { amplifying = track }
                             }
                         }
                     }
@@ -275,12 +292,24 @@ private fun StatTiles(week: StudioTotals?, allTime: StudioTotals?, onMetric: (St
 
 /** An upload, its numbers, and what can be done with it: to the right when there is room, under it when there is not. */
 @Composable
-internal fun StudioTrackRow(track: StudioTrack, plan: StudioPlan, shape: Shape, links: StudioLinks, onAmplify: () -> Unit) {
+internal fun StudioTrackRow(
+    track: StudioTrack, plan: StudioPlan, shape: Shape, links: StudioLinks, onChange: (TrackChange) -> Unit,
+    /** Whether it is picked, or null while nothing is being picked. */
+    picked: Boolean? = null,
+    onPick: (() -> Unit)? = null, onAmplify: () -> Unit,
+) {
     BoxWithConstraints {
         val wide = maxWidth >= STUDIO_WIDE
-        StudioBlock(shape, padding = 12.dp, onClick = hapticAction(HapticKind.UI) { links.track(track.id) }) {
+        StudioBlock(
+            shape, if (picked != null) Modifier.semantics { selected = picked } else Modifier, padding = 12.dp,
+            color = if (picked == true) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f).compositeOver(MaterialTheme.colorScheme.surfaceContainer) else MaterialTheme.colorScheme.surfaceContainer,
+            onClick = hapticAction(HapticKind.UI) { if (picked != null) onPick?.invoke() else links.track(track.id) }, onLongClick = onPick,
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StudioCover(track.artworkUrl, 64.dp)
+                Box(contentAlignment = Alignment.Center) {
+                    StudioCover(track.artworkUrl, 64.dp)
+                    if (picked != null) PickMark(picked)
+                }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(track.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -302,16 +331,20 @@ internal fun StudioTrackRow(track: StudioTrack, plan: StudioPlan, shape: Shape, 
                         }
                     }
                 }
-                if (wide) TrackActions(track, links, onAmplify) else TrackMenu(track, plan, links)
+                if (picked == null) {
+                    if (wide) TrackActions(track, links, true, onAmplify)
+                    TrackMenu(track, plan, links, !wide, onChange, onPick)
+                }
             }
-            if (!wide) Row(Modifier.padding(top = 8.dp)) { TrackActions(track, links, onAmplify) }
+            if (!wide && picked == null) Row(Modifier.padding(top = 8.dp)) { TrackActions(track, links, false, onAmplify) }
         }
     }
 }
 
+/** [distribute] is left to the menu where the row is narrow. The rest goes to a second line when a label is long. */
 @Composable
-private fun TrackActions(track: StudioTrack, links: StudioLinks, onAmplify: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun TrackActions(track: StudioTrack, links: StudioLinks, distribute: Boolean, onAmplify: () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (track.amplify != Amplify.NONE) {
             val on = track.amplify == Amplify.ACTIVE || track.amplify == Amplify.AVAILABLE
             AssistChip(
@@ -331,22 +364,33 @@ private fun TrackActions(track: StudioTrack, links: StudioLinks, onAmplify: () -
         RowButton(Icons.Rounded.BarChart, str("studio_insights")) { links.insights(StudioMetric.PLAYS, StudioWindow.ALL_TIME, track.id, track.title) }
         RowButton(Icons.Rounded.Edit, str("studio_edit")) { links.edit(track.id) }
         RowButton(Icons.Rounded.Share, str("studio_share")) { links.share(track.id) }
-        RowButton(Icons.Rounded.RocketLaunch, str("studio_distribute")) { links.web(DISTRIBUTION_URL) }
+        if (distribute) RowButton(Icons.Rounded.RocketLaunch, str("studio_distribute")) { links.web(DISTRIBUTION_URL) }
     }
 }
 
+/** Everything a track can be asked. [all] is for a narrow row, which has no room for some of its buttons. */
 @Composable
-private fun TrackMenu(track: StudioTrack, plan: StudioPlan, links: StudioLinks) {
+private fun TrackMenu(track: StudioTrack, plan: StudioPlan, links: StudioLinks, all: Boolean, onChange: (TrackChange) -> Unit, onPick: (() -> Unit)?) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = hapticAction(HapticKind.UI) { open = true }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Rounded.MoreVert, str("artist_more")) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(20.dp)) {
             fun choose(action: () -> Unit) { open = false; action() }
-            DropdownMenuItem(text = { Text(str("studio_edit")) }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = hapticAction(HapticKind.UI) { choose { links.edit(track.id) } })
-            DropdownMenuItem(text = { Text(str("studio_share")) }, leadingIcon = { Icon(Icons.Rounded.Share, null) }, onClick = hapticAction(HapticKind.UI) { choose { links.share(track.id) } })
+            if (all) {
+                DropdownMenuItem(text = { Text(str("studio_edit")) }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = hapticAction(HapticKind.UI) { choose { links.edit(track.id) } })
+                DropdownMenuItem(text = { Text(str("studio_share")) }, leadingIcon = { Icon(Icons.Rounded.Share, null) }, onClick = hapticAction(HapticKind.UI) { choose { links.share(track.id) } })
+                DropdownMenuItem(
+                    text = { Text(str("studio_distribute")) }, leadingIcon = { Icon(Icons.Rounded.RocketLaunch, null) },
+                    trailingIcon = if (plan != StudioPlan.PRO) { { StudioBadge("PRO") } } else null, onClick = hapticAction(HapticKind.UI) { choose { links.web(DISTRIBUTION_URL) } },
+                )
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            }
+            AccessItems(track.access) { choose { onChange(TrackChange.Access(it)) } }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            if (onPick != null) DropdownMenuItem(text = { Text(str("studio_select")) }, leadingIcon = { Icon(Icons.Rounded.CheckCircle, null) }, onClick = hapticAction(HapticKind.UI) { choose(onPick) })
             DropdownMenuItem(
-                text = { Text(str("studio_distribute")) }, leadingIcon = { Icon(Icons.Rounded.RocketLaunch, null) },
-                trailingIcon = if (plan != StudioPlan.PRO) { { StudioBadge("PRO") } } else null, onClick = hapticAction(HapticKind.UI) { choose { links.web(DISTRIBUTION_URL) } },
+                text = { Text(str("btn_delete")) }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = hapticAction(HapticKind.UI) { choose { onChange(TrackChange.Delete) } },
+                colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error, leadingIconColor = MaterialTheme.colorScheme.error),
             )
         }
     }
@@ -407,7 +451,8 @@ internal fun LatestUpload(studio: ArtistStudio, links: StudioLinks) {
     val home = studio.home ?: return
     val track = home.tracks?.firstOrNull() ?: return
     var amplifying by remember { mutableStateOf(false) }
-    StudioTrackRow(track, home.plan, RoundedCornerShape(24.dp), links) { amplifying = true }
+    val changes = rememberTrackChanges(studio)
+    StudioTrackRow(track, home.plan, RoundedCornerShape(24.dp), links, { changes.ask(listOf(track), it) }) { amplifying = true }
     if (amplifying) TrackAmplify(track, home.plan, studio, links) { amplifying = false }
 }
 
@@ -425,86 +470,124 @@ fun StudioTracksScreen(studio: ArtistStudio, links: StudioLinks, initialAccess: 
     var amplifying by remember { mutableStateOf<StudioTrack?>(null) }
     val plan = studio.home?.plan ?: StudioPlan.FREE
     val shown = remember(studio.tracks, access, sort, query) { studio.tracks.shown(access, query, sort) }
+    val changes = rememberTrackChanges(studio)
+    // Picking belongs to this page, and what a filter hides is not picked: nothing unseen can be deleted.
+    DisposableEffect(studio) { onDispose { studio.stopSelecting() } }
+    var deleted by remember { mutableStateOf<List<SavedTrack>>(emptyList()) }
+    var showingDeleted by remember { mutableStateOf(false) }
+    // Read again after each change, which may have deleted some.
+    LaunchedEffect(studio.changing == null) { deleted = withContext(Dispatchers.IO) { TrackNotes.here.deleted() } }
+    val picked = studio.selection?.let { ids -> shown.filter { it.id in ids } }
+    BackHandler(enabled = picked != null) { studio.stopSelecting() }
 
-    LazyColumn(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding(),
-        contentPadding = PaddingValues(start = artistGutter(), end = artistGutter(), top = 12.dp, bottom = PAGE_BOTTOM),
-        verticalArrangement = Arrangement.spacedBy(GROUP_GAP),
-    ) {
-        item(key = "header") {
-            StudioPageHeader(str("studio_uploads"), if (studio.tracks.isEmpty()) null else str("studio_tracks_count", studio.tracks.size), Icons.Rounded.LibraryMusic, links.back) {
-                Tip(str("upload_screen_title")) {
-                    FilledTonalIconButton(onClick = hapticAction(HapticKind.UI, links.upload), shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.CloudUpload, str("upload_screen_title"))
-                    }
-                }
-            }
-            val quota = studio.quota
-            val credits = studio.credits
-            if (quota != null || credits != null) {
-                Spacer(Modifier.height(16.dp))
-                StudioGroup(listOfNotNull(
-                    quota?.let { left -> { shape -> StudioBlock(shape) { StudioQuota(left) } } },
-                    credits?.let { left -> { shape -> StudioBlock(shape) { Text("Amplify · ${creditsLabel(left)}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) } } },
-                ))
-            }
-            if (shown.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = hapticAction(HapticKind.UI) { links.playAll(shown.map { it.id }, false) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(48.dp)) {
-                        Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(20.dp))
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+        if (picked != null) SelectionBar(picked, shown.size, studio, changes) { studio.select(shown.map { it.id }) }
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(start = artistGutter(), end = artistGutter(), top = 12.dp, bottom = PAGE_BOTTOM),
+            verticalArrangement = Arrangement.spacedBy(GROUP_GAP),
+        ) {
+            item(key = "header") {
+                StudioPageHeader(str("studio_uploads"), if (studio.tracks.isEmpty()) null else str("studio_tracks_count", studio.tracks.size), Icons.Rounded.LibraryMusic, links.back) {
+                    if (deleted.isNotEmpty() && picked == null) {
+                        Tip(str("studio_deleted_title")) {
+                            FilledTonalIconButton(onClick = hapticAction(HapticKind.UI) { showingDeleted = true }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Rounded.RestoreFromTrash, str("studio_deleted_title"))
+                            }
+                        }
                         Spacer(Modifier.width(8.dp))
-                        Text(str("studio_play"), fontWeight = FontWeight.Bold)
                     }
-                    FilledTonalButton(onClick = hapticAction(HapticKind.UI) { links.playAll(shown.map { it.id }, true) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(48.dp)) {
-                        Icon(Icons.Rounded.Shuffle, null, modifier = Modifier.size(20.dp))
+                    if (shown.isNotEmpty() && picked == null) {
+                        Tip(str("studio_select")) {
+                            FilledTonalIconButton(onClick = hapticAction(HapticKind.UI) { studio.select() }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Rounded.Checklist, str("studio_select"))
+                            }
+                        }
                         Spacer(Modifier.width(8.dp))
-                        Text(str("btn_shuffle"), fontWeight = FontWeight.Bold)
+                    }
+                    Tip(str("upload_screen_title")) {
+                        FilledTonalIconButton(onClick = hapticAction(HapticKind.UI, links.upload), shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Rounded.CloudUpload, str("upload_screen_title"))
+                        }
                     }
                 }
+                val quota = studio.quota
+                val credits = studio.credits
+                if (quota != null || credits != null) {
+                    Spacer(Modifier.height(16.dp))
+                    StudioGroup(listOfNotNull(
+                        quota?.let { left -> { shape -> StudioBlock(shape) { StudioQuota(left) } } },
+                        credits?.let { left -> { shape -> StudioBlock(shape) { Text("Amplify · ${creditsLabel(left)}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) } } },
+                    ))
+                }
+                if (shown.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = hapticAction(HapticKind.UI) { links.playAll(shown.map { it.id }, false) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(48.dp)) {
+                            Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(str("studio_play"), fontWeight = FontWeight.Bold)
+                        }
+                        FilledTonalButton(onClick = hapticAction(HapticKind.UI) { links.playAll(shown.map { it.id }, true) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(48.dp)) {
+                            Icon(Icons.Rounded.Shuffle, null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(str("btn_shuffle"), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                AppSearchField(query, { query = it }, str("studio_search_tracks"), Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf<StudioAccess?>(null) + StudioAccess.entries).forEach { choice ->
+                        StudioChip(access == choice, choice?.label() ?: str("studio_filter_all")) { access = choice }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    StudioSort.entries.forEach { choice ->
+                        StudioChip(
+                            sort == choice,
+                            when (choice) {
+                                StudioSort.RECENT -> str("studio_sort_recent")
+                                StudioSort.OLDEST -> str("studio_sort_oldest")
+                                StudioSort.TITLE -> str("studio_sort_title")
+                                StudioSort.PLAYS -> str("studio_plays")
+                                StudioSort.LIKES -> str("studio_likes")
+                                StudioSort.COMMENTS -> str("studio_comments")
+                            },
+                        ) { sort = choice }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
             }
-            Spacer(Modifier.height(16.dp))
-            AppSearchField(query, { query = it }, str("studio_search_tracks"), Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (listOf<StudioAccess?>(null) + StudioAccess.entries).forEach { choice ->
-                    StudioChip(access == choice, choice?.label() ?: str("studio_filter_all")) { access = choice }
-                }
-                Spacer(Modifier.width(12.dp))
-                StudioSort.entries.forEach { choice ->
-                    StudioChip(
-                        sort == choice,
-                        when (choice) {
-                            StudioSort.RECENT -> str("studio_sort_recent")
-                            StudioSort.OLDEST -> str("studio_sort_oldest")
-                            StudioSort.TITLE -> str("studio_sort_title")
-                            StudioSort.PLAYS -> str("studio_plays")
-                            StudioSort.LIKES -> str("studio_likes")
-                            StudioSort.COMMENTS -> str("studio_comments")
-                        },
-                    ) { sort = choice }
-                }
+            itemsIndexed(shown, key = { _, track -> track.id }) { index, track ->
+                StudioTrackRow(
+                    track, plan, artistGroupShape(index, shown.size, outer = 24.dp), links, { changes.ask(listOf(track), it) },
+                    picked = studio.selection?.contains(track.id), onPick = { studio.toggle(track.id) },
+                ) { amplifying = track }
             }
-            Spacer(Modifier.height(8.dp))
-        }
-        itemsIndexed(shown, key = { _, track -> track.id }) { index, track ->
-            StudioTrackRow(track, plan, artistGroupShape(index, shown.size, outer = 24.dp), links) { amplifying = track }
-        }
-        item(key = "end") {
-            when {
-                studio.tracksFailed -> StudioNotice(Icons.Rounded.CloudOff, str("studio_section_error"), null, str("studio_retry"), studio::loadTracks)
-                studio.tracksLoading && studio.tracks.isEmpty() -> ShimmerHost(Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(GROUP_GAP)) { repeat(6) { ShimmerBox(Modifier.fillMaxWidth().height(88.dp), artistGroupShape(it, 6, outer = 24.dp)) } }
+            item(key = "end") {
+                when {
+                    studio.tracksFailed -> StudioNotice(Icons.Rounded.CloudOff, str("studio_section_error"), null, str("studio_retry"), studio::loadTracks)
+                    studio.tracksLoading && studio.tracks.isEmpty() -> ShimmerHost(Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(GROUP_GAP)) { repeat(6) { ShimmerBox(Modifier.fillMaxWidth().height(88.dp), artistGroupShape(it, 6, outer = 24.dp)) } }
+                    }
+                    shown.isNotEmpty() || studio.tracksLoading -> Spacer(Modifier.height(24.dp))
+                    studio.tracks.isEmpty() -> StudioNotice(Icons.Rounded.CloudUpload, str("studio_no_uploads"), str("studio_no_uploads_desc"), str("upload_screen_title"), links.upload)
+                    query.isBlank() && access == StudioAccess.PRIVATE -> StudioNotice(Icons.Rounded.Lock, str("studio_no_private"), str("studio_no_private_desc"), str("upload_screen_title"), links.upload)
+                    query.isBlank() && access == StudioAccess.PUBLIC -> StudioNotice(Icons.Rounded.Public, str("studio_no_public"), str("studio_no_public_desc"), str("upload_screen_title"), links.upload)
+                    else -> StudioNotice(Icons.Rounded.Audiotrack, str("studio_nothing_matches"), null)
                 }
-                shown.isNotEmpty() || studio.tracksLoading -> Spacer(Modifier.height(24.dp))
-                studio.tracks.isEmpty() -> StudioNotice(Icons.Rounded.CloudUpload, str("studio_no_uploads"), str("studio_no_uploads_desc"), str("upload_screen_title"), links.upload)
-                query.isBlank() && access == StudioAccess.PRIVATE -> StudioNotice(Icons.Rounded.Lock, str("studio_no_private"), str("studio_no_private_desc"), str("upload_screen_title"), links.upload)
-                query.isBlank() && access == StudioAccess.PUBLIC -> StudioNotice(Icons.Rounded.Public, str("studio_no_public"), str("studio_no_public_desc"), str("upload_screen_title"), links.upload)
-                else -> StudioNotice(Icons.Rounded.Audiotrack, str("studio_nothing_matches"), null)
             }
         }
     }
     amplifying?.let { TrackAmplify(it, plan, studio, links) { amplifying = null } }
+    if (showingDeleted && deleted.isNotEmpty()) {
+        DeletedTracksPanel(
+            deleted, { TrackNotes.here.artworkOf(it)?.path },
+            onReuse = { saved -> if (UploadViewModel.current().reuse(saved, TrackNotes.here.artworkOf(saved.id))) { showingDeleted = false; links.upload() } },
+            onForget = { saved -> TrackNotes.here.forget(saved.id); deleted = deleted - saved },
+        ) { showingDeleted = false }
+    }
 }
 
 @Composable

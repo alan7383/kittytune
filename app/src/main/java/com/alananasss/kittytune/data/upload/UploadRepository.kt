@@ -257,7 +257,54 @@ class UploadRepository {
         }
     }
 
+    /** Changes who can listen to a track, and nothing else: SoundCloud keeps every field it is not sent. */
+    suspend fun changeAccess(trackId: Long, access: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = EditTrackInputPayload(urn = "soundcloud:tracks:$trackId", trackInput = TrackInputData(shareAccess = access))
+            val errors = api.editTrackGraphQl(EditTrackGraphQlRequest(variables = EditTrackVariables(trackEditInput = payload))).errors
+            if (!errors.isNullOrEmpty()) throw Exception(errors.joinToString { it.message })
+        }
+    }
+
+    /** Changes only what is given. [change] is told what the track says now, and answers what it should say. */
+    suspend fun changeDetails(trackId: Long, change: (EditableTrackItemData) -> TrackInputData, artworkJpeg: String?): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val urn = "soundcloud:tracks:$trackId"
+            val now = getEditableTrack(urn).getOrThrow() ?: error("no such track")
+            val input = change(now)
+            if (input != TrackInputData()) {
+                val errors = api.editTrackGraphQl(EditTrackGraphQlRequest(variables = EditTrackVariables(trackEditInput = EditTrackInputPayload(urn, input)))).errors
+                if (!errors.isNullOrEmpty()) throw Exception(errors.joinToString { it.message })
+            }
+            artworkJpeg?.let { uploadArtwork(urn, it).getOrThrow() }
+            Unit
+        }
+    }
+
+    /** Keeps on this device what a track about to be deleted says, when SoundCloud can still tell it. */
+    private suspend fun keepDetails(trackId: Long): Boolean = try {
+        val now = getEditableTrack("soundcloud:tracks:$trackId").getOrNull()
+        val web = getWebTrack(trackId)
+        if (now == null) false else {
+            val artwork = now.artworkUrlTemplate?.replace("{size}", "t500x500")?.let { url ->
+                runCatching { s3HttpClient.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body?.bytes() else null } }.getOrNull()
+            }
+            TrackNotes.here.keep(SavedTrack(trackId, System.currentTimeMillis(), now.toMetadata(web)), artwork)
+            true
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
     suspend fun deleteTrack(trackUrnOrId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val kept = trackUrnOrId.substringAfterLast(":").toLongOrNull()?.takeIf { keepDetails(it) }
+        // A track that stays on SoundCloud is not one of the deleted ones.
+        deleteOnSoundCloud(trackUrnOrId).onFailure { kept?.let(TrackNotes.here::forget) }
+    }
+
+    private suspend fun deleteOnSoundCloud(trackUrnOrId: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanId = trackUrnOrId.substringAfterLast(":")
             val fullUrn = if (trackUrnOrId.startsWith("soundcloud:tracks:")) trackUrnOrId else "soundcloud:tracks:$trackUrnOrId"

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -29,12 +30,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Save
@@ -45,6 +48,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
@@ -84,6 +88,7 @@ import com.alananasss.kittytune.ui.studio.AmplifyDialog
 import com.alananasss.kittytune.ui.studio.StudioBlock
 import com.alananasss.kittytune.ui.studio.StudioGroup
 import com.alananasss.kittytune.ui.studio.StudioQuota
+import com.alananasss.kittytune.ui.studio.StudioSwitch
 import com.alananasss.kittytune.ui.studio.StudioNotice
 import com.alananasss.kittytune.ui.studio.StudioBadge
 import com.alananasss.kittytune.ui.studio.StudioPageHeader
@@ -112,6 +117,8 @@ fun UploadScreen(viewModel: UploadViewModel, trackIdToEdit: String? = null, link
     fun leave() {
         when {
             state is UploadState.Uploading -> links.back()
+            // The files that wait are still there on the way back.
+            state is UploadState.Success && viewModel.waiting.isNotEmpty() -> links.back()
             state is UploadState.Success -> { viewModel.reset(); links.back() }
             viewModel.hasUnsavedChanges -> dialog = UploadDialog.DISCARD
             else -> { viewModel.reset(); links.back() }
@@ -168,7 +175,7 @@ fun UploadScreen(viewModel: UploadViewModel, trackIdToEdit: String? = null, link
         ) { viewModel.showDeleteConfirmationDialog = false }
     }
     viewModel.tempArtworkBitmap?.let { picture ->
-        TrackArtworkCropDialog(bitmap = picture, onDismiss = { viewModel.tempArtworkBitmap = null }, onSave = { viewModel.artworkBitmap = it; viewModel.tempArtworkBitmap = null })
+        TrackArtworkCropDialog(bitmap = picture, onDismiss = { viewModel.tempArtworkBitmap = null }, onSave = { viewModel.setArtwork(it); viewModel.tempArtworkBitmap = null })
     }
 }
 
@@ -192,7 +199,7 @@ private fun HeaderActions(viewModel: UploadViewModel, links: UploadLinks) {
         }
     } else if (viewModel.selectedFile != null) {
         Button(onClick = hapticAction(HapticKind.UI, viewModel::startUpload), enabled = viewModel.canSubmit, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(56.dp)) {
-            ButtonLabel(Icons.Rounded.CloudUpload, str("upload_btn_submit"))
+            ButtonLabel(Icons.Rounded.CloudUpload, if (viewModel.isSeries) str("upload_series_send", viewModel.waiting.size + 1) else str("upload_btn_submit"))
         }
     }
 }
@@ -221,6 +228,12 @@ private fun AccountLimits(viewModel: UploadViewModel) {
 internal fun FilePicker(viewModel: UploadViewModel, over: Boolean, pick: () -> Unit) {
     val container by animateColorAsState(if (over) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer, label = "uploadDrop")
     UploadPage(Modifier.fillMaxSize(), padding = PaddingValues(horizontal = artistGutter(), vertical = 8.dp), horizontal = Alignment.CenterHorizontally) {
+        if (viewModel.title.isNotBlank()) {
+            StudioBlock(RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
+                Text(str("upload_reuse_ready", viewModel.title), color = MaterialTheme.colorScheme.onTertiaryContainer, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(12.dp))
+        }
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(36.dp)).background(container).clickable(onClick = hapticAction(HapticKind.UI, pick)).padding(horizontal = 24.dp, vertical = 56.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -261,6 +274,11 @@ internal fun Editor(viewModel: UploadViewModel, pickers: UploadPickers, open: (U
                 Summary(viewModel, pickers, wide = false)
                 Tabs(viewModel)
                 Column { Section(viewModel, open) }
+                // On a phone the form comes first.
+                if (!viewModel.isEditMode) {
+                    if (viewModel.waiting.isEmpty()) Series(viewModel, pickers.more)
+                    TemplateBlock(viewModel)
+                }
             }
         }
     }
@@ -322,6 +340,54 @@ private fun Summary(viewModel: UploadViewModel, pickers: UploadPickers, wide: Bo
         }
     }
     AccountLimits(viewModel)
+    if (!viewModel.isEditMode && (wide || viewModel.waiting.isNotEmpty())) Series(viewModel, pickers.more)
+    if (!viewModel.isEditMode && wide) TemplateBlock(viewModel)
+}
+
+/** The files that come after this one. */
+@Composable
+private fun Series(viewModel: UploadViewModel, add: () -> Unit) {
+    val waiting = viewModel.waiting
+    val blocks = buildList<@Composable (androidx.compose.ui.graphics.Shape) -> Unit> {
+        add { shape ->
+            StudioBlock(shape, onClick = hapticAction(HapticKind.UI, add)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.LibraryAdd, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(if (waiting.isEmpty()) str("upload_series_add") else str("upload_series_waiting", waiting.size), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(str("upload_series_hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        if (waiting.isNotEmpty()) add { shape -> StudioSwitch(shape, str("upload_series_all"), str("upload_series_all_desc"), viewModel.sendsAll, { viewModel.sendsAll = it }) }
+        waiting.forEach { file ->
+            add { shape ->
+                StudioBlock(shape, padding = 8.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(file.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                        IconButton(onClick = hapticAction(HapticKind.UI) { viewModel.removeWaiting(file) }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Rounded.Close, str("btn_delete")) }
+                    }
+                }
+            }
+        }
+    }
+    StudioGroup(blocks)
+}
+
+/** What the artist fills in the same way each time. */
+@Composable
+private fun TemplateBlock(viewModel: UploadViewModel) {
+    StudioBlock(RoundedCornerShape(24.dp)) {
+        Text(str("upload_template"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(str("upload_template_hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (viewModel.template != null) FilledTonalButton(onClick = hapticAction(HapticKind.UI, viewModel::useTemplate), shapes = ButtonDefaults.shapes()) { Text(str("upload_template_use"), fontWeight = FontWeight.Bold) }
+            TextButton(onClick = hapticAction(HapticKind.UI, viewModel::saveTemplate), shapes = ButtonDefaults.shapes()) { Text(str(if (viewModel.template == null) "upload_template_save" else "upload_template_update")) }
+        }
+    }
 }
 
 @Composable
