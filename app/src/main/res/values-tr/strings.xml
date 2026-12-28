@@ -5206,4 +5206,14 @@
     <string name="follow_refused_blocked">%1$s sizi engelledi, onu takip edemezsiniz.</string>
     <string name="follow_refused_age">%2$s adlı kişiyi yalnızca %1$d yaş ve üzeri takip edebilir.</string>
     <string name="follow_refused_age_unknown">%1$s adlı kişiyi takip etmek için önce SoundCloud’da yaşınızı ekleyin.</string>
+    <string name="likes_vibes_title">Ruh hâlleri</string>
+    <string name="likes_vibes_sub">Beğenilerin türe veya ruh hâline göre</string>
+    <string name="likes_vibes_show">Ruh hâline göre filtrele</string>
+    <string name="vibe_frantic">Çılgın</string>
+    <string name="vibe_restless">Huzursuz</string>
+    <string name="vibe_seductive">Baştan çıkarıcı</string>
+    <string name="vibe_rage">Öfke</string>
+    <string name="vibe_bold">Cesur</string>
+    <string name="vibe_confident">Özgüvenli</string>
+    <string name="likes_vibes_all">Tümünü göster</string>
 </resources>

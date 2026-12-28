@@ -526,13 +526,15 @@ data class GraphQlLikesTrackUrn(
     @SerializedName("urn") val urn: String?
 )
 
+/** A genre or a mood SoundCloud sorted some of the likes into. */
 data class Vibe(
     val id: String,
     val displayName: String,
-    val color: String? = null,
-    val size: Int = 0,
     val trackIds: Set<Long> = emptySet()
 )
+
+/** "Hip Hop", "Hip-Hop" and "hiphop" are one vibe: SoundCloud writes its ids in several ways. */
+internal fun vibeKey(id: String): String = id.lowercase().replace("&", "n").filter { it in 'a'..'z' }
 
 data class GraphQlFollowsRequest(
     @SerializedName("operationName") val operationName: String,

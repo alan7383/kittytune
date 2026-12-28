@@ -5229,4 +5229,14 @@
     <string name="follow_refused_blocked">%1$s has blocked you, so you can’t follow them.</string>
     <string name="follow_refused_age">Only people aged %1$d and over can follow %2$s.</string>
     <string name="follow_refused_age_unknown">To follow %1$s, first add your age on SoundCloud.</string>
+    <string name="likes_vibes_title">Vibes</string>
+    <string name="likes_vibes_sub">Your likes by genre or mood</string>
+    <string name="likes_vibes_show">Filter by vibe</string>
+    <string name="vibe_frantic">Frantic</string>
+    <string name="vibe_restless">Restless</string>
+    <string name="vibe_seductive">Seductive</string>
+    <string name="vibe_rage">Rage</string>
+    <string name="vibe_bold">Bold</string>
+    <string name="vibe_confident">Confident</string>
+    <string name="likes_vibes_all">Show all</string>
 </resources>

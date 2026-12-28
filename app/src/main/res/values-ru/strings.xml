@@ -5267,4 +5267,14 @@
     <string name="follow_refused_blocked">%1$s заблокировал(а) вас, подписаться нельзя.</string>
     <string name="follow_refused_age">Подписаться на %2$s могут только люди от %1$d лет.</string>
     <string name="follow_refused_age_unknown">Чтобы подписаться на %1$s, сначала укажите возраст на SoundCloud.</string>
+    <string name="likes_vibes_title">Настроения</string>
+    <string name="likes_vibes_sub">Ваши лайки по жанру или настроению</string>
+    <string name="likes_vibes_show">Фильтр по настроению</string>
+    <string name="vibe_frantic">Неистовая</string>
+    <string name="vibe_restless">Беспокойная</string>
+    <string name="vibe_seductive">Соблазнительная</string>
+    <string name="vibe_rage">Ярость</string>
+    <string name="vibe_bold">Дерзкая</string>
+    <string name="vibe_confident">Уверенная</string>
+    <string name="likes_vibes_all">Показать все</string>
 </resources>

@@ -5208,4 +5208,14 @@
     <string name="follow_refused_blocked">%1$s đã chặn bạn nên bạn không thể theo dõi họ.</string>
     <string name="follow_refused_age">Chỉ người từ %1$d tuổi trở lên mới có thể theo dõi %2$s.</string>
     <string name="follow_refused_age_unknown">Để theo dõi %1$s, trước tiên hãy thêm tuổi của bạn trên SoundCloud.</string>
+    <string name="likes_vibes_title">Cảm xúc</string>
+    <string name="likes_vibes_sub">Bài hát đã thích theo thể loại hoặc tâm trạng</string>
+    <string name="likes_vibes_show">Lọc theo cảm xúc</string>
+    <string name="vibe_frantic">Cuồng nhiệt</string>
+    <string name="vibe_restless">Bồn chồn</string>
+    <string name="vibe_seductive">Quyến rũ</string>
+    <string name="vibe_rage">Cuồng nộ</string>
+    <string name="vibe_bold">Táo bạo</string>
+    <string name="vibe_confident">Tự tin</string>
+    <string name="likes_vibes_all">Hiện tất cả</string>
 </resources>

@@ -5215,4 +5215,14 @@
     <string name="follow_refused_blocked">%1$s bloqueou você, então não dá para seguir.</string>
     <string name="follow_refused_age">Só pessoas com %1$d anos ou mais podem seguir %2$s.</string>
     <string name="follow_refused_age_unknown">Para seguir %1$s, informe primeiro sua idade no SoundCloud.</string>
+    <string name="likes_vibes_title">Climas</string>
+    <string name="likes_vibes_sub">Suas curtidas por gênero ou humor</string>
+    <string name="likes_vibes_show">Filtrar por clima</string>
+    <string name="vibe_frantic">Frenética</string>
+    <string name="vibe_restless">Inquieta</string>
+    <string name="vibe_seductive">Sedutora</string>
+    <string name="vibe_rage">Fúria</string>
+    <string name="vibe_bold">Ousada</string>
+    <string name="vibe_confident">Confiante</string>
+    <string name="likes_vibes_all">Mostrar tudo</string>
 </resources>

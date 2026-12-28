@@ -38,7 +38,6 @@ class KittyTuneApp : Application(), ImageLoaderFactory {
         playerDependencies.initialize {
             com.alananasss.kittytune.data.LikeRepository.init(this)
             com.alananasss.kittytune.data.SocialProofRepository.init(this)
-            com.alananasss.kittytune.data.VibesRepository.init(this)
             com.alananasss.kittytune.data.DownloadManager.init(this)
             com.alananasss.kittytune.data.HistoryRepository.init(this)
             com.alananasss.kittytune.data.RecognitionHistoryRepository.init(this)

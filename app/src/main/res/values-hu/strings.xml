@@ -5213,4 +5213,14 @@
     <string name="follow_refused_blocked">%1$s letiltott, ezért nem követheted.</string>
     <string name="follow_refused_age">Csak %1$d éven felüliek követhetik: %2$s.</string>
     <string name="follow_refused_age_unknown">%1$s követéséhez előbb add meg az életkorodat a SoundCloudon.</string>
+    <string name="likes_vibes_title">Hangulatok</string>
+    <string name="likes_vibes_sub">A kedvelt számaid műfaj vagy hangulat szerint</string>
+    <string name="likes_vibes_show">Szűrés hangulat szerint</string>
+    <string name="vibe_frantic">Őrült tempó</string>
+    <string name="vibe_restless">Nyugtalan</string>
+    <string name="vibe_seductive">Csábító</string>
+    <string name="vibe_rage">Düh</string>
+    <string name="vibe_bold">Merész</string>
+    <string name="vibe_confident">Magabiztos</string>
+    <string name="likes_vibes_all">Összes megjelenítése</string>
 </resources>

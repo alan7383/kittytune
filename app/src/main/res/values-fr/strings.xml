@@ -5219,4 +5219,14 @@
     <string name="follow_refused_blocked">%1$s vous a bloqué, vous ne pouvez pas suivre ce compte.</string>
     <string name="follow_refused_age">Il faut avoir au moins %1$d ans pour suivre %2$s.</string>
     <string name="follow_refused_age_unknown">Pour suivre %1$s, indiquez d’abord votre âge sur SoundCloud.</string>
+    <string name="likes_vibes_title">Ambiances</string>
+    <string name="likes_vibes_sub">Vos likes par genre ou par humeur</string>
+    <string name="likes_vibes_show">Filtrer par ambiance</string>
+    <string name="vibe_frantic">Frénétique</string>
+    <string name="vibe_restless">Agitée</string>
+    <string name="vibe_seductive">Séduisante</string>
+    <string name="vibe_rage">Rage</string>
+    <string name="vibe_bold">Audacieuse</string>
+    <string name="vibe_confident">Confiante</string>
+    <string name="likes_vibes_all">Tout afficher</string>
 </resources>

@@ -744,7 +744,9 @@ fun PlaylistDetailScreen(
     val mixReferenceKey = mixReferenceProfile?.camelot
 
     val vibes by com.alananasss.kittytune.data.VibesRepository.vibes.collectAsState()
-    var selectedVibeId by remember { mutableStateOf<String?>(null) }
+    var selectedVibeId by remember(playlistId) { mutableStateOf<String?>(null) }
+    // Closed every time the page opens: the list comes first.
+    var showVibes by remember(playlistId) { mutableStateOf(false) }
 
     LaunchedEffect(playlistId, likedTracksRepo.size, isGuest) {
         if (playlistId == "likes" && !isGuest) {
@@ -754,28 +756,11 @@ fun PlaylistDetailScreen(
 
     val rawTracks = if (playlistId == "likes") likedTracksRepo else tracks
 
-    val tracksFilteredByVibe = remember(rawTracks, selectedVibeId, vibes, playlistId, reorderTick) {
-        if (selectedVibeId == null || playlistId != "likes") {
-            rawTracks
-        } else {
-            val selectedVibe = vibes.find { it.id == selectedVibeId }
-            if (selectedVibe != null && selectedVibe.trackIds.isNotEmpty()) {
-                rawTracks.filter { selectedVibe.trackIds.contains(it.id) }
-            } else if (selectedVibe != null) {
-                val idLower = selectedVibe.id.lowercase()
-                val nameLower = selectedVibe.displayName.lowercase()
-                rawTracks.filter { t ->
-                    val genre = t.genre.orEmpty().lowercase()
-                    val tagList = t.tagList.orEmpty().lowercase()
-                    val title = t.title.orEmpty().lowercase()
-                    genre.contains(idLower) || genre.contains(nameLower) || tagList.contains(idLower) || tagList.contains(
-                        nameLower
-                    ) || title.contains(idLower) || title.contains(nameLower)
-                }
-            } else {
-                rawTracks
-            }
-        }
+    val vibeChoices = remember(rawTracks, vibes, playlistId, reorderTick) { if (playlistId == "likes") vibeChoices(vibes, rawTracks) else emptyList() }
+    val selectedChoice = vibeChoices.firstOrNull { it.vibe.id == selectedVibeId }
+    val selectedVibe = selectedChoice?.vibe
+    val tracksFilteredByVibe = remember(rawTracks, selectedVibe, reorderTick) {
+        if (selectedVibe == null) rawTracks else rawTracks.filter { it.id in selectedVibe.trackIds }
     }
 
     val tracksToDisplay = remember(tracksFilteredByVibe, playlistSearchQuery, playlistSortBy, mixOrderedIds, reorderTick) {
@@ -2968,6 +2953,10 @@ fun PlaylistDetailScreen(
                                                         ) {
                                                             Icon(Icons.Default.Search, "Search")
                                                         }
+                                                        if (vibeChoices.isNotEmpty()) {
+                                                            Spacer(Modifier.width(12.dp))
+                                                            LikesVibeButton(showVibes, selectedChoice, onToggle = { showVibes = !showVibes }, iconSize = 24.dp)
+                                                        }
                                                         Spacer(Modifier.width(12.dp))
                                                         IconButton(
                                                             onClick = hapticAction(HapticKind.UI) { showPlaylistSortSheet = true },
@@ -2985,44 +2974,9 @@ fun PlaylistDetailScreen(
                                             Spacer(Modifier.height(16.dp))
                                         }
 
-                                        if (playlistId == "likes" && vibes.isNotEmpty() && !isGuest) {
-                                            item(key = "likes_vibes_row") {
-                                                androidx.compose.foundation.lazy.LazyRow(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(bottom = 16.dp),
-                                                    contentPadding = PaddingValues(horizontal = 24.dp),
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    items(vibes.size, key = { vibes[it].id }) { vibeIndex ->
-                                                        val vibe = vibes[vibeIndex]
-                                                        val isSelected = selectedVibeId == vibe.id
-
-                                                        Button(
-                                                            onClick = {
-                                                                view.performAppHaptic(HapticFeedbackConstants.KEYBOARD_TAP)
-                                                                selectedVibeId = if (isSelected) null else vibe.id
-                                                            },
-                                                            shapes = ButtonDefaults.shapes(),
-                                                            colors = ButtonDefaults.buttonColors(
-                                                                containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                                            ),
-                                                            contentPadding = PaddingValues(
-                                                                horizontal = 16.dp,
-                                                                vertical = 0.dp
-                                                            ),
-                                                            modifier = Modifier.height(40.dp)
-                                                        ) {
-                                                            Text(
-                                                                text = vibe.displayName.uppercase(java.util.Locale.getDefault()),
-                                                                style = MaterialTheme.typography.labelLarge,
-                                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                                            )
-                                                        }
-                                                    }
-                                                }
+                                        if (vibeChoices.isNotEmpty()) {
+                                            item(key = "likes_vibes") {
+                                                LikesVibePanel(showVibes, vibeChoices, selectedVibeId, { selectedVibeId = it }, Modifier.padding(horizontal = 16.dp))
                                             }
                                         }
 
