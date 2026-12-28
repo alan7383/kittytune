@@ -5,5 +5,14 @@
 
     class MusicWidgetReceiver : GlanceAppWidgetReceiver() {
         override val glanceAppWidget: GlanceAppWidget = MusicWidget()
+
+        override fun onUpdate(
+            context: android.content.Context,
+            appWidgetManager: android.appwidget.AppWidgetManager,
+            appWidgetIds: IntArray,
+        ) {
+            super.onUpdate(context, appWidgetManager, appWidgetIds)
+            MusicWidget.onWidgetAdded(context)
+        }
     }
 
