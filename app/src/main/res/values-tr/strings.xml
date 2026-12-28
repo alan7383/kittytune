@@ -5341,4 +5341,10 @@
     <string name="release_hours">sa</string>
     <string name="release_minutes">dk</string>
     <string name="release_seconds">sn</string>
+    <string name="downloads_filter_show">İndirilenleri filtrele</string>
+    <string name="downloads_filter_all">Tüm indirilenler</string>
+    <string name="downloads_search_hint">İndirilenlerde ara</string>
+    <string name="downloads_filtered_note">Tüm indirilenleri görmek için filtreyi kaldır</string>
+    <string name="downloads_clear_filters">Filtreyi kaldır</string>
+    <string name="downloads_go_library">Kitaplığa git</string>
 </resources>

@@ -5350,4 +5350,10 @@
     <string name="release_hours">h</string>
     <string name="release_minutes">min</string>
     <string name="release_seconds">s</string>
+    <string name="downloads_filter_show">Filtrar downloads</string>
+    <string name="downloads_filter_all">Todos os downloads</string>
+    <string name="downloads_search_hint">Buscar nos downloads</string>
+    <string name="downloads_filtered_note">Remova o filtro para ver todos os seus downloads</string>
+    <string name="downloads_clear_filters">Remover filtro</string>
+    <string name="downloads_go_library">Ir para a biblioteca</string>
 </resources>

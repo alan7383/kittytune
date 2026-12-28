@@ -5402,4 +5402,10 @@
     <string name="release_hours">ч</string>
     <string name="release_minutes">мин</string>
     <string name="release_seconds">с</string>
+    <string name="downloads_filter_show">Фильтр загрузок</string>
+    <string name="downloads_filter_all">Все загрузки</string>
+    <string name="downloads_search_hint">Поиск в загрузках</string>
+    <string name="downloads_filtered_note">Сбрось фильтр, чтобы увидеть все загрузки</string>
+    <string name="downloads_clear_filters">Сбросить фильтр</string>
+    <string name="downloads_go_library">В медиатеку</string>
 </resources>

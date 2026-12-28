@@ -25,6 +25,8 @@
         val localCoverPath: String?,
         val downloadedCount: Int,
         val firstArt: String?,
+    val isAlbum: Boolean = false,
+    val permalinkUrl: String? = null,
     )
 
     @Dao
@@ -32,7 +34,7 @@
         // tracks
         // A playlist may use a non-downloaded member's artwork as its fallback.
         @Query("""
-            SELECT P.id, P.title, P.artist, P.artworkUrl, P.localCoverPath,
+            SELECT P.id, P.title, P.artist, P.artworkUrl, P.localCoverPath, P.isAlbum, P.permalinkUrl,
                    COUNT(*) AS downloadedCount,
                    (SELECT COALESCE(NULLIF(A.localArtworkPath, ''), A.artworkUrl)
                     FROM playlist_track_cross_ref C

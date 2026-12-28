@@ -108,8 +108,8 @@ private fun iconOf(vibe: Vibe): ImageVector = LOOKS[vibeKey(vibe.id)] ?: Icons.R
 private class VibeTone(val strong: Color, val onStrong: Color, val soft: Color, val onSoft: Color)
 
 @Composable
-private fun toneOf(choice: VibeChoice): VibeTone = with(MaterialTheme.colorScheme) {
-    when (choice.accent % 3) {
+private fun toneOf(accent: Int): VibeTone = with(MaterialTheme.colorScheme) {
+    when (accent % 3) {
         0 -> VibeTone(primary, onPrimary, primaryContainer, onPrimaryContainer)
         1 -> VibeTone(tertiary, onTertiary, tertiaryContainer, onTertiaryContainer)
         // Its container is nearly the colour of the page on dark themes.
@@ -121,7 +121,7 @@ private fun toneOf(choice: VibeChoice): VibeTone = with(MaterialTheme.colorSchem
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun LikesVibeButton(open: Boolean, selected: VibeChoice?, onToggle: () -> Unit, modifier: Modifier = Modifier, size: Dp = 40.dp, iconSize: Dp = 20.dp) {
-    val tone = selected?.let { toneOf(it) }
+    val tone = selected?.let { toneOf(it.accent) }
     val container by animateColorAsState(tone?.strong ?: if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
     val content by animateColorAsState(tone?.onStrong ?: if (open) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
     val label = str("likes_vibes_show")
@@ -187,19 +187,36 @@ internal fun LikesVibePanel(open: Boolean, choices: List<VibeChoice>, selectedId
     }
 }
 
+@Composable
+private fun VibeTile(choice: VibeChoice, selected: Boolean, onSelect: (String?) -> Unit, removable: Boolean = false) = FilterTile(
+    vibeName(choice.vibe), iconOf(choice.vibe), choice.count, selected, choice.accent,
+    onClick = { onSelect(if (selected) null else choice.vibe.id) },
+    removeLabel = if (removable) str("likes_vibes_all") else null,
+)
+
+/** One choice of a filter: its icon on a cookie that turns once chosen, its name, and how many it leaves. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun VibeTile(choice: VibeChoice, selected: Boolean, onSelect: (String?) -> Unit, removable: Boolean = false) {
+internal fun FilterTile(
+    label: String,
+    icon: ImageVector,
+    count: Int,
+    selected: Boolean,
+    accent: Int,
+    onClick: () -> Unit,
+    /** Says that pressing it takes the filter off, and shows a cross. */
+    removeLabel: String? = null,
+) {
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
-    val tone = toneOf(choice)
+    val tone = toneOf(accent)
     val container by animateColorAsState(if (selected) tone.strong else scheme.surfaceContainerHighest)
     val content by animateColorAsState(if (selected) tone.onStrong else scheme.onSurface)
     val corner by animateDpAsState(if (selected) 16.dp else 26.dp, motion.fastSpatialSpec())
     val turn by animateFloatAsState(if (selected) 40f else 0f, motion.slowSpatialSpec())
     Surface(
         selected = selected,
-        onClick = hapticAction(HapticKind.UI) { onSelect(if (selected) null else choice.vibe.id) },
+        onClick = hapticAction(HapticKind.UI, onClick),
         shape = RoundedCornerShape(corner),
         color = container,
         contentColor = content,
@@ -207,15 +224,15 @@ private fun VibeTile(choice: VibeChoice, selected: Boolean, onSelect: (String?) 
         Row(Modifier.height(52.dp).padding(start = 8.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(36.dp).rotate(turn).clip(MaterialShapes.Cookie9Sided.toShape()).background(if (selected) tone.onStrong else tone.soft))
-                Icon(iconOf(choice.vibe), contentDescription = null, tint = if (selected) tone.strong else tone.onSoft, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = if (selected) tone.strong else tone.onSoft, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(10.dp))
-            Text(vibeName(choice.vibe), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.width(8.dp))
-            Text("${choice.count}", style = MaterialTheme.typography.labelMedium, color = content.copy(alpha = 0.72f))
-            if (removable) {
+            Text("$count", style = MaterialTheme.typography.labelMedium, color = content.copy(alpha = 0.72f))
+            if (removeLabel != null) {
                 Spacer(Modifier.width(8.dp))
-                Icon(Icons.Rounded.Close, contentDescription = str("likes_vibes_all"), modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Close, contentDescription = removeLabel, modifier = Modifier.size(18.dp))
             }
         }
     }

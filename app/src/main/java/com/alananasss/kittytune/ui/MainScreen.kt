@@ -1309,6 +1309,7 @@ fun MainScreen(
                                 onNavigate = { id ->
                                     when {
                                         id == "storage" -> navController.navigate("storage")
+                                        id == "library" -> if (!navController.popBackStack(Screen.Library.route, inclusive = false)) navController.navigate(Screen.Library.route)
                                         id.startsWith("tag:") -> {
                                             navController.navigate("tag/${id.removePrefix("tag:")}")
                                         }

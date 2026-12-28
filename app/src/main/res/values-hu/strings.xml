@@ -5348,4 +5348,10 @@
     <string name="release_hours">óra</string>
     <string name="release_minutes">perc</string>
     <string name="release_seconds">mp</string>
+    <string name="downloads_filter_show">Letöltések szűrése</string>
+    <string name="downloads_filter_all">Minden letöltés</string>
+    <string name="downloads_search_hint">Keresés a letöltésekben</string>
+    <string name="downloads_filtered_note">Töröld a szűrőt az összes letöltés megtekintéséhez</string>
+    <string name="downloads_clear_filters">Szűrő törlése</string>
+    <string name="downloads_go_library">Ugrás a könyvtárba</string>
 </resources>

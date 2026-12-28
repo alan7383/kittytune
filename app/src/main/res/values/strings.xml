@@ -5364,4 +5364,10 @@
     <string name="release_hours">hrs</string>
     <string name="release_minutes">mins</string>
     <string name="release_seconds">secs</string>
+    <string name="downloads_filter_show">Filter downloads</string>
+    <string name="downloads_filter_all">All downloads</string>
+    <string name="downloads_search_hint">Search downloads</string>
+    <string name="downloads_filtered_note">Clear the filter to see all your downloads</string>
+    <string name="downloads_clear_filters">Clear filter</string>
+    <string name="downloads_go_library">Go to library</string>
 </resources>
