@@ -4949,4 +4949,18 @@
     <string name="download_menu_count">Một lần nhấn sẽ tải</string>
     <string name="download_menu_all">Tất cả bài hát</string>
     <string name="download_menu_settings">Cài đặt tải xuống</string>
+    <string name="repost_react_with">Thả %1$s</string>
+    <string name="repost_no_reactions_for_emoji">Chưa có %1$s nào cho bài đăng lại này</string>
+    <string name="comment_reaction_support">💸: từ những người đã ủng hộ nghệ sĩ</string>
+    <string name="support_artist">Ủng hộ %1$s</string>
+    <string name="support_other_amount">Số tiền khác</string>
+    <string name="support_between">Từ %1$s đến %2$s</string>
+    <string name="support_pay">Tiếp tục thanh toán</string>
+    <string name="support_page_note">Bạn thanh toán trên trang của SoundCloud trong trình duyệt. KittyTune không bao giờ thấy thẻ của bạn.</string>
+    <string name="support_thanks">Cảm ơn bạn đã ủng hộ nghệ sĩ</string>
+    <string name="support_not_paid">Thanh toán không thành công</string>
+    <string name="support_unchecked">Không thể kiểm tra thanh toán với SoundCloud</string>
+    <string name="support_emoji_only">Chỉ gửi 💸</string>
+    <string name="free_support_title">Gửi 💸 mà không trả tiền</string>
+    <string name="free_support_sub">SoundCloud hiển thị giống 💸 của một khoản thanh toán thật, nên nghệ sĩ có thể nghĩ bạn đã trả tiền. Ứng dụng chính thức không cho phép việc này: đến nay chưa có trường hợp bị khóa nào được biết đến, nhưng bạn tự chịu rủi ro</string>
 </resources>

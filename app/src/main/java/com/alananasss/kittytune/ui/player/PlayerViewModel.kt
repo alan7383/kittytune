@@ -5205,47 +5205,6 @@ query CommentsWithReactions(
         commentsList.updateComment(commentId, change)
     }
 
-    fun emojiToCodepoint(emoji: String): String {
-        val trimmed = emoji.trim()
-        return when (trimmed) {
-            "🔥" -> "1f525"
-            "👏" -> "1f44f"
-            "🥹" -> "1f979"
-            "❤️" -> "2764"
-            "😍" -> "1f60d"
-            else -> {
-                try {
-                    trimmed.codePoints()
-                        .filter { it != 0xFE0F }
-                        .mapToObj { Integer.toHexString(it) }
-                        .toArray()
-                        .joinToString("-")
-                } catch (e: Exception) {
-                    trimmed
-                }
-            }
-        }
-    }
-
-    fun codepointToEmoji(codepoint: String): String {
-        val clean = codepoint.removePrefix("sc:interactiontypevalue:").trim().lowercase()
-        return when (clean) {
-            "1f525" -> "🔥"
-            "1f44f" -> "👏"
-            "1f979" -> "🥹"
-            "2764", "2764-fe0f" -> "❤️"
-            "1f60d" -> "😍"
-            else -> {
-                try {
-                    val cps = clean.split("-").map { it.toInt(16) }
-                    String(cps.toIntArray(), 0, cps.size)
-                } catch (e: Exception) {
-                    clean
-                }
-            }
-        }
-    }
-
     private fun parseTimestampFromUrn(urn: String?): Long {
         if (urn == null) return 0L
         val clean = urn.removePrefix("ts:").trim()
@@ -5264,12 +5223,64 @@ query CommentsWithReactions(
 
     private var reactionsTrackId = 0L
 
+    /** Where the rest of the people who left an emoji starts, for those with more than one page of them. */
+    private val nextReactionUsers = mutableMapOf<String, String>()
+    private val loadingMoreReactionUsers = mutableSetOf<String>()
+    val reactionMoments = ReactionMoments(viewModelScope, api)
+    val repostReactions = RepostReactions(viewModelScope, api)
+    val artistSupport: ArtistSupport = ArtistSupport(
+        viewModelScope, api,
+        openPage = ::openSupportPage,
+        pending = { PendingSupport.of(playerPrefs.getPendingSupport()) },
+        keepPending = { playerPrefs.setPendingSupport(it?.toString()) },
+        onEnd = { end ->
+            val text = when (end) {
+                ArtistSupport.Outcome.NOT_OPENED -> R.string.error_generic
+                ArtistSupport.Outcome.PAID -> R.string.support_thanks
+                ArtistSupport.Outcome.NOT_PAID -> R.string.support_not_paid
+                ArtistSupport.Outcome.FAILED -> R.string.support_unchecked
+            }
+            android.widget.Toast.makeText(getApplication(), getString(text), android.widget.Toast.LENGTH_LONG).show()
+            if (reactionsTrackId > 0L) loadTrackReactions(reactionsTrackId)
+        },
+    )
+
+    private fun openSupportPage(url: String) {
+        val tab = androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build()
+        tab.intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        tab.launchUrl(getApplication(), android.net.Uri.parse(url))
+    }
+
+    /** Opens the payment page for [amount], unless signed out. The emoji goes on the second being played, as [sendQuickReaction]'s do. */
+    fun supportArtist(creatorId: Long, trackId: Long, amount: Int, onOpened: () -> Unit) {
+        if (!requireSignedInForCommentAction(getString(R.string.login_to_interact))) return
+        val second = if (trackId > 0L && trackId == uiCurrentTrack?.id) (currentPosition / 1000L).coerceAtLeast(0L) else 0L
+        artistSupport.pay(PendingSupport(creatorId, trackId, second), amount, onOpened)
+    }
+
+    /** The emoji to offer for [trackId]: SoundCloud's three, then any other left on it when it is the one loaded. */
+    fun reactionsFor(trackId: Long): List<String> =
+        shownReactions(if (trackId == reactionsTrackId) trackReactionCounts else emptyMap())
+
+    fun toggleRepostReaction(repost: Repost, loaded: RepostEmoji, emoji: String) {
+        if (!requireSignedInForCommentAction(getString(R.string.login_to_interact))) return
+        repostReactions.toggle(repost, loaded, emoji) { android.widget.Toast.makeText(getApplication(), commentErrorText(classifySoundCloudCommentError(it, null)), android.widget.Toast.LENGTH_SHORT).show() }
+    }
+
+    /** The next page of the people who left [emoji], when there is one. */
+    fun loadMoreReactionUsers(trackId: Long, emoji: String) {
+        val cursor = nextReactionUsers[emoji] ?: return
+        if (trackId == reactionsTrackId && loadingMoreReactionUsers.add(emoji)) loadReactionUsersForEmoji(trackId, emoji, cursor)
+    }
+
     fun loadTrackReactions(trackId: Long) {
         if (trackId != reactionsTrackId) {
             // Not the previous track's, not even while these load or if they never come (guests get none).
             reactionsTrackId = trackId
             trackReactionCounts = emptyMap()
             trackReactionUsers = emptyMap()
+            nextReactionUsers.clear()
+            loadingMoreReactionUsers.clear()
         }
         viewModelScope.launch {
             try {
@@ -5279,21 +5290,8 @@ query CommentsWithReactions(
                 val variables = GraphQlVariablesReactionCounts(parentUrn = parentUrn)
                 val request = GraphQlRequest("InteractionCountsByParent", query, variables)
                 val responseJson = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
-                val countsMap = mutableMapOf<String, Int>()
                 if (trackId != reactionsTrackId) return@launch
-                val data = responseJson.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: return@launch
-                val parentObj = data.getAsJsonObject("interactionCountsByParent")
-                val countsArray = parentObj?.getAsJsonArray("interactionCounts")
-                countsArray?.forEach { el ->
-                    val obj = el.asJsonObject
-                    val urn = obj.get("interactionTypeValueUrn")?.asString ?: ""
-                    val count = obj.get("count")?.asInt ?: 0
-                    val rawCodepoint = urn.substringAfter("sc:interactiontypevalue:", "")
-                    val emoji = codepointToEmoji(rawCodepoint)
-                    if (emoji.isNotEmpty() && count > 0) {
-                        countsMap[emoji] = count
-                    }
-                }
+                val countsMap = responseJson.reactionCounts()
                 trackReactionCounts = countsMap
                 if (countsMap.isEmpty()) {
                     trackReactionUsers = emptyMap()
@@ -5308,19 +5306,19 @@ query CommentsWithReactions(
         }
     }
 
-    fun loadReactionUsersForEmoji(trackId: Long, emoji: String) {
+    fun loadReactionUsersForEmoji(trackId: Long, emoji: String, cursor: String = "") {
         viewModelScope.launch {
             try {
                 isReactionsLoading = true
                 val parentUrn = "soundcloud:tracks:$trackId"
-                val codepoint = emojiToCodepoint(emoji)
-                val interactionTypeValueUrn = "sc:interactiontypevalue:$codepoint"
+                val interactionTypeValueUrn = emoji.reactionUrn()
                 val query =
                     "query PaginatedReactionUsers(" + '$' + "interactionTypeValueUrn: String!, " + '$' + "parentUrn: String!, " + '$' + "interactionTypeUrn: String!, " + '$' + "cursor: String!, " + '$' + "limit: Int!) { parentInteractions(interactionTypeValueUrn: " + '$' + "interactionTypeValueUrn, parentUrn: " + '$' + "parentUrn, interactionTypeUrn: " + '$' + "interactionTypeUrn, limit: " + '$' + "limit, cursor: " + '$' + "cursor) { pageInfo { endCursor, hasNextPage } interactions { targetUrn, user { urn, username, userAvatarUrlTemplate } } } }"
                 val variables = GraphQlVariablesReactionUsers(
                     parentUrn = parentUrn,
                     interactionTypeValueUrn = interactionTypeValueUrn,
-                    limit = 50
+                    limit = 50,
+                    cursor = cursor,
                 )
                 val request = GraphQlRequest("PaginatedReactionUsers", query, variables)
                 val responseJson = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
@@ -5340,7 +5338,7 @@ query CommentsWithReactions(
                     val timestampMs = parseTimestampFromUrn(targetUrn)
                     users.add(
                         TrackReactionUserItem(
-                            id = "${urn}_${targetUrn}_$index",
+                            id = "${urn}_$targetUrn",
                             username = username,
                             avatarUrl = avatarUrl,
                             timestampSeconds = timestampMs
@@ -5349,11 +5347,14 @@ query CommentsWithReactions(
                 }
                 if (trackId != reactionsTrackId) return@launch
                 val updated = trackReactionUsers.toMutableMap()
-                updated[emoji] = users
+                val next = responseJson.nextReactionCursor("parentInteractions")
+                if (next == null || next == cursor) nextReactionUsers.remove(emoji) else nextReactionUsers[emoji] = next
+                updated[emoji] = (if (cursor.isEmpty()) users else updated[emoji].orEmpty() + users).distinctBy { it.id }
                 trackReactionUsers = updated
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
+                loadingMoreReactionUsers.remove(emoji)
                 isReactionsLoading = false
             }
         }
@@ -5549,32 +5550,20 @@ query CommentsWithReactions(
         }
     }
 
-    var userReactedItems by mutableStateOf<Set<String>>(emptySet())
+    /** When an emoji was last left on a track, by track and emoji. */
+    private val reactionSentAt = mutableMapOf<Pair<Long, String>, Long>()
 
-    fun isUserReacted(emoji: String, trackId: Long, second: Long): Boolean {
-        val key = "${trackId}_${emoji}_$second"
-        if (userReactedItems.contains(key)) return true
-        val users = trackReactionUsers[emoji]
-        if (currentUserId > 0L && users != null) {
-            return users.any { it.timestampSeconds / 1000L == second && it.id.contains(currentUserId.toString()) }
-        }
-        return false
-    }
-
-    fun toggleQuickReaction(emoji: String, targetTrack: Track? = null) {
+    /**
+     * Leaves the emoji on this second. As in SoundCloud's own app, a tap never takes one back (that is done from the
+     * list of who reacted), and the same emoji is only sent again after [REACTION_COOLDOWN_MS].
+     */
+    fun sendQuickReaction(emoji: String, targetTrack: Track? = null) {
         if (!requireSignedInForCommentAction(getString(R.string.login_to_interact))) return
         val t = targetTrack ?: selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
-        val pos = currentPosition
-        val seconds = (pos / 1000L).coerceAtLeast(0L)
-        if (isUserReacted(emoji, t.id, seconds)) {
-            removeQuickReaction(emoji, t, seconds)
-        } else {
-            sendQuickReaction(emoji, t)
-        }
-    }
-
-    fun sendQuickReaction(emoji: String, targetTrack: Track? = null) {
-        val t = targetTrack ?: selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
+        val key = t.id to emoji
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (reactionSentAt[key]?.let { now - it < REACTION_COOLDOWN_MS } == true) return
+        reactionSentAt[key] = now
         val pos = currentPosition
         val seconds = (pos / 1000L).coerceAtLeast(0L)
         val userAvatar = currentUser?.avatarUrl
@@ -5585,37 +5574,14 @@ query CommentsWithReactions(
             timestamp = pos
         )
 
-        val key = "${t.id}_${emoji}_$seconds"
-        userReactedItems = userReactedItems + key
-
         viewModelScope.launch {
             try {
-                val parentUrn = "soundcloud:tracks:${t.id}"
-                val targetUrn = "ts:$seconds"
-                val codepoint = emojiToCodepoint(emoji)
-                val interactionTypeValueUrn = "sc:interactiontypevalue:$codepoint"
-                val mutation = """
-                    mutation UpsertInteraction(${'$'}input: InteractionInput!) {
-                        upsertInteraction(input: ${'$'}input) {
-                            interactionTypeUrn
-                        }
-                    }
-                """.trimIndent()
-                val variables = GraphQlVariablesInteraction(
-                    input = InteractionInput(
-                        parentUrn = parentUrn,
-                        targetUrn = targetUrn,
-                        interactionTypeUrn = "sc:interactiontype:trackreaction",
-                        interactionTypeValueUrn = interactionTypeValueUrn
-                    )
-                )
-                val request = GraphQlRequest("UpsertInteraction", mutation, variables)
-                check(api.postGraphQl("https://graph.soundcloud.com/graphql", request).commentLikeAccepted(true)) { "SoundCloud refused the reaction" }
+                api.writeReaction(true, TRACK_REACTION, "soundcloud:tracks:${t.id}", reactionTarget(seconds), emoji)
                 loadTrackReactions(t.id)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                userReactedItems = userReactedItems - key
+                reactionSentAt.remove(key)
                 setCommentActionError(classifySoundCloudCommentError(e, t))
             }
         }
@@ -5626,39 +5592,17 @@ query CommentsWithReactions(
         val pos = currentPosition
         val seconds = timestampSeconds ?: (pos / 1000L).coerceAtLeast(0L)
 
-        val key = "${t.id}_${emoji}_$seconds"
-        val wasSentHere = key in userReactedItems
-        userReactedItems = userReactedItems - key
-
         viewModelScope.launch {
             try {
                 val parentUrn = "soundcloud:tracks:${t.id}"
                 // Reactions sent by older versions were written differently, and have to be named as they were.
                 val legacyUrn = "$parentUrn#secondsTimestamp=$seconds"
-                val isLegacy = trackReactionUsers[emoji].orEmpty().any { legacyUrn in it.id && it.id.startsWith("soundcloud:users:${currentUserId}_") }
-                val targetUrn = if (isLegacy) legacyUrn else "ts:$seconds"
-                val codepoint = emojiToCodepoint(emoji)
-                val interactionTypeValueUrn = "sc:interactiontypevalue:$codepoint"
-                val mutation = """
-                    mutation RemoveInteraction(${'$'}input: InteractionInput!) {
-                        removeInteraction(input: ${'$'}input)
-                    }
-                """.trimIndent()
-                val variables = GraphQlVariablesInteraction(
-                    input = InteractionInput(
-                        parentUrn = parentUrn,
-                        targetUrn = targetUrn,
-                        interactionTypeUrn = "sc:interactiontype:trackreaction",
-                        interactionTypeValueUrn = interactionTypeValueUrn
-                    )
-                )
-                val request = GraphQlRequest("RemoveInteraction", mutation, variables)
-                check(api.postGraphQl("https://graph.soundcloud.com/graphql", request).commentLikeAccepted(false)) { "SoundCloud refused to remove the reaction" }
+                val isLegacy = trackReactionUsers[emoji].orEmpty().any { it.id == "soundcloud:users:${currentUserId}_$legacyUrn" }
+                api.writeReaction(false, TRACK_REACTION, parentUrn, if (isLegacy) legacyUrn else reactionTarget(seconds), emoji)
                 loadTrackReactions(t.id)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (wasSentHere) userReactedItems = userReactedItems + key
                 setCommentActionError(classifySoundCloudCommentError(e, t))
                 loadTrackReactions(t.id)  // puts back the line the list already dropped
             }

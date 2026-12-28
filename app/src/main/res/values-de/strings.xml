@@ -4963,4 +4963,18 @@
     <string name="download_menu_count">Ein Klick lädt</string>
     <string name="download_menu_all">Alle Titel</string>
     <string name="download_menu_settings">Download-Einstellungen</string>
+    <string name="repost_react_with">Mit %1$s reagieren</string>
+    <string name="repost_no_reactions_for_emoji">Keine %1$s-Reaktionen auf diesen Repost</string>
+    <string name="comment_reaction_support">💸: von Leuten, die den Künstler unterstützt haben</string>
+    <string name="support_artist">%1$s unterstützen</string>
+    <string name="support_other_amount">Anderer Betrag</string>
+    <string name="support_between">Zwischen %1$s und %2$s</string>
+    <string name="support_pay">Weiter zur Zahlung</string>
+    <string name="support_page_note">Du zahlst auf der Seite von SoundCloud im Browser. KittyTune sieht deine Karte nie.</string>
+    <string name="support_thanks">Danke für deine Unterstützung</string>
+    <string name="support_not_paid">Die Zahlung wurde nicht abgeschlossen</string>
+    <string name="support_unchecked">Die Zahlung konnte bei SoundCloud nicht geprüft werden</string>
+    <string name="support_emoji_only">Nur 💸 senden</string>
+    <string name="free_support_title">💸 ohne Zahlung senden</string>
+    <string name="free_support_sub">SoundCloud zeigt es wie das 💸 einer echten Zahlung, der Künstler könnte also denken, du hättest gezahlt. Die offizielle App erlaubt das nicht: Bisher ist keine Sperre bekannt, aber du nutzt es auf eigenes Risiko</string>
 </resources>

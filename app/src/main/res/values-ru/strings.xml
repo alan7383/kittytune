@@ -5006,4 +5006,18 @@
     <string name="download_menu_count">Одно нажатие скачивает</string>
     <string name="download_menu_all">Все треки</string>
     <string name="download_menu_settings">Настройки загрузки</string>
+    <string name="repost_react_with">Реакция %1$s</string>
+    <string name="repost_no_reactions_for_emoji">Нет реакций %1$s на этот репост</string>
+    <string name="comment_reaction_support">💸: от тех, кто поддержал исполнителя</string>
+    <string name="support_artist">Поддержать: %1$s</string>
+    <string name="support_other_amount">Другая сумма</string>
+    <string name="support_between">От %1$s до %2$s</string>
+    <string name="support_pay">Перейти к оплате</string>
+    <string name="support_page_note">Оплата проходит на странице SoundCloud в браузере. KittyTune не видит данные карты.</string>
+    <string name="support_thanks">Спасибо за поддержку исполнителя</string>
+    <string name="support_not_paid">Платёж не прошёл</string>
+    <string name="support_unchecked">Не удалось проверить платёж в SoundCloud</string>
+    <string name="support_emoji_only">Отправить только 💸</string>
+    <string name="free_support_title">Отправлять 💸 без оплаты</string>
+    <string name="free_support_sub">SoundCloud показывает его так же, как 💸 после настоящей оплаты, и исполнитель может решить, что вы заплатили. Официальное приложение этого не позволяет: о блокировках пока не известно, но вы действуете на свой риск</string>
 </resources>

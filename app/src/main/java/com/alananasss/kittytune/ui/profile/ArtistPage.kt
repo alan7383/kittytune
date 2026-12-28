@@ -1112,6 +1112,23 @@ internal fun ArtistAboutDialog(
                         onMentionClick = { username -> playerViewModel.resolveAndNavigateToArtist(username.removePrefix("@")) },
                     )
                 }
+                LaunchedEffect(user.id) { if (user.id != playerViewModel.currentUserId) playerViewModel.artistSupport.load(user.id) }
+                playerViewModel.artistSupport.offerOf(user.id)?.takeIf { user.id != playerViewModel.currentUserId }?.let { offer ->
+                    var paying by remember { mutableStateOf(false) }
+                    Spacer(Modifier.height(16.dp))
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = hapticAction(HapticKind.UI) { paying = true }) {
+                        Icon(Icons.Rounded.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.support_artist, user.username.orEmpty()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (paying) com.alananasss.kittytune.ui.player.SupportArtistDialog(
+                        artist = user.username.orEmpty(),
+                        offer = offer,
+                        opening = playerViewModel.artistSupport.opening,
+                        onPay = { playerViewModel.supportArtist(user.id, 0L, it) { paying = false } },
+                        onClose = { paying = false },
+                    )
+                }
                 if (supportLink != null) {
                     Spacer(Modifier.height(16.dp))
                     Text(

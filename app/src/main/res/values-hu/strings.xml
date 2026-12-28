@@ -4954,4 +4954,18 @@
     <string name="download_menu_count">Egy kattintás letölti</string>
     <string name="download_menu_all">Összes dal</string>
     <string name="download_menu_settings">Letöltési beállítások</string>
+    <string name="repost_react_with">Reagálás ezzel: %1$s</string>
+    <string name="repost_no_reactions_for_emoji">Nincs %1$s reakció ezen a reposton</string>
+    <string name="comment_reaction_support">💸: azoktól, akik támogatták az előadót</string>
+    <string name="support_artist">%1$s támogatása</string>
+    <string name="support_other_amount">Más összeg</string>
+    <string name="support_between">%1$s és %2$s között</string>
+    <string name="support_pay">Tovább a fizetéshez</string>
+    <string name="support_page_note">A SoundCloud oldalán fizetsz, a böngésződben. A KittyTune sosem látja a kártyádat.</string>
+    <string name="support_thanks">Köszönjük, hogy támogattad az előadót</string>
+    <string name="support_not_paid">A fizetés nem sikerült</string>
+    <string name="support_unchecked">A fizetést nem sikerült ellenőrizni a SoundCloudnál</string>
+    <string name="support_emoji_only">Csak 💸 küldése</string>
+    <string name="free_support_title">💸 küldése fizetés nélkül</string>
+    <string name="free_support_sub">A SoundCloud ugyanúgy mutatja, mint egy valódi fizetés 💸 jelét, így az előadó azt hiheti, hogy fizettél. A hivatalos alkalmazás ezt nem engedi: eddig nem ismert kitiltás, de csak saját felelősségre használd</string>
 </resources>

@@ -483,6 +483,8 @@ class PlayerPreferences(context: Context) {
         const val KEY_WAVEFORM_CUSTOM_COLOR = "waveform_custom_color"
         const val KEY_WAVEFORM_PAUSE_MODE = "waveform_pause_mode"
         const val KEY_SOUNDCLOUD_REACTIONS_BAR = "soundcloud_reactions_bar_enabled"
+        const val KEY_FREE_SUPPORT = "send_support_emoji_unpaid"
+        const val KEY_PENDING_SUPPORT = "pending_artist_support"
         const val KEY_SOUNDCLOUD_PARALLAX = "soundcloud_parallax_enabled"
         const val KEY_SOUNDCLOUD_SLOT_PREFIX = "soundcloud_slot_"
         const val KEY_CLASSIC_SLOT_PREFIX = "classic_slot_"
@@ -2593,6 +2595,14 @@ class PlayerPreferences(context: Context) {
     fun setSoundCloudReactionsBarEnabled(enabled: Boolean) =
         prefs.edit { putBoolean(KEY_SOUNDCLOUD_REACTIONS_BAR, enabled) }
 
+    /** Whether 💸 can be left without paying the artist, which SoundCloud's own app never does. */
+    fun getFreeSupportEmoji(): Boolean = prefs.getBoolean(KEY_FREE_SUPPORT, false)
+    fun setFreeSupportEmoji(on: Boolean) = prefs.edit { putBoolean(KEY_FREE_SUPPORT, on) }
+
+    /** The payment to an artist the browser was last opened for. */
+    fun getPendingSupport(): String? = prefs.getString(KEY_PENDING_SUPPORT, null)
+    fun setPendingSupport(value: String?) = prefs.edit { if (value == null) remove(KEY_PENDING_SUPPORT) else putString(KEY_PENDING_SUPPORT, value) }
+
     fun getSoundCloudParallaxEnabled(): Boolean = prefs.getBoolean(KEY_SOUNDCLOUD_PARALLAX, true)
     fun setSoundCloudParallaxEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_SOUNDCLOUD_PARALLAX, enabled) }
 
@@ -2723,6 +2733,7 @@ class PlayerPreferences(context: Context) {
                 PlayerDesign.SOUNDCLOUD -> {
                     remove(KEY_WAVEFORM_COMMENTS_POPUP)
                     remove(KEY_SOUNDCLOUD_REACTIONS_BAR)
+                    remove(KEY_FREE_SUPPORT)
                     remove(KEY_SOUNDCLOUD_PARALLAX)
                     for (i in 0..4) {
                         remove("${KEY_SOUNDCLOUD_SLOT_PREFIX}$i")
@@ -2773,6 +2784,7 @@ class PlayerPreferences(context: Context) {
         prefs.edit {
             remove(KEY_WAVEFORM_COMMENTS_POPUP)
             remove(KEY_SOUNDCLOUD_REACTIONS_BAR)
+            remove(KEY_FREE_SUPPORT)
             remove(KEY_SOUNDCLOUD_PARALLAX)
             for (i in 0..4) {
                 remove("${KEY_SOUNDCLOUD_SLOT_PREFIX}$i")

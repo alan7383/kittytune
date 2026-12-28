@@ -4956,4 +4956,18 @@
     <string name="download_menu_count">Um clique baixa</string>
     <string name="download_menu_all">Todas as músicas</string>
     <string name="download_menu_settings">Configurações de download</string>
+    <string name="repost_react_with">Reagir com %1$s</string>
+    <string name="repost_no_reactions_for_emoji">Nenhuma reação %1$s neste repost</string>
+    <string name="comment_reaction_support">💸: de quem apoiou o artista</string>
+    <string name="support_artist">Apoiar %1$s</string>
+    <string name="support_other_amount">Outro valor</string>
+    <string name="support_between">Entre %1$s e %2$s</string>
+    <string name="support_pay">Continuar para o pagamento</string>
+    <string name="support_page_note">Você paga na página do SoundCloud, no navegador. O KittyTune nunca vê seu cartão.</string>
+    <string name="support_thanks">Obrigado por apoiar o artista</string>
+    <string name="support_not_paid">O pagamento não foi concluído</string>
+    <string name="support_unchecked">Não foi possível verificar o pagamento com o SoundCloud</string>
+    <string name="support_emoji_only">Enviar só 💸</string>
+    <string name="free_support_title">Enviar 💸 sem pagar</string>
+    <string name="free_support_sub">O SoundCloud mostra como o 💸 de um pagamento real, então o artista pode achar que você pagou. O app oficial não permite isso: nenhum banimento é conhecido até agora, mas o risco é seu</string>
 </resources>

@@ -80,7 +80,9 @@ fun Activity.sentence(context: Context = KittyTuneApp.instance): String {
     }
 }
 
+/** The emoji of a reaction, which SoundCloud gives by its code points; the names are for older ones. */
 fun reactionEmoji(reaction: String?): String {
+    com.alananasss.kittytune.ui.player.emojiOfReaction(reaction)?.let { return it }
     val r = reaction.orEmpty().lowercase()
     return when {
         "fire" in r -> "\uD83D\uDD25"

@@ -252,7 +252,7 @@ class PortedUiResponsiveTest {
             compose.onNodeWithText(compose.activity.getString(R.string.messages_send_to_title)).assertIsDisplayed()
             compose.onNodeWithText(compose.activity.getString(R.string.artist_share_copy_link)).assertIsDisplayed()
         } finally {
-            MessageShare.dismiss()
+            MessageShare.pending.value?.let(MessageShare::dismiss)
         }
     }
 

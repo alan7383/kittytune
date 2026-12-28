@@ -122,6 +122,11 @@ import kotlinx.coroutines.withContext
         val actor: User? = null,
         val image: String? = null,
         val date: String? = null,
+        /** For a repost: its own name, that of what was reposted, and the emoji left on it. */
+        val repostUrn: String? = null,
+        val repostOf: String? = null,
+        val reactions: Map<String, Int>? = null,
+        val myReactions: List<String>? = null,
     )
 
     data class HomeFilter(val caption: String, val selected: Boolean, val params: String, val color: String?)

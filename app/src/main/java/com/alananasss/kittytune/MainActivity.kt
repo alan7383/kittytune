@@ -336,6 +336,13 @@ import com.zionhuang.innertube.models.YouTubeLocale
                     return
                 }
 
+                // The end of SoundCloud's payment page for supporting an artist.
+                if (data.scheme == "soundcloud" && data.host == "creator-commerce") {
+                    KittyTuneApp.instance.playerViewModel.artistSupport.onReturn(data.toString())
+                    intent.data = null
+                    return
+                }
+
                 // A SoundCloud link (track, playlist, profile, on.soundcloud.com short link, or the
                 // official app's soundcloud:// uri) opens in KittyTune through the search, which
                 // resolves it like a pasted link. Login callbacks keep their own handling below.

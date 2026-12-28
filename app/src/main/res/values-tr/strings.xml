@@ -4947,4 +4947,18 @@
     <string name="download_menu_count">Tek tıkla indirilen</string>
     <string name="download_menu_all">Tüm şarkılar</string>
     <string name="download_menu_settings">İndirme ayarları</string>
+    <string name="repost_react_with">%1$s ile tepki ver</string>
+    <string name="repost_no_reactions_for_emoji">Bu repost için %1$s tepkisi yok</string>
+    <string name="comment_reaction_support">💸: sanatçıyı destekleyenlerden</string>
+    <string name="support_artist">Destekle: %1$s</string>
+    <string name="support_other_amount">Başka tutar</string>
+    <string name="support_between">%1$s ile %2$s arası</string>
+    <string name="support_pay">Ödemeye devam et</string>
+    <string name="support_page_note">Ödemeyi tarayıcıda SoundCloud sayfasında yaparsın. KittyTune kartını hiç görmez.</string>
+    <string name="support_thanks">Sanatçıyı desteklediğin için teşekkürler</string>
+    <string name="support_not_paid">Ödeme tamamlanmadı</string>
+    <string name="support_unchecked">Ödeme SoundCloud’da doğrulanamadı</string>
+    <string name="support_emoji_only">Yalnızca 💸 gönder</string>
+    <string name="free_support_title">Ödemeden 💸 gönder</string>
+    <string name="free_support_sub">SoundCloud bunu gerçek bir ödemenin 💸 işareti gibi gösterir; sanatçı ödeme yaptığını sanabilir. Resmî uygulama buna izin vermez: şimdiye kadar bilinen bir yasaklama yok, ama risk sana ait</string>
 </resources>
