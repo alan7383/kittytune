@@ -11,6 +11,7 @@
     import com.alananasss.kittytune.R
     import com.alananasss.kittytune.data.GenreData
     import com.alananasss.kittytune.data.HistoryRepository
+    import com.alananasss.kittytune.data.local.HistoryItem
     import com.alananasss.kittytune.data.LikeRepository
     import com.alananasss.kittytune.data.ListeningStatsRepository
     import com.alananasss.kittytune.data.SearchCategory
@@ -496,11 +497,12 @@ import kotlinx.coroutines.withContext
                 }
             }
             viewModelScope.launch {
-                LikeRepository.likedTracks.collect {
-                    generatePersonalizedCategories()
+                LikeRepository.likedTracks.map { tracks ->
+                    tracks.take(20).map { Triple(it.id, it.genre, it.tagList) }
+                }.distinctUntilChanged().collectLatest { tags ->
+                    generatePersonalizedCategories(if (tags.size < 5) tags.distinctBy { it.first } else tags)
                 }
             }
-            generatePersonalizedCategories()
             viewModelScope.launch {
                 com.alananasss.kittytune.data.BlockManager.blockedTrackIdsFlow.collect { blockedIds ->
                     if (blockedIds.isNotEmpty()) {
@@ -2249,9 +2251,15 @@ import kotlinx.coroutines.withContext
             }
         }
 
-        private suspend fun fetchHistoryBasedSection(): HomeSection? {
+        private suspend fun readHomeHistory(): List<HistoryItem> = try {
+            historyFlow.first()
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            emptyList()
+        }
+
+        private suspend fun fetchHistoryBasedSection(history: List<HistoryItem>): HomeSection? {
             return try {
-                val history = HistoryRepository.getHistory().first()
                 val recentTracks = history.filter { it.type == "TRACK" }.take(10)
                 if (recentTracks.isEmpty()) return null
 
@@ -2297,10 +2305,8 @@ import kotlinx.coroutines.withContext
             } catch (e: Exception) { null }
         }
 
-        private suspend fun fetchPersonalizedSections(sourceTracks: List<Track>, username: String): List<HomeSection> {
+        private suspend fun fetchPersonalizedSections(sourceTracks: List<Track>, username: String, historyItems: List<HistoryItem>): List<HomeSection> {
             val sections = mutableStateListOf<HomeSection>()
-
-            val historyItems = try { HistoryRepository.getHistory().first() } catch (e: Exception) { emptyList() }
 
             val recentTracks = historyItems.filter { it.type == "TRACK" }.take(20).map {
                 Track(
@@ -2522,7 +2528,7 @@ import kotlinx.coroutines.withContext
                 userProfile = null
                 com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = null
                 val localLikes = LikeRepository.likedTracks.value
-                val historyItems = try { HistoryRepository.getHistory().first() } catch (e: Exception) { emptyList() }
+                val historyItems = readHomeHistory()
                 val statsEvents = try { ListeningStatsRepository.getRecentEvents(0L, limit = 30) } catch (e: Exception) { emptyList() }
 
                 val tracksFromStats = statsEvents.mapNotNull { ev ->
@@ -2552,17 +2558,16 @@ import kotlinx.coroutines.withContext
 
                 val guestSeedTracks = (localLikes + tracksFromStats + tracksFromHistory).distinctBy { it.id }
 
-                generatePersonalizedCategories()
                 val allSections = mutableListOf<HomeSection>()
 
                 coroutineScope {
                     val genericSectionsDef = async { fetchGenericGuestSections() }
                     val personalSectionsDef = async {
-                        if (guestSeedTracks.isNotEmpty()) fetchPersonalizedSections(guestSeedTracks, getString(R.string.guest_user)) else emptyList()
+                        if (guestSeedTracks.isNotEmpty()) fetchPersonalizedSections(guestSeedTracks, getString(R.string.guest_user), historyItems) else emptyList()
                     }
-                    val historySectionDef = async { fetchHistoryBasedSection() }
+                    val historySectionDef = async { fetchHistoryBasedSection(historyItems) }
                     val discoverySectionDef = async { fetchDiscoverySection(guestSeedTracks) }
-                    val recommendationsDef = async { fetchTrackRecommendations(guestSeedTracks) }
+                    val recommendationsDef = async { fetchTrackRecommendations(guestSeedTracks, historyItems) }
 
                     val genericSections = genericSectionsDef.await()
                     val personalSections = personalSectionsDef.await()
@@ -2732,6 +2737,7 @@ import kotlinx.coroutines.withContext
                 val allSections = mutableListOf<HomeSection>()
 
                 coroutineScope {
+                    val historySnapshot = async { readHomeHistory() }
                     val streamDef = async {
                         try {
                             api.getMyStream(limit = 40).collection
@@ -2750,11 +2756,10 @@ import kotlinx.coroutines.withContext
                         try { api.getUserTrackLikes(me.id, limit = 50).collection.map { it.track } } catch(e:Exception) { emptyList() }
                     }
 
-                    generatePersonalizedCategories()
 
-                    val historySectionDef = async { fetchHistoryBasedSection() }
+                    val historySectionDef = async { fetchHistoryBasedSection(historySnapshot.await()) }
                     val discoverySectionDef = async { fetchDiscoverySection(sourceLikes) }
-                    val recommendationsDef = async { fetchTrackRecommendations(localLikes) }
+                    val recommendationsDef = async { fetchTrackRecommendations(localLikes, historySnapshot.await()) }
 
                     val sduiDef = async { com.alananasss.kittytune.data.sections.HomeSdui.fetch() }
 
@@ -2832,7 +2837,7 @@ import kotlinx.coroutines.withContext
                     if (historySection != null) allSections.add(historySection)
 
                     if (sourceLikes.isNotEmpty()) {
-                        val personalSections = fetchPersonalizedSections(sourceLikes, me.username ?: getString(R.string.unknown_user))
+                        val personalSections = fetchPersonalizedSections(sourceLikes, me.username ?: getString(R.string.unknown_user), historySnapshot.await())
                         allSections.addAll(personalSections)
                     }
 
@@ -2869,9 +2874,8 @@ import kotlinx.coroutines.withContext
             }
         }
 
-        private suspend fun fetchTrackRecommendations(localLikes: List<Track>): HomeSection? {
+        private suspend fun fetchTrackRecommendations(localLikes: List<Track>, historyItems: List<HistoryItem>): HomeSection? {
             return try {
-                val historyItems = HistoryRepository.getHistory().first()
 
                 val seedTracks = mutableListOf<Track>()
                 seedTracks.addAll(localLikes.filter { it.id > 0 && (it.source == "soundcloud" || it.source.isNullOrEmpty()) })
@@ -3176,35 +3180,21 @@ import kotlinx.coroutines.withContext
             return tags
         }
 
-        private fun generatePersonalizedCategories() {
-            viewModelScope.launch(Dispatchers.Default) {
-                val likedTracks = LikeRepository.likedTracks.value.take(20)
-                val historyItems = historyFlow.first().filter { it.type == "TRACK" }.take(20)
-
-                val sourceTracks = if (likedTracks.size >= 5) {
-                    likedTracks
-                } else {
-                    val historyTracks = historyItems.map {
-                        Track(it.numericId, it.title, null, 0L, User(0, it.subtitle, null), genre = null, tagList = null)
-                    }
-                    (likedTracks + historyTracks).distinctBy { it.id }.take(20)
-                }
-
-                if (sourceTracks.isEmpty()) {
-                    withContext(Dispatchers.Main) { personalizedCategories.clear() }
-                    return@launch
-                }
-
+        private suspend fun generatePersonalizedCategories(
+            tags: List<Triple<Long, String?, String?>>,
+        ) {
+            // HistoryItem has neither genre nor tags. Only the first 20 likes contribute.
+            withContext(Dispatchers.Default) {
                 val allTags = mutableListOf<String>()
                 val excludedTags = setOf("music", "audio", "soundcloud", "song", "trap", "remix")
 
-                sourceTracks.forEach { track ->
-                    track.genre?.let { genre ->
+                tags.forEach { (_, genreTag, tagList) ->
+                    genreTag?.let { genre ->
                         if (genre.isNotBlank() && genre.length > 2 && !excludedTags.contains(genre.lowercase(Locale.ROOT))) {
                             allTags.add(genre.trim())
                         }
                     }
-                    track.tagList?.let { tags ->
+                    tagList?.let { tags ->
                         parseSoundCloudTags(tags).forEach { tag ->
                             if (tag.isNotBlank() && tag.length > 2 && !excludedTags.contains(tag.lowercase(Locale.ROOT))) {
                                 allTags.add(tag.trim())
