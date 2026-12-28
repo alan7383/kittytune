@@ -29,6 +29,17 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     private val tokenManager = TokenManager(application)
 
     var selectedTab by mutableStateOf(HistoryTab.TRACKS)
+        private set
+
+    private var contextsRequested = false
+
+    fun selectTab(tab: HistoryTab) {
+        selectedTab = tab
+        if (tab == HistoryTab.CONTEXTS && !contextsRequested) {
+            contextsRequested = true
+            viewModelScope.launch { loadContextsHistory() }
+        }
+    }
     var searchQuery by mutableStateOf("")
 
     val tracksHistory = mutableStateListOf<HistoryTrackItem>()
@@ -78,7 +89,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
             if (forceRefresh) isRefreshing = true
             try {
                 loadTracksHistory(forceRefresh)
-                loadContextsHistory(forceRefresh)
+                if (forceRefresh && contextsRequested) loadContextsHistory(true)
             } finally {
                 isRefreshing = false
             }
@@ -234,21 +245,25 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     fun loadMoreTracks() {
         val nextUrl = tracksNextUrl
         if (isLoadingTracks || isLoadingMoreTracks || !canLoadMoreTracks || nextUrl == null || isGuest) return
+        isLoadingMoreTracks = true
         viewModelScope.launch(Dispatchers.IO) {
-            isLoadingMoreTracks = true
             try {
                 val api = RetrofitClient.create(app)
-                val response = api.getPlayHistoryNext(nextUrl)
-
-                if (response.isSuccessful && response.body() != null) {
-                    val body = response.body()!!
-                    tracksNextUrl = body.nextUrl
-                    canLoadMoreTracks = (tracksNextUrl != null)
-
+                val seen = tracksHistory.mapTo(hashSetOf()) { it.track.id }
+                val cursors = HistoryPageCursors()
+                var cursor: String = nextUrl
+                while (cursors.enter(cursor)) {
+                    val response = api.getPlayHistoryNext(cursor)
+                    if (tracksNextUrl != cursor) return@launch
+                    val body = response.body()
+                    if (!response.isSuccessful || body == null) break
+                    val next = body.nextUrl
+                    tracksNextUrl = next
+                    canLoadMoreTracks = next != null
                     val entries = body.collection
-                    if (entries.isEmpty()) {
-                        canLoadMoreTracks = false
-                        return@launch
+                    if (entries.none { it.urn.substringAfterLast(":").toLongOrNull()?.let { id -> id !in seen } == true }) {
+                        cursor = next ?: break
+                        continue
                     }
 
                     val trackIds = entries.mapNotNull { entry ->
@@ -306,12 +321,11 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                                 tracksHistory.addAll(newUnique)
                             }
                         }
-                    } else {
-                        canLoadMoreTracks = false
+                        return@launch
                     }
-                } else {
-                    canLoadMoreTracks = false
+                    break
                 }
+                canLoadMoreTracks = false
             } catch (e: Exception) {
                 Log.e("HistoryViewModel", "Error loading more tracks", e)
                 canLoadMoreTracks = false
@@ -406,10 +420,9 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                     canLoadMoreContexts = (contextsNextUrl != null)
 
                     val entries = body.collection
+                    val playlists = historyPlaylists(api, entries.map { it.urn })
                     val deferredList = entries.map { entry ->
-                        async {
-                            resolveContextItem(api, entry.urn, entry.playedAt)
-                        }
+                        async { resolveContextItem(api, entry.urn, entry.playedAt, playlists[entry.urn]) }
                     }
                     val resolved = deferredList.awaitAll().filterNotNull()
 
@@ -481,10 +494,9 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                         return@launch
                     }
 
+                    val playlists = historyPlaylists(api, entries.map { it.urn })
                     val deferredList = entries.map { entry ->
-                        async {
-                            resolveContextItem(api, entry.urn, entry.playedAt)
-                        }
+                        async { resolveContextItem(api, entry.urn, entry.playedAt, playlists[entry.urn]) }
                     }
                     val resolved = deferredList.awaitAll().filterNotNull()
 
@@ -510,19 +522,35 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private suspend fun historyPlaylists(
+        api: com.alananasss.kittytune.data.network.SoundCloudApi,
+        urns: List<String>,
+    ): Map<String, com.alananasss.kittytune.domain.Playlist> {
+        val ids = historyPlaylistUrns(urns)
+        if (ids.isEmpty()) return emptyMap()
+        return try {
+            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                .fetchPlaylistsMetadata(api, ids)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Missing entries still use the existing single-playlist fallback.
+            emptyMap()
+        }
+    }
+
     private suspend fun resolveContextItem(
         api: com.alananasss.kittytune.data.network.SoundCloudApi,
         urn: String,
-        playedAt: Long
+        playedAt: Long,
+        metadata: com.alananasss.kittytune.domain.Playlist?,
     ): HistoryContextItem? {
         return try {
             when {
                 urn.startsWith("soundcloud:playlists:") -> {
                     val id = urn.removePrefix("soundcloud:playlists:").toLongOrNull() ?: return null
                     val playlist = try {
-                        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
-                            .fetchPlaylistsMetadata(api, listOf(urn))[urn]
-                            ?: com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                        metadata ?: com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
                                 .fetchPlaylistResult(api, urn).playlist
                     } catch (_: Exception) {
                         null
@@ -619,9 +647,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
 
                 urn.startsWith("soundcloud:system-playlists:your-playback:") || urn.startsWith("soundcloud:system-playlists:") -> {
                     val sysPl = try {
-                        com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
-                            .fetchPlaylistsMetadata(api, listOf(urn))[urn]
-                            ?: com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                        metadata ?: com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
                                 .fetchPlaylistResult(api, urn).playlist
                     } catch (_: Exception) {
                         null

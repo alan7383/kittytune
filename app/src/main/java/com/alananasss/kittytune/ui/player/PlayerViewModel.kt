@@ -323,11 +323,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         return com.alananasss.kittytune.data.WaveformRepository.getWaveform(context, track, api)
     }
 
+    private var queueWaveforms: Job? = null
+
     fun prefetchWaveformsForQueue(centerIndex: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
+        queueWaveforms?.cancel()
+        queueWaveforms = viewModelScope.launch(Dispatchers.IO) {
             val start = (centerIndex - 2).coerceAtLeast(0)
             val end = (centerIndex + 5).coerceAtMost(_queue.size - 1)
             for (i in start..end) {
+                if (!isActive) return@launch
                 _queue.getOrNull(i)?.let { t ->
                     com.alananasss.kittytune.data.WaveformRepository.prefetchWaveform(context, t, api)
                 }
@@ -6352,7 +6356,10 @@ query CommentsWithReactions(
      * the analysis cache, and the bar position is only passed on when the downbeat was actually
      * trusted — a wrong "this is beat 1" drives the strongest pulse in the bar.
      */
+    private var hapticLookup: Job? = null
+
     private fun feedHapticBeatGrid(track: Track?) {
+        hapticLookup?.cancel()
         val haptics = com.alananasss.kittytune.audio.haptics.PlayerHapticManager.getInstance(context)
         if (track == null) {
             haptics.clearTrackBeatGrid()
@@ -6360,7 +6367,7 @@ query CommentsWithReactions(
         }
         haptics.clearTrackBeatGrid()
         haptics.onPositionDiscontinuity(0L)
-        viewModelScope.launch(Dispatchers.IO) {
+        hapticLookup = viewModelScope.launch(Dispatchers.IO) {
             val info = try {
                 AppDatabase.getDatabase(context).beatInfoDao().getBeatInfo(track.id.toString())
             } catch (_: Exception) {
@@ -6370,6 +6377,7 @@ query CommentsWithReactions(
 
             val trust = info.gridTrust
             withContext(Dispatchers.Main) {
+                if (currentTrack?.playbackKey() != track.playbackKey()) return@withContext
                 haptics.onTrackBeatGrid(
                     bpm = info.bpm,
                     anchorMs = info.trustedAnchorMs,

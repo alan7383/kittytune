@@ -182,8 +182,8 @@ fun PlaylistDetailScreen(
     val view = LocalView.current
     val density = LocalDensity.current
     val prefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences(context) }
-    val showTotalDuration by prefs.getShowPlaylistTotalDurationFlow().collectAsState(initial = prefs.getShowPlaylistTotalDuration())
-    val trackRemovalMethod by prefs.getTrackRemovalMethodFlow().collectAsState(initial = prefs.getTrackRemovalMethod())
+    val showTotalDuration by remember(prefs) { prefs.getShowPlaylistTotalDurationFlow() }.collectAsState(initial = prefs.getShowPlaylistTotalDuration())
+    val trackRemovalMethod by remember(prefs) { prefs.getTrackRemovalMethodFlow() }.collectAsState(initial = prefs.getTrackRemovalMethod())
     val isSwipeRemovalEnabled = trackRemovalMethod.isSwipeEnabled
     val isTrackRemovalAllowed = trackRemovalMethod.isRemovalAllowed
     val storageTrigger by DownloadManager.storageTrigger.collectAsState()
@@ -3049,9 +3049,9 @@ fun PlaylistDetailScreen(
                                         // per-row flow also warms the analysis cache the smart sort
                                         // reads, so by the time it runs the profiles are mostly there.
                                         val mixProfile = if (isMixMode) {
-                                            com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer
-                                                .profileFlow(context, track)
-                                                .collectAsState(initial = null).value
+                                            remember(context, track) {
+                                                com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer.profileFlow(context, track)
+                                            }.collectAsState(initial = null).value
                                         } else null
                                         val mixBadge = mixProfile?.let { profile ->
                                             MixBadgeUi(

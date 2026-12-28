@@ -20,7 +20,6 @@ import java.io.DataOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 import kotlin.math.floor
@@ -36,7 +35,7 @@ object WaveformRepository {
     // full-track overviews, these are the zoomable kind.
     private val decodedCache = LruCache<Long, FullTrackWaveformDecoder.DecodedWaveform>(12)
 
-    private val inFlightRequests = ConcurrentHashMap<Long, Boolean>()
+    private val inFlightRequests = SharedDecode<FloatArray?>()
 
     // Guards the full-track decode: one pass per track id, others wait for the result.
     private val inFlightDecodes = SharedDecode<FullTrackWaveformDecoder.DecodedWaveform?>()
@@ -141,13 +140,7 @@ object WaveformRepository {
     // actually open on the pair.
     suspend fun prefetchWaveform(context: Context, track: Track, api: SoundCloudApi? = null) {
         if (track.id <= 0L || memoryCache.get(track.id) != null) return
-        if (inFlightRequests.putIfAbsent(track.id, true) != null) return
-
-        try {
-            soundCloudSamples(context, track, api)
-        } finally {
-            inFlightRequests.remove(track.id)
-        }
+        soundCloudSamples(context, track, api)
     }
 
     // The original lookup chain, free of any decode fallback: memory -> disk ->
@@ -159,6 +152,13 @@ object WaveformRepository {
 
         memoryCache.get(trackId)?.let { return it }
 
+        return inFlightRequests.run(trackId) {
+            memoryCache.get(trackId) ?: loadSamples(context, track, api)
+        }
+    }
+
+    private suspend fun loadSamples(context: Context, track: Track, api: SoundCloudApi?): FloatArray? {
+        val trackId = track.id
         val diskFile = getDiskCacheFile(context, trackId)
         if (diskFile.exists() && diskFile.length() > 0) {
             try {
