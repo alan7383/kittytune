@@ -11,6 +11,8 @@ import com.alananasss.kittytune.data.network.ProxyManager
 import com.alananasss.kittytune.domain.Playlist
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
+import com.alananasss.kittytune.ui.player.emojiCounts
+import com.alananasss.kittytune.ui.player.emojiOfReaction
 import com.alananasss.kittytune.ui.home.HomeFilter
 import com.alananasss.kittytune.ui.home.HomeItemNote
 import com.alananasss.kittytune.ui.home.HomeLayout
@@ -216,6 +218,12 @@ object HomeSdui {
                         text = o.str("caption")?.takeIf { it.isNotBlank() },
                         actor = user(o.obj("user")),
                         date = o.str("createdAt"),
+                        repostUrn = o.str("urn"),
+                        repostOf = o.obj("target")?.str("urn"),
+                        reactions = o.obj("reactions")?.arr("reactionCounts").orEmpty().filter { it.isJsonObject }
+                            .map { it.asJsonObject }.emojiCounts("reactionTypeValueUrn"),
+                        myReactions = o.obj("reactions")?.arr("userInteractions").orEmpty()
+                            .mapNotNull { emojiOfReaction(it.takeIf { v -> v.isJsonPrimitive }?.asString) },
                     )
                 }
                 build(title, subtitle, urn, HomeLayout.REPOSTS, pairs)
@@ -443,7 +451,7 @@ query HomeSduiQuery(${'$'}input: HomeSduiInput!) {
       ... on BaseSection { urn title subtitle }
       ... on CarouselSection { carouselStyle results { metadata { description } result { ...Res } } }
       ... on UpdateCarouselSection { results { result { ...Res } metadata { caption actor { ...U } } } }
-      ... on RepostCarouselSection { results { urn createdAt caption target { ...T ...P } user { ...U } } }
+      ... on RepostCarouselSection { results { urn createdAt caption target { ...T ...P } user { ...U } reactions { reactionCounts { reactionTypeValueUrn count } userInteractions } } }
       ... on ContentWallSection { itemsPerColumn results { result { ...Res } } filters { ...Act color selected } }
       ... on ShortcutsSection { rows columns results { ...Res } action { ...Act icon } }
       ... on PairSection { results { metadata { description backgroundImage } result { ...Res } } }

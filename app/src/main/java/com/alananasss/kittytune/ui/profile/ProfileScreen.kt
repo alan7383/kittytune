@@ -233,6 +233,7 @@ fun ProfileScreen(
                                 onAbout = { showAbout = true },
                             )
                         }
+                        profileSpotlight(profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate)
                         ownProfileBody(
                             user = user,
                             routeUserId = userId,
@@ -258,6 +259,7 @@ fun ProfileScreen(
                                 } else null,
                             )
                         }
+                        profileSpotlight(profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate)
                         artistPageBody(
                             user = user,
                             routeUserId = userId,

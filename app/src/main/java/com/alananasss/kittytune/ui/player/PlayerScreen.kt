@@ -2807,6 +2807,13 @@ fun MenuSheetContent(viewModel: PlayerViewModel) {
             val blockedArtistIds by com.alananasss.kittytune.data.BlockManager.blockedArtistIdsFlow.collectAsState()
             val isArtistBlocked = artistId?.let { it in blockedArtistIds } ?: false
             val context = LocalContext.current
+            if (track.hasSoundCloudComments() && viewModel.currentUserId != 0L && artistId != viewModel.currentUserId) {
+                val links = androidx.compose.ui.platform.LocalUriHandler.current
+                add(DockOptionItem(Icons.Rounded.Flag, stringResource(R.string.menu_report), id = "report") {
+                    viewModel.showMenuSheet = false
+                    links.openUri(reportUrl(viewModel.currentUserId, "soundcloud:tracks:$trackId", track.secretToken))
+                })
+            }
             add(
                 DockOptionItem(
                     if (isTrackBlocked) Icons.Rounded.VisibilityOff else Icons.Rounded.Block,
@@ -4603,8 +4610,12 @@ fun WaveformPlayerProgress(
                     )
                 }
             }
-            if (matchingUser != null) {
-                viewModel.activeWaveformReaction = matchingUser
+            // Those lists only hold the latest people: the rest of the track has its emoji asked for by the minute.
+            val passing = matchingUser ?: viewModel.uiCurrentTrack?.takeIf { viewModel.uiIsPlaying && it.hasSoundCloudComments() }
+                ?.let { viewModel.reactionMoments.at(it.id, currentSecond) }
+                ?.let { PlayerViewModel.WaveformReactionParticle(emoji = it, avatarUrl = null, timestamp = currentSecond * 1000L) }
+            if (passing != null) {
+                viewModel.activeWaveformReaction = passing
             }
         }
     }
@@ -9643,7 +9654,6 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
 
     var isViewingReactions by remember { mutableStateOf(false) }
     var selectedReactionTabIndex by remember { mutableIntStateOf(0) }
-    val reactionEmojis = remember { listOf("🔥", "👏", "🥹", "❤️") }
 
     LaunchedEffect(targetTrack?.id) {
         targetTrack?.let {
@@ -9653,9 +9663,8 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
         }
     }
 
-    val allStandardEmojis = remember { listOf("🔥", "👏", "🥹", "❤️") }
     val availableEmojis = remember(viewModel.trackReactionCounts) {
-        val list = allStandardEmojis.filter { emoji -> (viewModel.trackReactionCounts[emoji] ?: 0) > 0 }
+        val list = shownReactions(viewModel.trackReactionCounts).filter { emoji -> (viewModel.trackReactionCounts[emoji] ?: 0) > 0 }
         if (list.isNotEmpty()) list else listOf("🔥")
     }
     val safeTabIndex = selectedReactionTabIndex.coerceIn(0, (availableEmojis.size - 1).coerceAtLeast(0))
@@ -9709,12 +9718,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                    PrimaryTabRow(
-                        selectedTabIndex = safeTabIndex,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                        divider = {}
-                    ) {
+                    val emojiTabs: @Composable () -> Unit = {
                         availableEmojis.forEachIndexed { index, emoji ->
                             Tab(
                                 selected = safeTabIndex == index,
@@ -9723,6 +9727,19 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                             )
                         }
                     }
+                    if (availableEmojis.size <= 5) PrimaryTabRow(
+                        selectedTabIndex = safeTabIndex,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        divider = {},
+                        tabs = emojiTabs
+                    ) else PrimaryScrollableTabRow(
+                        selectedTabIndex = safeTabIndex,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        divider = {},
+                        tabs = emojiTabs
+                    )
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                 }
             },
@@ -9749,6 +9766,9 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                     contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
                 ) {
                     items(items = apiUsers, key = { it.id }) { item ->
+                        if (item.id == apiUsers.last().id) LaunchedEffect(apiUsers.size) {
+                            targetTrack?.let { viewModel.loadMoreReactionUsers(it.id, currentEmoji) }
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -11240,6 +11260,10 @@ fun DetailsSheetContent(track: Track, onClose: () -> Unit, onOpenComments: () ->
                         onClick = hapticAction(HapticKind.UI) { viewModel.navigateToTrackDetails(track.id, 1) }
                     )
                 }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                ) { TrackHonoursPills(viewModel, track) }
                 Spacer(Modifier.height(24.dp))
             }
             item {
@@ -14794,13 +14818,29 @@ fun SoundCloudPlayerView(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    listOf("🔥", "👏", "🥹", "❤️").forEach { emoji ->
+                                    // Two more at most, for the comment field to keep its room; the rest are in the list.
+                                    val creator = pageTrack.user?.id?.takeIf { it > 0L && it != viewModel.currentUserId }
+                                    LaunchedEffect(creator, isCurrentPage) { if (isCurrentPage) viewModel.artistSupport.load(creator) }
+                                    val offer = viewModel.artistSupport.offerOf(creator)
+                                    val freeSupport = prefs.getFreeSupportEmoji()
+                                    var showSupport by remember(pageTrack.id) { mutableStateOf(false) }
+                                    if (showSupport && offer != null && creator != null) SupportArtistDialog(
+                                        artist = pageTrack.user?.username.orEmpty(),
+                                        offer = offer,
+                                        opening = viewModel.artistSupport.opening,
+                                        onPay = { viewModel.supportArtist(creator, pageTrack.id, it) { showSupport = false } },
+                                        onClose = { showSupport = false },
+                                        onEmojiOnly = if (freeSupport) ({ showSupport = false; viewModel.sendQuickReaction(SUPPORT_REACTION, pageTrack) }) else null,
+                                    )
+                                    // 💸 is there for an artist who takes support, and for those who send it unpaid.
+                                    val support = listOf(SUPPORT_REACTION).filter { offer != null || freeSupport }
+                                    (viewModel.reactionsFor(pageTrack.id).filter { it != SUPPORT_REACTION }.take(5 - support.size) + support).forEach { emoji ->
                                         EmojiImage(
                                             emoji,
                                             size = 22.dp,
                                             modifier = Modifier.clickable {
                                                 view.performAppHaptic(HapticFeedbackConstants.CLOCK_TICK)
-                                                viewModel.toggleQuickReaction(emoji, pageTrack)
+                                                if (emoji == SUPPORT_REACTION && offer != null) showSupport = true else viewModel.sendQuickReaction(emoji, pageTrack)
                                             }
                                         )
                                     }

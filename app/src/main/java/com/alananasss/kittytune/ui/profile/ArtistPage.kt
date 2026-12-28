@@ -40,6 +40,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -346,6 +348,9 @@ internal fun ArtistHero(
         }
 
         Column(Modifier.fillMaxWidth().padding(horizontal = gutter).padding(top = 14.dp).widthIn(max = 1100.dp)) {
+            val me = playerViewModel.currentUserId
+            val socialId = if (messagingAvailable(me) && !profileViewModel.isExternalProfile && !profileViewModel.isCurrentUser && user.id != me) user.id else 0L
+            LaunchedEffect(socialId) { profileViewModel.social.load(socialId) }
             val listeners = profileViewModel.spotifyArtist?.monthlyListeners?.takeIf { it > 0 } ?: profile?.monthlyListeners
             val followerCount = when {
                 profileViewModel.isSpotifyProfile -> profileViewModel.spotifyArtist?.followers?.takeIf { it > 0 }
@@ -375,6 +380,7 @@ internal fun ArtistHero(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     facts.forEach { (icon, text) -> ArtistFactPill(icon, text) }
+                    KnownFollowersPill(profileViewModel.social, onPerson = playerViewModel::navigateToArtist)
                 }
             }
             if (about != null) {
@@ -598,7 +604,10 @@ private fun ArtistActions(
             val following = isSaved != null
             ToggleButton(
                 checked = following,
-                onCheckedChange = { DownloadManager.toggleSaveArtist(user) },
+                onCheckedChange = {
+                    if (following) profileViewModel.social.forgetNotices()
+                    DownloadManager.toggleSaveArtist(user)
+                },
                 modifier = Modifier.height(actionHeight),
             ) {
                 Icon(if (following) Icons.Rounded.Check else Icons.Rounded.PersonAdd, null, modifier = Modifier.size(18.dp))
@@ -609,6 +618,7 @@ private fun ArtistActions(
                     fontWeight = FontWeight.SemiBold,
                 )
             }
+            if (following) ArtistNoticesButton(profileViewModel.social, actionHeight)
             if (messagingAvailable(playerViewModel.currentUserId)) {
                 FilledTonalIconButton(
                     onClick = hapticAction(HapticKind.UI) {
@@ -666,6 +676,7 @@ private fun ArtistActions(
                 Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.artist_more))
             }
             val artistLabel = stringResource(R.string.generic_artist)
+            val links = androidx.compose.ui.platform.LocalUriHandler.current
             val dislikedMsg = stringResource(R.string.artist_disliked)
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = RoundedCornerShape(16.dp)) {
                 ArtistMenuItem(Icons.Rounded.AutoAwesome, stringResource(R.string.artist_mix_style, user.username.orEmpty())) {
@@ -705,6 +716,12 @@ private fun ArtistActions(
                 ArtistMenuItem(Icons.Rounded.Info, stringResource(R.string.artist_about)) {
                     menuOpen = false
                     onAbout()
+                }
+                if (profileViewModel.social.artistId == user.id && user.id > 0L) {
+                    ArtistMenuItem(Icons.Rounded.Flag, stringResource(R.string.menu_report)) {
+                        menuOpen = false
+                        links.openUri(com.alananasss.kittytune.ui.player.reportUrl(playerViewModel.currentUserId, "soundcloud:users:${user.id}"))
+                    }
                 }
                 val blockedArtistIds by BlockManager.blockedArtistIdsFlow.collectAsState()
                 val isArtistBlocked = user.id in blockedArtistIds
@@ -1110,6 +1127,23 @@ internal fun ArtistAboutDialog(
                         text = text,
                         onUrlClick = { url -> runCatching { uriHandler.openUri(url) } },
                         onMentionClick = { username -> playerViewModel.resolveAndNavigateToArtist(username.removePrefix("@")) },
+                    )
+                }
+                LaunchedEffect(user.id) { if (user.id != playerViewModel.currentUserId) playerViewModel.artistSupport.load(user.id) }
+                playerViewModel.artistSupport.offerOf(user.id)?.takeIf { user.id != playerViewModel.currentUserId }?.let { offer ->
+                    var paying by remember { mutableStateOf(false) }
+                    Spacer(Modifier.height(16.dp))
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = hapticAction(HapticKind.UI) { paying = true }) {
+                        Icon(Icons.Rounded.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.support_artist, user.username.orEmpty()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (paying) com.alananasss.kittytune.ui.player.SupportArtistDialog(
+                        artist = user.username.orEmpty(),
+                        offer = offer,
+                        opening = playerViewModel.artistSupport.opening,
+                        onPay = { playerViewModel.supportArtist(user.id, 0L, it) { paying = false } },
+                        onClose = { paying = false },
                     )
                 }
                 if (supportLink != null) {

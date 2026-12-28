@@ -506,6 +506,8 @@ private fun openActivity(
                 val track = runCatching { api.fetchTrackByIdMobile(id) }.getOrNull() ?: return@launch
                 val at = a.comment?.trackTimeMs
                 if (at != null && at > 0) playerViewModel.playTrackAtPosition(track, at) else playerViewModel.playPlaylist(listOf(track), 0)
+                // To answer it from there.
+                if (a.comment != null) playerViewModel.openComments(track)
             }
         }
     }

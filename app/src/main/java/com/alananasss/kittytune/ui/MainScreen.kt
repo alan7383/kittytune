@@ -2848,6 +2848,12 @@ fun MainScreen(
                         playlistSharing = menuPlaylist.sharing,
                         isAlbum = menuPlaylist.isRealAlbum,
                         playlistAuthorName = menuPlaylist.user?.username,
+                        repostableId = menuPlaylist.id.takeIf {
+                            val owner = menuPlaylist.user?.id ?: 0L
+                            val link = menuPlaylist.permalinkUrl.orEmpty()
+                            owner > 0L && owner != playerViewModel.currentUserId && link.contains("soundcloud.com/") &&
+                                !link.contains("artist-stations") && !link.contains("track-stations")
+                        },
                     )
                     Spacer(Modifier.height(32.dp))
                 }
@@ -3071,6 +3077,7 @@ fun MainScreen(
         // "Like everything" asks for confirmation no matter where the request comes from (album or playlist):
         // a single host here, above the window.
         com.alananasss.kittytune.ui.library.LikeAllPromptHost()
+        com.alananasss.kittytune.ui.library.PlaylistRepostHost()
         com.alananasss.kittytune.ui.library.DownloadPromptHost()
 
         // "Eat this playlist": the snake game, asked from any playlist menu or the wave card,

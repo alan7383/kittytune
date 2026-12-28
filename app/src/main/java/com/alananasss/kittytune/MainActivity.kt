@@ -327,12 +327,24 @@ import com.zionhuang.innertube.models.YouTubeLocale
                 intent.removeExtra(com.alananasss.kittytune.data.alarm.AlarmCenter.EXTRA_OPEN_ALARMS)
             }
 
+            intent.getStringExtra(com.alananasss.kittytune.data.notifications.AppNotifiers.EXTRA_OPENS)?.let {
+                KittyTuneApp.instance.playerViewModel.navigateToPlaylistId = it
+                intent.removeExtra(com.alananasss.kittytune.data.notifications.AppNotifiers.EXTRA_OPENS)
+            }
+
             // 2. Capture Listen Along deep links, SoundCloud OAuth callback redirects & gem imports
             val data = intent.data
             if (data != null) {
                 val togetherCode = com.alananasss.kittytune.data.together.TogetherLinks.extractCodeFromUri(data)
                 if (togetherCode != null) {
                     if (readTogetherInvite) _pendingTogetherCode.value = togetherCode
+                    return
+                }
+
+                // The end of SoundCloud's payment page for supporting an artist.
+                if (data.scheme == "soundcloud" && data.host == "creator-commerce") {
+                    KittyTuneApp.instance.playerViewModel.artistSupport.onReturn(data.toString())
+                    intent.data = null
                     return
                 }
 

@@ -207,6 +207,16 @@ interface SoundCloudApi {
     @GET
     suspend fun getMyPlaylistPostsMobileNextPage(@Url url: String): ApiCollection<MobileApiPostItem>
 
+    @POST("https://api-mobile.soundcloud.com/reposts/playlists/soundcloud:playlists:{playlistId}")
+    suspend fun repostPlaylist(@Path("playlistId") playlistId: Long, @Body body: Map<String, String> = emptyMap()): retrofit2.Response<Unit>
+
+    @DELETE("https://api-mobile.soundcloud.com/reposts/playlists/soundcloud:playlists:{playlistId}")
+    suspend fun deletePlaylistRepost(@Path("playlistId") playlistId: Long): retrofit2.Response<Unit>
+
+    /** Tracks that would go with what is already in a playlist. */
+    @GET("https://api-mobile.soundcloud.com/playlists/soundcloud:playlists:{playlistId}/recommended_tracks")
+    suspend fun getPlaylistRecommendations(@Path("playlistId") playlistId: Long): ApiCollection<MobileApiTrack>
+
     @GET("https://api-mobile.soundcloud.com/resolve")
     suspend fun resolveMobile(
         @Query("identifier") identifier: String,
@@ -667,6 +677,14 @@ interface SoundCloudApi {
 
     @DELETE("https://api-mobile.soundcloud.com/recently-played/contexts/all")
     suspend fun clearRecentlyPlayedContexts(): retrofit2.Response<Unit>
+
+    /** The last plays, up to 500, newest first, each with its whole track: read as a stream. */
+    @retrofit2.http.Streaming
+    @GET("https://api-v2.soundcloud.com/me/play-history/tracks")
+    suspend fun getListenedTracks(@Query("limit") limit: Int = 500): okhttp3.ResponseBody
+
+    @GET
+    suspend fun getStreamNextPage(@Url url: String): StreamResponse
 
     @GET("https://api-mobile.soundcloud.com/recently-played/tracks")
     suspend fun getPlayHistory(

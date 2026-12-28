@@ -483,6 +483,10 @@ class PlayerPreferences(context: Context) {
         const val KEY_WAVEFORM_CUSTOM_COLOR = "waveform_custom_color"
         const val KEY_WAVEFORM_PAUSE_MODE = "waveform_pause_mode"
         const val KEY_SOUNDCLOUD_REACTIONS_BAR = "soundcloud_reactions_bar_enabled"
+        const val KEY_PANEL_TOP_FANS = "panel_top_fans_shown"
+        const val KEY_PANEL_BADGES = "panel_badges_shown"
+        const val KEY_FREE_SUPPORT = "send_support_emoji_unpaid"
+        const val KEY_PENDING_SUPPORT = "pending_artist_support"
         const val KEY_SOUNDCLOUD_PARALLAX = "soundcloud_parallax_enabled"
         const val KEY_SOUNDCLOUD_SLOT_PREFIX = "soundcloud_slot_"
         const val KEY_CLASSIC_SLOT_PREFIX = "classic_slot_"
@@ -671,6 +675,8 @@ class PlayerPreferences(context: Context) {
         private const val KEY_ACTIVITIES_SEEN_AT = "activities_seen_at"
         private const val KEY_ACTIVITY_NOTIFICATIONS = "activity_notifications"
         private const val KEY_ACTIVITY_NOTIFICATION_KINDS = "activity_notification_kinds"
+        private const val KEY_RELEASE_NOTIFICATIONS = "release_notifications"
+        private const val KEY_RELEASES_SEEN = "releases_seen"
         private const val KEY_MESSAGE_NOTIFICATIONS = "message_notifications"
         private const val KEY_MESSAGE_NOTIFICATION_PREVIEW = "message_notification_preview"
         private const val KEY_SLEEP_TIMER_FADE_ENABLED = "sleep_timer_fade_enabled"
@@ -2593,6 +2599,20 @@ class PlayerPreferences(context: Context) {
     fun setSoundCloudReactionsBarEnabled(enabled: Boolean) =
         prefs.edit { putBoolean(KEY_SOUNDCLOUD_REACTIONS_BAR, enabled) }
 
+    /** The top fans and the badges beside a track's numbers, both off until asked for. */
+    fun getPanelTopFansShown(): Boolean = prefs.getBoolean(KEY_PANEL_TOP_FANS, false)
+    fun setPanelTopFansShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_TOP_FANS, shown) }
+    fun getPanelBadgesShown(): Boolean = prefs.getBoolean(KEY_PANEL_BADGES, false)
+    fun setPanelBadgesShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_BADGES, shown) }
+
+    /** Whether 💸 can be left without paying the artist, which SoundCloud's own app never does. */
+    fun getFreeSupportEmoji(): Boolean = prefs.getBoolean(KEY_FREE_SUPPORT, false)
+    fun setFreeSupportEmoji(on: Boolean) = prefs.edit { putBoolean(KEY_FREE_SUPPORT, on) }
+
+    /** The payment to an artist the browser was last opened for. */
+    fun getPendingSupport(): String? = prefs.getString(KEY_PENDING_SUPPORT, null)
+    fun setPendingSupport(value: String?) = prefs.edit { if (value == null) remove(KEY_PENDING_SUPPORT) else putString(KEY_PENDING_SUPPORT, value) }
+
     fun getSoundCloudParallaxEnabled(): Boolean = prefs.getBoolean(KEY_SOUNDCLOUD_PARALLAX, true)
     fun setSoundCloudParallaxEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_SOUNDCLOUD_PARALLAX, enabled) }
 
@@ -2723,6 +2743,9 @@ class PlayerPreferences(context: Context) {
                 PlayerDesign.SOUNDCLOUD -> {
                     remove(KEY_WAVEFORM_COMMENTS_POPUP)
                     remove(KEY_SOUNDCLOUD_REACTIONS_BAR)
+                    remove(KEY_FREE_SUPPORT)
+                    remove(KEY_PANEL_TOP_FANS)
+                    remove(KEY_PANEL_BADGES)
                     remove(KEY_SOUNDCLOUD_PARALLAX)
                     for (i in 0..4) {
                         remove("${KEY_SOUNDCLOUD_SLOT_PREFIX}$i")
@@ -2773,6 +2796,9 @@ class PlayerPreferences(context: Context) {
         prefs.edit {
             remove(KEY_WAVEFORM_COMMENTS_POPUP)
             remove(KEY_SOUNDCLOUD_REACTIONS_BAR)
+            remove(KEY_FREE_SUPPORT)
+            remove(KEY_PANEL_TOP_FANS)
+            remove(KEY_PANEL_BADGES)
             remove(KEY_SOUNDCLOUD_PARALLAX)
             for (i in 0..4) {
                 remove("${KEY_SOUNDCLOUD_SLOT_PREFIX}$i")
@@ -4108,6 +4134,13 @@ class PlayerPreferences(context: Context) {
         prefs.registerOnSharedPreferenceChangeListener(listener)
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
+
+    /** A device notification for the releases of followed artists, by the level chosen for each on their page. */
+    fun getReleaseNotificationsEnabled(): Boolean = prefs.getBoolean(KEY_RELEASE_NOTIFICATIONS, true)
+    fun setReleaseNotificationsEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_RELEASE_NOTIFICATIONS, enabled) }
+    /** Where ReleaseWatch left the feed; null before its first look. */
+    fun getReleasesSeen(): String? = prefs.getString(KEY_RELEASES_SEEN, null)
+    fun setReleasesSeen(seen: String?) = prefs.edit { putString(KEY_RELEASES_SEEN, seen) }
 
     /** The kinds of activity that trigger device notifications (ActivityFilter names); all by default. */
     fun getActivityNotificationKinds(): Set<String> =

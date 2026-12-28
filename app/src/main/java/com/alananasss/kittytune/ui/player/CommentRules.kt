@@ -32,10 +32,12 @@ internal fun commentRights(myId: Long, authorId: Long?, artistId: Long?): Commen
     )
 }
 
-/** SoundCloud's report form for a comment, the page its own app opens. */
 internal fun commentReportUrl(myId: Long, commentId: Long, secretToken: String?): String =
-    "https://m.soundcloud.com/pages/report-content?reporter_urn=soundcloud:users:$myId" +
-        "&content_urn=soundcloud:comments:$commentId" +
+    reportUrl(myId, "soundcloud:comments:$commentId", secretToken)
+
+/** SoundCloud's report form for a comment, a track, a playlist or a profile, the page its own app opens. */
+internal fun reportUrl(myId: Long, contentUrn: String, secretToken: String? = null): String =
+    "https://m.soundcloud.com/pages/report-content?reporter_urn=soundcloud:users:$myId&content_urn=$contentUrn" +
         (secretToken?.takeIf { it.isNotBlank() }?.let { "&content_secret_token=$it" } ?: "")
 
 /** Changes one comment, wherever it is in the threads. */

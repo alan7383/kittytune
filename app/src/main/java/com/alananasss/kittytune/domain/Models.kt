@@ -1528,4 +1528,8 @@ data class AddEmailRequest(
     @SerializedName("email") val email: String
 )
 
-
+/** One thing pinned to a profile: a track, or a playlist. */
+data class SpotlightItem(
+    @SerializedName("track") val track: Track? = null,
+    @SerializedName("playlist") val playlist: Playlist? = null,
+)

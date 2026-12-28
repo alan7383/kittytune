@@ -1,6 +1,8 @@
 package com.alananasss.kittytune.data
 
 import android.content.Context
+import com.alananasss.kittytune.R
+import com.alananasss.kittytune.core.Toaster
 import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.data.network.SoundCloudApi
 import com.alananasss.kittytune.data.network.getMePreferMobile
@@ -24,6 +26,12 @@ object RepostRepository {
     private val _repostedTrackIds = MutableStateFlow<Set<Long>>(emptySet())
     val repostedTrackIds = _repostedTrackIds.asStateFlow()
 
+    private val _repostedPlaylistIds = MutableStateFlow<Set<Long>>(emptySet())
+    val repostedPlaylistIds = _repostedPlaylistIds.asStateFlow()
+
+    @Volatile
+    private var playlistsLoaded = false
+
     fun init(context: Context) {
         appContext = context.applicationContext
         api = RetrofitClient.create(context)
@@ -32,6 +40,8 @@ object RepostRepository {
     fun clear() {
         currentUserId = 0L
         _repostedTrackIds.value = emptySet()
+        _repostedPlaylistIds.value = emptySet()
+        playlistsLoaded = false
     }
 
     fun clearUser() {
@@ -121,6 +131,46 @@ object RepostRepository {
                 e.printStackTrace()
                 _repostedTrackIds.update { it + trackId }
             }
+        }
+    }
+
+    /** Once per session, when a playlist's menu needs it; a failure is tried again the next time. */
+    fun loadPlaylistReposts() {
+        val tokens = TokenManager(appContext)
+        if (playlistsLoaded || tokens.isGuestMode() || tokens.getAccessToken().isNullOrEmpty()) return
+        playlistsLoaded = true
+        scope.launch {
+            try {
+                val ids = mutableSetOf<Long>()
+                var page = api.getMyPlaylistPostsMobile()
+                var pages = 1
+                while (true) {
+                    page.collection.mapNotNullTo(ids) { item -> parseSoundCloudUrnId(item.playlistRepost?.targetUrn).takeIf { it > 0L } }
+                    val next = page.nextUrl?.takeIf { it.isNotBlank() } ?: break
+                    if (++pages > 25) break
+                    page = api.getMyPlaylistPostsMobileNextPage(next)
+                }
+                if (playlistsLoaded) _repostedPlaylistIds.update { it + ids }
+            } catch (e: Exception) {
+                playlistsLoaded = false
+            }
+        }
+    }
+
+    fun repostPlaylist(playlistId: Long, caption: String?) = changePlaylistRepost(playlistId, reposted = true) {
+        val text = caption?.trim()?.takeIf { it.isNotEmpty() }
+        api.repostPlaylist(playlistId, if (text != null) mapOf("caption" to text) else emptyMap())
+    }
+
+    fun removePlaylistRepost(playlistId: Long) = changePlaylistRepost(playlistId, reposted = false) { api.deletePlaylistRepost(playlistId) }
+
+    private fun changePlaylistRepost(playlistId: Long, reposted: Boolean, send: suspend () -> retrofit2.Response<Unit>) {
+        fun show(on: Boolean) = _repostedPlaylistIds.update { if (on) it + playlistId else it - playlistId }
+        show(reposted)
+        scope.launch {
+            val done = runCatching { send().isSuccessful }.getOrDefault(false)
+            if (!done) show(!reposted)
+            Toaster.show(appContext.getString(if (!done) R.string.error_generic else if (reposted) R.string.playlist_repost_done else R.string.success_generic))
         }
     }
 

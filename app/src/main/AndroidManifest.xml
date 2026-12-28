@@ -1410,6 +1410,10 @@
                 android:taskAffinity=""
                 android:turnScreenOn="true" />
             <service
+                android:name=".data.notifications.ReleaseCheckJob"
+                android:exported="false"
+                android:permission="android.permission.BIND_JOB_SERVICE" />
+            <service
                 android:name=".data.alarm.AlarmService"
                 android:exported="false"
                 android:foregroundServiceType="mediaPlayback" />

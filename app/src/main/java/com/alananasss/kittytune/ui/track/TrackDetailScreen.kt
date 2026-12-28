@@ -668,6 +668,7 @@ private fun TrackDetailHeroCard(
                                 onClick = { playerViewModel.openComments(track) },
                             )
                         }
+                        com.alananasss.kittytune.ui.player.TrackHonoursPills(playerViewModel, track)
                     }
 
                     Row(
