@@ -338,7 +338,7 @@ fun InboxScreen(
                         }
                     }
                     AnimatedVisibility(visible = showSettings) {
-                        MessagesSettingsCard(Modifier.padding(top = 12.dp))
+                        MessagesSettingsCard(onOpenProfile = { playerViewModel.navigateToArtist(it) }, modifier = Modifier.padding(top = 12.dp))
                     }
                     Spacer(Modifier.height(14.dp))
                     OutlinedTextField(

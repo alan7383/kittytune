@@ -5195,4 +5195,22 @@
     <string name="upload_template_update">Csere erre az űrlapra</string>
     <string name="upload_template_saved">Sablon mentve.</string>
     <string name="upload_template_used">Sablon alkalmazva.</string>
+    <string name="btn_block">Tiltás</string>
+    <string name="block_failed">A SoundCloud nem fogadta el. Próbáld újra később.</string>
+    <string name="block_msg">A SoundCloudon ez a személy többé nem követhet és nem léphet kapcsolatba veled, és nem látod az értesítéseit. A követése is megszűnik.</string>
+    <string name="unblock_title">Feloldod %1$s tiltását?</string>
+    <string name="unblock_msg">Újra követhet és kapcsolatba léphet veled. Nem kap róla értesítést.</string>
+    <string name="blocked_label">Letiltva</string>
+    <string name="blocked_profile_title">Letiltottad: %1$s</string>
+    <string name="blocked_profile_msg">A zenéje el van rejtve ezen az oldalon. Oldd fel a tiltást, hogy újra lásd.</string>
+    <string name="messages_blocked">Letiltottad ezt a fiókot, ezért nem írhatsz neki.</string>
+    <string name="messages_first_from">Ez az első üzeneted tőle: %1$s</string>
+    <string name="messages_first_hint">Ha valami kellemetlen, letilthatod vagy jelentheted ezt a személyt.</string>
+    <string name="messages_more">További lehetőségek</string>
+    <string name="blocked_accounts_title">Letiltott fiókok</string>
+    <string name="blocked_accounts_sub">A SoundCloud-fiókodban letiltott személyek</string>
+    <string name="blocked_accounts_empty">Senkit sem tiltottál le.</string>
+    <string name="follow_refused_blocked">%1$s letiltott, ezért nem követheted.</string>
+    <string name="follow_refused_age">Csak %1$d éven felüliek követhetik: %2$s.</string>
+    <string name="follow_refused_age_unknown">%1$s követéséhez előbb add meg az életkorodat a SoundCloudon.</string>
 </resources>

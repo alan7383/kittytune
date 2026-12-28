@@ -5201,4 +5201,22 @@
     <string name="upload_template_update">Remplacer par ce formulaire</string>
     <string name="upload_template_saved">Modèle enregistré.</string>
     <string name="upload_template_used">Modèle appliqué.</string>
+    <string name="btn_block">Bloquer</string>
+    <string name="block_failed">SoundCloud a refusé. Réessayez plus tard.</string>
+    <string name="block_msg">Sur SoundCloud, cette personne ne pourra plus vous suivre ni interagir avec vous, et vous ne verrez plus ses notifications. Vous ne la suivrez plus.</string>
+    <string name="unblock_title">Débloquer %1$s ?</string>
+    <string name="unblock_msg">Cette personne pourra de nouveau vous suivre et interagir avec vous. Elle ne sera pas prévenue.</string>
+    <string name="blocked_label">Bloqué</string>
+    <string name="blocked_profile_title">Vous avez bloqué %1$s</string>
+    <string name="blocked_profile_msg">Sa musique est masquée sur cette page. Débloquez cette personne pour la revoir.</string>
+    <string name="messages_blocked">Vous avez bloqué ce compte, vous ne pouvez pas lui écrire.</string>
+    <string name="messages_first_from">C’est le premier message de %1$s</string>
+    <string name="messages_first_hint">Si quelque chose vous met mal à l’aise, vous pouvez bloquer ou signaler cette personne.</string>
+    <string name="messages_more">Plus d’options</string>
+    <string name="blocked_accounts_title">Comptes bloqués</string>
+    <string name="blocked_accounts_sub">Les personnes bloquées sur votre compte SoundCloud</string>
+    <string name="blocked_accounts_empty">Vous n’avez bloqué personne.</string>
+    <string name="follow_refused_blocked">%1$s vous a bloqué, vous ne pouvez pas suivre ce compte.</string>
+    <string name="follow_refused_age">Il faut avoir au moins %1$d ans pour suivre %2$s.</string>
+    <string name="follow_refused_age_unknown">Pour suivre %1$s, indiquez d’abord votre âge sur SoundCloud.</string>
 </resources>

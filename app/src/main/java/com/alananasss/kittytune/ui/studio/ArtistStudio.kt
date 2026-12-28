@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.studio
 
+import com.alananasss.kittytune.data.followed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -281,8 +282,8 @@ class ArtistStudio(
         follows[fan.id] = !before
         scope.launch {
             try {
-                val answer = if (before) api.unfollowUser(fan.id) else api.followUser(fan.id)
-                if (!answer.isSuccessful) error("HTTP ${answer.code()}")
+                val done = if (before) api.unfollowUser(fan.id).isSuccessful else api.followUser(fan.id).followed(fan.name)
+                if (!done) error("refused")
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

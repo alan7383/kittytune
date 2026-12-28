@@ -5249,4 +5249,22 @@
     <string name="upload_template_update">Заменить этой формой</string>
     <string name="upload_template_saved">Шаблон сохранён.</string>
     <string name="upload_template_used">Шаблон применён.</string>
+    <string name="btn_block">Заблокировать</string>
+    <string name="block_failed">SoundCloud отклонил запрос. Повторите попытку позже.</string>
+    <string name="block_msg">На SoundCloud этот человек больше не сможет подписаться на вас и взаимодействовать с вами, а вы не увидите его уведомлений. Ваша подписка на него будет отменена.</string>
+    <string name="unblock_title">Разблокировать %1$s?</string>
+    <string name="unblock_msg">Этот человек снова сможет подписаться на вас и взаимодействовать с вами. Он не узнает о разблокировке.</string>
+    <string name="blocked_label">Заблокирован</string>
+    <string name="blocked_profile_title">Вы заблокировали %1$s</string>
+    <string name="blocked_profile_msg">Музыка на этой странице скрыта. Разблокируйте человека, чтобы снова её увидеть.</string>
+    <string name="messages_blocked">Вы заблокировали этот аккаунт и не можете ему писать.</string>
+    <string name="messages_first_from">Это первое сообщение от %1$s</string>
+    <string name="messages_first_hint">Если что-то вас смущает, вы можете заблокировать этого человека или пожаловаться на него.</string>
+    <string name="messages_more">Другие действия</string>
+    <string name="blocked_accounts_title">Заблокированные аккаунты</string>
+    <string name="blocked_accounts_sub">Люди, заблокированные в вашем аккаунте SoundCloud</string>
+    <string name="blocked_accounts_empty">Вы никого не заблокировали.</string>
+    <string name="follow_refused_blocked">%1$s заблокировал(а) вас, подписаться нельзя.</string>
+    <string name="follow_refused_age">Подписаться на %2$s могут только люди от %1$d лет.</string>
+    <string name="follow_refused_age_unknown">Чтобы подписаться на %1$s, сначала укажите возраст на SoundCloud.</string>
 </resources>

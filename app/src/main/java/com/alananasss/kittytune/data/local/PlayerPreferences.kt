@@ -414,8 +414,10 @@ class PlayerPreferences(context: Context) {
             "trim",
             "duet_lyrics_blacklist",
             "share_card",
-            "dj_flow"
+            "dj_flow",
+            "report",
         )
+        private const val KEY_REPORT_TILE_CHOSEN = "menu_tiles_report_chosen"
         fun defaultHiddenMenuTiles(menu: String): Set<String> =
             if (menu == MENU_TRACK) DEFAULT_HIDDEN_TRACK_TILES else emptySet()
         const val KEY_SHOW_REMAINING_TIME = "show_remaining_time"
@@ -3750,9 +3752,14 @@ class PlayerPreferences(context: Context) {
             }
         }
         val raw = prefs.getString(key, null) ?: return defaultHiddenMenuTiles(menu)
-        return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val stored = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        // A choice saved before "Report" was off by default does not mention it, which is not the same as wanting it.
+        return if (menu == MENU_TRACK && !prefs.getBoolean(KEY_REPORT_TILE_CHOSEN, false)) stored + "report" else stored
     }
-    fun setHiddenMenuTiles(menu: String, tiles: Set<String>) = prefs.edit { putString("menu_tiles_hidden_$menu", tiles.joinToString(",")) }
+    fun setHiddenMenuTiles(menu: String, tiles: Set<String>) = prefs.edit {
+        if (menu == MENU_TRACK) putBoolean(KEY_REPORT_TILE_CHOSEN, true)
+        putString("menu_tiles_hidden_$menu", tiles.joinToString(","))
+    }
 
     fun getMenuTileOrder(menu: String): List<String> {
         val raw = prefs.getString("menu_tile_order_$menu", null) ?: return emptyList()

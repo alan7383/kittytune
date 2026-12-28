@@ -134,10 +134,10 @@ internal fun CommentMenu(comment: Comment, viewModel: PlayerViewModel, onDelete:
 }
 
 /** One line of the menu; the ones that belong together share a rounded group. */
-private class CommentAction(val text: String, val icon: ImageVector, val danger: Boolean = false, val onClick: () -> Unit)
+internal class CommentAction(val text: String, val icon: ImageVector, val danger: Boolean = false, val onClick: () -> Unit)
 
 @Composable
-private fun CommentActionGroups(groups: List<List<CommentAction>>, onClose: () -> Unit) {
+internal fun CommentActionGroups(groups: List<List<CommentAction>>, onClose: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     groups.forEachIndexed { index, actions ->
         if (index > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
@@ -160,14 +160,14 @@ private fun CommentActionGroups(groups: List<List<CommentAction>>, onClose: () -
 
 /** Asks before something that others will notice or that cannot be undone. */
 @Composable
-internal fun ConfirmCommentAction(icon: ImageVector, title: String, text: String, action: String, onConfirm: () -> Unit, onClose: () -> Unit) {
+internal fun ConfirmCommentAction(icon: ImageVector, title: String, text: String, action: String, onConfirm: () -> Unit, onClose: () -> Unit, danger: Boolean = true) {
     val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onClose,
         modifier = Modifier.widthIn(max = 380.dp),
         icon = {
-            Box(Modifier.size(72.dp).background(colors.errorContainer, MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = colors.onErrorContainer, modifier = Modifier.size(32.dp))
+            Box(Modifier.size(72.dp).background(if (danger) colors.errorContainer else colors.primaryContainer, MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = if (danger) colors.onErrorContainer else colors.onPrimaryContainer, modifier = Modifier.size(32.dp))
             }
         },
         title = { Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) },
@@ -180,7 +180,7 @@ internal fun ConfirmCommentAction(icon: ImageVector, title: String, text: String
                 Button(
                     onClick = hapticAction(HapticKind.UI) { onClose(); onConfirm() },
                     shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError),
+                    colors = if (danger) ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError) else ButtonDefaults.buttonColors(),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 ) { Text(action, style = MaterialTheme.typography.titleMedium) }
                 FilledTonalButton(

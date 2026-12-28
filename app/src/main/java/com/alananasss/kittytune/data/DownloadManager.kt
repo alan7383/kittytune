@@ -1728,7 +1728,9 @@ object DownloadManager {
                     if (isSaved) {
                         api.unfollowUser(userId)
                     } else {
-                        api.followUser(userId)
+                        val answer = api.followUser(userId)
+                        // Refused (they blocked this account, or an age limit): not left in the library as followed.
+                        if (!answer.followed(user.username) && answer.code() in 400..499) dao.deleteArtist(userId)
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()

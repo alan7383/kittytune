@@ -579,10 +579,12 @@ private fun FeedCard(
                             },
                     )
                     Spacer(Modifier.width(10.dp))
-                    FilledTonalButton(
+                    if (com.alananasss.kittytune.data.AccountBlocks.isBlocked(authorId)) {
+                        Text(com.alananasss.kittytune.core.str("blocked_label"), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium)
+                    } else FilledTonalButton(
                         onClick = {
                             HapticUtil.performUIHaptic(context)
-                            feedViewModel.toggleFollow(authorId)
+                            feedViewModel.toggleFollow(authorId, author?.username)
                         },
                         enabled = isFollowing != null,
                         shape = RoundedCornerShape(100.dp),

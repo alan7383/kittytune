@@ -5190,4 +5190,22 @@
     <string name="upload_template_update">Thay bằng biểu mẫu này</string>
     <string name="upload_template_saved">Đã lưu mẫu.</string>
     <string name="upload_template_used">Đã áp dụng mẫu.</string>
+    <string name="btn_block">Chặn</string>
+    <string name="block_failed">SoundCloud không chấp nhận. Hãy thử lại sau.</string>
+    <string name="block_msg">Trên SoundCloud, người này sẽ không thể theo dõi hay tương tác với bạn nữa, và bạn sẽ không thấy thông báo từ họ. Bạn cũng sẽ bỏ theo dõi họ.</string>
+    <string name="unblock_title">Bỏ chặn %1$s?</string>
+    <string name="unblock_msg">Người này sẽ lại có thể theo dõi và tương tác với bạn. Họ sẽ không được thông báo.</string>
+    <string name="blocked_label">Đã chặn</string>
+    <string name="blocked_profile_title">Bạn đã chặn %1$s</string>
+    <string name="blocked_profile_msg">Nhạc của họ bị ẩn trên trang này. Hãy bỏ chặn để xem lại.</string>
+    <string name="messages_blocked">Bạn đã chặn tài khoản này nên không thể nhắn tin cho họ.</string>
+    <string name="messages_first_from">Đây là tin nhắn đầu tiên từ %1$s</string>
+    <string name="messages_first_hint">Nếu có điều gì khiến bạn khó chịu, bạn có thể chặn hoặc báo cáo người này.</string>
+    <string name="messages_more">Tùy chọn khác</string>
+    <string name="blocked_accounts_title">Tài khoản bị chặn</string>
+    <string name="blocked_accounts_sub">Những người bị chặn trên tài khoản SoundCloud của bạn</string>
+    <string name="blocked_accounts_empty">Bạn chưa chặn ai.</string>
+    <string name="follow_refused_blocked">%1$s đã chặn bạn nên bạn không thể theo dõi họ.</string>
+    <string name="follow_refused_age">Chỉ người từ %1$d tuổi trở lên mới có thể theo dõi %2$s.</string>
+    <string name="follow_refused_age_unknown">Để theo dõi %1$s, trước tiên hãy thêm tuổi của bạn trên SoundCloud.</string>
 </resources>

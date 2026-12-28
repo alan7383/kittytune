@@ -5188,4 +5188,22 @@
     <string name="upload_template_update">Bu formla değiştir</string>
     <string name="upload_template_saved">Şablon kaydedildi.</string>
     <string name="upload_template_used">Şablon uygulandı.</string>
+    <string name="btn_block">Engelle</string>
+    <string name="block_failed">SoundCloud kabul etmedi. Daha sonra tekrar deneyin.</string>
+    <string name="block_msg">SoundCloud’da bu kişi artık sizi takip edemez veya sizinle etkileşime geçemez ve bildirimlerini görmezsiniz. Onu takip etmeyi de bırakırsınız.</string>
+    <string name="unblock_title">%1$s engeli kaldırılsın mı?</string>
+    <string name="unblock_msg">Sizi yeniden takip edebilir ve sizinle etkileşime geçebilir. Ona haber verilmez.</string>
+    <string name="blocked_label">Engellendi</string>
+    <string name="blocked_profile_title">%1$s adlı kişiyi engellediniz</string>
+    <string name="blocked_profile_msg">Müziği bu sayfada gizlendi. Yeniden görmek için engeli kaldırın.</string>
+    <string name="messages_blocked">Bu hesabı engellediniz, ona yazamazsınız.</string>
+    <string name="messages_first_from">Bu, %1$s adlı kişiden gelen ilk mesajınız</string>
+    <string name="messages_first_hint">Sizi rahatsız eden bir şey olursa bu kişiyi engelleyebilir veya bildirebilirsiniz.</string>
+    <string name="messages_more">Diğer seçenekler</string>
+    <string name="blocked_accounts_title">Engellenen hesaplar</string>
+    <string name="blocked_accounts_sub">SoundCloud hesabınızda engellediğiniz kişiler</string>
+    <string name="blocked_accounts_empty">Kimseyi engellemediniz.</string>
+    <string name="follow_refused_blocked">%1$s sizi engelledi, onu takip edemezsiniz.</string>
+    <string name="follow_refused_age">%2$s adlı kişiyi yalnızca %1$d yaş ve üzeri takip edebilir.</string>
+    <string name="follow_refused_age_unknown">%1$s adlı kişiyi takip etmek için önce SoundCloud’da yaşınızı ekleyin.</string>
 </resources>

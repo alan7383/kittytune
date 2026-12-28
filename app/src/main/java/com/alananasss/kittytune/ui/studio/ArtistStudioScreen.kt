@@ -419,10 +419,14 @@ internal fun FanRows(fans: List<StudioFan>, metric: StudioMetric, studio: Artist
                         Text(fan.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${metric.label()} · ${compactCount(fan.count)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    val follows = studio.follows(fan)
-                    RowButton(if (follows) Icons.Rounded.Check else Icons.Rounded.PersonAdd, if (follows) str("studio_following") else str("studio_follow")) { studio.toggleFollow(fan) }
-                    Spacer(Modifier.width(6.dp))
-                    RowButton(Icons.Rounded.Forum, str("studio_message")) { links.message(fan.id) }
+                    if (com.alananasss.kittytune.data.AccountBlocks.isBlocked(fan.id)) {
+                        Text(str("blocked_label"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+                    } else {
+                        val follows = studio.follows(fan)
+                        RowButton(if (follows) Icons.Rounded.Check else Icons.Rounded.PersonAdd, if (follows) str("studio_following") else str("studio_follow")) { studio.toggleFollow(fan) }
+                        Spacer(Modifier.width(6.dp))
+                        RowButton(Icons.Rounded.Forum, str("studio_message")) { links.message(fan.id) }
+                    }
                 }
             }
         }

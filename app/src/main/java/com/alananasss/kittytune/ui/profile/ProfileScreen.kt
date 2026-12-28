@@ -1,5 +1,8 @@
 package com.alananasss.kittytune.ui.profile
 
+import com.alananasss.kittytune.ui.common.BlockedProfileNotice
+import com.alananasss.kittytune.ui.common.BlockPersonDialog
+import com.alananasss.kittytune.data.AccountBlocks
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -209,6 +212,9 @@ fun ProfileScreen(
 
             var showAbout by remember { mutableStateOf(false) }
             val isArtistPage = !profileViewModel.isCurrentUser
+            val blockedProfile = isArtistPage && !profileViewModel.isExternalProfile && AccountBlocks.isBlocked(user.id)
+            var askUnblock by remember { mutableStateOf(false) }
+            if (askUnblock) BlockPersonDialog(user.id, user.username) { askUnblock = false }
             val artistMixes = if (isArtistPage) rememberArtistMixes(user, profileViewModel) else emptyList()
 
             Box(
@@ -259,6 +265,12 @@ fun ProfileScreen(
                                     { showArtistShare = true }
                                 } else null,
                             )
+                        }
+                        if (blockedProfile) {
+                            item(key = "blocked") {
+                                BlockedProfileNotice(user.username.orEmpty(), onUnblock = { askUnblock = true }, modifier = Modifier.padding(horizontal = artistGutter(), vertical = 20.dp))
+                            }
+                            return@LazyColumn
                         }
                         profileSpotlight(profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate)
                         artistPageBody(
@@ -420,7 +432,7 @@ fun ProfileScreen(
                             ) {
                                 Icon(Icons.Filled.CloudUpload, stringResource(R.string.nav_upload))
                             }
-                        } else if (profileViewModel.canFollowArtist) {
+                        } else if (profileViewModel.canFollowArtist && !blockedProfile) {
                             IconButton(
                                 onClick = hapticAction(HapticKind.UI) { DownloadManager.toggleSaveArtist(user) },
                                 shapes = IconButtonDefaults.shapes(),

@@ -5557,9 +5557,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         private set
     var reportedComments by mutableStateOf(playerPrefs.getReportedComments())
         private set
-    var blockedUsers by mutableStateOf<Set<Long>>(emptySet())
-        private set
-    private var blockedUsersOf = 0L
+    val blockedUsers: Set<Long> get() = com.alananasss.kittytune.data.AccountBlocks.ids
 
     private fun creatorUrn(t: Track): String? =
         (t.user?.id?.takeIf { it > 0L } ?: parseSoundCloudUrnId(t.user?.urn)).takeIf { it > 0L }?.let { "soundcloud:users:$it" }
@@ -5608,23 +5606,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
     }
 
-    private fun loadBlockedUsers() {
-        val me = if (tokenManager.isGuestMode()) 0L else currentUserId
-        if (blockedUsersOf == me) return
-        blockedUsersOf = me
-        blockedUsers = emptySet()
-        if (me == 0L) return
-        viewModelScope.launch {
-            try {
-                val ids = api.getBlockedUsers().mapNotNullTo(HashSet()) { urn -> parseSoundCloudUrnId(urn).takeIf { it > 0L } }
-                if (blockedUsersOf == me) blockedUsers = blockedUsers + ids
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                if (blockedUsersOf == me) blockedUsersOf = 0L  // asked again with the next comments
-            }
-        }
-    }
+    private fun loadBlockedUsers() =
+        com.alananasss.kittytune.data.AccountBlocks.load(if (tokenManager.isGuestMode()) 0L else currentUserId)
 
     /** Runs one change to a comment on SoundCloud, then [onDone] once it is accepted. */
     private fun changeComment(comment: Comment, send: suspend () -> retrofit2.Response<Unit>, onDone: () -> Unit) {
@@ -5670,10 +5653,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun setCommentAuthorBlocked(comment: Comment, blocked: Boolean) {
         val author = comment.user?.id?.takeIf { it > 0L } ?: return
-        changeComment(comment, { if (blocked) api.blockUser(author) else api.unblockUser(author) }) {
-            blockedUsers = if (blocked) blockedUsers + author else blockedUsers - author
-            if (blocked) emitUiEvent(getString(R.string.comment_user_blocked)) else emitUiEvent(getString(R.string.comment_user_unblocked))
-        }
+        if (requireSignedInForCommentAction()) com.alananasss.kittytune.data.AccountBlocks.set(author, blocked)
     }
 
     fun toggleCommentLike(comment: Comment) {
@@ -5720,6 +5700,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun fetchUserProfile() {
         if (tokenManager.isGuestMode() || tokenManager.getAccessToken().isNullOrEmpty()) {
             com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = null
+            com.alananasss.kittytune.data.AccountBlocks.load(0L)
             return
         }
 
@@ -5727,6 +5708,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             try {
                 val me = api.getMePreferMobile()
                 currentUserId = me.id
+                loadBlockedUsers()
                 currentUser = me
                 playerPrefs.setCachedUserId(me.id)
                 playerPrefs.setCachedUsername(me.username)
