@@ -1,7 +1,5 @@
 package com.alananasss.kittytune.data.upload
 
-import androidx.annotation.StringRes
-import com.alananasss.kittytune.R
 import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
 
@@ -22,7 +20,8 @@ data class UploadPolicyResponse(
     @SerializedName("headers") val headers: Map<String, String>
 )
 
-enum class TrackPrivacy { PUBLIC, PRIVATE }
+/** By SoundCloud's own names. [PRIVATE_FOLLOWS] opens to those who follow the artist. */
+enum class TrackPrivacy { PUBLIC, PRIVATE_FOLLOWS, PRIVATE }
 
 enum class CommerceOption { BUY_LINK, STOREFRONT }
 
@@ -90,7 +89,6 @@ data class UploadMetadata(
     val releaseDate: String? = null,
     val license: TrackLicense = TrackLicense.ALL_RIGHTS_RESERVED,
     val downloadable: Boolean = false,
-    val offlineListening: Boolean = true,
     val feedable: Boolean = false,
     val embeddable: Boolean = true,
     val apiStreamable: Boolean = true,
@@ -117,6 +115,7 @@ data class UploadMetadata(
     val snippetEndSeconds: Int? = null,
     val geoBlockingMode: GeoBlockingMode = GeoBlockingMode.EVERYWHERE,
     val geoBlockingRegions: String = "",
+    val amplify: Boolean = false,
 )
 
 enum class GeoBlockingMode {
@@ -129,6 +128,28 @@ data class GeoBlockingInput(
     @SerializedName("exclusiveRegions") val exclusiveRegions: List<String>? = null,
     @SerializedName("blockedRegions") val blockedRegions: List<String>? = null
 )
+
+/** An emptied link goes out as a null: SoundCloud refuses an empty text there, and a link left out stays. */
+class EmptiedLink : com.google.gson.TypeAdapter<String>() {
+    override fun write(out: com.google.gson.stream.JsonWriter, value: String?) {
+        if (!value.isNullOrEmpty()) {
+            out.value(value)
+            return
+        }
+        val before = out.serializeNulls
+        out.serializeNulls = value != null
+        out.nullValue()
+        out.serializeNulls = before
+    }
+
+    override fun read(reader: com.google.gson.stream.JsonReader): String? {
+        if (reader.peek() == com.google.gson.stream.JsonToken.NULL) {
+            reader.nextNull()
+            return null
+        }
+        return reader.nextString()
+    }
+}
 
 data class TrackScheduleInput(
     @SerializedName("scheduledPublicDate") val scheduledPublicDate: String? = null,
@@ -160,8 +181,8 @@ data class TrackInputData(
     @SerializedName("permalink") val permalink: String? = null,
     @SerializedName("description") val description: String? = null,
     @SerializedName("genre") val genre: String? = null,
-    @SerializedName("tagList") val tagList: String? = null,
-    @SerializedName("shareAccess") val shareAccess: String? = null, // "PUBLIC" | "PRIVATE"
+    @SerializedName("tagList") val tagList: List<String>? = null,
+    @SerializedName("shareAccess") val shareAccess: String? = null, // "PUBLIC" | "PRIVATE" | "PRIVATE_FOLLOWS"
     @SerializedName("commentable") val commentable: Boolean? = null,
     @SerializedName("revealComments") val revealComments: Boolean? = null,
     @SerializedName("revealStats") val revealStats: Boolean? = null,
@@ -174,11 +195,12 @@ data class TrackInputData(
     @SerializedName("license") val license: String? = null,
     @SerializedName("releaseDate") val releaseDate: String? = null,
     @SerializedName("purchaseTitle") val purchaseTitle: String? = null,
-    @SerializedName("purchaseUrl") val purchaseUrl: String? = null,
+    @com.google.gson.annotations.JsonAdapter(EmptiedLink::class, nullSafe = false) @SerializedName("purchaseUrl") val purchaseUrl: String? = null,
     @SerializedName("publisherMetadata") val publisherMetadata: PublisherMetadataInput? = null,
     @SerializedName("schedule") val schedule: TrackScheduleInput? = null,
     @SerializedName("snippetPresets") val snippetPresets: TrackSnippetPresetsInput? = null,
     @SerializedName("geoBlockings") val geoBlocking: GeoBlockingInput? = null,
+    @SerializedName("firstFansPreEnrollment") val firstFansPreEnrollment: String? = null, // "ENROLLED" | "NOT_ENROLLED"
 )
 
 data class PublisherMetadataInput(
@@ -287,9 +309,20 @@ query AllTracks(${'$'}allTracksInput: AllTracksInput!) {
       makePublicAt
       timezone
     }
-    geoBlockings {
-      exclusiveRegions
-      blockedRegions
+    license
+    releaseDate
+    labelName
+    commentable
+    revealComments
+    displayStats
+    downloadable
+    feedable
+    purchaseTitle
+    purchaseUrl
+    fullDuration
+    waveformUrl
+    firstFansPreEnrollment {
+      status
     }
   }
 }
@@ -312,7 +345,6 @@ data class EditableTrackItemData(
     @SerializedName("artworkUrlTemplate") val artworkUrlTemplate: String? = null,
     @SerializedName("permalink") val permalink: String? = null,
     @SerializedName("description") val description: String? = null,
-    @SerializedName("caption") val caption: String? = null,
     @SerializedName("genre") val genre: String? = null,
     @SerializedName("userTags") val userTags: List<String>? = null,
     @SerializedName("artist") val artist: String? = null,
@@ -325,14 +357,16 @@ data class EditableTrackItemData(
     @SerializedName("commentable") val commentable: Boolean? = null,
     @SerializedName("revealComments") val revealComments: Boolean? = null,
     @SerializedName("displayStats") val displayStats: Boolean? = null,
-    @SerializedName("revealStats") val revealStats: Boolean? = null,
     @SerializedName("downloadable") val downloadable: Boolean? = null,
     @SerializedName("feedable") val feedable: Boolean? = null,
-    @SerializedName("embeddable") val embeddable: Boolean? = null,
-    @SerializedName("apiStreamable") val apiStreamable: Boolean? = null,
-    @SerializedName("publisherMetadata") val publisherMetadata: PublisherMetadataInput? = null,
     @SerializedName("schedule") val schedule: EditableTrackScheduleResponse? = null,
-    @SerializedName("geoBlockings") val geoBlocking: GeoBlockingInput? = null,
+    @SerializedName("fullDuration") val fullDuration: Long? = null,
+    @SerializedName("waveformUrl") val waveformUrl: String? = null,
+    @SerializedName("firstFansPreEnrollment") val firstFansPreEnrollment: EditableTrackAmplify? = null,
+)
+
+data class EditableTrackAmplify(
+    @SerializedName("status") val status: String? = null
 )
 
 data class EditableTrackShare(
@@ -467,16 +501,16 @@ sealed class UploadState {
     ) : UploadState()
 
     data class Success(val trackUrn: String, val trackTitle: String) : UploadState()
-    data class Error(val messageRes: Int, val formatArg: String? = null) : UploadState()
+    data class Error(val messageKey: String, val formatArg: String? = null) : UploadState()
 }
 
-enum class UploadStep(@StringRes val labelRes: Int) {
-    FETCHING_POLICY(R.string.upload_step_fetching_policy),
-    UPLOADING_FILE(R.string.upload_step_uploading_file),
-    CREATING_TRACK(R.string.upload_step_creating_track),
-    TRANSCODING(R.string.upload_step_transcoding),
-    UPLOADING_ARTWORK(R.string.upload_step_uploading_artwork),
-    DONE(R.string.upload_step_done)
+enum class UploadStep(val labelKey: String) {
+    FETCHING_POLICY("upload_step_fetching_policy"),
+    UPLOADING_FILE("upload_step_uploading_file"),
+    CREATING_TRACK("upload_step_creating_track"),
+    TRANSCODING("upload_step_transcoding"),
+    UPLOADING_ARTWORK("upload_step_uploading_artwork"),
+    DONE("upload_step_done")
 }
 
 val SOUNDCLOUD_MUSIC_GENRES = listOf(
@@ -552,51 +586,51 @@ val SOUNDCLOUD_QUICK_GENRES = listOf(
 
 val SOUNDCLOUD_GENRES = SOUNDCLOUD_MUSIC_GENRES + SOUNDCLOUD_AUDIO_GENRES
 
-fun getGenreStringRes(genre: String): Int? = when (genre.lowercase().trim()) {
-    "all music genres" -> R.string.genre_all_music
-    "alternative rock" -> R.string.genre_alternative_rock
-    "ambient" -> R.string.genre_ambient
-    "classical" -> R.string.genre_classical
-    "country" -> R.string.genre_country
-    "dance & edm" -> R.string.genre_dance_edm
-    "dancehall" -> R.string.genre_dancehall
-    "deep house" -> R.string.genre_deep_house
-    "disco" -> R.string.genre_disco
-    "drum & bass" -> R.string.genre_drum_bass
-    "dubstep" -> R.string.genre_dubstep
-    "electronic" -> R.string.genre_electronic
-    "folk & singer-songwriter" -> R.string.genre_folk
-    "hip-hop & rap" -> R.string.genre_hip_hop_rap
-    "house" -> R.string.genre_house
-    "indie" -> R.string.genre_indie
-    "jazz & blues" -> R.string.genre_jazz_blues
-    "latin" -> R.string.genre_latin
-    "metal" -> R.string.genre_metal
-    "piano" -> R.string.genre_piano
-    "pop" -> R.string.genre_pop
-    "r&b & soul" -> R.string.genre_r_b_soul
-    "reggae" -> R.string.genre_reggae
-    "reggaeton" -> R.string.genre_reggaeton
-    "rock" -> R.string.genre_rock
-    "soundtrack" -> R.string.genre_soundtrack
-    "techno" -> R.string.genre_techno
-    "trance" -> R.string.genre_trance
-    "trap" -> R.string.genre_trap
-    "triphop", "trip hop", "trip-hop" -> R.string.genre_triphop
-    "world & global", "world" -> R.string.genre_world
-    "other" -> R.string.genre_other
+fun getGenreStringKey(genre: String): String? = when (genre.lowercase().trim()) {
+    "all music genres" -> "genre_all_music"
+    "alternative rock" -> "genre_alternative_rock"
+    "ambient" -> "genre_ambient"
+    "classical" -> "genre_classical"
+    "country" -> "genre_country"
+    "dance & edm" -> "genre_dance_edm"
+    "dancehall" -> "genre_dancehall"
+    "deep house" -> "genre_deep_house"
+    "disco" -> "genre_disco"
+    "drum & bass" -> "genre_drum_bass"
+    "dubstep" -> "genre_dubstep"
+    "electronic" -> "genre_electronic"
+    "folk & singer-songwriter" -> "genre_folk"
+    "hip-hop & rap" -> "genre_hip_hop_rap"
+    "house" -> "genre_house"
+    "indie" -> "genre_indie"
+    "jazz & blues" -> "genre_jazz_blues"
+    "latin" -> "genre_latin"
+    "metal" -> "genre_metal"
+    "piano" -> "genre_piano"
+    "pop" -> "genre_pop"
+    "r&b & soul" -> "genre_r_b_soul"
+    "reggae" -> "genre_reggae"
+    "reggaeton" -> "genre_reggaeton"
+    "rock" -> "genre_rock"
+    "soundtrack" -> "genre_soundtrack"
+    "techno" -> "genre_techno"
+    "trance" -> "genre_trance"
+    "trap" -> "genre_trap"
+    "triphop", "trip hop", "trip-hop" -> "genre_triphop"
+    "world & global", "world" -> "genre_world"
+    "other" -> "genre_other"
 
-    "audiobooks" -> R.string.genre_audiobooks
-    "business" -> R.string.genre_business
-    "comedy" -> R.string.genre_comedy
-    "entertainment" -> R.string.genre_entertainment
-    "learning" -> R.string.genre_learning
-    "news & politics" -> R.string.genre_news_politics
-    "religion & spirituality" -> R.string.genre_religion_spirituality
-    "science" -> R.string.genre_science
-    "sports" -> R.string.genre_sports
-    "storytelling" -> R.string.genre_storytelling
-    "technology" -> R.string.genre_technology
+    "audiobooks" -> "genre_audiobooks"
+    "business" -> "genre_business"
+    "comedy" -> "genre_comedy"
+    "entertainment" -> "genre_entertainment"
+    "learning" -> "genre_learning"
+    "news & politics" -> "genre_news_politics"
+    "religion & spirituality" -> "genre_religion_spirituality"
+    "science" -> "genre_science"
+    "sports" -> "genre_sports"
+    "storytelling" -> "genre_storytelling"
+    "technology" -> "genre_technology"
     else -> null
 }
 
@@ -727,4 +761,3 @@ data class DeleteBuyModuleGraphQlResponse(
 data class DeleteBuyModuleResponseData(
     @SerializedName("deleteBuyModule") val deleteBuyModule: JsonObject?
 )
-

@@ -234,7 +234,7 @@ data class MobileApiTrack(
             user = embedded?.user?.toDomainUser(),
             media = resolvedMedia,
             genre = genre,
-            permalinkUrl = permalinkUrl,
+            permalinkUrl = privateLink(permalinkUrl, secretToken),
             permalink = permalink?.takeIf { it.isNotBlank() } ?: extractPermalinkSlug(permalinkUrl),
             description = description,
             tagList = formatSoundCloudTagList(userTags),
@@ -637,3 +637,8 @@ data class MobileApiComment(
         )
     }
 }
+
+/** api-mobile gives the link of a private track without its key, and only its owner can open that one. */
+internal fun privateLink(link: String?, secretToken: String?): String? =
+    if (link.isNullOrBlank() || secretToken.isNullOrBlank() || link.contains("/$secretToken")) link
+    else link.substringBefore('?').trimEnd('/') + "/" + secretToken + (if ('?' in link) "?" + link.substringAfter('?') else "")

@@ -271,6 +271,9 @@ interface SoundCloudApi {
     @POST("https://graph.soundcloud.com/graphql")
     suspend fun postGraphQlJson(@Body body: com.google.gson.JsonObject): com.google.gson.JsonObject
 
+    @GET
+    suspend fun getJson(@Url url: String): com.google.gson.JsonObject
+
     /** Which notifications SoundCloud sends by e-mail and to the phone: {"likes": {"mail": true, "mobile": true}, ...}. */
     @GET("https://api-mobile.soundcloud.com/notification_preferences")
     suspend fun getNotificationPreferences(): com.google.gson.JsonObject

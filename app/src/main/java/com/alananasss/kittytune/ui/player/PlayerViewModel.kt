@@ -582,7 +582,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var trackForMenu by mutableStateOf<Track?>(null)
     var playlistForMenu by mutableStateOf<Playlist?>(null)
     var showPlaylistOptionsSheet by mutableStateOf(false)
-    var trackToEdit by mutableStateOf<Track?>(null)
     var menuContextPlaylistId by mutableStateOf<Long?>(null)
     var menuContextQueueIndex by mutableStateOf<Int?>(null)
     var isMenuContextFromPlayer by mutableStateOf(false)
@@ -4466,7 +4465,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         showMenuSheet = false
         showDetailsSheet = false
         isPlayerExpanded = false
-        trackToEdit = track
         navigateToPlaylistId = "edit_track:${track.id}"
     }
 

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.MusicNote
@@ -398,6 +399,16 @@ fun ProfileScreen(
                                 BadgedBox(badge = { if (unreadMsgs > 0) Badge { Text(if (unreadMsgs > 99) "99+" else unreadMsgs.toString()) } }) {
                                     Icon(Icons.Rounded.Mail, stringResource(R.string.profile_menu_messages))
                                 }
+                            }
+                            IconButton(
+                                onClick = hapticAction(HapticKind.UI) { onNavigate("studio") },
+                                shapes = IconButtonDefaults.shapes(),
+                                colors = IconButtonDefaults.iconButtonColors(
+                                    containerColor = topIconBg,
+                                    contentColor = contentColor
+                                )
+                            ) {
+                                Icon(Icons.Rounded.BarChart, stringResource(R.string.studio_title))
                             }
                             IconButton(
                                 onClick = hapticAction(HapticKind.UI) { onNavigate("upload") },

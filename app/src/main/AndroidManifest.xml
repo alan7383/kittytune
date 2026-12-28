@@ -28,6 +28,8 @@
         <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
         <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
         <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+        <!-- An upload goes on when the app is left -->
+        <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
         <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
         <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
         <!-- Upload feature: read audio files from device -->
@@ -1409,6 +1411,10 @@
                 android:showWhenLocked="true"
                 android:taskAffinity=""
                 android:turnScreenOn="true" />
+            <service
+                android:name=".ui.upload.UploadService"
+                android:exported="false"
+                android:foregroundServiceType="dataSync" />
             <service
                 android:name=".data.notifications.ReleaseCheckJob"
                 android:exported="false"
