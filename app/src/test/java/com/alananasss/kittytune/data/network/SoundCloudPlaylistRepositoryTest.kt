@@ -765,6 +765,22 @@ class SoundCloudPlaylistRepositoryTest {
     }
 
     @Test
+    fun aStationIsUnlikedUnderSoundCloudsNumber() {
+        assertEquals("soundcloud:system-playlists:track-stations:7", likeTargetUrn(99L, "https://soundcloud.com/discover/sets/track-stations:7"))
+        assertEquals("soundcloud:system-playlists:artist-stations:9", likeTargetUrn(99L, "https://soundcloud.com/discover/sets/artist-stations%3A9"))
+        assertEquals("soundcloud:playlists:99", likeTargetUrn(99L, "https://soundcloud.com/a/sets/b"))
+        assertEquals("soundcloud:playlists:99", likeTargetUrn(99L, null))
+    }
+
+    @Test
+    fun theLikesAskForStationsAsTheOfficialAppDoes() {
+        for (name in listOf("deltaSyncCollectionsV2", "deltaSyncCollectionsV3")) {
+            val headers = SoundCloudApi::class.java.declaredMethods.single { it.name == name }.getAnnotation(retrofit2.http.Headers::class.java)
+            assertEquals(listOf("App-Requested-Features: system_playlist_in_library=true"), headers?.value?.toList())
+        }
+    }
+
+    @Test
     fun fetchMyLikedPlaylistsFallsBackToPaginatedDeltaV3OnV2Error() = runBlocking {
         val fake = FakeApiBuilder()
         fake.onDeltaV2 = {

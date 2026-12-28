@@ -148,11 +148,14 @@ interface SoundCloudApi {
     @GET
     suspend fun getMobileFollowingsNextPage(@Url url: String): ApiCollection<MobileApiFollowingItem>
 
+    /** Without this header, sent by the official app, SoundCloud leaves out the liked stations and mixes. */
+    @retrofit2.http.Headers("App-Requested-Features: system_playlist_in_library=true")
     @POST("https://api-mobile.soundcloud.com/you/update_collections/v2")
     suspend fun deltaSyncCollectionsV2(
         @Body body: MobileDeltaSyncRequest,
     ): MobileDeltaSyncResponse
 
+    @retrofit2.http.Headers("App-Requested-Features: system_playlist_in_library=true")
     @POST("https://api-mobile.soundcloud.com/you/update_collections/v3")
     suspend fun deltaSyncCollectionsV3(
         @Body body: MobileDeltaSyncRequest,
@@ -839,4 +842,3 @@ data class PlaylistLikeItem(
 data class PlaylistLikeRequest(
     @com.google.gson.annotations.SerializedName("likes") val likes: List<PlaylistLikeItem>
 )
-
