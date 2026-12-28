@@ -5354,4 +5354,6 @@
     <string name="downloads_filtered_note">Töröld a szűrőt az összes letöltés megtekintéséhez</string>
     <string name="downloads_clear_filters">Szűrő törlése</string>
     <string name="downloads_go_library">Ugrás a könyvtárba</string>
+    <string name="lib_sort_updated">Nemrég frissítve</string>
+    <string name="lib_sort_title">Könyvtár rendezése</string>
 </resources>

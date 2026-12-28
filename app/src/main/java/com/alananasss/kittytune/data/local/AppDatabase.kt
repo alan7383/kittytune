@@ -29,6 +29,8 @@
     val permalinkUrl: String? = null,
     )
 
+    data class PlaylistSongDate(val playlistId: Long, val addedAt: Long)
+
     @Dao
     interface DownloadDao {
         // tracks
@@ -194,6 +196,10 @@
 
         @Query("DELETE FROM playlist_track_cross_ref WHERE playlistId = :playlistId AND trackId = :trackId")
         suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long)
+
+        /** When a song was last added to each playlist or moved in it. */
+        @Query("SELECT playlistId, MAX(addedAt) AS addedAt FROM playlist_track_cross_ref GROUP BY playlistId")
+        suspend fun getLastSongAddedAt(): List<PlaylistSongDate>
 
         @Query("SELECT * FROM downloaded_playlists")
         fun getAllPlaylists(): Flow<List<LocalPlaylist>>

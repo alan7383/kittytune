@@ -3168,6 +3168,8 @@ fun SortAndLayoutControls(
 ) {
     val isRoot = viewModel.currentFolderId == null
     val view = androidx.compose.ui.platform.LocalView.current
+    var showSort by remember { mutableStateOf(false) }
+    if (showSort) LibrarySortMenu(viewModel.sort, viewModel.selectedFilter, onChoose = viewModel::chooseSort, onDismiss = { showSort = false })
 
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -3272,39 +3274,31 @@ fun SortAndLayoutControls(
                 )
             }
         } else {
-            val isManualOrder = viewModel.sortOption == LibrarySortOption.MANUAL
+            val label = com.alananasss.kittytune.core.str(viewModel.sort.label)
             Row(
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable {
                         view.performAppHaptic(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
-                        if (!isManualOrder) {
-                            viewModel.isSortDescending = !viewModel.isSortDescending
-                        }
+                        showSort = true
                     }
                     .padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(
-                        if (isManualOrder) R.string.lib_sort_manual else R.string.lib_sort_recently_added
-                    ),
+                    text = label,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
-                    imageVector = if (isManualOrder) {
-                        Icons.Rounded.SwapVert
-                    } else if (viewModel.isSortDescending) {
-                        Icons.Rounded.ArrowDownward
-                    } else {
-                        Icons.Rounded.ArrowUpward
-                    },
-                    contentDescription = stringResource(
-                        if (isManualOrder) R.string.lib_sort_manual else R.string.lib_sort_recently_added
-                    ),
+                    imageVector = viewModel.sort.icon,
+                    contentDescription = stringResource(R.string.lib_sort_title),
                     modifier = Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -3345,39 +3339,21 @@ fun SortAndLayoutControls(
                     )
                 }
             }
-            if (viewModel.selectedFilter == null ||
-                viewModel.selectedFilter == LibraryFilter.PLAYLISTS ||
-                viewModel.selectedFilter == LibraryFilter.ALBUMS
-            ) {
-                val isReorderActive = viewModel.isReorderMode
+            // Where the order is not named on the left, this is the way to it; while the cards are being moved, the way out.
+            if (viewModel.isReorderMode || (isRoot && viewModel.selectedFilter != LibraryFilter.ARTISTS && viewModel.selectedFilter != LibraryFilter.UPLOADS)) {
+                val reordering = viewModel.isReorderMode
                 IconButton(
                     onClick = {
                         view.performAppHaptic(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
-                        if (viewModel.isReorderMode) {
-                            viewModel.isReorderMode = false
-                        } else {
-                            viewModel.enableManualOrder()
-                            viewModel.isReorderMode = true
-                        }
+                        if (reordering) viewModel.isReorderMode = false else showSort = true
                     },
                     shapes = IconButtonDefaults.shapes(),
-                    colors = if (isReorderActive) {
-                        IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                            contentColor = MaterialTheme.colorScheme.primary
-                        )
-                    } else {
-                        IconButtonDefaults.iconButtonColors()
-                    }
+                    colors = if (reordering) IconButtonDefaults.filledIconButtonColors() else IconButtonDefaults.iconButtonColors(),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SwapVert,
-                        contentDescription = stringResource(R.string.lib_reorder_mode),
-                        tint = if (isReorderActive) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        imageVector = if (reordering) Icons.Rounded.Check else viewModel.sort.icon,
+                        contentDescription = stringResource(if (reordering) R.string.lib_reorder_mode else R.string.lib_sort_title),
+                        tint = if (reordering) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

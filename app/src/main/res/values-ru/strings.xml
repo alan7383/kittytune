@@ -5408,4 +5408,6 @@
     <string name="downloads_filtered_note">Сбрось фильтр, чтобы увидеть все загрузки</string>
     <string name="downloads_clear_filters">Сбросить фильтр</string>
     <string name="downloads_go_library">В медиатеку</string>
+    <string name="lib_sort_updated">Недавно обновлённые</string>
+    <string name="lib_sort_title">Сортировка медиатеки</string>
 </resources>

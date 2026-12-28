@@ -5356,4 +5356,6 @@
     <string name="downloads_filtered_note">Remova o filtro para ver todos os seus downloads</string>
     <string name="downloads_clear_filters">Remover filtro</string>
     <string name="downloads_go_library">Ir para a biblioteca</string>
+    <string name="lib_sort_updated">Atualizados recentemente</string>
+    <string name="lib_sort_title">Ordenar biblioteca</string>
 </resources>

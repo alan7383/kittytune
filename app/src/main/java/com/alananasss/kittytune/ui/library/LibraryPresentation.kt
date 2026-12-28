@@ -115,6 +115,11 @@ internal fun selectLibraryItems(
             if (query.isSortDescending) items.sortedByDescending { checkpoint(); it.timestamp } else items.sortedBy { checkpoint(); it.timestamp }
         }
 
+        LibrarySortOption.UPDATED -> items.sortedByDescending { item ->
+            checkpoint()
+            (item as? LibraryItem.PlaylistItem)?.updatedAt?.takeIf { it > 0L } ?: item.timestamp
+        }
+
         LibrarySortOption.ALPHABETICAL -> {
             items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { item ->
                 checkpoint()
@@ -127,14 +132,14 @@ internal fun selectLibraryItems(
         }
 
         LibrarySortOption.CREATOR -> {
-            items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { item ->
+            items.sortedWith(compareBy<LibraryItem, String>(String.CASE_INSENSITIVE_ORDER) { item ->
                 checkpoint()
                 when (item) {
                     is LibraryItem.FolderItem -> query.username.orEmpty()
                     is LibraryItem.PlaylistItem -> item.playlist.user?.username.orEmpty()
                     is LibraryItem.ArtistItem -> item.artist.username
                 }
-            })
+            }.thenBy(String.CASE_INSENSITIVE_ORDER) { (it as? LibraryItem.PlaylistItem)?.playlist?.title.orEmpty() })
         }
 
         LibrarySortOption.MANUAL -> {
@@ -173,6 +178,11 @@ internal fun withRecentLikes(online: List<LibraryItem>, recent: List<LibraryItem
     return online + recent.filter { it.playlist.id !in ids && it.playlist.urn !in urns }
 }
 
+/** One of the user's own playlists as SoundCloud dates it: the copy only knows when it was first seen here. */
+internal fun LibraryItem.PlaylistItem.datedLike(online: LibraryItem.PlaylistItem?): LibraryItem.PlaylistItem =
+    if (online == null) this
+    else copy(timestamp = online.timestamp.takeIf { it > 0L } ?: timestamp, updatedAt = online.updatedAt.takeIf { it > 0L } ?: updatedAt)
+
 internal fun buildLibraryItems(
     onlineItems: List<LibraryItem>, localItems: List<LibraryItem>, artists: List<LibraryItem>,
     folders: List<LibraryFolder>, metas: Map<String, LibraryItemMeta>, deletedIds: Set<Long>,
@@ -206,9 +216,8 @@ internal fun buildLibraryItems(
                 playlist = online.playlist.copy(
                     artworkUrl = item.playlist.artworkUrl?.ifEmpty { null } ?: online.playlist.artworkUrl
                 ),
-                timestamp = online.timestamp,
                 isPinned = isPinned
-            ) else item.copy(isPinned = isPinned)
+            ).datedLike(online) else item.copy(isPinned = isPinned).datedLike(online)
         } else item
     }
 

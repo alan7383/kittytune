@@ -5347,4 +5347,6 @@
     <string name="downloads_filtered_note">Tüm indirilenleri görmek için filtreyi kaldır</string>
     <string name="downloads_clear_filters">Filtreyi kaldır</string>
     <string name="downloads_go_library">Kitaplığa git</string>
+    <string name="lib_sort_updated">Son güncellenenler</string>
+    <string name="lib_sort_title">Kitaplığı sırala</string>
 </resources>
