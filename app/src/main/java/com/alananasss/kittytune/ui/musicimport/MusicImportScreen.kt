@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.HeartBroken
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -49,6 +50,10 @@ fun MusicImportScreen(
 
     var platformPendingAuth by remember { mutableStateOf<MusicApi?>(null) }
     var showVkImport by remember { mutableStateOf(false) }
+
+    var showImportedLikes by remember { mutableStateOf(false) }
+    val services = viewModel.connectedServices().map { (platform, uuid) -> ConnectedService(platform, stringResource(platform.labelRes()), uuid) }
+    if (showImportedLikes) ImportedLikesPanel(services) { showImportedLikes = false }
 
     if (showVkImport) {
         VkImportDialog(
@@ -194,6 +199,20 @@ fun MusicImportScreen(
                                 )
                             }
                         } + listOf { shape -> VkImportItem(shape) { showVkImport = true } }
+                    )
+                }
+
+                if (services.isNotEmpty()) item {
+                    SettingsGroup(
+                        items = listOf { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.imported_likes_title),
+                                subtitle = stringResource(R.string.imported_likes_sub),
+                                icon = Icons.Rounded.HeartBroken,
+                                onClick = hapticAction(HapticKind.UI) { showImportedLikes = true },
+                            )
+                        }
                     )
                 }
 

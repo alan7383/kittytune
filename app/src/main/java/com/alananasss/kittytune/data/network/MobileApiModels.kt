@@ -63,6 +63,9 @@ data class MobileUpdateProfileRequest(
     @SerializedName("country_code") val countryCode: String? = null,
 )
 
+/** Everything pinned to one's profile, in order: it replaces what was there. */
+data class SaveSpotlightRequest(@SerializedName("items") val items: List<String>)
+
 data class MobileApiMeResponse(
     @SerializedName("user") val user: MobileApiUser? = null,
 )

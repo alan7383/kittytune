@@ -1,5 +1,9 @@
 package com.alananasss.kittytune.ui.library
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import com.alananasss.kittytune.audio.haptics.performAppHaptic
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
@@ -226,6 +230,7 @@ fun LibraryScreen(
         libraryViewModel.isSortDescending,
         libraryViewModel.ownershipFilter,
         libraryViewModel.stationFilter,
+        libraryViewModel.downloadedOnly,
         libraryViewModel.sortOption
     ) {
         listState.scrollToItem(0)
@@ -2345,6 +2350,14 @@ fun LibraryScreen(
                                     isArtistFilter = libraryViewModel.selectedFilter == LibraryFilter.ARTISTS
                                 )
                             }
+                        } else if (libraryViewModel.downloadedOnly && libraryViewModel.activeLibrarySource != LibrarySource.VK &&
+                            libraryViewModel.selectedFilter != LibraryFilter.ARTISTS && libraryViewModel.selectedFilter != LibraryFilter.UPLOADS &&
+                            !libraryViewModel.isPreparingFolder && libraryViewModel.displayedItems.isEmpty()
+                        ) {
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                if (!isInsideFolder) libraryHeaderBlock()
+                                NothingDownloadedView(onShowAll = { libraryViewModel.downloadedOnly = false })
+                            }
                         } else if (folderId != null && !libraryViewModel.isPreparingFolder && libraryViewModel.displayedItems.isEmpty()) {
                             EmptyFolderView()
                         } else {
@@ -3299,6 +3312,24 @@ fun SortAndLayoutControls(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (viewModel.selectedFilter != LibraryFilter.ARTISTS && viewModel.selectedFilter != LibraryFilter.UPLOADS) {
+                val on = viewModel.downloadedOnly
+                IconButton(
+                    onClick = {
+                        view.performAppHaptic(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                        viewModel.downloadedOnly = !on
+                    },
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = if (on) IconButtonDefaults.filledTonalIconButtonColors() else IconButtonDefaults.iconButtonColors(),
+                    modifier = Modifier.semantics { selected = on },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DownloadDone,
+                        contentDescription = stringResource(R.string.lib_downloaded_only),
+                        tint = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (viewModel.currentFolderId == null) {
                 IconButton(
                     onClick = {

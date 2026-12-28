@@ -25,7 +25,9 @@ sealed class LibraryItem(open val timestamp: Long, open val key: String, open va
         override val key: String = getPlaylistCanonicalKey(playlist),
         override val isPinned: Boolean = false,
         /** Stored here as one of the user's own. A copy carries no author id to tell it from. */
-        val isOwn: Boolean = false
+        val isOwn: Boolean = false,
+        /** Downloaded as a whole, not only some of its tracks. */
+        val isDownloaded: Boolean = false
     ) : LibraryItem(timestamp, key, isPinned)
 
     data class ArtistItem(

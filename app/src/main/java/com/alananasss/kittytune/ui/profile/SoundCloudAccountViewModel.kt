@@ -40,6 +40,36 @@ class SoundCloudAccountViewModel(application: Application) : AndroidViewModel(ap
     var isGuest by mutableStateOf(tokenManager.isGuestMode() || !tokenManager.hasAccessToken())
         private set
 
+    private val settingsSource = com.alananasss.kittytune.data.account.AccountSettingsSource(api)
+
+    /** The switches SoundCloud keeps on the account. */
+    internal val settings = com.alananasss.kittytune.ui.account.AccountSettingsState(
+        viewModelScope,
+        read = { user?.id?.takeIf { it > 0L }?.let { settingsSource.read(it) }.orEmpty() },
+        write = settingsSource::write,
+        refused = { android.widget.Toast.makeText(application, com.alananasss.kittytune.R.string.scacc_save_failed, android.widget.Toast.LENGTH_SHORT).show() },
+    )
+
+    var deleting by mutableStateOf(false)
+        private set
+
+    /** Signs out only once the account is known to be gone, even if the page was left meanwhile. */
+    fun deleteAccount(onDone: (com.alananasss.kittytune.data.account.AccountDeletion) -> Unit) {
+        val id = user?.id ?: return
+        if (deleting) return
+        deleting = true
+        viewModelScope.launch {
+            withContext(kotlinx.coroutines.NonCancellable) {
+                val result = settingsSource.deleteAccount(id)
+                deleting = false
+                if (result == com.alananasss.kittytune.data.account.AccountDeletion.DELETED) {
+                    com.alananasss.kittytune.ui.account.AccountFarewell.shown = true
+                    logout { onDone(result) }
+                } else onDone(result)
+            }
+        }
+    }
+
     init {
         loadAccount()
     }

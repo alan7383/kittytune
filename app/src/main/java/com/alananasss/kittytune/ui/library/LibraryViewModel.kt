@@ -223,7 +223,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         private set
 
     private fun libraryQuery() = LibraryQuery(currentFolderId, searchQuery, selectedFilter,
-        ownershipFilter, stationFilter, sortOption, isSortDescending, userProfile?.id, userProfile?.username)
+        ownershipFilter, stationFilter, sortOption, isSortDescending, userProfile?.id, userProfile?.username, downloadedOnly)
 
     var isLoading by mutableStateOf(true)
     var isOfflineMode by mutableStateOf(false)
@@ -234,6 +234,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     var selectedFilter by mutableStateOf<LibraryFilter?>(null)
     var ownershipFilter by mutableStateOf(OwnershipFilter.ALL)
     var stationFilter by mutableStateOf(StationFilter.ALL)
+    /** Only the playlists, albums and stations kept on this device. */
+    var downloadedOnly by mutableStateOf(false)
     var isGridLayout by mutableStateOf(prefs.getBoolean("is_grid_layout", true))
     var isSortDescending by mutableStateOf(true)
     /**
@@ -472,7 +474,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         val key = LibraryItem.getPlaylistCanonicalKey(p)
                         val meta = metas[key]
                         val isPinned = if (meta?.folderId == null) (meta?.isPinned == true) else false
-                        LibraryItem.PlaylistItem(p, local.addedAt, key, isPinned, isOwn = local.isUserCreated)
+                        LibraryItem.PlaylistItem(p, local.addedAt, key, isPinned, isOwn = local.isUserCreated, isDownloaded = local.isDownloaded)
                     }
                 }
                 rebuildAllItems()
@@ -933,7 +935,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             }
                         } else {
                             val numericSuffix = parseSoundCloudUrnId(item.urn)
-                            val numId = kotlin.math.abs(item.urn.hashCode().toLong()).takeIf { it != 0L } ?: numericSuffix
+                            val numId = systemPlaylistLibraryId(item.urn)
                             if (numId != 0L && addedPlaylistIds.add(numId)) {
                                 trulyLikedIds.add(numId)
                                 val stationPermalink = pl.permalinkUrl

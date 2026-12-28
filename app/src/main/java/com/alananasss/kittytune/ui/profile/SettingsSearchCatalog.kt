@@ -1543,6 +1543,16 @@ internal fun rememberSettingsSearchCatalog(
             createSearchEntry(
                 context = context,
                 englishContext = englishContext,
+                titleRes = R.string.scacc_title,
+                subtitleRes = R.string.scacc_sub,
+                categoryName = catContent,
+                icon = Icons.Rounded.ManageAccounts,
+                route = "soundcloud_account_settings",
+                keywords = listOf("soundcloud", "privacy", "confidentialité", "security", "sécurité", "account", "compte", "top fans", "email", "delete account")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
                 titleRes = R.string.sc_telemetry_plays_title,
                 subtitleRes = R.string.sc_telemetry_plays_sub,
                 categoryName = catContent,

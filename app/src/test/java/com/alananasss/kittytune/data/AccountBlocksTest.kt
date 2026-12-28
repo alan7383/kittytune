@@ -26,6 +26,11 @@ class AccountBlocksTest {
                 calls += "${method.name} $id"
                 if (accept) Response.success(Unit) else Response.error<Unit>(500, "".toResponseBody())
             }
+            "postGraphQl" -> {
+                calls += "look up"
+                if (!accept) throw java.io.IOException("offline")
+                com.google.gson.JsonParser.parseString("""{"data":{"u7":{"username":"Ann","avatarUrl":null},"u8":null}}""").asJsonObject
+            }
             else -> error("Not expected: ${method.name}")
         }
     } as SoundCloudApi
@@ -81,5 +86,23 @@ class AccountBlocksTest {
         assertFalse(isFirstMessage(emptyList(), 1L))
         assertTrue(isFirstMessage(listOf(from(2L)), 1L))
         assertFalse(isFirstMessage(listOf(from(2L), from(1L)), 1L))
+    }
+
+    /** SoundCloud keeps deleted accounts in the list: they are not people anybody blocked today. */
+    @Test
+    fun deletedAccountsAreNotCounted() = runBlocking {
+        AccountBlocks.loadNow(1L, api)
+        accept = false
+        AccountBlocks.lookUp(api)
+        assertTrue(AccountBlocks.lookUpFailed)
+        assertFalse("nothing is known yet", AccountBlocks.lookedUp)
+        accept = true
+        AccountBlocks.lookUp(api)
+        AccountBlocks.lookUp(api)
+        assertTrue(AccountBlocks.lookedUp)
+        assertEquals(listOf(7L), AccountBlocks.existing)
+        assertEquals("Ann", AccountBlocks.person(7L)?.username)
+        assertTrue("still blocked all the same", AccountBlocks.isBlocked(8L))
+        assertEquals("known accounts are not asked for twice", 2, calls.count { it == "look up" })
     }
 }

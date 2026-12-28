@@ -1455,6 +1455,7 @@ fun MainScreen(
                                         }
                                         id.startsWith("followers:") -> navController.navigate("followers/${id.removePrefix("followers:")}")
                                         id.startsWith("followings:") -> navController.navigate("followings/${id.removePrefix("followings:")}")
+                                        id.startsWith("friends:") -> navController.navigate("friends/${id.removePrefix("friends:")}")
                                         id.startsWith("station:") || id.startsWith("station_artist:") -> navController.navigate("playlist_detail/$id")
                                         id.startsWith("tag:") -> navController.navigate("tag/${id.removePrefix("tag:")}")
                                         id.startsWith("playlist_detail/") || id.startsWith("profile/") -> navController.navigate(id)
@@ -1628,6 +1629,19 @@ fun MainScreen(
                             com.alananasss.kittytune.ui.profile.UserListScreen(
                                 userId = uidStr.toLongOrNull() ?: 0L,
                                 type = "followings",
+                                onBack = { navController.popBackStack() },
+                                onUserClick = { uid -> navController.navigate("profile/$uid") },
+                                onFriends = { navController.navigate("friends/$uidStr") }
+                            )
+                        }
+
+                        clippedComposable(
+                            route = "friends/{userId}",
+                            arguments = listOf(navArgument("userId") { type = NavType.StringType })
+                        ) {
+                            com.alananasss.kittytune.ui.profile.UserListScreen(
+                                userId = it.arguments?.getString("userId")?.toLongOrNull() ?: 0L,
+                                type = com.alananasss.kittytune.ui.profile.FRIENDS,
                                 onBack = { navController.popBackStack() },
                                 onUserClick = { uid -> navController.navigate("profile/$uid") }
                             )
@@ -2548,6 +2562,11 @@ fun MainScreen(
                                 onNavigateToLogin = { navController.navigate(Screen.Login.route) },
                                 onNavigateToProfile = { userId ->
                                     navController.navigate("profile/$userId")
+                                },
+                                onNavigateToNotifications = { navController.navigate("notifications") },
+                                onAccountDeleted = {
+                                    navController.navigate(Screen.Welcome.route) { popUpTo(0) { inclusive = true } }
+                                    homeViewModel.loadData()
                                 }
                             )
                         }
@@ -3009,6 +3028,10 @@ fun MainScreen(
         }
 
 
+
+        if (com.alananasss.kittytune.ui.account.AccountFarewell.shown) {
+            com.alananasss.kittytune.ui.account.AccountDeletedDialog { com.alananasss.kittytune.ui.account.AccountFarewell.shown = false }
+        }
 
         if (showCompletionScreen) {
             UltimateCompletionOverlay(onDismiss = { showCompletionScreen = false })

@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.alananasss.kittytune.core.Toaster
 import com.alananasss.kittytune.core.str
+import com.alananasss.kittytune.data.account.lookUpUsers
+import com.alananasss.kittytune.data.messages.MessageUser
 import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.data.network.SoundCloudApi
 import com.alananasss.kittytune.data.network.parseSoundCloudUrnId
@@ -15,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * The people this SoundCloud account has blocked, kept on SoundCloud and the same in every app: they can no longer
@@ -24,6 +27,35 @@ object AccountBlocks {
     /** Compose state: whatever shows a blocked person changes as soon as this does. */
     var ids by mutableStateOf<Set<Long>>(emptySet())
         private set
+
+    /** Who the blocked are; null for an account deleted since, which SoundCloud leaves in its list for ever. */
+    private var known by mutableStateOf<Map<Long, MessageUser?>>(emptyMap())
+
+    /** SoundCloud did not say who they are: worth trying again. */
+    var lookUpFailed by mutableStateOf(false)
+        private set
+    private val looking = Mutex()
+
+    /** Every blocked account was looked up, so [existing] can be trusted. */
+    val lookedUp: Boolean get() = known.keys.containsAll(ids)
+
+    /** The blocked accounts there still is somebody behind. */
+    val existing: List<Long> get() = ids.filter { known[it] != null }
+
+    fun person(userId: Long): MessageUser? = known[userId]
+
+    suspend fun lookUp(api: SoundCloudApi = RetrofitClient.create()) = looking.withLock {
+        val missing = ids - known.keys
+        lookUpFailed = false
+        if (missing.isEmpty()) return@withLock
+        try {
+            known = known + withContext(Dispatchers.IO) { api.lookUpUsers(missing) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            lookUpFailed = true
+        }
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val turn = Mutex()

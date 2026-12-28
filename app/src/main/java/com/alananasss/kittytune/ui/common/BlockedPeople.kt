@@ -30,15 +30,19 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,8 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.AlertDialog
 import com.alananasss.kittytune.core.str
 import com.alananasss.kittytune.data.AccountBlocks
-import com.alananasss.kittytune.data.messages.MessageUser
-import com.alananasss.kittytune.data.messages.MessagesRepository
 import com.alananasss.kittytune.ui.player.ConfirmCommentAction
 import com.alananasss.kittytune.ui.messages.MessageAvatar
 import com.alananasss.kittytune.ui.profile.GROUP_GAP
@@ -145,25 +147,46 @@ internal fun FirstMessageNotice(name: String, onBlock: () -> Unit, onReport: () 
     }
 }
 
-private val people = java.util.concurrent.ConcurrentHashMap<Long, MessageUser>()
+/** The title of the way to the list, with how many there are once that is known. */
+@Composable
+internal fun blockedAccountsTitle(): String {
+    LaunchedEffect(AccountBlocks.ids) { AccountBlocks.lookUp() }
+    val count = if (AccountBlocks.lookedUp) AccountBlocks.existing.size else 0
+    return str("blocked_accounts_title") + if (count > 0) " ($count)" else ""
+}
 
 /** Everybody blocked on this SoundCloud account, each with a way back. */
 @Composable
 internal fun BlockedAccountsDialog(onOpenProfile: (Long) -> Unit, onClose: () -> Unit) {
     // Somebody unblocked here stays in the list until it is closed, so a slip can be undone.
-    val shown = remember { AccountBlocks.ids.toList() }
+    var shown by remember { mutableStateOf(AccountBlocks.existing.takeIf { AccountBlocks.lookedUp }) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(attempt) {
+        if (shown == null) {
+            AccountBlocks.lookUp()
+            if (AccountBlocks.lookedUp) shown = AccountBlocks.existing
+        }
+    }
+    val list = shown
     val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(str("blocked_accounts_title"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) },
         text = {
-            if (shown.isEmpty()) {
+            if (list == null) {
+                Box(Modifier.fillMaxWidth().heightIn(min = 96.dp), contentAlignment = Alignment.Center) {
+                    if (AccountBlocks.lookUpFailed) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(str("imported_likes_unknown"), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                        TextButton(onClick = { attempt++ }, shapes = ButtonDefaults.shapes()) { Text(str("btn_retry")) }
+                    } else LoadingIndicator(Modifier.size(48.dp))
+                }
+            } else if (list.isEmpty()) {
                 Text(str("blocked_accounts_empty"), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
             } else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(GROUP_GAP)) {
-                itemsIndexed(shown, key = { _, id -> id }) { index, id ->
-                    val person by produceState(people[id], id) { if (value == null) value = MessagesRepository.user(id)?.also { people[id] = it } }
+                itemsIndexed(list, key = { _, id -> id }) { index, id ->
+                    val person = AccountBlocks.person(id)
                     BlockedAccountRow(
-                        person?.username ?: "…", person?.avatarUrl, AccountBlocks.isBlocked(id), artistGroupShape(index, shown.size),
+                        person?.username ?: "…", person?.avatarUrl, AccountBlocks.isBlocked(id), artistGroupShape(index, list.size),
                         onOpen = { onClose(); onOpenProfile(id) },
                         onToggle = { AccountBlocks.set(id, !AccountBlocks.isBlocked(id)) },
                     )

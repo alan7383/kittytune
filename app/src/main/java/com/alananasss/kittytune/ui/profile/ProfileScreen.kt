@@ -211,6 +211,7 @@ fun ProfileScreen(
             }
 
             var showAbout by remember { mutableStateOf(false) }
+            var editSpotlight by remember { mutableStateOf(false) }
             val isArtistPage = !profileViewModel.isCurrentUser
             val blockedProfile = isArtistPage && !profileViewModel.isExternalProfile && AccountBlocks.isBlocked(user.id)
             var askUnblock by remember { mutableStateOf(false) }
@@ -240,7 +241,10 @@ fun ProfileScreen(
                                 onAbout = { showAbout = true },
                             )
                         }
-                        profileSpotlight(profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate)
+                        profileSpotlight(
+                            profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate,
+                            onEdit = if (profileViewModel.allTracks.isNotEmpty() || profileViewModel.spotlight.isNotEmpty()) ({ editSpotlight = true }) else null,
+                        )
                         ownProfileBody(
                             user = user,
                             routeUserId = userId,
@@ -271,6 +275,9 @@ fun ProfileScreen(
                                 BlockedProfileNotice(user.username.orEmpty(), onUnblock = { askUnblock = true }, modifier = Modifier.padding(horizontal = artistGutter(), vertical = 20.dp))
                             }
                             return@LazyColumn
+                        }
+                        if (!profileViewModel.isExternalProfile && !com.alananasss.kittytune.data.TokenManager(com.alananasss.kittytune.KittyTuneApp.instance).isGuestMode()) item(key = "followed_by") {
+                            FollowedByFriends(user.id, onOpen = { onNavigate("friends:${user.id}") }, modifier = Modifier.padding(horizontal = artistGutter(), vertical = 10.dp))
                         }
                         profileSpotlight(profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate)
                         artistPageBody(
@@ -503,6 +510,11 @@ fun ProfileScreen(
                     canMessage = com.alananasss.kittytune.data.messages.messagingAvailable(playerViewModel.currentUserId),
                 )
             }
+            if (editSpotlight) SpotlightEditorPanel(user.id, onClose = { editSpotlight = false }) { pinned ->
+                profileViewModel.spotlight.clear()
+                profileViewModel.spotlight.addAll(pinned)
+            }
+
             if (showAbout) {
                 ArtistAboutDialog(
                     profileViewModel = profileViewModel,

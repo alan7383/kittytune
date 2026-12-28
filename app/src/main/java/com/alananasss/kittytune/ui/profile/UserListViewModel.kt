@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.alananasss.kittytune.data.account.mutualFriends
 import com.alananasss.kittytune.data.network.RetrofitClient
 import com.alananasss.kittytune.domain.*
 import kotlinx.coroutines.launch
@@ -44,6 +45,12 @@ class UserListViewModel(application: Application) : AndroidViewModel(application
             useMobileFallback = false
 
             try {
+                if (type == FRIENDS) {
+                    val page = api.mutualFriends(userId)
+                    users.addAll(page.users)
+                    nextCursor = page.cursor
+                    return@launch
+                }
                 val mobilePage = runCatching {
                     if (type == "followers") api.getFollowersMobile(userId, limit = 30)
                     else api.getFollowingsMobile(userId, limit = 30)
@@ -117,6 +124,15 @@ class UserListViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             isLoadingMore = true
             try {
+                if (currentType == FRIENDS) {
+                    val page = api.mutualFriends(currentUserId, nextCursor)
+                    val known = users.mapTo(HashSet()) { it.numericId }
+                    val fresh = page.users.filter { it.numericId !in known }
+                    users.addAll(fresh)
+                    // A cursor that brings nothing new would be asked for again and again.
+                    nextCursor = page.cursor.takeIf { fresh.isNotEmpty() }
+                    return@launch
+                }
                 val operationName = if (currentType == "followers") "UserFollowersQuery" else "UserFollowingsQuery"
                 val queryStr = if (currentType == "followers") followersQuery else followingsQuery
 
