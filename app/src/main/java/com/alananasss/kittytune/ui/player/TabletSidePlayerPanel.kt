@@ -566,6 +566,10 @@ private fun DesktopTrackInfoTabContent(
                         )
                     }
                 }
+                if (track.hasSoundCloudComments()) Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                ) { TrackHonoursPills(viewModel, track) }
             }
         }
 

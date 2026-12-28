@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.alananasss.kittytune.domain.SpotlightItem
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -44,6 +45,7 @@ data class CachedArtistProfile(
     @SerializedName("likedTracks", alternate = ["liked_tracks"]) @JsonAdapter(SafeTrackListAdapter::class) val likedTracks: List<Track> = emptyList(),
     @SerializedName("repostedTracks", alternate = ["reposted_tracks"]) @JsonAdapter(SafeTrackListAdapter::class) val repostedTracks: List<Track> = emptyList(),
     @SerializedName("repostCaptions", alternate = ["repost_captions"]) val repostCaptions: Map<Long, String>? = emptyMap(),
+    @SerializedName("spotlight") val spotlight: List<SpotlightItem>? = null,
     @SerializedName("savedAtMs", alternate = ["saved_at_ms"]) val savedAtMs: Long = System.currentTimeMillis()
 )
 

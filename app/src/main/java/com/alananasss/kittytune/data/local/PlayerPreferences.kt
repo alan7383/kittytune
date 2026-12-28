@@ -483,6 +483,8 @@ class PlayerPreferences(context: Context) {
         const val KEY_WAVEFORM_CUSTOM_COLOR = "waveform_custom_color"
         const val KEY_WAVEFORM_PAUSE_MODE = "waveform_pause_mode"
         const val KEY_SOUNDCLOUD_REACTIONS_BAR = "soundcloud_reactions_bar_enabled"
+        const val KEY_PANEL_TOP_FANS = "panel_top_fans_shown"
+        const val KEY_PANEL_BADGES = "panel_badges_shown"
         const val KEY_FREE_SUPPORT = "send_support_emoji_unpaid"
         const val KEY_PENDING_SUPPORT = "pending_artist_support"
         const val KEY_SOUNDCLOUD_PARALLAX = "soundcloud_parallax_enabled"
@@ -2595,6 +2597,12 @@ class PlayerPreferences(context: Context) {
     fun setSoundCloudReactionsBarEnabled(enabled: Boolean) =
         prefs.edit { putBoolean(KEY_SOUNDCLOUD_REACTIONS_BAR, enabled) }
 
+    /** The top fans and the badges beside a track's numbers, both off until asked for. */
+    fun getPanelTopFansShown(): Boolean = prefs.getBoolean(KEY_PANEL_TOP_FANS, false)
+    fun setPanelTopFansShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_TOP_FANS, shown) }
+    fun getPanelBadgesShown(): Boolean = prefs.getBoolean(KEY_PANEL_BADGES, false)
+    fun setPanelBadgesShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_BADGES, shown) }
+
     /** Whether 💸 can be left without paying the artist, which SoundCloud's own app never does. */
     fun getFreeSupportEmoji(): Boolean = prefs.getBoolean(KEY_FREE_SUPPORT, false)
     fun setFreeSupportEmoji(on: Boolean) = prefs.edit { putBoolean(KEY_FREE_SUPPORT, on) }
@@ -2734,6 +2742,8 @@ class PlayerPreferences(context: Context) {
                     remove(KEY_WAVEFORM_COMMENTS_POPUP)
                     remove(KEY_SOUNDCLOUD_REACTIONS_BAR)
                     remove(KEY_FREE_SUPPORT)
+                    remove(KEY_PANEL_TOP_FANS)
+                    remove(KEY_PANEL_BADGES)
                     remove(KEY_SOUNDCLOUD_PARALLAX)
                     for (i in 0..4) {
                         remove("${KEY_SOUNDCLOUD_SLOT_PREFIX}$i")
@@ -2785,6 +2795,8 @@ class PlayerPreferences(context: Context) {
             remove(KEY_WAVEFORM_COMMENTS_POPUP)
             remove(KEY_SOUNDCLOUD_REACTIONS_BAR)
             remove(KEY_FREE_SUPPORT)
+            remove(KEY_PANEL_TOP_FANS)
+            remove(KEY_PANEL_BADGES)
             remove(KEY_SOUNDCLOUD_PARALLAX)
             for (i in 0..4) {
                 remove("${KEY_SOUNDCLOUD_SLOT_PREFIX}$i")

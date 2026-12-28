@@ -5228,6 +5228,12 @@ query CommentsWithReactions(
     private val loadingMoreReactionUsers = mutableSetOf<String>()
     val reactionMoments = ReactionMoments(viewModelScope, api)
     val repostReactions = RepostReactions(viewModelScope, api)
+    val topFanSteps = TopFanSteps(viewModelScope, api, onMe = { currentUser = it }, onFailed = ::sayItFailed)
+
+    internal fun newTrackHonours() = TrackHonours(viewModelScope, api, ::sayItFailed)
+
+    private fun sayItFailed() = android.widget.Toast.makeText(getApplication(), getString(R.string.error_generic), android.widget.Toast.LENGTH_SHORT).show()
+
     val artistSupport: ArtistSupport = ArtistSupport(
         viewModelScope, api,
         openPage = ::openSupportPage,
