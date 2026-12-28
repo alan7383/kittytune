@@ -5067,4 +5067,23 @@
     <string name="top_fans_step_like">Лайкнуть трек</string>
     <string name="top_fans_step_picture">Добавить фото профиля</string>
     <string name="top_fans_title">Главные фанаты</string>
+    <string name="playlist_repost_done">Репост плейлиста сделан!</string>
+    <string name="playlist_repost_delete_msg">Этот плейлист исчезнет из вашего профиля</string>
+    <string name="menu_report">Пожаловаться</string>
+    <string name="known_followers_one">В подписках у %1$s</string>
+    <string name="known_followers_more">В подписках у %1$s +%2$d</string>
+    <string name="known_followers_title">Люди, на которых вы подписаны</string>
+    <string name="known_followers_sub">Они тоже подписаны на этого артиста</string>
+    <string name="artist_notify">Уведомления о релизах</string>
+    <string name="artist_notify_all">Все новые релизы</string>
+    <string name="artist_notify_some">Самые подходящие релизы</string>
+    <string name="artist_notify_off">Никаких</string>
+    <string name="playlist_suggestions_title">Рекомендуемые треки</string>
+    <string name="playlist_suggestions_sub">На основе треков этого плейлиста</string>
+    <string name="playlist_suggestions_more">Показать другие</string>
+    <string name="playlist_suggestions_add">Добавить в этот плейлист</string>
+    <string name="notifications_filter_releases">Новые релизы</string>
+    <string name="notifications_filter_releases_sub">От артистов, на которых вы подписаны, по выбору у колокольчика на их странице</string>
+    <string name="release_notification_one">Только что вышло: %1$s</string>
+    <string name="release_notification_more">Новых релизов: %1$d, среди них %2$s</string>
 </resources>

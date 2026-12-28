@@ -5008,4 +5008,23 @@
     <string name="top_fans_step_like">Thích bài hát</string>
     <string name="top_fans_step_picture">Thêm ảnh hồ sơ</string>
     <string name="top_fans_title">Fan hàng đầu</string>
+    <string name="playlist_repost_done">Đã đăng lại playlist!</string>
+    <string name="playlist_repost_delete_msg">Playlist này sẽ bị xóa khỏi hồ sơ của bạn</string>
+    <string name="menu_report">Báo cáo</string>
+    <string name="known_followers_one">%1$s đang theo dõi</string>
+    <string name="known_followers_more">%1$s +%2$d đang theo dõi</string>
+    <string name="known_followers_title">Những người bạn theo dõi</string>
+    <string name="known_followers_sub">Họ cũng theo dõi nghệ sĩ này</string>
+    <string name="artist_notify">Thông báo phát hành</string>
+    <string name="artist_notify_all">Mọi bản phát hành mới</string>
+    <string name="artist_notify_some">Bản phát hành phù hợp nhất</string>
+    <string name="artist_notify_off">Không</string>
+    <string name="playlist_suggestions_title">Bài hát gợi ý</string>
+    <string name="playlist_suggestions_sub">Dựa trên nội dung playlist này</string>
+    <string name="playlist_suggestions_more">Xem bài khác</string>
+    <string name="playlist_suggestions_add">Thêm vào playlist này</string>
+    <string name="notifications_filter_releases">Bản phát hành mới</string>
+    <string name="notifications_filter_releases_sub">Từ các nghệ sĩ bạn theo dõi, theo lựa chọn ở chuông trên trang của họ</string>
+    <string name="release_notification_one">Vừa phát hành: %1$s</string>
+    <string name="release_notification_more">%1$d bản phát hành mới, trong đó có %2$s</string>
 </resources>

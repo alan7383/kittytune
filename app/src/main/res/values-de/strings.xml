@@ -5022,4 +5022,23 @@
     <string name="top_fans_step_like">Titel liken</string>
     <string name="top_fans_step_picture">Profilbild hinzufügen</string>
     <string name="top_fans_title">Top-Fans</string>
+    <string name="playlist_repost_done">Playlist repostet!</string>
+    <string name="playlist_repost_delete_msg">Diese Playlist wird aus deinem Profil entfernt</string>
+    <string name="menu_report">Melden</string>
+    <string name="known_followers_one">Gefolgt von %1$s</string>
+    <string name="known_followers_more">Gefolgt von %1$s +%2$d</string>
+    <string name="known_followers_title">Leute, denen du folgst</string>
+    <string name="known_followers_sub">Sie folgen diesem Künstler auch</string>
+    <string name="artist_notify">Benachrichtigungen zu Veröffentlichungen</string>
+    <string name="artist_notify_all">Alle neuen Veröffentlichungen</string>
+    <string name="artist_notify_some">Die relevantesten Veröffentlichungen</string>
+    <string name="artist_notify_off">Keine</string>
+    <string name="playlist_suggestions_title">Vorgeschlagene Titel</string>
+    <string name="playlist_suggestions_sub">Passend zum Inhalt dieser Playlist</string>
+    <string name="playlist_suggestions_more">Andere anzeigen</string>
+    <string name="playlist_suggestions_add">Zu dieser Playlist hinzufügen</string>
+    <string name="notifications_filter_releases">Neue Veröffentlichungen</string>
+    <string name="notifications_filter_releases_sub">Von Künstlern, denen du folgst, je nach Auswahl bei der Glocke auf ihrer Seite</string>
+    <string name="release_notification_one">Neu erschienen: %1$s</string>
+    <string name="release_notification_more">%1$d neue Veröffentlichungen, darunter %2$s</string>
 </resources>

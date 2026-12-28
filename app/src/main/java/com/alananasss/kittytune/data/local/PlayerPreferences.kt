@@ -675,6 +675,8 @@ class PlayerPreferences(context: Context) {
         private const val KEY_ACTIVITIES_SEEN_AT = "activities_seen_at"
         private const val KEY_ACTIVITY_NOTIFICATIONS = "activity_notifications"
         private const val KEY_ACTIVITY_NOTIFICATION_KINDS = "activity_notification_kinds"
+        private const val KEY_RELEASE_NOTIFICATIONS = "release_notifications"
+        private const val KEY_RELEASES_SEEN = "releases_seen"
         private const val KEY_MESSAGE_NOTIFICATIONS = "message_notifications"
         private const val KEY_MESSAGE_NOTIFICATION_PREVIEW = "message_notification_preview"
         private const val KEY_SLEEP_TIMER_FADE_ENABLED = "sleep_timer_fade_enabled"
@@ -4132,6 +4134,13 @@ class PlayerPreferences(context: Context) {
         prefs.registerOnSharedPreferenceChangeListener(listener)
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
+
+    /** A device notification for the releases of followed artists, by the level chosen for each on their page. */
+    fun getReleaseNotificationsEnabled(): Boolean = prefs.getBoolean(KEY_RELEASE_NOTIFICATIONS, true)
+    fun setReleaseNotificationsEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_RELEASE_NOTIFICATIONS, enabled) }
+    /** Where ReleaseWatch left the feed; null before its first look. */
+    fun getReleasesSeen(): String? = prefs.getString(KEY_RELEASES_SEEN, null)
+    fun setReleasesSeen(seen: String?) = prefs.edit { putString(KEY_RELEASES_SEEN, seen) }
 
     /** The kinds of activity that trigger device notifications (ActivityFilter names); all by default. */
     fun getActivityNotificationKinds(): Set<String> =

@@ -327,6 +327,11 @@ import com.zionhuang.innertube.models.YouTubeLocale
                 intent.removeExtra(com.alananasss.kittytune.data.alarm.AlarmCenter.EXTRA_OPEN_ALARMS)
             }
 
+            intent.getStringExtra(com.alananasss.kittytune.data.notifications.AppNotifiers.EXTRA_OPENS)?.let {
+                KittyTuneApp.instance.playerViewModel.navigateToPlaylistId = it
+                intent.removeExtra(com.alananasss.kittytune.data.notifications.AppNotifiers.EXTRA_OPENS)
+            }
+
             // 2. Capture Listen Along deep links, SoundCloud OAuth callback redirects & gem imports
             val data = intent.data
             if (data != null) {

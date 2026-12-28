@@ -5029,4 +5029,23 @@
     <string name="top_fans_step_like">Like the track</string>
     <string name="top_fans_step_picture">Add a profile picture</string>
     <string name="top_fans_title">Top fans</string>
+    <string name="playlist_repost_done">Playlist reposted!</string>
+    <string name="playlist_repost_delete_msg">This playlist will be removed from your profile</string>
+    <string name="menu_report">Report</string>
+    <string name="known_followers_one">Followed by %1$s</string>
+    <string name="known_followers_more">Followed by %1$s +%2$d</string>
+    <string name="known_followers_title">People you follow</string>
+    <string name="known_followers_sub">They follow this artist too</string>
+    <string name="artist_notify">Release notifications</string>
+    <string name="artist_notify_all">All new releases</string>
+    <string name="artist_notify_some">Most relevant releases</string>
+    <string name="artist_notify_off">None</string>
+    <string name="playlist_suggestions_title">Suggested tracks</string>
+    <string name="playlist_suggestions_sub">Based on what is in this playlist</string>
+    <string name="playlist_suggestions_more">Show others</string>
+    <string name="playlist_suggestions_add">Add to this playlist</string>
+    <string name="notifications_filter_releases">New releases</string>
+    <string name="notifications_filter_releases_sub">From artists you follow, by the choice made with the bell on their page</string>
+    <string name="release_notification_one">Just released: %1$s</string>
+    <string name="release_notification_more">%1$d new releases, including %2$s</string>
 </resources>

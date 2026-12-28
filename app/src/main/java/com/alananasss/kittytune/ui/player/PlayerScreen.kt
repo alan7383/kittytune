@@ -2807,6 +2807,13 @@ fun MenuSheetContent(viewModel: PlayerViewModel) {
             val blockedArtistIds by com.alananasss.kittytune.data.BlockManager.blockedArtistIdsFlow.collectAsState()
             val isArtistBlocked = artistId?.let { it in blockedArtistIds } ?: false
             val context = LocalContext.current
+            if (track.hasSoundCloudComments() && viewModel.currentUserId != 0L && artistId != viewModel.currentUserId) {
+                val links = androidx.compose.ui.platform.LocalUriHandler.current
+                add(DockOptionItem(Icons.Rounded.Flag, stringResource(R.string.menu_report), id = "report") {
+                    viewModel.showMenuSheet = false
+                    links.openUri(reportUrl(viewModel.currentUserId, "soundcloud:tracks:$trackId", track.secretToken))
+                })
+            }
             add(
                 DockOptionItem(
                     if (isTrackBlocked) Icons.Rounded.VisibilityOff else Icons.Rounded.Block,

@@ -5019,4 +5019,23 @@
     <string name="top_fans_step_like">Aimer le titre</string>
     <string name="top_fans_step_picture">Ajouter une photo de profil</string>
     <string name="top_fans_title">Top fans</string>
+    <string name="playlist_repost_done">Playlist repostée !</string>
+    <string name="playlist_repost_delete_msg">Cette playlist sera retirée de ton profil</string>
+    <string name="menu_report">Signaler</string>
+    <string name="known_followers_one">Suivi par %1$s</string>
+    <string name="known_followers_more">Suivi par %1$s +%2$d</string>
+    <string name="known_followers_title">Des gens que tu suis</string>
+    <string name="known_followers_sub">Ils suivent aussi cet artiste</string>
+    <string name="artist_notify">Notifications de sorties</string>
+    <string name="artist_notify_all">Toutes les sorties</string>
+    <string name="artist_notify_some">Les sorties les plus pertinentes</string>
+    <string name="artist_notify_off">Aucune</string>
+    <string name="playlist_suggestions_title">Titres suggérés</string>
+    <string name="playlist_suggestions_sub">D’après le contenu de cette playlist</string>
+    <string name="playlist_suggestions_more">En voir d’autres</string>
+    <string name="playlist_suggestions_add">Ajouter à cette playlist</string>
+    <string name="notifications_filter_releases">Nouvelles sorties</string>
+    <string name="notifications_filter_releases_sub">Des artistes que tu suis, selon le choix fait avec la cloche sur leur page</string>
+    <string name="release_notification_one">Vient de sortir : %1$s</string>
+    <string name="release_notification_more">%1$d nouvelles sorties, dont %2$s</string>
 </resources>

@@ -102,6 +102,9 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
 
     /** What the artist pinned to the top of their profile, in their order. */
     val spotlight = mutableStateListOf<com.alananasss.kittytune.domain.SpotlightItem>()
+    val social = ArtistSocial(viewModelScope, api) {
+        com.alananasss.kittytune.core.Toaster.show(getApplication<Application>().getString(com.alananasss.kittytune.R.string.error_generic))
+    }
     val repostCaptions = mutableStateMapOf<Long, String>()
     val popularReleases = mutableStateListOf<Playlist>()
     val albums = mutableStateListOf<Playlist>()

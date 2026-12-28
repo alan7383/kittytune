@@ -43,6 +43,7 @@ object MenuTiles {
         Tile("alarm", R.string.alarm_wake_up_with),
         Tile("trim", R.string.trim_title),
         Tile("dj_flow", R.string.dj_flow_title),
+        Tile("report", R.string.menu_report),
         Tile("block_track", R.string.menu_block_track),
         Tile("block_artist", R.string.menu_block_artist),
         Tile("download", R.string.btn_download),

@@ -308,6 +308,7 @@ fun PlaylistDetailScreen(
      * where it was liked from. External routes now use the canonical hash so
      * one playlist is one library entry; SoundCloud keeps the historic logic.
      */
+    val suggestions = remember(currentIdLong) { PlaylistSuggestions(currentIdLong) }
     val stableId = remember(playlistId, cleanIdStr, currentIdLong, isSystemPlaylistRoute) {
         val lowerRoute = decodedPlaylistId.lowercase()
         when {
@@ -3258,6 +3259,18 @@ fun PlaylistDetailScreen(
                                             )
                                         }
                                     }
+                                    if (isUserCreated && !isLocalPlaylist && !isAlbum && !isDownloadedView && currentIdLong > 0 &&
+                                        playlistSearchQuery.isBlank() && tracksToDisplay.isNotEmpty() && playerViewModel.currentUserId != 0L
+                                    ) {
+                                        item(key = "playlist_suggestions") {
+                                            PlaylistSuggestionsSection(
+                                                suggestions,
+                                                inPlaylist = rawTracks,
+                                                onPlay = { tracks, index -> playerViewModel.playPlaylist(tracks, index) },
+                                                onAdd = { track -> playerViewModel.addToPlaylist(currentIdLong, track, playlistTitle) },
+                                            )
+                                        }
+                                    }
                                     if (playlistId.startsWith("yt_radio:") && youtubeRadioViewModel.isLoadingMore) {
                                         item {
                                             Box(
@@ -3366,6 +3379,11 @@ fun PlaylistDetailScreen(
                     playlistTitle = playlistTitle,
                     playlistCover = playlistCover,
                     playlistAuthorName = playlistUser?.username,
+                    repostableId = currentIdLong.takeIf {
+                        !isLocalPlaylist && !isYoutubeRadio && !playlistId.startsWith("station") && !playlistId.startsWith("system_playlist:") &&
+                            !playlistId.startsWith("liked_by:") && playlistId != "likes" && playlistId != "downloads" &&
+                            playlistUser?.id != playerViewModel.currentUserId && shareUrl.contains("soundcloud.com/")
+                    },
                     defaultIcon = defaultIcon,
                     tracks = tracksToDisplay,
                     isLocal = isLocalPlaylist || playlistId == "downloads",
@@ -3604,8 +3622,14 @@ fun PlaylistOptionsSheet(
     playlistAuthorName: String? = null,
     /** Set for the account's own SoundCloud playlists: opens the playlists linked as its parts (issue #128). */
     onLinkedPlaylistsClick: (() -> Unit)? = null,
+    /** Set for someone else's playlist on SoundCloud, the only kind that can be reposted or reported. */
+    repostableId: Long? = null,
 ) {
     val context = LocalContext.current
+    val myId = playerViewModel.currentUserId
+    val repostId = repostableId?.takeIf { it > 0L && myId != 0L && !isUserOwned }
+    val reposted = repostId != null && isPlaylistReposted(repostId)
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
     var showRemoveDownloadDialog by remember { mutableStateOf(false) }
     // Read here too: the sheet opened from a playlist card is not told about the download.
     val downloadBatches by DownloadManager.batches.collectAsState()
@@ -3683,7 +3707,7 @@ fun PlaylistOptionsSheet(
         }
         val primaryColor = MaterialTheme.colorScheme.primary
         val togetherCode by com.alananasss.kittytune.data.together.Together.active.collectAsState()
-        val items = remember(isLocal, playlistId, isYoutubeRadio, isUserOwned, playlistSharing, onDeleteClick, isAlbum, tracks, canRemoveTracks, trackRemovalMethod, primaryColor, togetherCode) {
+        val items = remember(isLocal, playlistId, isYoutubeRadio, isUserOwned, playlistSharing, onDeleteClick, isAlbum, tracks, canRemoveTracks, trackRemovalMethod, primaryColor, togetherCode, repostId, reposted) {
             mutableListOf(
                 DockOptionItem(
                     Icons.Rounded.PlayArrow,
@@ -3783,6 +3807,27 @@ fun PlaylistOptionsSheet(
                             onDismiss()
                         }
                     ))
+                }
+                if (repostId != null) {
+                    add(
+                        DockOptionItem(
+                            icon = Icons.Rounded.Repeat,
+                            text = context.getString(if (reposted) R.string.menu_reposted else R.string.menu_repost),
+                            tint = if (reposted) primaryColor else null,
+                            onClick = { PlaylistRepost.ask(repostId, reposted); onDismiss() }
+                        )
+                    )
+                    add(
+                        DockOptionItem(
+                            icon = Icons.Rounded.Flag,
+                            text = context.getString(R.string.menu_report),
+                            onClick = {
+                                val token = com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.getForId(repostId)
+                                links.openUri(com.alananasss.kittytune.ui.player.reportUrl(myId, "soundcloud:playlists:$repostId", token))
+                                onDismiss()
+                            }
+                        )
+                    )
                 }
                 if (!isLocal && isUserOwned && playlistId > 0 && onLinkedPlaylistsClick != null) {
                     add(

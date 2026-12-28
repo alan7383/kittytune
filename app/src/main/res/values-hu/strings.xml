@@ -5013,4 +5013,23 @@
     <string name="top_fans_step_like">Szám kedvelése</string>
     <string name="top_fans_step_picture">Profilkép hozzáadása</string>
     <string name="top_fans_title">Legnagyobb rajongók</string>
+    <string name="playlist_repost_done">Lejátszási lista újraposztolva!</string>
+    <string name="playlist_repost_delete_msg">Ez a lejátszási lista lekerül a profilodról</string>
+    <string name="menu_report">Jelentés</string>
+    <string name="known_followers_one">Követi: %1$s</string>
+    <string name="known_followers_more">Követi: %1$s +%2$d</string>
+    <string name="known_followers_title">Akiket követsz</string>
+    <string name="known_followers_sub">Ők is követik ezt az előadót</string>
+    <string name="artist_notify">Megjelenési értesítések</string>
+    <string name="artist_notify_all">Minden új megjelenés</string>
+    <string name="artist_notify_some">A legfontosabb megjelenések</string>
+    <string name="artist_notify_off">Nincs</string>
+    <string name="playlist_suggestions_title">Javasolt számok</string>
+    <string name="playlist_suggestions_sub">A lejátszási lista tartalma alapján</string>
+    <string name="playlist_suggestions_more">Mások mutatása</string>
+    <string name="playlist_suggestions_add">Hozzáadás ehhez a listához</string>
+    <string name="notifications_filter_releases">Új megjelenések</string>
+    <string name="notifications_filter_releases_sub">A követett előadóktól, az oldalukon a haranggal választott beállítás szerint</string>
+    <string name="release_notification_one">Most jelent meg: %1$s</string>
+    <string name="release_notification_more">%1$d új megjelenés, köztük: %2$s</string>
 </resources>
