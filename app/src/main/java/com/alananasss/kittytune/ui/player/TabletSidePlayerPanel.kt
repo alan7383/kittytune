@@ -724,7 +724,7 @@ private fun DesktopTrackInfoTabContent(
                             expanded = isSortMenuExpanded,
                             onDismissRequest = { isSortMenuExpanded = false }
                         ) {
-                            CommentSort.entries.forEach { sortOption ->
+                            viewModel.popularComments.sorts.forEach { sortOption ->
                                 DropdownMenuItem(
                                     text = { Text(stringResource(sortOption.labelResId)) },
                                     onClick = hapticAction(HapticKind.UI) {

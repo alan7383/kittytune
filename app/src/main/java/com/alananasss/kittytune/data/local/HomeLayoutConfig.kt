@@ -12,6 +12,7 @@ enum class HomeBuiltInSection(
 ) {
     MY_WAVE("builtin:my_wave", defaultVisible = false, isFeatureCard = true),
     CONTINUE("builtin:continue", defaultVisible = true, isFeatureCard = false),
+    LATEST_UPLOAD("builtin:latest_upload", defaultVisible = true, isFeatureCard = false),
     LISTENING_STATS("builtin:listening_stats", defaultVisible = true, isFeatureCard = true),
     CHARTS("builtin:charts", defaultVisible = false, isFeatureCard = true),
     HOME_CLIPS("builtin:home_clips", defaultVisible = true, isFeatureCard = false),

@@ -23,7 +23,7 @@ internal fun MutableList<Comment>.acceptPost(
         return true
     }
     when (sort) {
-        CommentSort.NEWEST -> add(0, posted)
+        CommentSort.NEWEST, CommentSort.POPULAR -> add(0, posted)
         CommentSort.OLDEST -> if (!morePages) add(posted)
         CommentSort.TIMESTAMP -> {
             val time = posted.trackTimestamp ?: 0L

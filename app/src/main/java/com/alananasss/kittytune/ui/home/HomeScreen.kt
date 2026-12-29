@@ -385,6 +385,7 @@ fun HomeScreen(
                                 state = searchFieldState,
                                 onSearch = {
                                     haptics.perform(HapticKind.UI)
+                                    homeViewModel.suggester.close()
                                     focusManager.clearFocus()
                                 },
                                 expanded = isSearching,
@@ -588,6 +589,24 @@ fun HomeScreen(
                                     )
                                 }
 
+                                SearchSuggestions(
+                                    suggester = homeViewModel.suggester,
+                                    sidePadding = 16.dp,
+                                    onHit = {
+                                        focusManager.clearFocus()
+                                        openLibraryHit(it, homeViewModel, playerViewModel, onNavigate)
+                                    },
+                                    onProposal = { proposal ->
+                                        // The query first: the field then says nothing new, and no second search starts.
+                                        homeViewModel.runRecentSearch(proposal)
+                                        searchFieldState.edit {
+                                            replace(0, length, proposal)
+                                            selection = TextRange(length)
+                                        }
+                                        focusManager.clearFocus()
+                                    },
+                                )
+
                                 // Determine the search display state for AnimatedContent
                                 val searchDisplayState = when {
                                     homeViewModel.searchQuery.isEmpty() -> "categories"
@@ -615,7 +634,7 @@ fun HomeScreen(
                                         enter.togetherWith(exit)
                                     },
                                     label = "SearchStateAnimation",
-                                    modifier = Modifier.fillMaxSize()
+                                    modifier = Modifier.fillMaxSize().closesSuggestionsOnScroll(homeViewModel.suggester)
                                 ) { state ->
                                     when {
                                         state == "categories" -> {
@@ -827,7 +846,9 @@ fun HomeContent(
     }
     val gutter = homeGutter()
 
+    val hasUpload = com.alananasss.kittytune.ui.studio.hasLatestUpload(playerViewModel)
     val feedEntries = remember(
+        hasUpload,
         cleanHistory,
         homeViewModel.artistReleases.toList(),
         homeClips,
@@ -848,6 +869,7 @@ fun HomeContent(
         }
         val base = buildHomeFeedEntries(
             hasContinue = cleanHistory.isNotEmpty() && com.alananasss.kittytune.data.local.HomeBuiltInSection.CONTINUE.key !in layoutConfig.hidden,
+            hasLatestUpload = hasUpload && com.alananasss.kittytune.data.local.HomeBuiltInSection.LATEST_UPLOAD.key !in layoutConfig.hidden,
             hasArtistReleases = homeViewModel.artistReleases.isNotEmpty() && com.alananasss.kittytune.data.local.HomeBuiltInSection.FROM_ARTISTS.key !in layoutConfig.hidden,
             hasHomeClips = homeClips.isNotEmpty() && com.alananasss.kittytune.data.local.HomeBuiltInSection.HOME_CLIPS.key !in layoutConfig.hidden,
             showCharts = showHomeCharts && chartEntries.isNotEmpty(),
@@ -1016,6 +1038,23 @@ fun HomeContent(
                         )
                     }
                 }
+                HomeFeedEntry.LatestUpload -> {
+                    Column {
+                        ShelfHeader(
+                            title = stringResource(R.string.studio_latest_upload),
+                            subtitle = null,
+                            icon = Icons.Rounded.CloudUpload,
+                            accent = shelfAccent(1),
+                            onSeeAll = { onNavigate("studio_tracks/all") },
+                            showBadge = layoutConfig.showSectionBadges,
+                        )
+                        Box(Modifier.padding(horizontal = gutter)) {
+                            com.alananasss.kittytune.ui.studio.StudioRoute(playerViewModel, onNavigate, {}) { studio, links ->
+                                com.alananasss.kittytune.ui.studio.LatestUpload(studio, links)
+                            }
+                        }
+                    }
+                }
                 HomeFeedEntry.Charts -> {
                     HomeChartPreview(
                         entriesState = chartEntries,
@@ -1121,6 +1160,10 @@ internal sealed interface HomeFeedEntry {
         override val stableKey = "continue"
         override val canonicalKey = com.alananasss.kittytune.data.local.HomeBuiltInSection.CONTINUE.key
     }
+    data object LatestUpload : HomeFeedEntry {
+        override val stableKey = "latest_upload"
+        override val canonicalKey = com.alananasss.kittytune.data.local.HomeBuiltInSection.LATEST_UPLOAD.key
+    }
     data object FromArtists : HomeFeedEntry {
         override val stableKey = "from_artists"
         override val canonicalKey = com.alananasss.kittytune.data.local.HomeBuiltInSection.FROM_ARTISTS.key
@@ -1161,6 +1204,7 @@ internal sealed interface HomeFeedEntry {
  */
 internal fun buildHomeFeedEntries(
     hasContinue: Boolean,
+    hasLatestUpload: Boolean = false,
     hasArtistReleases: Boolean,
     hasHomeClips: Boolean,
     showCharts: Boolean,
@@ -1172,6 +1216,7 @@ internal fun buildHomeFeedEntries(
     val result = ArrayList<HomeFeedEntry>()
     val musicSeparators = ArrayDeque<HomeFeedEntry>()
     if (hasContinue) musicSeparators += HomeFeedEntry.Continue
+    if (hasLatestUpload) musicSeparators += HomeFeedEntry.LatestUpload
     if (hasArtistReleases) musicSeparators += HomeFeedEntry.FromArtists
 
     var homeClipsQueued = false

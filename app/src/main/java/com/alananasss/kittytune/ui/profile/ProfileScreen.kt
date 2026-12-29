@@ -1,5 +1,8 @@
 package com.alananasss.kittytune.ui.profile
 
+import com.alananasss.kittytune.ui.common.BlockedProfileNotice
+import com.alananasss.kittytune.ui.common.BlockPersonDialog
+import com.alananasss.kittytune.data.AccountBlocks
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -40,6 +43,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.MusicNote
@@ -207,7 +211,11 @@ fun ProfileScreen(
             }
 
             var showAbout by remember { mutableStateOf(false) }
+            var editSpotlight by remember { mutableStateOf(false) }
             val isArtistPage = !profileViewModel.isCurrentUser
+            val blockedProfile = isArtistPage && !profileViewModel.isExternalProfile && AccountBlocks.isBlocked(user.id)
+            var askUnblock by remember { mutableStateOf(false) }
+            if (askUnblock) BlockPersonDialog(user.id, user.username) { askUnblock = false }
             val artistMixes = if (isArtistPage) rememberArtistMixes(user, profileViewModel) else emptyList()
 
             Box(
@@ -233,7 +241,13 @@ fun ProfileScreen(
                                 onAbout = { showAbout = true },
                             )
                         }
-                        profileSpotlight(profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate)
+                        if (!com.alananasss.kittytune.data.TokenManager(com.alananasss.kittytune.KittyTuneApp.instance).isGuestMode()) item(key = "release_countdown") {
+                            com.alananasss.kittytune.ui.release.ArtistReleaseCountdown(user.id, onOpen = { onNavigate(externalCollectionDestination(it)) }, modifier = Modifier.padding(horizontal = artistGutter(), vertical = 10.dp))
+                        }
+                        profileSpotlight(
+                            profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate,
+                            onEdit = if (profileViewModel.allTracks.isNotEmpty() || profileViewModel.spotlight.isNotEmpty()) ({ editSpotlight = true }) else null,
+                        )
                         ownProfileBody(
                             user = user,
                             routeUserId = userId,
@@ -258,6 +272,18 @@ fun ProfileScreen(
                                     { showArtistShare = true }
                                 } else null,
                             )
+                        }
+                        if (blockedProfile) {
+                            item(key = "blocked") {
+                                BlockedProfileNotice(user.username.orEmpty(), onUnblock = { askUnblock = true }, modifier = Modifier.padding(horizontal = artistGutter(), vertical = 20.dp))
+                            }
+                            return@LazyColumn
+                        }
+                        if (!profileViewModel.isExternalProfile && !com.alananasss.kittytune.data.TokenManager(com.alananasss.kittytune.KittyTuneApp.instance).isGuestMode()) item(key = "followed_by") {
+                            FollowedByFriends(user.id, onOpen = { onNavigate("friends:${user.id}") }, modifier = Modifier.padding(horizontal = artistGutter(), vertical = 10.dp))
+                        }
+                        if (!profileViewModel.isExternalProfile && !com.alananasss.kittytune.data.TokenManager(com.alananasss.kittytune.KittyTuneApp.instance).isGuestMode()) item(key = "release_countdown") {
+                            com.alananasss.kittytune.ui.release.ArtistReleaseCountdown(user.id, onOpen = { onNavigate(externalCollectionDestination(it)) }, modifier = Modifier.padding(horizontal = artistGutter(), vertical = 10.dp))
                         }
                         profileSpotlight(profileViewModel.spotlight, playerViewModel, artistPlaybackContext, onNavigate)
                         artistPageBody(
@@ -400,6 +426,16 @@ fun ProfileScreen(
                                 }
                             }
                             IconButton(
+                                onClick = hapticAction(HapticKind.UI) { onNavigate("studio") },
+                                shapes = IconButtonDefaults.shapes(),
+                                colors = IconButtonDefaults.iconButtonColors(
+                                    containerColor = topIconBg,
+                                    contentColor = contentColor
+                                )
+                            ) {
+                                Icon(Icons.Rounded.BarChart, stringResource(R.string.studio_title))
+                            }
+                            IconButton(
                                 onClick = hapticAction(HapticKind.UI) { onNavigate("upload") },
                                 shapes = IconButtonDefaults.shapes(),
                                 colors = IconButtonDefaults.iconButtonColors(
@@ -409,7 +445,7 @@ fun ProfileScreen(
                             ) {
                                 Icon(Icons.Filled.CloudUpload, stringResource(R.string.nav_upload))
                             }
-                        } else if (profileViewModel.canFollowArtist) {
+                        } else if (profileViewModel.canFollowArtist && !blockedProfile) {
                             IconButton(
                                 onClick = hapticAction(HapticKind.UI) { DownloadManager.toggleSaveArtist(user) },
                                 shapes = IconButtonDefaults.shapes(),
@@ -480,6 +516,11 @@ fun ProfileScreen(
                     canMessage = com.alananasss.kittytune.data.messages.messagingAvailable(playerViewModel.currentUserId),
                 )
             }
+            if (editSpotlight) SpotlightEditorPanel(user.id, onClose = { editSpotlight = false }) { pinned ->
+                profileViewModel.spotlight.clear()
+                profileViewModel.spotlight.addAll(pinned)
+            }
+
             if (showAbout) {
                 ArtistAboutDialog(
                     profileViewModel = profileViewModel,

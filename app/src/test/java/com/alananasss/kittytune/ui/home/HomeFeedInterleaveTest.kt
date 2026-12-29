@@ -68,4 +68,14 @@ class HomeFeedInterleaveTest {
         assertTrue(entries[chartsIdx - 1] is HomeFeedEntry.Shelf)
         assertTrue(mixIdx - chartsIdx >= 2)
     }
+
+    @Test
+    fun theLatestUploadComesAfterWhatWasPlaying() {
+        fun feed(upload: Boolean) = buildHomeFeedEntries(
+            hasContinue = true, hasLatestUpload = upload, hasArtistReleases = true, hasHomeClips = false,
+            showCharts = false, showWrapped = false, showListeningStats = false, showMix = false, shelves = emptyList(),
+        )
+        assertEquals(listOf(HomeFeedEntry.Continue, HomeFeedEntry.LatestUpload, HomeFeedEntry.FromArtists), feed(true))
+        assertEquals(listOf(HomeFeedEntry.Continue, HomeFeedEntry.FromArtists), feed(false))
+    }
 }

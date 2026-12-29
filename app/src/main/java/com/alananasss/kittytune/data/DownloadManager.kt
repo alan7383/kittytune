@@ -1498,11 +1498,7 @@ object DownloadManager {
                 if (!token.isNullOrEmpty()) {
                     try {
                         val permalink = forcePermalink ?: playlistToDelete?.permalinkUrl ?: ""
-                        val targetUrn = when {
-                            permalink.contains("artist-stations") -> "soundcloud:system-playlists:artist-stations:$playlistId"
-                            permalink.contains("track-stations") -> "soundcloud:system-playlists:track-stations:$playlistId"
-                            else -> "soundcloud:playlists:$playlistId"
-                        }
+                        val targetUrn = com.alananasss.kittytune.data.network.likeTargetUrn(playlistId, permalink)
 
                         val isUserCreated = forceUserCreated ?: playlistToDelete?.isUserCreated ?: false
 
@@ -1728,7 +1724,9 @@ object DownloadManager {
                     if (isSaved) {
                         api.unfollowUser(userId)
                     } else {
-                        api.followUser(userId)
+                        val answer = api.followUser(userId)
+                        // Refused (they blocked this account, or an age limit): not left in the library as followed.
+                        if (!answer.followed(user.username) && answer.code() in 400..499) dao.deleteArtist(userId)
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()

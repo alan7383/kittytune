@@ -87,6 +87,9 @@ internal fun legacySelectLibraryItems(
                     if (query.isSortDescending) items.sortedByDescending { it.timestamp } else items.sortedBy { it.timestamp }
                 }
 
+                // Newer than the code kept here.
+                LibrarySortOption.UPDATED -> error("not in the old code")
+
                 LibrarySortOption.ALPHABETICAL -> {
                     items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { item ->
                         when (item) {
@@ -98,13 +101,13 @@ internal fun legacySelectLibraryItems(
                 }
 
                 LibrarySortOption.CREATOR -> {
-                    items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { item ->
+                    items.sortedWith(compareBy<LibraryItem, String>(String.CASE_INSENSITIVE_ORDER) { item ->
                         when (item) {
                             is LibraryItem.FolderItem -> query.username.orEmpty()
                             is LibraryItem.PlaylistItem -> item.playlist.user?.username.orEmpty()
                             is LibraryItem.ArtistItem -> item.artist.username
                         }
-                    })
+                    }.thenBy(String.CASE_INSENSITIVE_ORDER) { (it as? LibraryItem.PlaylistItem)?.playlist?.title.orEmpty() }) // since: by title within an artist
                 }
 
                 LibrarySortOption.MANUAL -> {

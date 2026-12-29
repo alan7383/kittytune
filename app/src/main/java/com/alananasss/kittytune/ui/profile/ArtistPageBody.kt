@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.profile
 
+import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -262,6 +263,13 @@ internal fun LazyListScope.artistPageBody(
 
     releaseShelf("artist_appears_on", R.string.spotify_appears_on, profileViewModel.appearsOn, Icons.Rounded.Group, 9, "appears_on")
     releaseShelf("artist_discovered_on", R.string.spotify_discovered_on, profileViewModel.discoveredOn, Icons.Rounded.Explore, 10, "discovered_on", albumStyle = false, isDiscoveredOn = true)
+
+    // Low on the page: it is there for those who look for it.
+    item(key = "artist_sales") {
+        com.alananasss.kittytune.ui.player.ArtistSales(playerViewModel, user.id, Modifier.padding(horizontal = artistGutter())) { title, onAll ->
+            ArtistSectionTitle(title, onOpen = onAll, icon = Icons.Rounded.Sell, accentIndex = 8)
+        }
+    }
 
     if (similarArtists.isNotEmpty()) {
         item(key = "artist_similar") {

@@ -143,6 +143,7 @@ fun PlayerCustomizationScreen(
     var reactionsBar by remember { mutableStateOf(prefs.getSoundCloudReactionsBarEnabled()) }
     var topFansShown by remember { mutableStateOf(prefs.getPanelTopFansShown()) }
     var badgesShown by remember { mutableStateOf(prefs.getPanelBadgesShown()) }
+    var supportShown by remember { mutableStateOf(prefs.getPanelSupportShown()) }
     var freeSupport by remember { mutableStateOf(prefs.getFreeSupportEmoji()) }
     var parallax by remember { mutableStateOf(prefs.getSoundCloudParallaxEnabled()) }
 
@@ -1038,6 +1039,21 @@ fun PlayerCustomizationScreen(
                                 onSwitchChange = {
                                     badgesShown = it
                                     prefs.setPanelBadgesShown(it)
+                                    onUpdated()
+                                }
+                            )
+                        }
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.support_title),
+                                subtitle = stringResource(R.string.support_setting_sub),
+                                icon = Icons.Rounded.VolunteerActivism,
+                                hasSwitch = true,
+                                switchState = supportShown,
+                                onSwitchChange = {
+                                    supportShown = it
+                                    prefs.setPanelSupportShown(it)
                                     onUpdated()
                                 }
                             )

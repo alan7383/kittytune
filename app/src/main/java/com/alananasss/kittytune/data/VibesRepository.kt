@@ -1,229 +1,87 @@
 package com.alananasss.kittytune.data
 
-import android.content.Context
-import android.util.Log
 import com.alananasss.kittytune.KittyTuneApp
-import com.alananasss.kittytune.R
 import com.alananasss.kittytune.data.network.RetrofitClient
-import com.alananasss.kittytune.data.network.SoundCloudApi
-import com.alananasss.kittytune.domain.GraphQlLikesCollectionsRequest
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.Vibe
-import kotlinx.coroutines.*
+import com.alananasss.kittytune.domain.vibeKey
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
+/** The genres and moods SoundCloud sorts the account's likes into, the largest first. */
 object VibesRepository {
-    private const val TAG = "VibesRepository"
-    private var api: SoundCloudApi? = null
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private const val REFRESH_MS = 15_000L
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _vibes = MutableStateFlow<List<Vibe>>(emptyList())
     val vibes: StateFlow<List<Vibe>> = _vibes.asStateFlow()
 
-    private var lastFetchTime = 0L
+    /** When SoundCloud last answered; zero while all there is comes from [vibesFromTags]. */
+    @Volatile private var loadedAt = 0L
+    private var loading: Job? = null
 
-    private fun getApi(): SoundCloudApi {
-        if (api == null) {
-            val context = try {
-                KittyTuneApp.instance.applicationContext
-            } catch (e: Exception) {
-                null
-            }
-            if (context != null) {
-                api = RetrofitClient.create(context)
-            }
-        }
-        return api ?: throw IllegalStateException("SoundCloudApi not initialized")
-    }
-
-    fun init(context: Context) {
-        if (api == null) {
-            api = RetrofitClient.create(context.applicationContext)
-        }
-    }
+    /** Changes with the account, so that an answer for the previous one is not shown to the next. */
+    @Volatile private var session = 0
 
     fun clear() {
+        session++
+        loading?.cancel()
+        loading = null
+        loadedAt = 0L
         _vibes.value = emptyList()
-        lastFetchTime = 0L
     }
 
-    fun loadVibes(likedTracks: List<Track> = emptyList()) {
-        val context = try { KittyTuneApp.instance.applicationContext } catch (e: Exception) { null }
-        if (context != null) {
-            val tokenManager = TokenManager(context)
-            if (tokenManager.isGuestMode() || tokenManager.getAccessToken().isNullOrEmpty()) {
-                _vibes.value = emptyList()
-                return
+    fun loadVibes(likes: List<Track>) {
+        val tokens = TokenManager(KittyTuneApp.instance)
+        if (tokens.isGuestMode() || tokens.getAccessToken().isNullOrEmpty()) return clear()
+        if (_vibes.value.isNotEmpty() && System.currentTimeMillis() - loadedAt < REFRESH_MS) return
+        if (loading?.isActive == true) return
+        val asked = session
+        // Copied here: the page goes on adding to its list while this runs.
+        val songs = likes.toList()
+        loading = scope.launch {
+            val sorted = try {
+                RetrofitClient.create(KittyTuneApp.instance).getMyLikesCollectionsGraphQL().data?.myLikesCollections?.collections.orEmpty().mapNotNull { collection ->
+                    val id = collection.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val ids = collection.tracks.orEmpty().mapNotNullTo(HashSet()) { it.urn?.substringAfterLast(':')?.toLongOrNull() }
+                    if (ids.isEmpty()) null else Vibe(id, collection.displayName ?: id, ids)
+                }.distinctBy { it.id }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
             }
+            // Kept rather than replaced by a guess when a refresh fails.
+            val result = sorted.ifEmpty { if (loadedAt == 0L) vibesFromTags(songs) else _vibes.value }
+            if (asked != session) return@launch
+            _vibes.value = result
+            if (sorted.isNotEmpty()) loadedAt = System.currentTimeMillis()
         }
-
-        val now = System.currentTimeMillis()
-        if (now - lastFetchTime < 15_000L && _vibes.value.isNotEmpty()) {
-            return
-        }
-
-        scope.launch {
-            try {
-                val activeApi = try {
-                    getApi()
-                } catch (e: Exception) {
-                    null
-                }
-
-                var fetchedVibes: List<Vibe> = emptyList()
-
-                if (activeApi != null) {
-                    try {
-                        val response = activeApi.getMyLikesCollectionsGraphQL(GraphQlLikesCollectionsRequest())
-                        val collections = response.data?.myLikesCollections?.collections.orEmpty()
-                        if (collections.isNotEmpty()) {
-                            fetchedVibes = collections.mapNotNull { col ->
-                                val id = col.id ?: return@mapNotNull null
-                                val name = col.displayName ?: id
-                                val trackIds = col.tracks?.mapNotNull {
-                                    it.urn?.substringAfterLast(':')?.toLongOrNull()
-                                }?.toSet() ?: emptySet()
-
-                                Vibe(
-                                    id = id,
-                                    displayName = name,
-                                    color = col.color,
-                                    size = col.size ?: trackIds.size,
-                                    trackIds = trackIds
-                                )
-                            }.filter { it.size > 0 || it.trackIds.isNotEmpty() }
-                        }
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Failed to fetch GraphQL vibes: ${e.message}")
-                    }
-                }
-
-                if (fetchedVibes.isNotEmpty()) {
-                    _vibes.value = fetchedVibes
-                    lastFetchTime = System.currentTimeMillis()
-                    Log.d(TAG, "Loaded ${fetchedVibes.size} vibes from SoundCloud GraphQL")
-                } else if (likedTracks.isNotEmpty()) {
-                    val localVibes = computeLocalVibes(likedTracks)
-                    _vibes.value = localVibes
-                    lastFetchTime = System.currentTimeMillis()
-                    Log.d(TAG, "Computed ${localVibes.size} local vibes from liked tracks")
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Error in loadVibes", e)
-                if (likedTracks.isNotEmpty()) {
-                    _vibes.value = computeLocalVibes(likedTracks)
-                }
-            }
-        }
-    }
-
-    /**
-     * Compute default SoundCloud vibes locally if GraphQL is not available or empty.
-     */
-    private fun computeLocalVibes(tracks: List<Track>): List<Vibe> {
-        val appContext = try {
-            KittyTuneApp.instance.applicationContext
-        } catch (e: Exception) {
-            null
-        }
-
-        fun getString(resId: Int, fallback: String): String {
-            return appContext?.getString(resId) ?: fallback
-        }
-
-        val vibeDefinitions = listOf(
-            Triple(
-                "hiphop",
-                getString(R.string.vibe_hiphop, "Hip-Hop"),
-                listOf("hip hop", "hip-hop", "hiphop", "rap", "trap", "drill", "boom bap")
-            ),
-            Triple(
-                "electronic",
-                getString(R.string.vibe_electronic, "Electronic"),
-                listOf(
-                    "electronic",
-                    "dance & edm",
-                    "house",
-                    "techno",
-                    "electro",
-                    "trance",
-                    "dubstep",
-                    "drum & bass",
-                    "dnb",
-                    "bass"
-                )
-            ),
-            Triple(
-                "pop",
-                getString(R.string.vibe_pop, "Pop"),
-                listOf("pop", "indie pop", "synthpop", "electropop", "k-pop", "j-pop")
-            ),
-            Triple(
-                "rnb",
-                getString(R.string.vibe_rnb, "R&B"),
-                listOf("r&b", "rnb", "soul", "neo-soul", "urban", "funk")
-            ),
-            Triple(
-                "rock",
-                getString(R.string.vibe_rock, "Rock"),
-                listOf("rock", "alternative rock", "indie rock", "metal", "punk", "grunge", "hard rock")
-            ),
-            Triple(
-                "chill",
-                getString(R.string.vibe_chill, "Chill"),
-                listOf("chill", "chillout", "ambient", "lo-fi", "lofi", "downtempo", "relax", "acoustic")
-            ),
-            Triple(
-                "dancy",
-                getString(R.string.vibe_dancy, "Dance"),
-                listOf("dance", "club", "disco", "afrobeats", "reggaeton", "latin", "dancehall")
-            ),
-            Triple(
-                "euphoric",
-                getString(R.string.vibe_euphoric, "Euphoric"),
-                listOf("future bass", "hyperpop", "melodic", "euphoric", "edm", "progressive")
-            ),
-            Triple(
-                "happy",
-                getString(R.string.vibe_happy, "Happy"),
-                listOf("happy", "sunshine", "funky", "feel good", "upbeat", "summer")
-            ),
-            Triple(
-                "majestic",
-                getString(R.string.vibe_majestic, "Majestic"),
-                listOf("cinematic", "orchestral", "soundtrack", "epic", "classical", "piano")
-            )
-        )
-
-        val vibeTrackIds = vibeDefinitions.associate { it.first to mutableSetOf<Long>() }
-        for (track in tracks) {
-            val genre = track.genre?.lowercase().orEmpty()
-            val tagList = track.tagList?.lowercase().orEmpty()
-            val title = track.title?.lowercase().orEmpty()
-            for ((id, _, keywords) in vibeDefinitions) {
-                if (keywords.any { genre.contains(it) || tagList.contains(it) || title.contains(it) }) {
-                    vibeTrackIds[id]?.add(track.id)
-                }
-            }
-        }
-
-        val result = mutableListOf<Vibe>()
-        for ((id, displayName, _) in vibeDefinitions) {
-            val matchingIds = vibeTrackIds[id]
-            if (!matchingIds.isNullOrEmpty()) {
-                result.add(
-                    Vibe(
-                        id = id,
-                        displayName = displayName,
-                        size = matchingIds.size,
-                        trackIds = matchingIds
-                    )
-                )
-            }
-        }
-
-        return result
     }
 }
+
+private val TAGS = listOf(
+    "Hip-Hop" to listOf("hip hop", "hip-hop", "hiphop", "rap", "trap", "drill", "boom bap"),
+    "Electronic" to listOf("electronic", "edm", "house", "techno", "electro", "trance", "dubstep", "drum & bass", "dnb", "bass"),
+    "Pop" to listOf("pop", "synthpop", "electropop", "k-pop", "j-pop"),
+    "R&B" to listOf("r&b", "rnb", "soul", "neo-soul", "funk"),
+    "Rock" to listOf("rock", "metal", "punk", "grunge"),
+    "Chill" to listOf("chill", "chillout", "ambient", "lo-fi", "lofi", "downtempo", "acoustic"),
+    "Dancy" to listOf("dance", "club", "disco", "afrobeats", "reggaeton", "dancehall"),
+    "Euphoric" to listOf("future bass", "hyperpop", "melodic", "euphoric", "progressive"),
+    "Happy" to listOf("happy", "sunshine", "funky", "feel good", "upbeat", "summer"),
+    "Majestic" to listOf("cinematic", "orchestral", "soundtrack", "epic", "classical", "piano"),
+).map { (name, words) -> name to Regex(words.joinToString("|", "(?<![a-z])(?:", ")(?![a-z])") { Regex.escape(it) }) }
+
+/** A rough version from the genre and tags of the songs, for when SoundCloud has not sorted them. */
+internal fun vibesFromTags(likes: List<Track>): List<Vibe> = TAGS.mapNotNull { (name, words) ->
+    val ids = likes.filter { words.containsMatchIn("${it.genre.orEmpty()} ${it.tagList.orEmpty()}".lowercase()) }.mapTo(HashSet()) { it.id }
+    if (ids.isEmpty()) null else Vibe(vibeKey(name), name, ids)
+}.sortedByDescending { it.trackIds.size }

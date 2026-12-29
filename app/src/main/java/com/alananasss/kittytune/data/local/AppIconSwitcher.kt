@@ -82,5 +82,6 @@ object AppIconSwitcher {
                 PackageManager.DONT_KILL_APP
             )
         }
+        com.alananasss.kittytune.ui.common.LauncherShortcuts.publish(context, iconId)
     }
 }

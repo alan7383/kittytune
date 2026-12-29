@@ -80,6 +80,9 @@ object LikeRepository {
         if (result !== current) {
             _likedTrackIds.value = result.map { it.id }.toPersistentHashSet()
             _likedTracks.value = result
+            if (isReady && ::appContext.isInitialized) {
+                com.alananasss.kittytune.ui.widget.LikesWidget.onLikesChanged(appContext)
+            }
         }
     }
 
@@ -457,11 +460,7 @@ object LikeRepository {
             val token = tokenManager.getAccessToken()
             if (!token.isNullOrEmpty()) {
                 try {
-                    val targetUrn = urn ?: when {
-                        safePermalink.contains("artist-stations") -> "soundcloud:system-playlists:artist-stations:$playlistId"
-                        safePermalink.contains("track-stations") -> "soundcloud:system-playlists:track-stations:$playlistId"
-                        else -> "soundcloud:playlists:$playlistId"
-                    }
+                    val targetUrn = urn ?: com.alananasss.kittytune.data.network.likeTargetUrn(playlistId, safePermalink)
                     val payload = com.alananasss.kittytune.data.network.PlaylistLikeRequest(
                         likes = listOf(com.alananasss.kittytune.data.network.PlaylistLikeItem(targetUrn))
                     )
@@ -470,6 +469,14 @@ object LikeRepository {
 
                     if (response.code() == 401) {
                         com.alananasss.kittytune.data.SessionManager.requestSessionRefresh(appContext, force = true)
+                    } else if (!response.isSuccessful) {
+                        // Shown as done, it would only vanish at the next refresh.
+                        android.util.Log.w("LikeRepository", "playlist like of $targetUrn refused: ${response.code()}")
+                        _likedPlaylists.update { if (isLiked) it - playlistId else it + playlistId }
+                        if (!isLiked) DownloadManager.clearDeletedPlaylistId(playlistId)
+                        kotlinx.coroutines.withContext(Dispatchers.Main) {
+                            android.widget.Toast.makeText(appContext, appContext.getString(com.alananasss.kittytune.R.string.playlist_like_refused), android.widget.Toast.LENGTH_LONG).show()
+                        }
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
@@ -712,6 +719,8 @@ object LikeRepository {
         cachedUserId = null
         _recentPlaylistLikes.value = emptyList()
         updateLikedTracks { emptyList() }
+        com.alananasss.kittytune.ui.widget.CommunityWidgetRepo.clear(appContext)
+        com.alananasss.kittytune.ui.widget.CommunityWidget.refresh(appContext, force = false)
         _likedPlaylists.value = emptySet()
         _isSyncing.value = false
         prefs.edit()

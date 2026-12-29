@@ -292,6 +292,17 @@ import kotlinx.coroutines.withContext
         var youtubeSearchFailed by mutableStateOf(false)
             private set
         var searchCorrectedQuery by mutableStateOf<String?>(null)
+        /** What is proposed between the field and the results while words are being typed. */
+        internal val suggester = com.alananasss.kittytune.data.search.SearchSuggester(
+            scope = viewModelScope,
+            loadIndex = { com.alananasss.kittytune.data.search.SearchLibrary.load(getApplication<Application>(), api, signedInToken()) },
+            // Guests get them too: SoundCloud only wants its own app's client id for these.
+            propose = { words -> if (isOfflineMode) emptyList() else api.autocomplete(words).collection.orEmpty().mapNotNull { it.query } },
+        )
+
+        private fun signedInToken(): String? =
+            tokenManager.getAccessToken()?.takeIf { it.isNotEmpty() && !tokenManager.isGuestMode() && !isOfflineMode }
+
         val recentSearches = mutableStateListOf<String>()
         val recentVisits = com.alananasss.kittytune.data.search.RecentVisits.visits
 
@@ -388,6 +399,7 @@ import kotlinx.coroutines.withContext
         }
 
         fun runRecentSearch(query: String) {
+            suggester.close()
             searchQuery = query
             searchPageJob?.cancel()
             searchJob?.cancel()
@@ -531,6 +543,7 @@ import kotlinx.coroutines.withContext
         }
 
         fun onSearchQueryChanged(query: String) {
+            suggester.close()
             searchQuery = query
             searchPageJob?.cancel()
             searchJob?.cancel()
@@ -559,6 +572,7 @@ import kotlinx.coroutines.withContext
             } else if (isProviderUrl) {
                 handleProviderUrl(trimmed)
             } else {
+                suggester.typed(trimmed)
                 if (trimmed.isBlank()) {
                     clearSearchResults()
                     return
@@ -847,6 +861,7 @@ import kotlinx.coroutines.withContext
             searchTrigger++
         }
         fun clearSearch() {
+            suggester.reset()
             searchQuery = ""
             isSearching = false
             if (!playerPrefs.getRememberSearchFilter()) {

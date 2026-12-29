@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.Edit
@@ -218,9 +219,11 @@ fun HomeCustomizerScreen(
         history.any { it.id != "playlist:0" && !it.title.equals("history", ignoreCase = true) }
     }
 
+    val hasUpload = com.alananasss.kittytune.ui.studio.hasLatestUpload(playerViewModel)
     val builtInMeta = listOf(
         HomeBuiltInSection.MY_WAVE to Triple(stringResource(R.string.wave_title), stringResource(R.string.pref_home_my_wave_desc), Icons.Rounded.Waves),
         HomeBuiltInSection.CONTINUE to Triple(stringResource(R.string.home_continue), stringResource(R.string.home_customizer_continue_desc), Icons.Rounded.History),
+        HomeBuiltInSection.LATEST_UPLOAD to Triple(stringResource(R.string.studio_latest_upload), stringResource(R.string.home_customizer_upload_desc), Icons.Rounded.CloudUpload),
         HomeBuiltInSection.LISTENING_STATS to Triple(stringResource(R.string.listening_stats_title), stringResource(R.string.pref_home_listening_stats_desc), Icons.Rounded.BarChart),
         HomeBuiltInSection.CHARTS to Triple(stringResource(R.string.chart_section_title), stringResource(R.string.pref_home_charts_desc), Icons.Rounded.Leaderboard),
         HomeBuiltInSection.HOME_CLIPS to Triple(stringResource(R.string.home_clips_title), stringResource(R.string.home_customizer_clips_desc), Icons.Rounded.PlayCircle),
@@ -231,7 +234,7 @@ fun HomeCustomizerScreen(
     val absentHint = stringResource(R.string.home_customizer_absent_now)
 
     val items = remember(
-        liveShelves, layoutConfig, toggles, hasHistory, homeClips.size, homeViewModel.artistReleases.size,
+        liveShelves, layoutConfig, toggles, hasHistory, hasUpload, homeClips.size, homeViewModel.artistReleases.size,
         emptyHint, absentHint, context,
     ) {
         val defaults = ArrayList<HomeCustomizerSectionItem>()
@@ -239,6 +242,7 @@ fun HomeCustomizerScreen(
             val loaded = when (section) {
                 HomeBuiltInSection.CONTINUE -> hasHistory
                 HomeBuiltInSection.HOME_CLIPS -> homeClips.isNotEmpty()
+                HomeBuiltInSection.LATEST_UPLOAD -> hasUpload
                 HomeBuiltInSection.FROM_ARTISTS -> homeViewModel.artistReleases.isNotEmpty()
                 else -> true
             }
@@ -1119,6 +1123,14 @@ private fun AndroidHomeCardsAndFeedTab(
                     activePolygon = MaterialShapes.Cookie9Sided,
                     checked = HomeBuiltInSection.HOME_CLIPS.key !in layoutConfig.hidden,
                     onToggle = { onToggleBuiltIn(HomeBuiltInSection.HOME_CLIPS, it) },
+                ),
+                AndroidHomeCardTileSpec(
+                    title = stringResource(R.string.studio_latest_upload),
+                    description = stringResource(R.string.home_customizer_upload_desc),
+                    icon = Icons.Rounded.CloudUpload,
+                    activePolygon = MaterialShapes.Pentagon,
+                    checked = HomeBuiltInSection.LATEST_UPLOAD.key !in layoutConfig.hidden,
+                    onToggle = { onToggleBuiltIn(HomeBuiltInSection.LATEST_UPLOAD, it) },
                 ),
                 AndroidHomeCardTileSpec(
                     title = stringResource(R.string.home_customizer_sc_shelves),

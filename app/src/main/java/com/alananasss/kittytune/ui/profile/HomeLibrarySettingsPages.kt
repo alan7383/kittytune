@@ -20,6 +20,8 @@ import com.alananasss.kittytune.data.local.LibraryCategoryLayout
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.local.ReleaseDateDisplay
 import com.alananasss.kittytune.data.local.StartDestination
+import com.alananasss.kittytune.data.local.TrackRemovalMethod
+import com.alananasss.kittytune.data.local.TrackSwipeAction
 import com.alananasss.kittytune.ui.common.AutoScrollToHighlightedItem
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.SettingsGroup
@@ -27,6 +29,7 @@ import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.common.SettingsScaffold
 import com.alananasss.kittytune.ui.common.SplitSettingsItem
 import com.alananasss.kittytune.ui.common.TrackRemovalMethodDialog
+import com.alananasss.kittytune.ui.common.TrackSwipeActionDialog
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.hapticClickable
 import com.alananasss.kittytune.ui.common.trackRemovalMethodIcon
@@ -175,6 +178,12 @@ fun LibrarySettingsScreen(onBackClick: () -> Unit) {
         trackRemovalMethod = trackRemovalMethodPref
     }
     var showTrackRemovalDialog by remember { mutableStateOf(false) }
+    val trackSwipeActionPref by prefs.getTrackSwipeActionFlow().collectAsState(initial = prefs.getTrackSwipeAction())
+    var trackSwipeAction by remember { mutableStateOf(prefs.getTrackSwipeAction()) }
+    LaunchedEffect(trackSwipeActionPref) {
+        trackSwipeAction = trackSwipeActionPref
+    }
+    var showTrackSwipeDialog by remember { mutableStateOf(false) }
     var showPlaylistTotalDuration by remember { mutableStateOf(prefs.getShowPlaylistTotalDuration()) }
     var albumReleaseDateDisplay by remember { mutableStateOf(prefs.getAlbumReleaseDateDisplay()) }
     var showReleaseDateDialog by remember { mutableStateOf(false) }
@@ -243,6 +252,18 @@ fun LibrarySettingsScreen(onBackClick: () -> Unit) {
                 showTrackRemovalDialog = false
             },
             onDismissRequest = { showTrackRemovalDialog = false }
+        )
+    }
+
+    if (showTrackSwipeDialog) {
+        TrackSwipeActionDialog(
+            currentAction = trackSwipeAction,
+            onActionSelected = { action ->
+                trackSwipeAction = action
+                prefs.setTrackSwipeAction(action)
+                showTrackSwipeDialog = false
+            },
+            onDismissRequest = { showTrackSwipeDialog = false }
         )
     }
 
@@ -317,6 +338,26 @@ fun LibrarySettingsScreen(onBackClick: () -> Unit) {
                                 icon = Icons.Rounded.FilterList,
                                 onClick = hapticAction(HapticKind.UI) { showCategoryLayoutDialog = true },
                                 highlightKey = "pref_library_category_layout"
+                            )
+                        }
+                        add { shape ->
+                            SplitSettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_track_swipe_action_title),
+                                subtitle = stringResource(trackSwipeAction.titleRes),
+                                icon = Icons.Rounded.SwipeRight,
+                                onClick = hapticAction(HapticKind.UI) { showTrackSwipeDialog = true },
+                                switchState = trackSwipeAction == TrackSwipeAction.PLAY_NEXT,
+                                onSwitchChange = { enabled ->
+                                    val nextAction = if (enabled) {
+                                        TrackSwipeAction.PLAY_NEXT
+                                    } else {
+                                        TrackSwipeAction.REMOVE
+                                    }
+                                    trackSwipeAction = nextAction
+                                    prefs.setTrackSwipeAction(nextAction)
+                                },
+                                highlightKey = "pref_track_swipe_action"
                             )
                         }
                         add { shape ->
