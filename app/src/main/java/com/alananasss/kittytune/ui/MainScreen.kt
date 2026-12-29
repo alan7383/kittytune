@@ -404,6 +404,7 @@ fun MainScreen(
                 destinationId == "together" -> navController.navigate("together")
                 destinationId.startsWith("together:") -> navController.navigate("together_room/${destinationId.removePrefix("together:")}")
                 destinationId == "your_mix" || destinationId == "my_wave" || destinationId == "home" -> navController.navigate(Screen.Home.route)
+                destinationId == "likes" -> navController.navigate("playlist_detail/likes")
                 destinationId == "charts" -> navController.navigate("charts")
                 destinationId == "alarms" -> navController.navigate("alarms") { launchSingleTop = true }
                 destinationId == "history" -> navController.navigate("history")

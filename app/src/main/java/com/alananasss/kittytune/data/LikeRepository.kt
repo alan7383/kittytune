@@ -80,6 +80,9 @@ object LikeRepository {
         if (result !== current) {
             _likedTrackIds.value = result.map { it.id }.toPersistentHashSet()
             _likedTracks.value = result
+            if (isReady && ::appContext.isInitialized) {
+                com.alananasss.kittytune.ui.widget.LikesWidget.onLikesChanged(appContext)
+            }
         }
     }
 
@@ -716,6 +719,8 @@ object LikeRepository {
         cachedUserId = null
         _recentPlaylistLikes.value = emptyList()
         updateLikedTracks { emptyList() }
+        com.alananasss.kittytune.ui.widget.CommunityWidgetRepo.clear(appContext)
+        com.alananasss.kittytune.ui.widget.CommunityWidget.refresh(appContext, force = false)
         _likedPlaylists.value = emptySet()
         _isSyncing.value = false
         prefs.edit()

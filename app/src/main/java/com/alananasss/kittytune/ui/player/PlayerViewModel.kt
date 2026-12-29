@@ -5736,6 +5736,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 com.alananasss.kittytune.data.together.Together.defaultName = me.username
                 com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = me.avatarUrl
                 SoundCloudTelemetryTracker.updateCurrentUserId(me.id)
+                com.alananasss.kittytune.ui.widget.LikesWidget.refresh(getApplication())
+                com.alananasss.kittytune.ui.widget.CommunityWidget.refresh(getApplication())
             } catch (_: Exception) {
             }
         }

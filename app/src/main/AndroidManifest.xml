@@ -1543,6 +1543,32 @@
                     android:name="android.appwidget.provider"
                     android:resource="@xml/search_widget_info" />
             </receiver>
+
+            <!-- Liked Tracks Widget Receiver -->
+            <receiver
+                android:name=".ui.widget.LikesWidgetReceiver"
+                android:label="@string/widget_liked_tracks_name"
+                android:exported="true">
+                <intent-filter>
+                    <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                </intent-filter>
+                <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/likes_widget_info" />
+            </receiver>
+
+            <!-- Community Discovery Widget Receiver -->
+            <receiver
+                android:name=".ui.widget.CommunityWidgetReceiver"
+                android:label="@string/widget_community_name"
+                android:exported="true">
+                <intent-filter>
+                    <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                </intent-filter>
+                <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/community_widget_info" />
+            </receiver>
     
             <!-- Widget Configuration Activity -->
             <activity
@@ -1552,6 +1578,7 @@
                     <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
                 </intent-filter>
             </activity>
+
     
             <provider
                 android:name="androidx.core.content.FileProvider"

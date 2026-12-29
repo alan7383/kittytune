@@ -212,6 +212,9 @@ import com.zionhuang.innertube.models.YouTubeLocale
                                     // Refresh reposts and followings on resume (both deduplicated / cooldown-gated)
                                     RepostRepository.refreshReposts()
                                     DownloadManager.refreshFollowings()
+                                    com.alananasss.kittytune.ui.widget.LikesWidget.refresh(applicationContext)
+                                    com.alananasss.kittytune.ui.widget.CommunityWidget.refresh(applicationContext)
+                                    com.alananasss.kittytune.ui.widget.MusicWidget.update(applicationContext, force = true)
                                 }
                             }
                             // Refresh settings state in case changed outside compose
@@ -332,6 +335,15 @@ import com.zionhuang.innertube.models.YouTubeLocale
                 intent.removeExtra(com.alananasss.kittytune.data.notifications.AppNotifiers.EXTRA_OPENS)
             }
 
+            intent.getStringExtra(com.alananasss.kittytune.ui.widget.LikesWidget.ACTION_KEY)?.let { widgetAction ->
+                val trackId = intent.getLongExtra(com.alananasss.kittytune.ui.widget.LikesWidget.EXTRA_TRACK_ID, 0L)
+                val userId = intent.getLongExtra(com.alananasss.kittytune.ui.widget.LikesWidget.EXTRA_USER_ID, 0L)
+                intent.removeExtra(com.alananasss.kittytune.ui.widget.LikesWidget.ACTION_KEY)
+                intent.removeExtra(com.alananasss.kittytune.ui.widget.LikesWidget.EXTRA_TRACK_ID)
+                intent.removeExtra(com.alananasss.kittytune.ui.widget.LikesWidget.EXTRA_USER_ID)
+                handleWidgetNavigationAction(widgetAction, trackId, userId)
+            }
+
             // 2. Capture Listen Along deep links, SoundCloud OAuth callback redirects & gem imports
             val data = intent.data
             if (data != null) {
@@ -450,5 +462,75 @@ import com.zionhuang.innertube.models.YouTubeLocale
             if (::sharedPrefs.isInitialized) sharedPrefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
             super.onDestroy()
         }
+
+        private fun handleWidgetNavigationAction(widgetAction: String, trackId: Long, userId: Long) {
+            lifecycleScope.launch {
+                KittyTuneApp.instance.ensurePlayerDependencies()
+                val pvm = KittyTuneApp.instance.playerViewModel
+                when (widgetAction) {
+                    com.alananasss.kittytune.ui.widget.LikesWidget.ACTION_TRACK_LIKES -> {
+                        val tokenManager = TokenManager(applicationContext)
+                        val isLoggedOut = (tokenManager.isGuestMode() || tokenManager.getAccessToken().isNullOrBlank()) &&
+                            LikeRepository.likedTracks.value.isEmpty()
+                        pvm.navigateToPlaylistId = if (isLoggedOut) "login" else "likes"
+                    }
+                    com.alananasss.kittytune.ui.widget.LikesWidget.ACTION_PROFILE -> {
+                        pvm.navigateToPlaylistId = if (userId > 0L) "profile/$userId" else "login"
+                    }
+                    com.alananasss.kittytune.ui.widget.LikesWidget.ACTION_PLAY_LIKED_TRACK -> {
+                        if (trackId <= 0L) return@launch
+                        val likes = LikeRepository.awaitTracks(applicationContext)
+                        val idx = likes.indexOfFirst { it.id == trackId }
+                        val context = com.alananasss.kittytune.ui.player.PlaybackContext(
+                            displayText = getString(R.string.widget_liked_tracks_name),
+                            navigationId = "likes",
+                        )
+                        if (idx >= 0) {
+                            pvm.playPlaylist(likes, startIndex = idx, context = context)
+                        } else {
+                            val fetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching {
+                                    com.alananasss.kittytune.data.network.RetrofitClient.create(applicationContext)
+                                        .getTrackMobile(trackId)
+                                        .toDomainTrack()
+                                }.getOrNull()
+                            }
+                            if (fetched != null) {
+                                pvm.playPlaylist(listOf(fetched), startIndex = 0, context = context)
+                            } else {
+                                pvm.navigateToPlaylistId = "likes"
+                            }
+                        }
+                    }
+                    com.alananasss.kittytune.ui.widget.CommunityWidget.ACTION_PLAY_COMMUNITY_TRACK -> {
+                        if (trackId <= 0L) return@launch
+                        val cached = com.alananasss.kittytune.ui.widget.CommunityWidgetRepo.loadCachedTracks(applicationContext)
+                        val queue = cached.map { it.toDomainTrack() }
+                        val idx = queue.indexOfFirst { it.id == trackId }
+                        val context = com.alananasss.kittytune.ui.player.PlaybackContext(
+                            displayText = getString(R.string.widget_community_header),
+                            navigationId = "home",
+                        )
+                        if (idx >= 0) {
+                            pvm.playPlaylist(queue, startIndex = idx, context = context)
+                        } else {
+                            val fetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching {
+                                    com.alananasss.kittytune.data.network.RetrofitClient.create(applicationContext)
+                                        .getTrackMobile(trackId)
+                                        .toDomainTrack()
+                                }.getOrNull()
+                            }
+                            if (fetched != null) {
+                                pvm.playPlaylist(listOf(fetched), startIndex = 0, context = context)
+                            } else {
+                                pvm.navigateToPlaylistId = "home"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
     }
 

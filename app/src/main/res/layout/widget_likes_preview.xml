@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="14dp"
+    android:background="@drawable/widget_pet_shape"
+    android:backgroundTint="?android:attr/colorBackground">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_default_user_artwork_placeholder_round" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="@string/widget_liked_tracks_name"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="@string/widget_liked_tracks_preview_sub"
+                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="32dp"
+            android:layout_height="32dp">
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_expressive_cookie"
+                android:tint="?android:attr/colorAccent" />
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_heart_white" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_pet_shape"
+            android:backgroundTint="?android:attr/colorControlHighlight"
+            android:importantForAccessibility="no"
+            android:padding="12dp"
+            android:src="@drawable/rounded_music_note_24" />
+
+        <ImageView
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_pet_shape"
+            android:backgroundTint="?android:attr/colorControlHighlight"
+            android:importantForAccessibility="no"
+            android:padding="12dp"
+            android:src="@drawable/rounded_music_note_24" />
+
+        <ImageView
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_pet_shape"
+            android:backgroundTint="?android:attr/colorControlHighlight"
+            android:importantForAccessibility="no"
+            android:padding="12dp"
+            android:src="@drawable/rounded_music_note_24" />
+
+        <ImageView
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_pet_shape"
+            android:backgroundTint="?android:attr/colorControlHighlight"
+            android:importantForAccessibility="no"
+            android:padding="12dp"
+            android:src="@drawable/rounded_music_note_24" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_pet_shape"
+            android:backgroundTint="?android:attr/colorControlHighlight"
+            android:importantForAccessibility="no"
+            android:padding="12dp"
+            android:src="@drawable/rounded_music_note_24" />
+
+        <ImageView
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_pet_shape"
+            android:backgroundTint="?android:attr/colorControlHighlight"
+            android:importantForAccessibility="no"
+            android:padding="12dp"
+            android:src="@drawable/rounded_music_note_24" />
+
+        <ImageView
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_pet_shape"
+            android:backgroundTint="?android:attr/colorControlHighlight"
+            android:importantForAccessibility="no"
+            android:padding="12dp"
+            android:src="@drawable/rounded_music_note_24" />
+
+        <ImageView
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_pet_shape"
+            android:backgroundTint="?android:attr/colorControlHighlight"
+            android:importantForAccessibility="no"
+            android:padding="12dp"
+            android:src="@drawable/rounded_music_note_24" />
+    </LinearLayout>
+</LinearLayout>
