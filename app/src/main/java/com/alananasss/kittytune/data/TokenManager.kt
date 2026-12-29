@@ -168,6 +168,7 @@ class TokenManager(private val context: Context) {
         context.getSharedPreferences("home_cache", Context.MODE_PRIVATE).edit().clear().apply()
         context.getSharedPreferences("library_prefs", Context.MODE_PRIVATE).edit().clear().apply()
         com.alananasss.kittytune.ui.library.LibraryUploadsCache.clearOnLogout(context)
+        com.alananasss.kittytune.data.search.SearchLibrary.clear()
         com.alananasss.kittytune.ui.home.ArtistReleasesCache.init(context)
         com.alananasss.kittytune.ui.home.ArtistReleasesCache.clear()
         DownloadManager.resetFollowingsSyncCache(context)

@@ -198,6 +198,10 @@ interface SoundCloudApi {
     @GET
     suspend fun getMobileTracksPage(@Url url: String): ApiCollection<MobileApiTrack>
 
+    /** Whole searches that start like [query]; what SoundCloud's app shows while words are being typed. */
+    @GET("https://api-mobile.soundcloud.com/search/autocomplete")
+    suspend fun autocomplete(@Query("query") query: String, @Query("limit") limit: Int = 9): SearchAutocomplete
+
     @GET("https://api-mobile.soundcloud.com/search/playlists_without_albums")
     suspend fun searchPlaylistsMobile(
         @Query("q") query: String,
@@ -854,3 +858,7 @@ data class PlaylistLikeItem(
 data class PlaylistLikeRequest(
     @com.google.gson.annotations.SerializedName("likes") val likes: List<PlaylistLikeItem>
 )
+
+class SearchAutocomplete(@com.google.gson.annotations.SerializedName("collection") val collection: List<Proposal>? = null) {
+    class Proposal(@com.google.gson.annotations.SerializedName("query") val query: String? = null)
+}

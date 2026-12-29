@@ -385,6 +385,7 @@ fun HomeScreen(
                                 state = searchFieldState,
                                 onSearch = {
                                     haptics.perform(HapticKind.UI)
+                                    homeViewModel.suggester.close()
                                     focusManager.clearFocus()
                                 },
                                 expanded = isSearching,
@@ -588,6 +589,24 @@ fun HomeScreen(
                                     )
                                 }
 
+                                SearchSuggestions(
+                                    suggester = homeViewModel.suggester,
+                                    sidePadding = 16.dp,
+                                    onHit = {
+                                        focusManager.clearFocus()
+                                        openLibraryHit(it, homeViewModel, playerViewModel, onNavigate)
+                                    },
+                                    onProposal = { proposal ->
+                                        // The query first: the field then says nothing new, and no second search starts.
+                                        homeViewModel.runRecentSearch(proposal)
+                                        searchFieldState.edit {
+                                            replace(0, length, proposal)
+                                            selection = TextRange(length)
+                                        }
+                                        focusManager.clearFocus()
+                                    },
+                                )
+
                                 // Determine the search display state for AnimatedContent
                                 val searchDisplayState = when {
                                     homeViewModel.searchQuery.isEmpty() -> "categories"
@@ -615,7 +634,7 @@ fun HomeScreen(
                                         enter.togetherWith(exit)
                                     },
                                     label = "SearchStateAnimation",
-                                    modifier = Modifier.fillMaxSize()
+                                    modifier = Modifier.fillMaxSize().closesSuggestionsOnScroll(homeViewModel.suggester)
                                 ) { state ->
                                     when {
                                         state == "categories" -> {
