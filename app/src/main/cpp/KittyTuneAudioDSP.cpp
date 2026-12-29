@@ -46,7 +46,6 @@ typedef struct {
     float gain;
     float attackCoeff;
     float releaseCoeff;
-    float deepestReductionDb; // since last read, for diagnostics
 } Limiter;
 
 static int limiterInit(Limiter* l, int channels, int sampleRate) {
@@ -98,15 +97,17 @@ static inline void limiterProcessFrame(Limiter* l, float* frame, int active) {
 
     // Sliding minimum of the required gain over the next [lookahead] frames.
     while (l->dqSize > 0) {
-        int back = (l->dqHead + l->dqSize - 1) % l->dqCap;
+        int back = l->dqHead + l->dqSize - 1;
+        if (back >= l->dqCap) back -= l->dqCap;
         if (l->minValues[back] >= required) l->dqSize--; else break;
     }
-    int slot = (l->dqHead + l->dqSize) % l->dqCap;
+    int slot = l->dqHead + l->dqSize;
+    if (slot >= l->dqCap) slot -= l->dqCap;
     l->minValues[slot] = required;
     l->minIndex[slot] = l->frame;
     l->dqSize++;
     while (l->dqSize > 0 && l->minIndex[l->dqHead] <= l->frame - l->lookahead) {
-        l->dqHead = (l->dqHead + 1) % l->dqCap;
+        if (++l->dqHead == l->dqCap) l->dqHead = 0;
         l->dqSize--;
     }
     float target = l->dqSize > 0 ? l->minValues[l->dqHead] : 1.0f;
@@ -126,19 +127,40 @@ static inline void limiterProcessFrame(Limiter* l, float* frame, int active) {
         }
         frame[c] = out;
     }
-    l->pos = (l->pos + 1) % l->lookahead;
+    if (++l->pos == l->lookahead) l->pos = 0;
     l->frame++;
-
-    if (l->gain < 1.0f) {
-        float reductionDb = linearToDb(l->gain);
-        if (reductionDb < l->deepestReductionDb) l->deepestReductionDb = reductionDb;
-    }
 }
 
 static inline short toShort(float v) {
     if (v > 1.0f) v = 1.0f;
     if (v < -1.0f) v = -1.0f;
     return (short)lrintf(v * 32767.0f);
+}
+
+// A disabled limiter still delays audio. Finish any pending attack/release
+// frame by frame before using contiguous runs of the delay ring.
+static bool delayOnly(Limiter* l, const float* input, short* output, int frames) {
+    if (l->gain != 1.0f || (l->dqSize && l->minValues[l->dqHead] != 1.0f)) return false;
+
+    // Equal requirements replace each other, leaving just the most recent frame.
+    l->frame += frames;
+    l->dqSize = 1;
+    l->minValues[l->dqHead] = 1.0f;
+    l->minIndex[l->dqHead] = l->frame - 1;
+    while (frames > 0) {
+        int run = l->lookahead - l->pos;
+        if (run > frames) run = frames;
+        float* slot = l->delay + (size_t)l->pos * l->channels;
+        const size_t count = (size_t)run * l->channels;
+        for (size_t i = 0; i < count; ++i) output[i] = toShort(slot[i]);
+        memcpy(slot, input, count * sizeof(float));
+        input += count;
+        output += count;
+        frames -= run;
+        l->pos += run;
+        if (l->pos == l->lookahead) l->pos = 0;
+    }
+    return true;
 }
 
 extern "C" {
@@ -259,6 +281,9 @@ Java_com_alananasss_kittytune_audio_normalization_TrackNormalizerProcessor_nativ
         }
     }
 
+    if (!limit && startGain == 1.0f && endGain == 1.0f &&
+        delayOnly(&s->limiter, f, out, numFrames)) return;
+
     const float step = (endGain - startGain) / (float)numFrames;
     float g = startGain;
     for (int frame = 0; frame < numFrames; frame++) {
@@ -347,6 +372,7 @@ Java_com_alananasss_kittytune_audio_normalization_SafetyLimiterProcessor_nativeP
     if (!ensureBuffer(&s->buffer, &s->bufferCapacity, samples)) return;
     float* f = s->buffer;
     for (int i = 0; i < samples; i++) f[i] = (float)in[i] / 32768.0f;
+    if (!active && delayOnly(&s->limiter, f, out, numFrames)) return;
     for (int frame = 0; frame < numFrames; frame++) {
         float* fr = f + (size_t)frame * ch;
         limiterProcessFrame(&s->limiter, fr, active ? 1 : 0);
