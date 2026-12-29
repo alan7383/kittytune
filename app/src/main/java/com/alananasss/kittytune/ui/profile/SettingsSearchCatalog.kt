@@ -195,6 +195,16 @@ internal fun rememberSettingsSearchCatalog(
             createSearchEntry(
                 context = context,
                 englishContext = englishContext,
+                titleRes = R.string.settings_widgets_title,
+                subtitleRes = R.string.settings_widgets_sub,
+                categoryName = catAppearance,
+                icon = Icons.Rounded.Widgets,
+                route = "widget_settings",
+                keywords = listOf("widget", "widgets", "home screen", "écran d'accueil", "likes", "community", "communauté", "pin", "épingler")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
                 titleRes = R.string.pref_player_design,
                 subtitleRes = R.string.settings_page_player_sub,
                 categoryName = catPlayer,

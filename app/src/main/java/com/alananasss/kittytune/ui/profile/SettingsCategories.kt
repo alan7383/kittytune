@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.ViewWeek
 import androidx.compose.material.icons.rounded.Wallpaper
@@ -51,6 +52,7 @@ internal enum class SettingsSubPage(
     WALLPAPER(R.string.wallpaper_title, R.string.settings_page_wallpaper_sub, Icons.Rounded.Wallpaper),
     DISPLAY(R.string.settings_page_display, R.string.settings_page_display_sub, Icons.Rounded.TextFields),
     COVERS(R.string.settings_page_covers, R.string.settings_page_covers_sub, Icons.Rounded.Animation),
+    WIDGETS(R.string.settings_widgets_title, R.string.settings_widgets_sub, Icons.Rounded.Widgets),
     PET(R.string.pet_settings_title, R.string.pet_settings_sub, Icons.Rounded.Pets),
 
     // Home and navigation
@@ -117,7 +119,7 @@ internal enum class SettingsCategory(
         R.string.settings_cat_appearance,
         listOf(
             SettingsSubPage.THEMES, SettingsSubPage.MY_THEMES, SettingsSubPage.WALLPAPER,
-            SettingsSubPage.DISPLAY, SettingsSubPage.COVERS, SettingsSubPage.PET,
+            SettingsSubPage.DISPLAY, SettingsSubPage.COVERS, SettingsSubPage.WIDGETS, SettingsSubPage.PET,
         )
     ),
     HOME(
@@ -178,6 +180,7 @@ internal val SettingsSubPage.route: String
         SettingsSubPage.MINI_PLAYER -> "mini_player_settings"
         SettingsSubPage.BOTTOM_BAR -> "bottom_bar_settings"
         SettingsSubPage.LYRICS -> "lyrics_settings"
+        SettingsSubPage.WIDGETS -> "widget_settings"
         SettingsSubPage.PET -> "pet_settings"
 
         SettingsSubPage.AUDIO_PLAYBACK -> "audio_playback_settings"

@@ -2286,6 +2286,17 @@ fun MainScreen(
                             )
                         }
 
+                        clippedComposable("widget_settings") {
+                            com.alananasss.kittytune.ui.profile.WidgetSettingsScreen(
+                                onNavigateToWidgetConfig = {
+                                    val intent = android.content.Intent(context, com.alananasss.kittytune.ui.widget.WidgetConfigActivity::class.java)
+                                    context.startActivity(intent)
+                                },
+                                onNavigateToPetSettings = { navController.navigate("pet_settings") },
+                                onBackClick = { navController.popBackStack() },
+                            )
+                        }
+
                         clippedComposable("covers_settings") {
                             com.alananasss.kittytune.ui.profile.CoversSettingsScreen(
                                 onBackClick = { navController.popBackStack() }
