@@ -4224,6 +4224,7 @@
     <string name="playlist_add_done">„%1$s” hozzáadva ide: %2$s</string>
     <string name="playlist_add_already_there">„%1$s” már benne van itt: %2$s</string>
     <string name="playlist_add_change">Módosítás</string>
+    <string name="playlist_remove_done">„%1$s” eltávolítva a lejátszási listáról</string>
     <string name="lib_hide">Elrejtés a könyvtárból</string>
     <string name="lib_hidden_title">Elrejtett elemek</string>
     <string name="lib_hidden_desc">Amit elrejtettél a könyvtáradból. Minden kedvelt, a mappájában és letöltve marad; innen bármit visszahozhatsz.</string>

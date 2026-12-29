@@ -4233,6 +4233,7 @@
     <string name="playlist_add_done">„%1$s“ zu %2$s hinzugefügt</string>
     <string name="playlist_add_already_there">„%1$s“ ist schon in %2$s</string>
     <string name="playlist_add_change">Ändern</string>
+    <string name="playlist_remove_done">„%1$s“ aus der Playlist entfernt</string>
     <string name="lib_hide">Aus der Bibliothek ausblenden</string>
     <string name="lib_hidden_title">Ausgeblendete Elemente</string>
     <string name="lib_hidden_desc">Was du aus deiner Bibliothek ausgeblendet hast. Alles bleibt geliked, in seinen Ordnern und heruntergeladen; hol es hier zurück.</string>

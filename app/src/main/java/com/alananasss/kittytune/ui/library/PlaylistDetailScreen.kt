@@ -595,9 +595,22 @@ fun PlaylistDetailScreen(
         }
     }
 
+    // The order each removed track was taken from, to put it back there if that is undone.
+    val removedFrom = remember(playlistId) { HashMap<Long, List<Long>>() }
+    LaunchedEffect(stableId, playlistId) {
+        DownloadManager.trackPutBack.collect { back ->
+            if (back.playlistId != stableId || tracks.any { it.id == back.track.id }) return@collect
+            val order = com.alananasss.kittytune.data.PlaylistTrackEdits.putBack(
+                tracks.map { it.id }, back.track.id, removedFrom.remove(back.track.id) ?: back.order,
+            )
+            tracks.add(order.indexOf(back.track.id), back.track)
+            PlaylistDetailCache.invalidate(playlistId)
+        }
+    }
     LaunchedEffect(stableId, playlistId) {
         DownloadManager.trackRemovedFromPlaylist.collect { (targetPlaylistId, removedTrackId) ->
             if (targetPlaylistId == stableId || (playlistId == "downloads" && targetPlaylistId == -2L)) {
+                if (tracks.any { it.id == removedTrackId }) removedFrom[removedTrackId] = tracks.map { it.id }
                 tracks.removeAll { it.id == removedTrackId }
                 PlaylistDetailCache.invalidate(playlistId)
             }
@@ -3107,10 +3120,11 @@ fun PlaylistDetailScreen(
                                                         DownloadManager.deleteTrack(track.id)
                                                     }
                                                     else -> {
+                                                        removedFrom[track.id] = tracks.map { it.id }
                                                         tracks.removeAll { it.id == track.id }
-                                                        DownloadManager.removeTrackFromPlaylist(
+                                                        playerViewModel.removeFromPlaylist(
                                                             playlistId = stableId,
-                                                            trackId = track.id,
+                                                            track = track,
                                                             syncToCloud = isUserCreated && !isDownloadedView && currentIdLong > 0
                                                         )
                                                     }

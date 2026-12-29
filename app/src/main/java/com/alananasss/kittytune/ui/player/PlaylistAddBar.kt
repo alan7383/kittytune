@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -28,13 +29,14 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.data.PlaylistAddNotice
+import com.alananasss.kittytune.data.TrackRemovalNotice
 import com.alananasss.kittytune.ui.player.pixel.DismissUndoBar
 
 /** How long the notice stays; the view model keeps the time, so it ends even where no bar is on screen. */
 const val PLAYLIST_ADD_NOTICE_MS = 6_000L
 
 /**
- * Says which playlist a track went to, and offers another one.
+ * Says which playlist a track went to, and offers another one; or that it was taken out of one, and offers to undo it.
  *
  * In a window of its own: a track is often added from a sheet that stays open, such as the queue, and anything drawn
  * in the app's window would be under it. That window only takes the touches on the bar, and never the focus.
@@ -43,7 +45,7 @@ const val PLAYLIST_ADD_NOTICE_MS = 6_000L
  */
 @Composable
 fun PlaylistAddBar(viewModel: PlayerViewModel, bottomBarsHeight: Int) {
-    val notice = viewModel.playlistAddNotice
+    val notice: Any? = viewModel.trackRemovalNotice ?: viewModel.playlistAddNotice
     val transition = remember { MutableTransitionState(false) }
     transition.targetState = notice != null
     // Keeps its text while it slides out.
@@ -53,7 +55,7 @@ fun PlaylistAddBar(viewModel: PlayerViewModel, bottomBarsHeight: Int) {
 
     val density = LocalDensity.current
     val systemBar = WindowInsets.navigationBars.getBottom(density)
-    val bottom = with(density) { (bottomBarsHeight - systemBar).coerceAtLeast(0).toDp() } + 12.dp
+    val bottom = with(density) { (bottomBarsHeight - systemBar).coerceAtLeast(0).toDp() }
     Dialog(
         onDismissRequest = {},
         properties = DialogProperties(
@@ -76,11 +78,26 @@ fun PlaylistAddBar(viewModel: PlayerViewModel, bottomBarsHeight: Int) {
         }
         AnimatedVisibility(
             visibleState = transition,
-            modifier = Modifier.widthIn(max = 560.dp),
+            // Room for the bar's shadow, which the window would cut.
+            modifier = Modifier.widthIn(max = 560.dp).padding(vertical = 12.dp),
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
         ) {
-            last?.let { shown ->
+            (last as? TrackRemovalNotice)?.let { shown ->
+                key(shown.number) {
+                    DismissUndoBar(
+                        text = stringResource(
+                            R.string.playlist_remove_done,
+                            PlaylistAddNotice.shorten(shown.track.title ?: stringResource(R.string.untitled_track), 32),
+                        ),
+                        onUndo = { viewModel.undoTrackRemoval() },
+                        onClose = { viewModel.hideTrackRemovalNotice(shown) },
+                        durationMillis = PLAYLIST_ADD_NOTICE_MS,
+                        maxLines = 2,
+                    )
+                }
+            }
+            (last as? PlaylistAddNotice)?.let { shown ->
                 // A new add restarts the countdown, even for the same track.
                 key(shown.number) {
                     DismissUndoBar(

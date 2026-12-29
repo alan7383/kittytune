@@ -4226,6 +4226,7 @@
     <string name="playlist_add_done">“%1$s” adicionada a %2$s</string>
     <string name="playlist_add_already_there">“%1$s” já está em %2$s</string>
     <string name="playlist_add_change">Alterar</string>
+    <string name="playlist_remove_done">“%1$s” removida da playlist</string>
     <string name="lib_hide">Ocultar da biblioteca</string>
     <string name="lib_hidden_title">Itens ocultos</string>
     <string name="lib_hidden_desc">O que você ocultou da sua biblioteca. Tudo continua curtido, nas pastas e baixado; traga de volta por aqui.</string>

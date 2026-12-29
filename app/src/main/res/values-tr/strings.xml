@@ -4217,6 +4217,7 @@
     <string name="playlist_add_done">“%1$s”, %2$s listesine eklendi</string>
     <string name="playlist_add_already_there">“%1$s” zaten %2$s listesinde</string>
     <string name="playlist_add_change">Değiştir</string>
+    <string name="playlist_remove_done">“%1$s” çalma listesinden kaldırıldı</string>
     <string name="lib_hide">Kitaplıktan gizle</string>
     <string name="lib_hidden_title">Gizli öğeler</string>
     <string name="lib_hidden_desc">Kitaplığından gizlediklerin. Hepsi beğenilmiş, klasörlerinde ve indirilmiş olarak kalır; buradan geri getirebilirsin.</string>

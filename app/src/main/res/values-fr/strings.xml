@@ -4230,6 +4230,7 @@
     <string name="playlist_add_done">« %1$s » ajouté à %2$s</string>
     <string name="playlist_add_already_there">« %1$s » est déjà dans %2$s</string>
     <string name="playlist_add_change">Changer</string>
+    <string name="playlist_remove_done">« %1$s » retiré de la playlist</string>
     <string name="lib_hide">Masquer de la bibliothèque</string>
     <string name="lib_hidden_title">Éléments masqués</string>
     <string name="lib_hidden_desc">Ce que tu as masqué de ta bibliothèque. Tout reste liké, dans ses dossiers et téléchargé ; tu peux tout réafficher d\'ici.</string>
