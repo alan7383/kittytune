@@ -400,6 +400,8 @@ fun MainScreen(
             playerViewModel.isPlayerExpanded = false
             when {
                 destinationId == "login" -> navController.navigate(Screen.Login.route)
+                destinationId == "app_icon_settings" -> navController.navigate("app_icon_settings")
+                destinationId == "library_settings" -> navController.navigate("library_settings")
                 destinationId == "expanded_queue" -> navController.navigate("expanded_queue")
                 destinationId == "together" -> navController.navigate("together")
                 destinationId.startsWith("together:") -> navController.navigate("together_room/${destinationId.removePrefix("together:")}")

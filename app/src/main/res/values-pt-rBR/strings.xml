@@ -5394,4 +5394,10 @@
     <string name="downloads_go_library">Ir para a biblioteca</string>
     <string name="lib_sort_updated">Atualizados recentemente</string>
     <string name="lib_sort_title">Ordenar biblioteca</string>
+    <string name="shortcut_search">Buscar</string>
+    <string name="shortcut_search_long">Buscar no KittyTune</string>
+    <string name="shortcut_play_likes">Tocar curtidas</string>
+    <string name="shortcut_play_likes_long">Tocar faixas curtidas</string>
+    <string name="shortcut_change_app_icon">Ícone do app</string>
+    <string name="shortcut_change_app_icon_long">Alterar ícone do app</string>
 </resources>

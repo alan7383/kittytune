@@ -178,6 +178,7 @@ import com.zionhuang.innertube.models.YouTubeLocale
             handleIntent(startupIntent, readTogetherInvite = startupReadTogether)
             while (pendingStartupIntents.isNotEmpty()) handleIntent(pendingStartupIntents.removeFirst())
             startupIntent = null
+            com.alananasss.kittytune.ui.common.LauncherShortcuts.publish(applicationContext)
 
             val activeLocale = LocaleUtils.getLocale(this)
             YouTube.locale = YouTubeLocale(
@@ -220,6 +221,7 @@ import com.zionhuang.innertube.models.YouTubeLocale
                             // Refresh settings state in case changed outside compose
                             showPopups = preferences.getAchievementPopupsEnabled()
                             AchievementManager.checkDailyStreak()
+                            com.alananasss.kittytune.ui.common.LauncherShortcuts.publish(applicationContext)
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -323,6 +325,36 @@ import com.zionhuang.innertube.models.YouTubeLocale
                 }
                 _shouldOpenSearch.value = true
                 intent.removeExtra("open_search")
+            }
+
+            when (action) {
+                com.alananasss.kittytune.ui.common.LauncherShortcuts.ACTION_SHORTCUT_SEARCH -> {
+                    com.alananasss.kittytune.ui.common.LauncherShortcuts.reportUsed(
+                        applicationContext,
+                        com.alananasss.kittytune.ui.common.LauncherShortcuts.ID_SEARCH
+                    )
+                    _shouldOpenSearch.value = true
+                    intent.action = null
+                }
+                com.alananasss.kittytune.ui.common.LauncherShortcuts.ACTION_SHORTCUT_PLAY_LIKES -> {
+                    com.alananasss.kittytune.ui.common.LauncherShortcuts.reportUsed(
+                        applicationContext,
+                        com.alananasss.kittytune.ui.common.LauncherShortcuts.ID_PLAY_LIKES
+                    )
+                    intent.action = null
+                    handleShortcutPlayLikes()
+                }
+                com.alananasss.kittytune.ui.common.LauncherShortcuts.ACTION_SHORTCUT_CHANGE_APP_ICON -> {
+                    com.alananasss.kittytune.ui.common.LauncherShortcuts.reportUsed(
+                        applicationContext,
+                        com.alananasss.kittytune.ui.common.LauncherShortcuts.ID_CHANGE_APP_ICON
+                    )
+                    intent.action = null
+                    lifecycleScope.launch {
+                        KittyTuneApp.instance.ensurePlayerDependencies()
+                        KittyTuneApp.instance.playerViewModel.navigateToPlaylistId = "app_icon_settings"
+                    }
+                }
             }
 
             if (intent.getBooleanExtra(com.alananasss.kittytune.data.alarm.AlarmCenter.EXTRA_OPEN_ALARMS, false)) {
@@ -531,6 +563,30 @@ import com.zionhuang.innertube.models.YouTubeLocale
                 }
             }
         }
+
+        private fun handleShortcutPlayLikes() {
+            lifecycleScope.launch {
+                KittyTuneApp.instance.ensurePlayerDependencies()
+                val pvm = KittyTuneApp.instance.playerViewModel
+                val likes = LikeRepository.awaitTracks(applicationContext)
+                if (likes.isNotEmpty()) {
+                    pvm.playPlaylist(
+                        likes,
+                        startIndex = 0,
+                        context = com.alananasss.kittytune.ui.player.PlaybackContext(
+                            displayText = getString(R.string.widget_liked_tracks_name),
+                            navigationId = "likes",
+                        ),
+                    )
+                    pvm.navigateToPlaylistId = "likes"
+                } else {
+                    val tokenManager = TokenManager(applicationContext)
+                    val isLoggedOut = tokenManager.isGuestMode() || tokenManager.getAccessToken().isNullOrBlank()
+                    pvm.navigateToPlaylistId = if (isLoggedOut) "login" else "likes"
+                }
+            }
+        }
+
 
     }
 

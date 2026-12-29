@@ -5408,4 +5408,10 @@
     <string name="downloads_go_library">Go to library</string>
     <string name="lib_sort_updated">Recently updated</string>
     <string name="lib_sort_title">Sort library</string>
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_search_long">Search KittyTune</string>
+    <string name="shortcut_play_likes">Play Likes</string>
+    <string name="shortcut_play_likes_long">Play liked tracks</string>
+    <string name="shortcut_change_app_icon">App icon</string>
+    <string name="shortcut_change_app_icon_long">Change app icon</string>
 </resources>

@@ -5387,4 +5387,10 @@
     <string name="downloads_go_library">Đến thư viện</string>
     <string name="lib_sort_updated">Cập nhật gần đây</string>
     <string name="lib_sort_title">Sắp xếp thư viện</string>
+    <string name="shortcut_search">Tìm kiếm</string>
+    <string name="shortcut_search_long">Tìm trong KittyTune</string>
+    <string name="shortcut_play_likes">Phát lượt thích</string>
+    <string name="shortcut_play_likes_long">Phát các bài hát đã thích</string>
+    <string name="shortcut_change_app_icon">Biểu tượng ứng dụng</string>
+    <string name="shortcut_change_app_icon_long">Đổi biểu tượng ứng dụng</string>
 </resources>

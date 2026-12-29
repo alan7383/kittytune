@@ -5392,4 +5392,10 @@
     <string name="downloads_go_library">Ugrás a könyvtárba</string>
     <string name="lib_sort_updated">Nemrég frissítve</string>
     <string name="lib_sort_title">Könyvtár rendezése</string>
+    <string name="shortcut_search">Keresés</string>
+    <string name="shortcut_search_long">Keresés a KittyTune-ban</string>
+    <string name="shortcut_play_likes">Kedveltek lejátszása</string>
+    <string name="shortcut_play_likes_long">Kedvelt számok lejátszása</string>
+    <string name="shortcut_change_app_icon">App-ikon</string>
+    <string name="shortcut_change_app_icon_long">App-ikon módosítása</string>
 </resources>

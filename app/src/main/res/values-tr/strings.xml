@@ -5385,4 +5385,10 @@
     <string name="downloads_go_library">Kitaplığa git</string>
     <string name="lib_sort_updated">Son güncellenenler</string>
     <string name="lib_sort_title">Kitaplığı sırala</string>
+    <string name="shortcut_search">Ara</string>
+    <string name="shortcut_search_long">KittyTune\'da ara</string>
+    <string name="shortcut_play_likes">Beğenileri çal</string>
+    <string name="shortcut_play_likes_long">Beğenilen parçaları çal</string>
+    <string name="shortcut_change_app_icon">Uygulama simgesi</string>
+    <string name="shortcut_change_app_icon_long">Uygulama simgesini değiştir</string>
 </resources>

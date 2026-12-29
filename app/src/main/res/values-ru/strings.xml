@@ -5446,4 +5446,10 @@
     <string name="downloads_go_library">В медиатеку</string>
     <string name="lib_sort_updated">Недавно обновлённые</string>
     <string name="lib_sort_title">Сортировка медиатеки</string>
+    <string name="shortcut_search">Поиск</string>
+    <string name="shortcut_search_long">Искать в KittyTune</string>
+    <string name="shortcut_play_likes">Мои лайки</string>
+    <string name="shortcut_play_likes_long">Включить понравившиеся треки</string>
+    <string name="shortcut_change_app_icon">Иконка</string>
+    <string name="shortcut_change_app_icon_long">Сменить иконку приложения</string>
 </resources>

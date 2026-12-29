@@ -111,6 +111,9 @@ class KittyTuneApp : Application(), ImageLoaderFactory {
         com.alananasss.kittytune.data.alarm.AlarmCenter.init(this)
         com.alananasss.kittytune.data.notifications.ReleaseCheckJob.arrange(this)
         com.alananasss.kittytune.ui.widget.PetWidget.observeConnectIfPresent(this)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            com.alananasss.kittytune.ui.common.LauncherShortcuts.publish(this@KittyTuneApp)
+        }
         // The journal can recover listens even with the other device disconnected or unpaired.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             runCatching { com.alananasss.kittytune.data.sync.SyncApply.reconcile() }
