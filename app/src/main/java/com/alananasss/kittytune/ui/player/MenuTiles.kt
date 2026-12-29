@@ -116,6 +116,7 @@ object MenuTiles {
         "download" -> Icons.Rounded.Download
         "share_card" -> Icons.Outlined.PhotoLibrary
         "dj_flow" -> Icons.Rounded.GraphicEq
+        "report" -> Icons.Rounded.Flag
         "block_track" -> Icons.Rounded.Block
         "block_artist" -> Icons.Rounded.PersonOff
         "play" -> Icons.Rounded.PlayArrow

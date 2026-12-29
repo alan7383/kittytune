@@ -28,14 +28,18 @@
         val localCoverPath: String?,
         val downloadedCount: Int,
         val firstArt: String?,
+    val isAlbum: Boolean = false,
+    val permalinkUrl: String? = null,
     )
+
+    data class PlaylistSongDate(val playlistId: Long, val addedAt: Long)
 
     @Dao
     interface DownloadDao {
         // tracks
         // A playlist may use a non-downloaded member's artwork as its fallback.
         @Query("""
-            SELECT P.id, P.title, P.artist, P.artworkUrl, P.localCoverPath,
+            SELECT P.id, P.title, P.artist, P.artworkUrl, P.localCoverPath, P.isAlbum, P.permalinkUrl,
                    COUNT(*) AS downloadedCount,
                    (SELECT COALESCE(NULLIF(A.localArtworkPath, ''), A.artworkUrl)
                     FROM playlist_track_cross_ref C
@@ -211,6 +215,10 @@
 
         @Query("DELETE FROM playlist_track_cross_ref WHERE playlistId = :playlistId AND trackId = :trackId")
         suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long)
+
+        /** When a song was last added to each playlist or moved in it. */
+        @Query("SELECT playlistId, MAX(addedAt) AS addedAt FROM playlist_track_cross_ref GROUP BY playlistId")
+        suspend fun getLastSongAddedAt(): List<PlaylistSongDate>
 
         @Query("SELECT * FROM downloaded_playlists")
         fun getAllPlaylists(): Flow<List<LocalPlaylist>>

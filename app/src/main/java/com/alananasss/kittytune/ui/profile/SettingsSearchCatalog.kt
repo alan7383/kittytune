@@ -11,6 +11,7 @@ import androidx.navigation.NavController
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.data.discord.DiscordPresenceOption
 import com.alananasss.kittytune.data.local.PlayerPreferences
+import com.alananasss.kittytune.data.local.TrackSwipeAction
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 
 @Composable
@@ -83,6 +84,7 @@ internal fun rememberSettingsSearchCatalog(
         var verifiedFilterEnabled = prefs.getVerifiedFilterEnabled()
         var showPlaylistTotalDuration = prefs.getShowPlaylistTotalDuration()
         var trackRemovalMethod = prefs.getTrackRemovalMethod()
+        var trackSwipeAction = prefs.getTrackSwipeAction()
         var customFontEnabled = prefs.getCustomFontEnabled()
         var showHomeListeningStats = prefs.getShowHomeListeningStats()
         var showHomeYourMix = prefs.getShowHomeYourMix()
@@ -191,6 +193,16 @@ internal fun rememberSettingsSearchCatalog(
                 icon = Icons.Rounded.TextFields,
                 route = "appearance_settings",
                 keywords = listOf("appearance", "font")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.settings_widgets_title,
+                subtitleRes = R.string.settings_widgets_sub,
+                categoryName = catAppearance,
+                icon = Icons.Rounded.Widgets,
+                route = "widget_settings",
+                keywords = listOf("widget", "widgets", "home screen", "écran d'accueil", "likes", "community", "communauté", "pin", "épingler")
             ),
             createSearchEntry(
                 context = context,
@@ -722,6 +734,25 @@ internal fun rememberSettingsSearchCatalog(
                 route = "library_settings",
                 highlightKey = "pref_library_category_layout",
                 keywordsRes = R.string.keywords_library_layout
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.pref_track_swipe_action_title,
+                subtitleRes = R.string.pref_track_swipe_action_subtitle,
+                categoryName = catHome,
+                icon = Icons.Rounded.SwipeRight,
+                route = "library_settings",
+                highlightKey = "pref_track_swipe_action",
+                keywords = listOf("swipe", "glisser", "play next", "lire ensuite", "queue", "next", "remove", "playlist", "track", "titre"),
+                hasSwitch = true,
+                switchState = trackSwipeAction == TrackSwipeAction.PLAY_NEXT,
+                onSwitchChange = { enabled ->
+                    val nextAction = if (enabled) TrackSwipeAction.PLAY_NEXT else TrackSwipeAction.REMOVE
+                    trackSwipeAction = nextAction
+                    prefs.setTrackSwipeAction(nextAction)
+                    onPreferenceChange()
+                }
             ),
             createSearchEntry(
                 context = context,
@@ -1540,6 +1571,16 @@ internal fun rememberSettingsSearchCatalog(
             ),
 
             // PRIVACY
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.scacc_title,
+                subtitleRes = R.string.scacc_sub,
+                categoryName = catContent,
+                icon = Icons.Rounded.ManageAccounts,
+                route = "soundcloud_account_settings",
+                keywords = listOf("soundcloud", "privacy", "confidentialité", "security", "sécurité", "account", "compte", "top fans", "email", "delete account")
+            ),
             createSearchEntry(
                 context = context,
                 englishContext = englishContext,

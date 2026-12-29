@@ -40,6 +40,16 @@ internal fun reportUrl(myId: Long, contentUrn: String, secretToken: String? = nu
     "https://m.soundcloud.com/pages/report-content?reporter_urn=soundcloud:users:$myId&content_urn=$contentUrn" +
         (secretToken?.takeIf { it.isNotBlank() }?.let { "&content_secret_token=$it" } ?: "")
 
+/**
+ * SoundCloud's own form to ask for a track or an album an artist does not have there, as its app opens it from a
+ * profile. The artist's name is filled in too, which its app leaves to type.
+ */
+internal fun missingMusicUrl(artistId: Long, artistName: String?, country: String?): String {
+    fun filled(value: String?) = java.net.URLEncoder.encode(value.orEmpty(), "UTF-8")
+    return "https://docs.google.com/forms/d/10hZkkX5zqywd0raUz170fmMZSqXcFd8ifx17f3ALwoY/viewform" +
+        "?entry.1872738834=$artistId&entry.1740345600=${filled(country)}&entry.1837262906=${filled(artistName)}"
+}
+
 /** Changes one comment, wherever it is in the threads. */
 internal fun MutableList<Comment>.updateComment(id: Long, change: (Comment) -> Comment) {
     for (i in indices) {

@@ -39,10 +39,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.audio.haptics.HapticUtil
+import com.alananasss.kittytune.data.local.TrackSwipeAction
 import com.alananasss.kittytune.ui.common.HapticKind
+import com.alananasss.kittytune.ui.common.LocalPlayNextHandler
+import com.alananasss.kittytune.ui.common.LocalTrackSwipeAction
 import com.alananasss.kittytune.ui.common.ShimmerBox
 import com.alananasss.kittytune.ui.common.ShimmerCircle
 import com.alananasss.kittytune.ui.common.ShimmerHost
+import com.alananasss.kittytune.ui.common.SwipeToPlayNextItem
 import com.alananasss.kittytune.ui.common.ShimmerLine
 import com.alananasss.kittytune.ui.common.ShimmerPill
 import com.alananasss.kittytune.ui.common.ShimmerTone
@@ -487,21 +491,31 @@ fun HistoryTrackRow(
         }
     }
 
-    Surface(
-        color = if (isPlaying) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f) else Color.Transparent,
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onClick = {
-                    HapticUtil.performUIHaptic(view)
-                    onClick()
-                },
-                onLongClick = {
-                    view.performAppHaptic(HapticFeedbackConstants.LONG_PRESS)
-                    onMoreClick()
-                }
-            )
+    val useSwipePlayNext = LocalTrackSwipeAction.current == TrackSwipeAction.PLAY_NEXT
+    val onPlayNext = LocalPlayNextHandler.current
+
+    SwipeToPlayNextItem(
+        key = "${track.id}_${item.playedAt}",
+        enabled = useSwipePlayNext,
+        onPlayNext = { onPlayNext(track) },
+        shape = RoundedCornerShape(14.dp),
+        horizontalPadding = 8.dp,
     ) {
+        Surface(
+            color = if (isPlaying) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f) else Color.Transparent,
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = {
+                        HapticUtil.performUIHaptic(view)
+                        onClick()
+                    },
+                    onLongClick = {
+                        view.performAppHaptic(HapticFeedbackConstants.LONG_PRESS)
+                        onMoreClick()
+                    }
+                )
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -609,6 +623,7 @@ fun HistoryTrackRow(
                         Text(text = "·", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         com.alananasss.kittytune.ui.common.MiniSocialProofAvatars(likers = socialLikers)
                     }
+                    com.alananasss.kittytune.ui.common.SaleMark(track)
                 }
             }
 
@@ -623,6 +638,7 @@ fun HistoryTrackRow(
                 )
             }
         }
+    }
     }
 }
 

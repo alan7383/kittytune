@@ -13,7 +13,21 @@ internal data class LibraryQuery(
     val isSortDescending: Boolean = true,
     val userId: Long? = null,
     val username: String? = null,
-)
+    val downloadedOnly: Boolean = false,
+) {
+    /** Artists and uploads are not downloaded as such: the filter leaves them alone. */
+    val onlyDownloads: Boolean
+        get() = downloadedOnly && selectedFilter != LibraryFilter.ARTISTS && selectedFilter != LibraryFilter.UPLOADS
+}
+
+/**
+ * The number a mix or station of SoundCloud's has in the library. A station keeps its own, the one its page likes and
+ * downloads it under; the others have no number of their own.
+ */
+internal fun systemPlaylistLibraryId(urn: String): Long {
+    val own = if ("-stations:" in urn) urn.substringAfterLast(':').toLongOrNull() ?: 0L else 0L
+    return if (own != 0L) own else kotlin.math.abs(urn.hashCode().toLong())
+}
 
 internal fun selectLibraryItems(
     allItems: List<LibraryItem>, metas: Map<String, LibraryItemMeta>,
@@ -31,12 +45,14 @@ internal fun selectLibraryItems(
                     item.folder.name.contains(query.searchQuery, ignoreCase = true)
                 }
                 val matchesType = query.selectedFilter == null || query.selectedFilter == LibraryFilter.PLAYLISTS
-                matchesFolder && matchesSearch && matchesType
+                matchesFolder && matchesSearch && matchesType && !query.onlyDownloads
             }
 
             is LibraryItem.PlaylistItem -> {
                 val meta = metas[item.key]
-                val matchesFolder = if (searching) true else meta?.folderId == query.currentFolderId
+                // What is downloaded inside folders is listed too: the folders themselves are not.
+                val everywhere = searching || (query.onlyDownloads && query.currentFolderId == null)
+                val matchesFolder = everywhere || meta?.folderId == query.currentFolderId
                 val matchesSearch = if (!searching) true else {
                     item.playlist.title?.contains(query.searchQuery, ignoreCase = true) == true ||
                             item.playlist.user?.username?.contains(query.searchQuery, ignoreCase = true) == true
@@ -52,7 +68,7 @@ internal fun selectLibraryItems(
                     LibraryFilter.ALBUMS -> isAlbum && !isStation
                     LibraryFilter.STATIONS -> isStation
                     LibraryFilter.ARTISTS, LibraryFilter.UPLOADS -> false
-                    null -> !isStation
+                    null -> !isStation || query.onlyDownloads
                 }
                 val matchesOwnership = if (matchesType && !isStation) {
                     when (query.ownershipFilter) {
@@ -76,7 +92,7 @@ internal fun selectLibraryItems(
                         StationFilter.ARTISTS -> isArtistStation
                     }
                 } else true
-                matchesFolder && matchesSearch && matchesType && matchesOwnership
+                matchesFolder && matchesSearch && matchesType && matchesOwnership && (!query.onlyDownloads || item.isDownloaded)
             }
 
             is LibraryItem.ArtistItem -> {
@@ -85,7 +101,7 @@ internal fun selectLibraryItems(
                     item.artist.username.contains(query.searchQuery, ignoreCase = true)
                 }
                 val matchesType =
-                    query.selectedFilter == LibraryFilter.ARTISTS || (query.selectedFilter == null && searching)
+                    query.selectedFilter == LibraryFilter.ARTISTS || (query.selectedFilter == null && searching && !query.onlyDownloads)
                 matchesFolder && matchesSearch && matchesType
             }
         }
@@ -97,6 +113,11 @@ internal fun selectLibraryItems(
 
         LibrarySortOption.DATE_ADDED -> {
             if (query.isSortDescending) items.sortedByDescending { checkpoint(); it.timestamp } else items.sortedBy { checkpoint(); it.timestamp }
+        }
+
+        LibrarySortOption.UPDATED -> items.sortedByDescending { item ->
+            checkpoint()
+            (item as? LibraryItem.PlaylistItem)?.updatedAt?.takeIf { it > 0L } ?: item.timestamp
         }
 
         LibrarySortOption.ALPHABETICAL -> {
@@ -111,14 +132,14 @@ internal fun selectLibraryItems(
         }
 
         LibrarySortOption.CREATOR -> {
-            items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { item ->
+            items.sortedWith(compareBy<LibraryItem, String>(String.CASE_INSENSITIVE_ORDER) { item ->
                 checkpoint()
                 when (item) {
                     is LibraryItem.FolderItem -> query.username.orEmpty()
                     is LibraryItem.PlaylistItem -> item.playlist.user?.username.orEmpty()
                     is LibraryItem.ArtistItem -> item.artist.username
                 }
-            })
+            }.thenBy(String.CASE_INSENSITIVE_ORDER) { (it as? LibraryItem.PlaylistItem)?.playlist?.title.orEmpty() })
         }
 
         LibrarySortOption.MANUAL -> {
@@ -157,6 +178,11 @@ internal fun withRecentLikes(online: List<LibraryItem>, recent: List<LibraryItem
     return online + recent.filter { it.playlist.id !in ids && it.playlist.urn !in urns }
 }
 
+/** One of the user's own playlists as SoundCloud dates it: the copy only knows when it was first seen here. */
+internal fun LibraryItem.PlaylistItem.datedLike(online: LibraryItem.PlaylistItem?): LibraryItem.PlaylistItem =
+    if (online == null) this
+    else copy(timestamp = online.timestamp.takeIf { it > 0L } ?: timestamp, updatedAt = online.updatedAt.takeIf { it > 0L } ?: updatedAt)
+
 internal fun buildLibraryItems(
     onlineItems: List<LibraryItem>, localItems: List<LibraryItem>, artists: List<LibraryItem>,
     folders: List<LibraryFolder>, metas: Map<String, LibraryItemMeta>, deletedIds: Set<Long>,
@@ -167,12 +193,14 @@ internal fun buildLibraryItems(
         .map { it.playlist.id }
         .toSet()
 
+    val downloadedIds = localItems.filterIsInstance<LibraryItem.PlaylistItem>().filter { it.isDownloaded }.mapTo(HashSet()) { it.playlist.id }
+
     val updatedOnlineItems = onlineItems.map { item ->
         checkpoint()
         if (item is LibraryItem.PlaylistItem) {
             val meta = metas[item.key]
             val isPinned = if (meta?.folderId == null) (meta?.isPinned == true) else false
-            item.copy(isPinned = isPinned)
+            item.copy(isPinned = isPinned, isDownloaded = item.playlist.id in downloadedIds)
         } else item
     }
 
@@ -188,9 +216,8 @@ internal fun buildLibraryItems(
                 playlist = online.playlist.copy(
                     artworkUrl = item.playlist.artworkUrl?.ifEmpty { null } ?: online.playlist.artworkUrl
                 ),
-                timestamp = online.timestamp,
                 isPinned = isPinned
-            ) else item.copy(isPinned = isPinned)
+            ).datedLike(online) else item.copy(isPinned = isPinned).datedLike(online)
         } else item
     }
 

@@ -2,6 +2,8 @@
 
 package com.alananasss.kittytune.ui.share
 
+import com.alananasss.kittytune.data.AccountBlocks
+import com.alananasss.kittytune.data.followed
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -407,7 +409,7 @@ object SharedByNotice {
             val sharerId = sharer.numericId
             val app = KittyTuneApp.instance
             val me = PlayerPreferences(app).getCachedUserId()
-            if (sharerId == me || BlockManager.isArtistBlocked(sharerId)) return@launch
+            if (sharerId == me || BlockManager.isArtistBlocked(sharerId) || AccountBlocks.isBlocked(sharerId)) return@launch
             val following = !TokenManager(app).isGuestMode() &&
                 withContext(Dispatchers.IO) { runCatching { DownloadManager.isArtistSaved(sharerId) }.getOrDefault(false) }
             current = Notice(sharer, kind, byOwner, following)
@@ -423,11 +425,12 @@ object SharedByNotice {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
                     val response = RetrofitClient.create().followUser(notice.sharer.numericId)
-                    if (response.isSuccessful) {
+                    val followed = response.followed(notice.sharer.username)
+                    if (followed) {
                         DownloadManager.saveArtist(notice.sharer)
                         DownloadManager.refreshFollowings()
                     }
-                    response.isSuccessful
+                    followed
                 }.getOrDefault(false)
             }
             if (ok && current == notice) current = notice.copy(alreadyFollowing = true)

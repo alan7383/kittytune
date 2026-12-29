@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.alananasss.kittytune.data.AccountBlocks
 import com.alananasss.kittytune.MainActivity
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.data.local.PlayerPreferences
@@ -90,7 +91,7 @@ object AppNotifiers {
             val last = c.lastMessage ?: return@mapNotNull null
             val urn = last.urn ?: return@mapNotNull null
             val senderId = (last.senderUrn ?: last.sender?.urn)?.substringAfterLast(':')?.toLongOrNull()
-            if (seenConversations[id] == urn || senderId == myId) null else Triple(id, c, last)
+            if (seenConversations[id] == urn || senderId == myId || AccountBlocks.isBlocked(senderId)) null else Triple(id, c, last)
         }
         unread.forEach { c -> c.id?.let { id -> c.lastMessage?.urn?.let { seenConversations[id] = it } } }
         if (!messagesSeeded) {
@@ -131,7 +132,7 @@ object AppNotifiers {
         newestActivityMs = maxOf(newestActivityMs, top)
         if (fresh.isEmpty() || ActivityNotifier.feedOpen.value || !prefs.getActivityNotificationsEnabled() || !canPostNotifications(context)) return
         val kinds = prefs.getActivityNotificationKinds()
-        fresh.filter { it.kind.filter().name in kinds }.takeLast(4).forEach { activity ->
+        fresh.filter { it.kind.filter().name in kinds && !AccountBlocks.isBlocked(it.actor.id) }.takeLast(4).forEach { activity ->
             val body = buildString {
                 append(activity.sentence(context))
                 activity.comment?.body?.takeIf { it.isNotBlank() }?.let { append(": ").append(it.take(120)) }

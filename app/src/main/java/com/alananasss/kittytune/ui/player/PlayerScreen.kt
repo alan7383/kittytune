@@ -9649,7 +9649,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
     var commentText by remember(targetTrack?.id) { viewModel.commentDraft(targetTrack?.id ?: 0L) }
     var commentToDelete by remember { mutableStateOf<Comment?>(null) }
     val commentSort = viewModel.commentSort
-    val tabs = remember { CommentSort.values() }
+    val tabs = viewModel.popularComments.sorts
     var isSortMenuExpanded by remember { mutableStateOf(false) }
 
     var isViewingReactions by remember { mutableStateOf(false) }
@@ -11263,7 +11263,10 @@ fun DetailsSheetContent(track: Track, onClose: () -> Unit, onOpenComments: () ->
                 Row(
                     Modifier.fillMaxWidth().padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                ) { TrackHonoursPills(viewModel, track) }
+                ) {
+                    TrackHonoursPills(viewModel, track)
+                    TrackSupportPill(viewModel, track)
+                }
                 Spacer(Modifier.height(24.dp))
             }
             item {

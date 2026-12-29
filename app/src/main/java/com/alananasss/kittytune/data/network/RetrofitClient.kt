@@ -249,6 +249,7 @@ object RetrofitClient {
                     !encodedPath.endsWith("/metadata")) ||
                 encodedPath == "/search/playlists_without_albums" ||
                 encodedPath == "/search/albums" ||
+                encodedPath == "/search/autocomplete" ||
                 encodedPath.endsWith("/playlists/posted") ||
                 encodedPath.endsWith("/albums/posted")
         }
