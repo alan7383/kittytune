@@ -5402,4 +5402,11 @@
     <string name="process_text_no_results">Sonuç bulunamadı</string>
     <string name="process_text_try_full_app">Daha fazla kaynak için KittyTune\'da tam aramayı açın</string>
     <string name="process_text_open_full_app">KittyTune\'da aç</string>
+    <string name="pref_track_swipe_action_title">Parça kaydırma hareketi</string>
+    <string name="pref_track_swipe_action_subtitle">Listelerde bir parçayı kaydırmanın ne yapacağını seçin</string>
+    <string name="track_swipe_action_remove">Parçayı kaldır</string>
+    <string name="track_swipe_action_remove_desc">Mevcut KittyTune davranışını koru: çalma listelerinde, beğenilerde veya indirilenlerde kaldırmak için kaydır</string>
+    <string name="track_swipe_action_play_next">Sıradaki olarak çal</string>
+    <string name="track_swipe_action_play_next_desc">Listelerdeki herhangi bir parçayı sağa kaydırarak sıranın önüne ekle</string>
+    <string name="track_swipe_default_badge">Varsayılan</string>
 </resources>

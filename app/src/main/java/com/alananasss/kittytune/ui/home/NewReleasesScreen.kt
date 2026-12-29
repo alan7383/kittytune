@@ -39,7 +39,11 @@
     import coil.compose.AsyncImage
     import com.alananasss.kittytune.R
     import com.alananasss.kittytune.audio.haptics.performAppHaptic
+    import com.alananasss.kittytune.data.local.TrackSwipeAction
     import com.alananasss.kittytune.ui.common.HapticKind
+    import com.alananasss.kittytune.ui.common.LocalPlayNextHandler
+    import com.alananasss.kittytune.ui.common.LocalTrackSwipeAction
+    import com.alananasss.kittytune.ui.common.SwipeToPlayNextItem
     import com.alananasss.kittytune.ui.common.hapticAction
     import com.alananasss.kittytune.ui.common.hapticClickable
     import com.alananasss.kittytune.domain.Playlist
@@ -311,21 +315,30 @@
 
         val isCurrent = currentlyPlayingTrack?.id == track.id
         val titleColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+        val useSwipePlayNext = LocalTrackSwipeAction.current == TrackSwipeAction.PLAY_NEXT
+        val onPlayNext = LocalPlayNextHandler.current
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .combinedClickable(
-                    onClick = hapticAction(HapticKind.UI, onClick),
-                    onLongClick = {
-                        view.performAppHaptic(HapticFeedbackConstants.LONG_PRESS)
-                        onOptionClick()
-                    }
-                )
-                .padding(vertical = 6.dp), // no horizontal padding here, it's on the column
-            verticalAlignment = Alignment.CenterVertically
+        SwipeToPlayNextItem(
+            key = track.id,
+            enabled = useSwipePlayNext,
+            onPlayNext = { onPlayNext(track) },
+            shape = RoundedCornerShape(12.dp),
+            horizontalPadding = 0.dp,
         ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .combinedClickable(
+                        onClick = hapticAction(HapticKind.UI, onClick),
+                        onLongClick = {
+                            view.performAppHaptic(HapticFeedbackConstants.LONG_PRESS)
+                            onOptionClick()
+                        }
+                    )
+                    .padding(vertical = 6.dp), // no horizontal padding here, it's on the column
+                verticalAlignment = Alignment.CenterVertically
+            ) {
             // rank index
             Text(
                 text = "$rank",
@@ -391,6 +404,7 @@
             IconButton(onClick = onOptionClick) {
                 Icon(Icons.Default.MoreVert, stringResource(R.string.btn_options))
             }
+        }
         }
     }
 

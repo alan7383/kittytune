@@ -5404,4 +5404,11 @@
     <string name="process_text_no_results">Không tìm thấy kết quả</string>
     <string name="process_text_try_full_app">Mở tìm kiếm đầy đủ trong KittyTune để xem thêm nguồn</string>
     <string name="process_text_open_full_app">Mở trong KittyTune</string>
+    <string name="pref_track_swipe_action_title">Cử chỉ vuốt bài hát</string>
+    <string name="pref_track_swipe_action_subtitle">Chọn hành động khi vuốt bài hát trong danh sách</string>
+    <string name="track_swipe_action_remove">Xóa bài hát</string>
+    <string name="track_swipe_action_remove_desc">Giữ hành vi hiện tại của KittyTune: vuốt trong danh sách phát, lượt thích hoặc tải xuống để xóa</string>
+    <string name="track_swipe_action_play_next">Phát tiếp theo</string>
+    <string name="track_swipe_action_play_next_desc">Vuốt sang phải trên bất kỳ bài hát nào trong danh sách để thêm vào tiếp theo</string>
+    <string name="track_swipe_default_badge">Mặc định</string>
 </resources>

@@ -126,7 +126,11 @@ import com.alananasss.kittytune.ui.common.ShimmerLine
 import com.alananasss.kittytune.ui.common.ShimmerTone
 import com.alananasss.kittytune.ui.common.TrackListItemShimmer
 import com.alananasss.kittytune.ui.common.MiniSocialProofAvatars
+import com.alananasss.kittytune.ui.common.LocalPlayNextHandler
+import com.alananasss.kittytune.ui.common.LocalTrackSwipeAction
 import com.alananasss.kittytune.ui.common.SwipeToDeleteItem
+import com.alananasss.kittytune.ui.common.SwipeToPlayNextItem
+import com.alananasss.kittytune.data.local.TrackSwipeAction
 import com.alananasss.kittytune.data.SocialProofRepository
 import com.alananasss.kittytune.ui.player.PlaybackContext
 import com.alananasss.kittytune.ui.player.PlayerViewModel
@@ -185,7 +189,8 @@ fun PlaylistDetailScreen(
     val prefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences(context) }
     val showTotalDuration by prefs.getShowPlaylistTotalDurationFlow().collectAsState(initial = prefs.getShowPlaylistTotalDuration())
     val trackRemovalMethod by prefs.getTrackRemovalMethodFlow().collectAsState(initial = prefs.getTrackRemovalMethod())
-    val isSwipeRemovalEnabled = trackRemovalMethod.isSwipeEnabled
+    val trackSwipeAction by prefs.getTrackSwipeActionFlow().collectAsState(initial = prefs.getTrackSwipeAction())
+    val isSwipeRemovalEnabled = trackRemovalMethod.isSwipeEnabled && trackSwipeAction == TrackSwipeAction.REMOVE
     val isTrackRemovalAllowed = trackRemovalMethod.isRemovalAllowed
     val storageTrigger by DownloadManager.storageTrigger.collectAsState()
     val isYoutubeRadio = playlistId.startsWith("yt_radio:")
@@ -3150,6 +3155,7 @@ fun PlaylistDetailScreen(
                                                         showLikeIndicator = playlistId != "likes",
                                                         horizontalPadding = 0.dp,
                                                         mixBadge = mixBadge,
+                                                        swipePlayNextEnabled = false,
                                                         // animateItem() is not needed here: ReorderableItem itself
                                                         // animates the placement of non-dragged rows —
                                                         // applying it twice conflicted with the drag offset.
@@ -3193,16 +3199,29 @@ fun PlaylistDetailScreen(
                                                     )
                                                 }
 
-                                                SwipeToDeleteItem(
-                                                    key = track.id,
-                                                    enabled = isSwipeEnabled && !isDragging,
-                                                    clipContent = !isDragging,
-                                                    endZoneIgnoreWidth = 104.dp,
-                                                    onDelete = onRemoveAction,
-                                                    shape = RoundedCornerShape(16.dp),
-                                                    horizontalPadding = 8.dp
-                                                ) {
-                                                    itemContent()
+                                                if (trackSwipeAction == TrackSwipeAction.PLAY_NEXT) {
+                                                    SwipeToPlayNextItem(
+                                                        key = track.id,
+                                                        enabled = !isDragging,
+                                                        endEdgeIgnoreWidth = 104.dp,
+                                                        onPlayNext = { playerViewModel.insertNext(listOf(track)) },
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        horizontalPadding = 8.dp
+                                                    ) {
+                                                        itemContent()
+                                                    }
+                                                } else {
+                                                    SwipeToDeleteItem(
+                                                        key = track.id,
+                                                        enabled = isSwipeEnabled && !isDragging,
+                                                        clipContent = !isDragging,
+                                                        endZoneIgnoreWidth = 104.dp,
+                                                        onDelete = onRemoveAction,
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        horizontalPadding = 8.dp
+                                                    ) {
+                                                        itemContent()
+                                                    }
                                                 }
                                             }
                                         } else {
@@ -3218,6 +3237,7 @@ fun PlaylistDetailScreen(
                                                     showLikeIndicator = playlistId != "likes",
                                                     horizontalPadding = 0.dp,
                                                     mixBadge = mixBadge,
+                                                    swipePlayNextEnabled = false,
                                                     modifier = Modifier.animateItem(),
                                                     onClick = hapticAction(HapticKind.UI) {
                                                         if (playlistSearchQuery.isNotBlank()) {
@@ -3240,16 +3260,29 @@ fun PlaylistDetailScreen(
                                                 )
                                             }
 
-                                            SwipeToDeleteItem(
-                                                key = track.id,
-                                                enabled = isSwipeEnabled,
-                                                clipContent = true,
-                                                endZoneIgnoreWidth = 56.dp,
-                                                onDelete = onRemoveAction,
-                                                shape = RoundedCornerShape(16.dp),
-                                                horizontalPadding = 8.dp
-                                            ) {
-                                                itemContent()
+                                            if (trackSwipeAction == TrackSwipeAction.PLAY_NEXT) {
+                                                SwipeToPlayNextItem(
+                                                    key = track.id,
+                                                    enabled = true,
+                                                    endEdgeIgnoreWidth = 56.dp,
+                                                    onPlayNext = { playerViewModel.insertNext(listOf(track)) },
+                                                    shape = RoundedCornerShape(16.dp),
+                                                    horizontalPadding = 8.dp
+                                                ) {
+                                                    itemContent()
+                                                }
+                                            } else {
+                                                SwipeToDeleteItem(
+                                                    key = track.id,
+                                                    enabled = isSwipeEnabled,
+                                                    clipContent = true,
+                                                    endZoneIgnoreWidth = 56.dp,
+                                                    onDelete = onRemoveAction,
+                                                    shape = RoundedCornerShape(16.dp),
+                                                    horizontalPadding = 8.dp
+                                                ) {
+                                                    itemContent()
+                                                }
                                             }
                                         }
 
@@ -4057,6 +4090,7 @@ fun TrackListItem(
     handleModifier: Modifier = Modifier,
     /** Mix-mode badge ("124 BPM • 8A"), or null to hide it. Coloured by harmonic fit. */
     mixBadge: MixBadgeUi? = null,
+    swipePlayNextEnabled: Boolean = true,
     onClick: () -> Unit,
     onOptionClick: () -> Unit,
     onLongClick: (() -> Unit)? = null
@@ -4086,11 +4120,24 @@ fun TrackListItem(
         }
     }
 
-    Surface(
+    val useSwipePlayNext = swipePlayNextEnabled &&
+        LocalTrackSwipeAction.current == TrackSwipeAction.PLAY_NEXT &&
+        handleModifier == Modifier
+    val onPlayNext = LocalPlayNextHandler.current
+
+    SwipeToPlayNextItem(
+        key = track.id,
+        enabled = useSwipePlayNext,
+        onPlayNext = { onPlayNext(track) },
         shape = RoundedCornerShape(16.dp),
-        color = Color.Transparent,
-        modifier = modifier.padding(horizontal = horizontalPadding)
+        horizontalPadding = horizontalPadding,
+        modifier = modifier,
     ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = Color.Transparent,
+            modifier = if (useSwipePlayNext) Modifier else Modifier.padding(horizontal = horizontalPadding)
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth().height(88.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -4302,6 +4349,7 @@ fun TrackListItem(
             }
             Spacer(Modifier.width(8.dp))
         }
+    }
     }
 }
 

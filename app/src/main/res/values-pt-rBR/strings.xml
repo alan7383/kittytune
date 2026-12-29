@@ -5411,4 +5411,11 @@
     <string name="process_text_no_results">Nenhum resultado encontrado</string>
     <string name="process_text_try_full_app">Abra a busca completa no KittyTune para ver mais fontes</string>
     <string name="process_text_open_full_app">Abrir no KittyTune</string>
+    <string name="pref_track_swipe_action_title">Gesto de deslizar na faixa</string>
+    <string name="pref_track_swipe_action_subtitle">Escolha o que acontece ao deslizar uma faixa nas listas</string>
+    <string name="track_swipe_action_remove">Remover faixa</string>
+    <string name="track_swipe_action_remove_desc">Manter o comportamento atual do KittyTune: deslize em playlists, curtidas ou downloads para remover</string>
+    <string name="track_swipe_action_play_next">Tocar em seguida</string>
+    <string name="track_swipe_action_play_next_desc">Deslize para a direita em qualquer faixa das listas para adicioná-la em seguida na fila</string>
+    <string name="track_swipe_default_badge">Padrão</string>
 </resources>

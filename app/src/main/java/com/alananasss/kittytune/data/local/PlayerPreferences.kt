@@ -313,6 +313,20 @@ enum class AppLanguage(val code: String) {
     BRAZILIAN_PORTUGUESE("pt-BR")
 }
 
+enum class TrackSwipeAction(
+    @StringRes val titleRes: Int,
+    @StringRes val descRes: Int,
+) {
+    REMOVE(
+        titleRes = R.string.track_swipe_action_remove,
+        descRes = R.string.track_swipe_action_remove_desc,
+    ),
+    PLAY_NEXT(
+        titleRes = R.string.track_swipe_action_play_next,
+        descRes = R.string.track_swipe_action_play_next_desc,
+    );
+}
+
 enum class TrackRemovalMethod(
     @StringRes val titleRes: Int,
     @StringRes val descRes: Int
@@ -723,6 +737,7 @@ class PlayerPreferences(context: Context) {
         private const val KEY_WAVEFORM_COMMENTS = "waveform_comments_enabled"
         private const val KEY_TRACK_REMOVAL_METHOD = "track_removal_method"
         private const val KEY_LAST_ACTIVE_TRACK_REMOVAL_METHOD = "last_active_track_removal_method"
+        private const val KEY_TRACK_SWIPE_ACTION = "track_swipe_action"
 
         const val KEY_APP_HAPTIC_MODE = "app_haptics_mode"
         const val KEY_HAPTICS_ENABLED = "haptics_enabled"
@@ -3482,6 +3497,34 @@ class PlayerPreferences(context: Context) {
         } else {
             setTrackRemovalMethod(TrackRemovalMethod.DISABLED)
         }
+    }
+
+    /**
+     * Controls what swiping a track row does. Defaults to [TrackSwipeAction.REMOVE] to preserve
+     * KittyTune's existing behavior until the user opts into SoundCloud-style Swipe-to-Play-Next.
+     */
+    fun getTrackSwipeAction(): TrackSwipeAction {
+        val raw = prefs.getString(KEY_TRACK_SWIPE_ACTION, TrackSwipeAction.REMOVE.name)
+        return try {
+            TrackSwipeAction.valueOf(raw ?: TrackSwipeAction.REMOVE.name)
+        } catch (_: Exception) {
+            TrackSwipeAction.REMOVE
+        }
+    }
+
+    fun getTrackSwipeActionFlow(): kotlinx.coroutines.flow.Flow<TrackSwipeAction> = kotlinx.coroutines.flow.callbackFlow {
+        trySend(getTrackSwipeAction())
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_TRACK_SWIPE_ACTION) {
+                trySend(getTrackSwipeAction())
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    fun setTrackSwipeAction(action: TrackSwipeAction) {
+        prefs.edit { putString(KEY_TRACK_SWIPE_ACTION, action.name) }
     }
 
     fun setCachedUserId(id: Long) {

@@ -5409,4 +5409,11 @@
     <string name="process_text_no_results">Nincs találat</string>
     <string name="process_text_try_full_app">Nyisd meg a teljes keresést a KittyTune-ban további forrásokhoz</string>
     <string name="process_text_open_full_app">Megnyitás a KittyTune-ban</string>
+    <string name="pref_track_swipe_action_title">Szám csúsztatási művelet</string>
+    <string name="pref_track_swipe_action_subtitle">Válaszd ki, mit tegyen egy szám elcsúsztatása a listákban</string>
+    <string name="track_swipe_action_remove">Szám eltávolítása</string>
+    <string name="track_swipe_action_remove_desc">Jelenlegi KittyTune viselkedés megtartása: csúsztass a lejátszási listákban, kedvelésekben vagy letöltésekben az eltávolításhoz</string>
+    <string name="track_swipe_action_play_next">Lejátszás következőként</string>
+    <string name="track_swipe_action_play_next_desc">Csúsztass jobbra bármelyik számon a listákban a sorba állításhoz következőként</string>
+    <string name="track_swipe_default_badge">Alapértelmezett</string>
 </resources>

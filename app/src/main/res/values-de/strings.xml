@@ -5418,4 +5418,11 @@
     <string name="process_text_no_results">Keine Treffer gefunden</string>
     <string name="process_text_try_full_app">Vollständige Suche in KittyTune für mehr Quellen öffnen</string>
     <string name="process_text_open_full_app">In KittyTune öffnen</string>
+    <string name="pref_track_swipe_action_title">Wischgeste für Titel</string>
+    <string name="pref_track_swipe_action_subtitle">Wähle die Aktion beim Wischen über einen Titel in Listen</string>
+    <string name="track_swipe_action_remove">Titel entfernen</string>
+    <string name="track_swipe_action_remove_desc">Aktuelles KittyTune-Verhalten beibehalten: in Playlists, Likes oder Downloads zum Entfernen wischen</string>
+    <string name="track_swipe_action_play_next">Als Nächstes abspielen</string>
+    <string name="track_swipe_action_play_next_desc">Bei jedem Titel in Listen und Suchergebnissen nach rechts wischen, um ihn als Nächstes abzuspielen</string>
+    <string name="track_swipe_default_badge">Standard</string>
 </resources>

@@ -192,6 +192,7 @@ fun MainScreen(
     val scope = rememberCoroutineScope()
 
     val prefs = remember { PlayerPreferences(context) }
+    val trackSwipeAction by prefs.getTrackSwipeActionFlow().collectAsState(initial = prefs.getTrackSwipeAction())
 
     LaunchedEffect(lifecycleOwner, navController) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -498,7 +499,13 @@ fun MainScreen(
         }
     }
 
-    BoxWithConstraints(
+    CompositionLocalProvider(
+        com.alananasss.kittytune.ui.common.LocalTrackSwipeAction provides trackSwipeAction,
+        com.alananasss.kittytune.ui.common.LocalPlayNextHandler provides { track ->
+            playerViewModel.insertNext(listOf(track))
+        },
+    ) {
+        BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             // Hardware keyboard shortcuts (tablets with keyboards, Chromebooks, TV remotes).
@@ -3290,6 +3297,7 @@ fun MainScreen(
         }
 
         com.alananasss.kittytune.ui.messages.SendToOverlay(playerViewModel.currentUserId)
+        }
     }
 }
 

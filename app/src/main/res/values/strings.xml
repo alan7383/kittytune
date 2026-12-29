@@ -5425,4 +5425,11 @@
     <string name="process_text_no_results">No matches found</string>
     <string name="process_text_try_full_app">Open full search in KittyTune for more sources</string>
     <string name="process_text_open_full_app">Open in KittyTune</string>
+    <string name="pref_track_swipe_action_title">Track swipe gesture</string>
+    <string name="pref_track_swipe_action_subtitle">Choose what swiping a track does across lists</string>
+    <string name="track_swipe_action_remove">Remove track</string>
+    <string name="track_swipe_action_remove_desc">Keep current KittyTune behavior: swipe a track in playlists, likes, or downloads to remove it</string>
+    <string name="track_swipe_action_play_next">Play next</string>
+    <string name="track_swipe_action_play_next_desc">Swipe right on any track across lists and search results to queue it next</string>
+    <string name="track_swipe_default_badge">Default</string>
 </resources>

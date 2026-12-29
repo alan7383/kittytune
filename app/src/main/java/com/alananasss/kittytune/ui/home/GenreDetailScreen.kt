@@ -49,7 +49,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.alananasss.kittytune.audio.haptics.performAppHaptic
 import com.alananasss.kittytune.R
+import com.alananasss.kittytune.data.local.TrackSwipeAction
 import com.alananasss.kittytune.ui.common.HapticKind
+import com.alananasss.kittytune.ui.common.LocalPlayNextHandler
+import com.alananasss.kittytune.ui.common.LocalTrackSwipeAction
+import com.alananasss.kittytune.ui.common.SwipeToPlayNextItem
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.data.CategoryKind
 import com.alananasss.kittytune.data.GenreData
@@ -1698,20 +1702,30 @@ fun PopularTrackListItem(
         }
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = {
-                    view.performAppHaptic(HapticFeedbackConstants.LONG_PRESS)
-                    onOptionClick()
-                }
-            )
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val useSwipePlayNext = LocalTrackSwipeAction.current == TrackSwipeAction.PLAY_NEXT
+    val onPlayNext = LocalPlayNextHandler.current
+
+    SwipeToPlayNextItem(
+        key = track.id,
+        enabled = useSwipePlayNext,
+        onPlayNext = { onPlayNext(track) },
+        shape = RoundedCornerShape(12.dp),
+        horizontalPadding = 0.dp,
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = {
+                        view.performAppHaptic(HapticFeedbackConstants.LONG_PRESS)
+                        onOptionClick()
+                    }
+                )
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
         if (rank != null) {
             Text(
                 text = rank.toString(),
@@ -1805,6 +1819,7 @@ fun PopularTrackListItem(
         ) {
             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.btn_options))
         }
+    }
     }
 }
 

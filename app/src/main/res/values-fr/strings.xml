@@ -5415,4 +5415,11 @@
     <string name="process_text_no_results">Aucun résultat trouvé</string>
     <string name="process_text_try_full_app">Ouvre la recherche complète pour voir d\'autres sources</string>
     <string name="process_text_open_full_app">Ouvrir dans KittyTune</string>
+    <string name="pref_track_swipe_action_title">Glissement sur un titre</string>
+    <string name="pref_track_swipe_action_subtitle">Choisis l\'action quand tu glisses un titre dans les listes</string>
+    <string name="track_swipe_action_remove">Retirer le titre</string>
+    <string name="track_swipe_action_remove_desc">Comportement actuel de KittyTune : glisse un titre dans tes playlists, likes ou téléchargements pour le retirer</string>
+    <string name="track_swipe_action_play_next">Lire ensuite</string>
+    <string name="track_swipe_action_play_next_desc">Glisse vers la droite sur n\'importe quel titre pour l\'ajouter juste après dans la file</string>
+    <string name="track_swipe_default_badge">Par défaut</string>
 </resources>

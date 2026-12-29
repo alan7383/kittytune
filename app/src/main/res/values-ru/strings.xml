@@ -5463,4 +5463,11 @@
     <string name="process_text_no_results">Ничего не найдено</string>
     <string name="process_text_try_full_app">Откройте полный поиск в KittyTune для других источников</string>
     <string name="process_text_open_full_app">Открыть в KittyTune</string>
+    <string name="pref_track_swipe_action_title">Свайп по треку</string>
+    <string name="pref_track_swipe_action_subtitle">Выберите действие при свайпе трека в списках</string>
+    <string name="track_swipe_action_remove">Удалить трек</string>
+    <string name="track_swipe_action_remove_desc">Текущее поведение KittyTune: свайп удаляет трек из плейлистов, лайков и загрузок</string>
+    <string name="track_swipe_action_play_next">Включить следующим</string>
+    <string name="track_swipe_action_play_next_desc">Свайп вправо по любому треку в списках добавит его следующим в очередь</string>
+    <string name="track_swipe_default_badge">По умолчанию</string>
 </resources>
