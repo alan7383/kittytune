@@ -5398,4 +5398,15 @@
     <string name="shortcut_play_likes_long">Kedvelt számok lejátszása</string>
     <string name="shortcut_change_app_icon">App-ikon</string>
     <string name="shortcut_change_app_icon_long">App-ikon módosítása</string>
+    <string name="process_text_search_label">Keresés a KittyTune-ban</string>
+    <string name="process_text_title">Gyorskeresés</string>
+    <string name="process_text_subtitle">Kijelölt szöveg másik alkalmazásból</string>
+    <string name="process_text_tab_all">Összes</string>
+    <string name="process_text_tab_tracks">Számok</string>
+    <string name="process_text_empty_query">Írj be vagy jelölj ki szöveget a kereséshez</string>
+    <string name="process_text_searching">Keresés a SoundCloudon…</string>
+    <string name="process_text_error">A keresés jelenleg nem érhető el</string>
+    <string name="process_text_no_results">Nincs találat</string>
+    <string name="process_text_try_full_app">Nyisd meg a teljes keresést a KittyTune-ban további forrásokhoz</string>
+    <string name="process_text_open_full_app">Megnyitás a KittyTune-ban</string>
 </resources>

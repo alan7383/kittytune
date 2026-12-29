@@ -5414,4 +5414,15 @@
     <string name="shortcut_play_likes_long">Play liked tracks</string>
     <string name="shortcut_change_app_icon">App icon</string>
     <string name="shortcut_change_app_icon_long">Change app icon</string>
+    <string name="process_text_search_label">Search in KittyTune</string>
+    <string name="process_text_title">Quick Search</string>
+    <string name="process_text_subtitle">Selected text from another app</string>
+    <string name="process_text_tab_all">All</string>
+    <string name="process_text_tab_tracks">Tracks</string>
+    <string name="process_text_empty_query">Type or select text to search</string>
+    <string name="process_text_searching">Searching SoundCloud…</string>
+    <string name="process_text_error">Search unavailable right now</string>
+    <string name="process_text_no_results">No matches found</string>
+    <string name="process_text_try_full_app">Open full search in KittyTune for more sources</string>
+    <string name="process_text_open_full_app">Open in KittyTune</string>
 </resources>

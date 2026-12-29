@@ -5400,4 +5400,15 @@
     <string name="shortcut_play_likes_long">Tocar faixas curtidas</string>
     <string name="shortcut_change_app_icon">Ícone do app</string>
     <string name="shortcut_change_app_icon_long">Alterar ícone do app</string>
+    <string name="process_text_search_label">Buscar no KittyTune</string>
+    <string name="process_text_title">Busca rápida</string>
+    <string name="process_text_subtitle">Texto selecionado em outro app</string>
+    <string name="process_text_tab_all">Tudo</string>
+    <string name="process_text_tab_tracks">Faixas</string>
+    <string name="process_text_empty_query">Digite ou selecione um texto para buscar</string>
+    <string name="process_text_searching">Buscando no SoundCloud…</string>
+    <string name="process_text_error">Busca indisponível no momento</string>
+    <string name="process_text_no_results">Nenhum resultado encontrado</string>
+    <string name="process_text_try_full_app">Abra a busca completa no KittyTune para ver mais fontes</string>
+    <string name="process_text_open_full_app">Abrir no KittyTune</string>
 </resources>

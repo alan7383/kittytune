@@ -5452,4 +5452,15 @@
     <string name="shortcut_play_likes_long">Включить понравившиеся треки</string>
     <string name="shortcut_change_app_icon">Иконка</string>
     <string name="shortcut_change_app_icon_long">Сменить иконку приложения</string>
+    <string name="process_text_search_label">Искать в KittyTune</string>
+    <string name="process_text_title">Быстрый поиск</string>
+    <string name="process_text_subtitle">Выделенный текст из другого приложения</string>
+    <string name="process_text_tab_all">Все</string>
+    <string name="process_text_tab_tracks">Треки</string>
+    <string name="process_text_empty_query">Введите или выделите текст для поиска</string>
+    <string name="process_text_searching">Поиск в SoundCloud…</string>
+    <string name="process_text_error">Поиск сейчас недоступен</string>
+    <string name="process_text_no_results">Ничего не найдено</string>
+    <string name="process_text_try_full_app">Откройте полный поиск в KittyTune для других источников</string>
+    <string name="process_text_open_full_app">Открыть в KittyTune</string>
 </resources>

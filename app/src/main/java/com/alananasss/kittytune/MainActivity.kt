@@ -355,6 +355,34 @@ import com.zionhuang.innertube.models.YouTubeLocale
                         KittyTuneApp.instance.playerViewModel.navigateToPlaylistId = "app_icon_settings"
                     }
                 }
+                com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.ACTION_PLAY_TRACK,
+                com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.ACTION_PLAY_NEXT -> {
+                    val isQueueNext = action == com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.ACTION_PLAY_NEXT
+                    val trackId = intent.getLongExtra(
+                        com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.EXTRA_TRACK_ID,
+                        0L
+                    )
+                    val trackJson = intent.getStringExtra(
+                        com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.EXTRA_TRACK_JSON
+                    )
+                    intent.action = null
+                    intent.removeExtra(com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.EXTRA_TRACK_ID)
+                    intent.removeExtra(com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.EXTRA_TRACK_JSON)
+                    handleProcessTextTrackAction(trackId, trackJson, queueNext = isQueueNext)
+                }
+                com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.ACTION_OPEN_DESTINATION -> {
+                    val destination = intent.getStringExtra(
+                        com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.EXTRA_DESTINATION
+                    )
+                    intent.action = null
+                    intent.removeExtra(com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.EXTRA_DESTINATION)
+                    if (!destination.isNullOrBlank()) {
+                        lifecycleScope.launch {
+                            KittyTuneApp.instance.ensurePlayerDependencies()
+                            KittyTuneApp.instance.playerViewModel.navigateToPlaylistId = destination
+                        }
+                    }
+                }
             }
 
             if (intent.getBooleanExtra(com.alananasss.kittytune.data.alarm.AlarmCenter.EXTRA_OPEN_ALARMS, false)) {
@@ -587,6 +615,48 @@ import com.zionhuang.innertube.models.YouTubeLocale
             }
         }
 
-
+        private fun handleProcessTextTrackAction(
+            trackId: Long,
+            trackJson: String?,
+            queueNext: Boolean,
+        ) {
+            lifecycleScope.launch {
+                KittyTuneApp.instance.ensurePlayerDependencies()
+                val pvm = KittyTuneApp.instance.playerViewModel
+                val parsedTrack = trackJson?.takeIf { it.isNotBlank() }?.let { raw ->
+                    runCatching {
+                        com.google.gson.Gson().fromJson(raw, com.alananasss.kittytune.domain.Track::class.java)
+                    }.getOrNull()
+                }
+                val resolvedTrack = parsedTrack ?: if (trackId > 0L) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching {
+                            com.alananasss.kittytune.data.network.RetrofitClient.create(applicationContext)
+                                .getTrackMobile(trackId)
+                                .toDomainTrack()
+                        }.getOrNull()
+                    }
+                } else {
+                    null
+                }
+                if (resolvedTrack != null) {
+                    if (queueNext) {
+                        pvm.insertNext(listOf(resolvedTrack))
+                    } else {
+                        pvm.playPlaylist(
+                            listOf(resolvedTrack),
+                            startIndex = 0,
+                            context = com.alananasss.kittytune.ui.player.PlaybackContext(
+                                displayText = getString(R.string.nav_search),
+                                navigationId = "home",
+                            ),
+                        )
+                        pvm.isPlayerExpanded = true
+                    }
+                } else {
+                    _shouldOpenSearch.value = true
+                }
+            }
+        }
     }
 

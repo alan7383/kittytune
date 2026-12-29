@@ -5393,4 +5393,15 @@
     <string name="shortcut_play_likes_long">Phát các bài hát đã thích</string>
     <string name="shortcut_change_app_icon">Biểu tượng ứng dụng</string>
     <string name="shortcut_change_app_icon_long">Đổi biểu tượng ứng dụng</string>
+    <string name="process_text_search_label">Tìm trong KittyTune</string>
+    <string name="process_text_title">Tìm kiếm nhanh</string>
+    <string name="process_text_subtitle">Văn bản đã chọn từ ứng dụng khác</string>
+    <string name="process_text_tab_all">Tất cả</string>
+    <string name="process_text_tab_tracks">Bài hát</string>
+    <string name="process_text_empty_query">Nhập hoặc chọn văn bản để tìm kiếm</string>
+    <string name="process_text_searching">Đang tìm trên SoundCloud…</string>
+    <string name="process_text_error">Hiện không thể tìm kiếm</string>
+    <string name="process_text_no_results">Không tìm thấy kết quả</string>
+    <string name="process_text_try_full_app">Mở tìm kiếm đầy đủ trong KittyTune để xem thêm nguồn</string>
+    <string name="process_text_open_full_app">Mở trong KittyTune</string>
 </resources>

@@ -5391,4 +5391,15 @@
     <string name="shortcut_play_likes_long">Beğenilen parçaları çal</string>
     <string name="shortcut_change_app_icon">Uygulama simgesi</string>
     <string name="shortcut_change_app_icon_long">Uygulama simgesini değiştir</string>
+    <string name="process_text_search_label">KittyTune\'da ara</string>
+    <string name="process_text_title">Hızlı arama</string>
+    <string name="process_text_subtitle">Başka bir uygulamadan seçilen metin</string>
+    <string name="process_text_tab_all">Tümü</string>
+    <string name="process_text_tab_tracks">Parçalar</string>
+    <string name="process_text_empty_query">Aramak için metin yazın veya seçin</string>
+    <string name="process_text_searching">SoundCloud\'da aranıyor…</string>
+    <string name="process_text_error">Arama şu anda kullanılamıyor</string>
+    <string name="process_text_no_results">Sonuç bulunamadı</string>
+    <string name="process_text_try_full_app">Daha fazla kaynak için KittyTune\'da tam aramayı açın</string>
+    <string name="process_text_open_full_app">KittyTune\'da aç</string>
 </resources>
