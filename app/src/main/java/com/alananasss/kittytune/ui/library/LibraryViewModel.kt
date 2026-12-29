@@ -222,8 +222,21 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     var displayedUploads by mutableStateOf<List<Track>>(emptyList(), referentialEqualityPolicy())
         private set
 
+    internal val sort: LibrarySort get() = LibrarySort.of(sortOption, isSortDescending, selectedFilter)
+
+    /** An order made by hand is taken up again as it was left, never redone from what is on screen. */
+    internal fun chooseSort(sort: LibrarySort) {
+        if (sort == LibrarySort.MANUAL) {
+            if (manualOrder.isEmpty()) enableManualOrder() else sortOption = LibrarySortOption.MANUAL
+        } else {
+            sortOption = sort.option
+            isSortDescending = sort.descending
+        }
+        isReorderMode = sort == LibrarySort.MANUAL
+    }
+
     private fun libraryQuery() = LibraryQuery(currentFolderId, searchQuery, selectedFilter,
-        ownershipFilter, stationFilter, sortOption, isSortDescending, userProfile?.id, userProfile?.username)
+        ownershipFilter, stationFilter, sortOption, isSortDescending, userProfile?.id, userProfile?.username, downloadedOnly)
 
     var isLoading by mutableStateOf(true)
     var isOfflineMode by mutableStateOf(false)
@@ -234,8 +247,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     var selectedFilter by mutableStateOf<LibraryFilter?>(null)
     var ownershipFilter by mutableStateOf(OwnershipFilter.ALL)
     var stationFilter by mutableStateOf(StationFilter.ALL)
+    /** Only the playlists, albums and stations kept on this device. */
+    var downloadedOnly by mutableStateOf(false)
     var isGridLayout by mutableStateOf(prefs.getBoolean("is_grid_layout", true))
-    var isSortDescending by mutableStateOf(true)
+    var isSortDescending by mutableStateOf(prefs.getBoolean("library_sort_descending", true))
     /**
      * The order chosen by dragging cards in the grid. Only used when [sortOption]
      * is [LibrarySortOption.MANUAL]; it is a list of [LibraryItem.key]s so it
@@ -329,6 +344,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             snapshotFlow { sortOption }.collect { opt ->
                 prefs.edit().putString("library_sort_option", opt.name).apply()
             }
+        }
+
+        viewModelScope.launch {
+            snapshotFlow { isSortDescending }.collect { prefs.edit().putBoolean("library_sort_descending", it).apply() }
         }
 
         viewModelScope.launch {
@@ -433,6 +452,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 DownloadManager.clearDeletedPlaylistIds(localIds)
                 val metas = allItemMetasCache
                 localItemsCache = withContext(Dispatchers.IO) {
+                    val songsAddedAt = db.getLastSongAddedAt().associate { it.playlistId to it.addedAt }
                     localPlaylists.map { local ->
                         currentCoroutineContext().ensureActive()
                         val localCoverFile = java.io.File(app.filesDir, "playlist_cover_${local.id}.jpg")
@@ -472,7 +492,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         val key = LibraryItem.getPlaylistCanonicalKey(p)
                         val meta = metas[key]
                         val isPinned = if (meta?.folderId == null) (meta?.isPinned == true) else false
-                        LibraryItem.PlaylistItem(p, local.addedAt, key, isPinned, isOwn = local.isUserCreated)
+                        LibraryItem.PlaylistItem(p, local.addedAt, key, isPinned, isOwn = local.isUserCreated, isDownloaded = local.isDownloaded,
+                            updatedAt = songsAddedAt[local.id] ?: 0L)
                     }
                 }
                 rebuildAllItems()
@@ -940,7 +961,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             }
                         } else {
                             val numericSuffix = parseSoundCloudUrnId(item.urn)
-                            val numId = kotlin.math.abs(item.urn.hashCode().toLong()).takeIf { it != 0L } ?: numericSuffix
+                            val numId = systemPlaylistLibraryId(item.urn)
                             if (numId != 0L && addedPlaylistIds.add(numId)) {
                                 trulyLikedIds.add(numId)
                                 val stationPermalink = pl.permalinkUrl
@@ -959,9 +980,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     postsResponse.created.forEach { item ->
                         val playlist = item.playlist
                         if (addedPlaylistIds.add(playlist.id)) {
-                            val date = parseSoundCloudTimestampMs(playlist.lastModified).takeIf { it > 0L }
-                                ?: parseSoundCloudTimestampMs(playlist.createdAt).takeIf { it > 0L }
-                                ?: item.timestampMs
+                            val date = parseSoundCloudTimestampMs(playlist.createdAt).takeIf { it > 0L } ?: item.timestampMs
                             newOnlineItems.add(LibraryItem.PlaylistItem(applyLocalCover(playlist), date))
                         }
                     }
@@ -1015,9 +1034,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     postsResponse.reposted.forEach { item ->
                         val playlist = item.playlist
                         if (addedPlaylistIds.add(playlist.id)) {
-                            val date = parseSoundCloudTimestampMs(playlist.lastModified).takeIf { it > 0L }
-                                ?: parseSoundCloudTimestampMs(playlist.createdAt).takeIf { it > 0L }
-                                ?: item.timestampMs
+                            val date = item.timestampMs.takeIf { it > 0L } ?: parseSoundCloudTimestampMs(playlist.createdAt)
                             newOnlineItems.add(LibraryItem.PlaylistItem(applyLocalCover(playlist), date))
                         }
                     }

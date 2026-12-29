@@ -46,6 +46,9 @@ interface SoundCloudApi {
     @POST("https://api-mobile.soundcloud.com/me/emails/confirmation")
     suspend fun resendEmailConfirmation(): retrofit2.Response<Unit>
 
+    @POST("https://api-mobile.soundcloud.com/users/{urn}/deletion")
+    suspend fun deleteAccount(@Path("urn") urn: String): retrofit2.Response<Unit>
+
     @GET("https://api-mobile.soundcloud.com/configuration/android")
     suspend fun getAndroidConfiguration(): com.alananasss.kittytune.domain.SoundCloudConfigurationResponse
 
@@ -101,6 +104,15 @@ interface SoundCloudApi {
         @Query("limit") limit: Int = 30
     ): ApiCollection<MobileApiPlaylistPost>
 
+    @GET
+    suspend fun getPlaylistPostsNextPage(@Url url: String): ApiCollection<MobileApiPlaylistPost>
+
+    @GET("https://api-mobile.soundcloud.com/you/spotlight")
+    suspend fun getMySpotlight(): ApiCollection<MobileApiPlayableSource>
+
+    @PUT("https://api-mobile.soundcloud.com/you/spotlight")
+    suspend fun saveMySpotlight(@Body body: SaveSpotlightRequest): retrofit2.Response<Unit>
+
     @GET("https://api-mobile.soundcloud.com/users/soundcloud:users:{userId}/likes")
     suspend fun getUserLikesMobile(
         @Path("userId") userId: Long,
@@ -148,11 +160,14 @@ interface SoundCloudApi {
     @GET
     suspend fun getMobileFollowingsNextPage(@Url url: String): ApiCollection<MobileApiFollowingItem>
 
+    /** Without this header, sent by the official app, SoundCloud leaves out the liked stations and mixes. */
+    @retrofit2.http.Headers("App-Requested-Features: system_playlist_in_library=true")
     @POST("https://api-mobile.soundcloud.com/you/update_collections/v2")
     suspend fun deltaSyncCollectionsV2(
         @Body body: MobileDeltaSyncRequest,
     ): MobileDeltaSyncResponse
 
+    @retrofit2.http.Headers("App-Requested-Features: system_playlist_in_library=true")
     @POST("https://api-mobile.soundcloud.com/you/update_collections/v3")
     suspend fun deltaSyncCollectionsV3(
         @Body body: MobileDeltaSyncRequest,
@@ -182,6 +197,10 @@ interface SoundCloudApi {
 
     @GET
     suspend fun getMobileTracksPage(@Url url: String): ApiCollection<MobileApiTrack>
+
+    /** Whole searches that start like [query]; what SoundCloud's app shows while words are being typed. */
+    @GET("https://api-mobile.soundcloud.com/search/autocomplete")
+    suspend fun autocomplete(@Query("query") query: String, @Query("limit") limit: Int = 9): SearchAutocomplete
 
     @GET("https://api-mobile.soundcloud.com/search/playlists_without_albums")
     suspend fun searchPlaylistsMobile(
@@ -270,6 +289,9 @@ interface SoundCloudApi {
 
     @POST("https://graph.soundcloud.com/graphql")
     suspend fun postGraphQlJson(@Body body: com.google.gson.JsonObject): com.google.gson.JsonObject
+
+    @GET
+    suspend fun getJson(@Url url: String): com.google.gson.JsonObject
 
     /** Which notifications SoundCloud sends by e-mail and to the phone: {"likes": {"mail": true, "mobile": true}, ...}. */
     @GET("https://api-mobile.soundcloud.com/notification_preferences")
@@ -837,3 +859,6 @@ data class PlaylistLikeRequest(
     @com.google.gson.annotations.SerializedName("likes") val likes: List<PlaylistLikeItem>
 )
 
+class SearchAutocomplete(@com.google.gson.annotations.SerializedName("collection") val collection: List<Proposal>? = null) {
+    class Proposal(@com.google.gson.annotations.SerializedName("query") val query: String? = null)
+}

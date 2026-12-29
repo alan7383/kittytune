@@ -4,4 +4,7 @@
     <color name="black">#FF000000</color>
     <color name="whatsapp_green">#FF25D366</color>
     <color name="facebook_blue">#FF1877F2</color>
+    <color name="shortcut_bg_search">#FFFFE6D6</color>
+    <color name="shortcut_bg_likes">#FFFFDBE4</color>
+    <color name="shortcut_bg_app_icon">#FFEBE0FF</color>
 </resources>

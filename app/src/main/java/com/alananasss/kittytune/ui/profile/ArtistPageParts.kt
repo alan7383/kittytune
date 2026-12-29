@@ -82,10 +82,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.alananasss.kittytune.R
+import com.alananasss.kittytune.data.local.TrackSwipeAction
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.ui.common.GoPlusBadge
 import com.alananasss.kittytune.ui.common.HapticKind
+import com.alananasss.kittytune.ui.common.LocalTrackSwipeAction
 import com.alananasss.kittytune.ui.common.PlayingBars
+import com.alananasss.kittytune.ui.common.SwipeToPlayNextItem
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.pressScale
 import com.alananasss.kittytune.ui.common.rememberWindowSizeInfo
@@ -183,22 +186,32 @@ internal fun ArtistTrackRow(
     val onBg = if (current) scheme.onSecondaryContainer else scheme.onSurface
     val onBgVariant = if (current) scheme.onSecondaryContainer.copy(alpha = 0.75f) else scheme.onSurfaceVariant
 
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(bg)
-            .combinedClickable(
-                interactionSource = interaction,
-                indication = ripple(),
-                onClick = hapticAction(HapticKind.UI, onPlay),
-                onLongClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    playerViewModel.showTrackOptions(track)
-                },
-            )
-            .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+    val swipePlayNext = LocalTrackSwipeAction.current == TrackSwipeAction.PLAY_NEXT
+
+    SwipeToPlayNextItem(
+        key = track.id,
+        enabled = swipePlayNext,
+        onPlayNext = { playerViewModel.insertNext(listOf(track)) },
+        shape = shape,
+        horizontalPadding = 0.dp,
+        modifier = modifier,
     ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(bg)
+                .combinedClickable(
+                    interactionSource = interaction,
+                    indication = ripple(),
+                    onClick = hapticAction(HapticKind.UI, onPlay),
+                    onLongClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        playerViewModel.showTrackOptions(track)
+                    },
+                )
+                .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val boxMaxWidth = maxWidth
             val showDateCol = showDate && boxMaxWidth >= 600.dp
@@ -272,6 +285,7 @@ internal fun ArtistTrackRow(
                                 maxLines = 1,
                             )
                         }
+                        com.alananasss.kittytune.ui.common.SaleMark(track)
                     }
                 }
                 if (showDateCol) {
@@ -330,6 +344,7 @@ internal fun ArtistTrackRow(
         if (!caption.isNullOrBlank()) {
             RepostCaptionBubble(caption, Modifier.padding(start = 76.dp, end = 24.dp, top = 6.dp, bottom = 4.dp))
         }
+    }
     }
 }
 

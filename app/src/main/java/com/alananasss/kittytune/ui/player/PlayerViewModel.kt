@@ -126,6 +126,7 @@ enum class CommentSort(val value: String, @param:StringRes val labelResId: Int) 
     NEWEST("newest", R.string.sort_newest),
     TIMESTAMP("track-timestamp", R.string.sort_timestamp),
     OLDEST("oldest", R.string.sort_oldest),
+    POPULAR("popular", R.string.profile_tab_popular),
 }
 
 enum class LyricsMode { SYNCED, PLAIN }
@@ -581,7 +582,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var trackForMenu by mutableStateOf<Track?>(null)
     var playlistForMenu by mutableStateOf<Playlist?>(null)
     var showPlaylistOptionsSheet by mutableStateOf(false)
-    var trackToEdit by mutableStateOf<Track?>(null)
     var menuContextPlaylistId by mutableStateOf<Long?>(null)
     var menuContextQueueIndex by mutableStateOf<Int?>(null)
     var isMenuContextFromPlayer by mutableStateOf(false)
@@ -4465,7 +4465,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         showMenuSheet = false
         showDetailsSheet = false
         isPlayerExpanded = false
-        trackToEdit = track
         navigateToPlaylistId = "edit_track:${track.id}"
     }
 
@@ -5047,74 +5046,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     CommentSort.NEWEST -> "NEWEST"
                     CommentSort.OLDEST -> "OLDEST"
                     CommentSort.TIMESTAMP -> "TIMESTAMP"
+                    CommentSort.POPULAR -> null
                 }
 
                 if (refresh || (cursor != null && nextHref?.startsWith("graphql_cursor:") == true)) {
                     try {
-                        val query = """
-query CommentsWithReactions(
-  ${'$'}trackUrn: ID!
-  ${'$'}creatorUrn: String
-  ${'$'}options: TrackCommentsOptionsInput
-) {
-  trackComments(trackUrn: ${'$'}trackUrn, options: ${'$'}options) {
-    comments {
-      body
-      trackTime
-      createdAtTimestamp
-      urn
-      user {
-        urn
-        username
-        permalink
-        userAvatarUrlTemplate
-        verified
-      }
-      reactions {
-        creatorReaction(creatorUrn: ${'$'}creatorUrn)
-        reactionCounts {
-          reactionTypeValueUrn
-          count
-        }
-        userReaction
-      }
-      replies {
-        comments {
-          body
-          trackTime
-          createdAtTimestamp
-          urn
-          user {
-            urn
-            username
-            permalink
-            userAvatarUrlTemplate
-            verified
-          }
-          reactions {
-            creatorReaction(creatorUrn: ${'$'}creatorUrn)
-            reactionCounts {
-              reactionTypeValueUrn
-              count
-            }
-            userReaction
-          }
-        }
-        total
-        pageInfo {
-          endCursor
-          hasNextPage
-        }
-      }
-    }
-    pageInfo {
-      endCursor
-      hasNextPage
-    }
-  }
-}
-                        """.trimIndent()
-
                         val options = GraphQlCommentsOptionsInput(
                             sort = gqlSort,
                             first = 20,
@@ -5128,7 +5064,7 @@ query CommentsWithReactions(
                             creatorUrn = creatorUrn,
                             options = options
                         )
-                        val request = GraphQlRequest("CommentsWithReactions", query, variables)
+                        val request = commentsRequest(sort, variables, replies = sort != CommentSort.POPULAR || popularComments.withReplies)
                         val responseJson = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
                         if (!commentPageRequests.isCurrent(requestId)) return@launch
                         val data = gson.fromJson(responseJson, GraphQlCommentsResponse::class.java)
@@ -5140,6 +5076,7 @@ query CommentsWithReactions(
                             val mappedComments = rawComments.map { it.toComment(creatorArtwork, creatorName) }
                             val newComments = unseenComments(mappedComments)
                             commentsList.addAll(newComments)
+                            if (rawComments.isNotEmpty()) popularComments.check(trackUrn, t.secretToken)
 
                             val pageInfo = trackComments.pageInfo
                             if (pageInfo?.hasNextPage == true && !pageInfo.endCursor.isNullOrBlank()) {
@@ -5228,6 +5165,7 @@ query CommentsWithReactions(
     private val loadingMoreReactionUsers = mutableSetOf<String>()
     val reactionMoments = ReactionMoments(viewModelScope, api)
     val repostReactions = RepostReactions(viewModelScope, api)
+    val popularComments = PopularComments(viewModelScope) { api.postGraphQl("https://graph.soundcloud.com/graphql", it) }
     val topFanSteps = TopFanSteps(viewModelScope, api, onMe = { currentUser = it }, onFailed = ::sayItFailed)
 
     internal fun newTrackHonours() = TrackHonours(viewModelScope, api, ::sayItFailed)
@@ -5240,16 +5178,36 @@ query CommentsWithReactions(
         pending = { PendingSupport.of(playerPrefs.getPendingSupport()) },
         keepPending = { playerPrefs.setPendingSupport(it?.toString()) },
         onEnd = { end ->
-            val text = when (end) {
-                ArtistSupport.Outcome.NOT_OPENED -> R.string.error_generic
-                ArtistSupport.Outcome.PAID -> R.string.support_thanks
-                ArtistSupport.Outcome.NOT_PAID -> R.string.support_not_paid
-                ArtistSupport.Outcome.FAILED -> R.string.support_unchecked
-            }
-            android.widget.Toast.makeText(getApplication(), getString(text), android.widget.Toast.LENGTH_LONG).show()
+            sayHowSupportEnded(end)
             if (reactionsTrackId > 0L) loadTrackReactions(reactionsTrackId)
         },
     )
+
+    private fun sayHowSupportEnded(end: ArtistSupport.Outcome) {
+        val text = when (end) {
+            ArtistSupport.Outcome.NOT_OPENED -> R.string.error_generic
+            ArtistSupport.Outcome.PAID -> R.string.support_thanks
+            ArtistSupport.Outcome.NOT_PAID -> R.string.support_not_paid
+            ArtistSupport.Outcome.FAILED -> R.string.support_unchecked
+        }
+        android.widget.Toast.makeText(getApplication(), getString(text), android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    val trackSupport: TrackSupport = TrackSupport(
+        viewModelScope, api,
+        openPage = ::openSupportPage,
+        pending = { playerPrefs.getPendingPurchase() },
+        keepPending = { playerPrefs.setPendingPurchase(it) },
+        onEnd = ::sayHowSupportEnded,
+        onDownloadFailed = ::trackSupportFailed,
+    )
+
+    internal fun trackSupportFailed() = sayItFailed()
+
+    /** Opens the payment page for a track its artist sells, unless signed out. */
+    fun buyTrack(trackId: Long, extra: Int, onOpened: () -> Unit) {
+        if (requireSignedInForCommentAction(getString(R.string.login_to_interact))) trackSupport.buy(trackId, extra, onOpened)
+    }
 
     private fun openSupportPage(url: String) {
         val tab = androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build()
@@ -5619,9 +5577,7 @@ query CommentsWithReactions(
         private set
     var reportedComments by mutableStateOf(playerPrefs.getReportedComments())
         private set
-    var blockedUsers by mutableStateOf<Set<Long>>(emptySet())
-        private set
-    private var blockedUsersOf = 0L
+    val blockedUsers: Set<Long> get() = com.alananasss.kittytune.data.AccountBlocks.ids
 
     private fun creatorUrn(t: Track): String? =
         (t.user?.id?.takeIf { it > 0L } ?: parseSoundCloudUrnId(t.user?.urn)).takeIf { it > 0L }?.let { "soundcloud:users:$it" }
@@ -5670,23 +5626,8 @@ query CommentsWithReactions(
         }
     }
 
-    private fun loadBlockedUsers() {
-        val me = if (tokenManager.isGuestMode()) 0L else currentUserId
-        if (blockedUsersOf == me) return
-        blockedUsersOf = me
-        blockedUsers = emptySet()
-        if (me == 0L) return
-        viewModelScope.launch {
-            try {
-                val ids = api.getBlockedUsers().mapNotNullTo(HashSet()) { urn -> parseSoundCloudUrnId(urn).takeIf { it > 0L } }
-                if (blockedUsersOf == me) blockedUsers = blockedUsers + ids
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                if (blockedUsersOf == me) blockedUsersOf = 0L  // asked again with the next comments
-            }
-        }
-    }
+    private fun loadBlockedUsers() =
+        com.alananasss.kittytune.data.AccountBlocks.load(if (tokenManager.isGuestMode()) 0L else currentUserId)
 
     /** Runs one change to a comment on SoundCloud, then [onDone] once it is accepted. */
     private fun changeComment(comment: Comment, send: suspend () -> retrofit2.Response<Unit>, onDone: () -> Unit) {
@@ -5732,10 +5673,7 @@ query CommentsWithReactions(
 
     fun setCommentAuthorBlocked(comment: Comment, blocked: Boolean) {
         val author = comment.user?.id?.takeIf { it > 0L } ?: return
-        changeComment(comment, { if (blocked) api.blockUser(author) else api.unblockUser(author) }) {
-            blockedUsers = if (blocked) blockedUsers + author else blockedUsers - author
-            if (blocked) emitUiEvent(getString(R.string.comment_user_blocked)) else emitUiEvent(getString(R.string.comment_user_unblocked))
-        }
+        if (requireSignedInForCommentAction()) com.alananasss.kittytune.data.AccountBlocks.set(author, blocked)
     }
 
     fun toggleCommentLike(comment: Comment) {
@@ -5782,6 +5720,7 @@ query CommentsWithReactions(
     fun fetchUserProfile() {
         if (tokenManager.isGuestMode() || tokenManager.getAccessToken().isNullOrEmpty()) {
             com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = null
+            com.alananasss.kittytune.data.AccountBlocks.load(0L)
             return
         }
 
@@ -5789,6 +5728,7 @@ query CommentsWithReactions(
             try {
                 val me = api.getMePreferMobile()
                 currentUserId = me.id
+                loadBlockedUsers()
                 currentUser = me
                 playerPrefs.setCachedUserId(me.id)
                 playerPrefs.setCachedUsername(me.username)
@@ -5796,6 +5736,8 @@ query CommentsWithReactions(
                 com.alananasss.kittytune.data.together.Together.defaultName = me.username
                 com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = me.avatarUrl
                 SoundCloudTelemetryTracker.updateCurrentUserId(me.id)
+                com.alananasss.kittytune.ui.widget.LikesWidget.refresh(getApplication())
+                com.alananasss.kittytune.ui.widget.CommunityWidget.refresh(getApplication())
             } catch (_: Exception) {
             }
         }

@@ -157,6 +157,7 @@ class TokenManager(private val context: Context) {
 
         com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = null
         try { com.alananasss.kittytune.data.local.PlayerPreferences(context).setCachedAvatarUrl(null) } catch (_: Throwable) {}
+        AccountBlocks.load(0L)
 
         LikeRepository.clear()
         RepostRepository.clear()
@@ -167,9 +168,15 @@ class TokenManager(private val context: Context) {
         context.getSharedPreferences("home_cache", Context.MODE_PRIVATE).edit().clear().apply()
         context.getSharedPreferences("library_prefs", Context.MODE_PRIVATE).edit().clear().apply()
         com.alananasss.kittytune.ui.library.LibraryUploadsCache.clearOnLogout(context)
+        com.alananasss.kittytune.data.search.SearchLibrary.clear()
         com.alananasss.kittytune.ui.home.ArtistReleasesCache.init(context)
         com.alananasss.kittytune.ui.home.ArtistReleasesCache.clear()
         DownloadManager.resetFollowingsSyncCache(context)
+        // Nobody is signed in: what is remembered of the last account must not pass for the current one.
+        com.alananasss.kittytune.data.local.PlayerPreferences(context).apply {
+            setCachedUserId(0L)
+            setCachedUsername(null)
+        }
 
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             try {

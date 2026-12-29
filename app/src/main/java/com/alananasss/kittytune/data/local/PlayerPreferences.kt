@@ -313,6 +313,20 @@ enum class AppLanguage(val code: String) {
     BRAZILIAN_PORTUGUESE("pt-BR")
 }
 
+enum class TrackSwipeAction(
+    @StringRes val titleRes: Int,
+    @StringRes val descRes: Int,
+) {
+    REMOVE(
+        titleRes = R.string.track_swipe_action_remove,
+        descRes = R.string.track_swipe_action_remove_desc,
+    ),
+    PLAY_NEXT(
+        titleRes = R.string.track_swipe_action_play_next,
+        descRes = R.string.track_swipe_action_play_next_desc,
+    );
+}
+
 enum class TrackRemovalMethod(
     @StringRes val titleRes: Int,
     @StringRes val descRes: Int
@@ -414,8 +428,10 @@ class PlayerPreferences(context: Context) {
             "trim",
             "duet_lyrics_blacklist",
             "share_card",
-            "dj_flow"
+            "dj_flow",
+            "report",
         )
+        private const val KEY_REPORT_TILE_CHOSEN = "menu_tiles_report_chosen"
         fun defaultHiddenMenuTiles(menu: String): Set<String> =
             if (menu == MENU_TRACK) DEFAULT_HIDDEN_TRACK_TILES else emptySet()
         const val KEY_SHOW_REMAINING_TIME = "show_remaining_time"
@@ -485,6 +501,8 @@ class PlayerPreferences(context: Context) {
         const val KEY_SOUNDCLOUD_REACTIONS_BAR = "soundcloud_reactions_bar_enabled"
         const val KEY_PANEL_TOP_FANS = "panel_top_fans_shown"
         const val KEY_PANEL_BADGES = "panel_badges_shown"
+        const val KEY_PANEL_SUPPORT = "panel_support_shown"
+        const val KEY_PENDING_PURCHASE = "pending_track_purchase"
         const val KEY_FREE_SUPPORT = "send_support_emoji_unpaid"
         const val KEY_PENDING_SUPPORT = "pending_artist_support"
         const val KEY_SOUNDCLOUD_PARALLAX = "soundcloud_parallax_enabled"
@@ -719,6 +737,7 @@ class PlayerPreferences(context: Context) {
         private const val KEY_WAVEFORM_COMMENTS = "waveform_comments_enabled"
         private const val KEY_TRACK_REMOVAL_METHOD = "track_removal_method"
         private const val KEY_LAST_ACTIVE_TRACK_REMOVAL_METHOD = "last_active_track_removal_method"
+        private const val KEY_TRACK_SWIPE_ACTION = "track_swipe_action"
 
         const val KEY_APP_HAPTIC_MODE = "app_haptics_mode"
         const val KEY_HAPTICS_ENABLED = "haptics_enabled"
@@ -2602,6 +2621,12 @@ class PlayerPreferences(context: Context) {
     /** The top fans and the badges beside a track's numbers, both off until asked for. */
     fun getPanelTopFansShown(): Boolean = prefs.getBoolean(KEY_PANEL_TOP_FANS, false)
     fun setPanelTopFansShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_TOP_FANS, shown) }
+    /** The way to help the artist, beside the numbers of a track. */
+    fun getPanelSupportShown(): Boolean = prefs.getBoolean(KEY_PANEL_SUPPORT, true)
+    fun setPanelSupportShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_SUPPORT, shown) }
+    fun getPendingPurchase(): String? = prefs.getString(KEY_PENDING_PURCHASE, null)
+    fun setPendingPurchase(value: String?) = prefs.edit { if (value == null) remove(KEY_PENDING_PURCHASE) else putString(KEY_PENDING_PURCHASE, value) }
+
     fun getPanelBadgesShown(): Boolean = prefs.getBoolean(KEY_PANEL_BADGES, false)
     fun setPanelBadgesShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_BADGES, shown) }
 
@@ -2746,6 +2771,7 @@ class PlayerPreferences(context: Context) {
                     remove(KEY_FREE_SUPPORT)
                     remove(KEY_PANEL_TOP_FANS)
                     remove(KEY_PANEL_BADGES)
+                    remove(KEY_PANEL_SUPPORT)
                     remove(KEY_SOUNDCLOUD_PARALLAX)
                     for (i in 0..4) {
                         remove("${KEY_SOUNDCLOUD_SLOT_PREFIX}$i")
@@ -2799,6 +2825,7 @@ class PlayerPreferences(context: Context) {
             remove(KEY_FREE_SUPPORT)
             remove(KEY_PANEL_TOP_FANS)
             remove(KEY_PANEL_BADGES)
+            remove(KEY_PANEL_SUPPORT)
             remove(KEY_SOUNDCLOUD_PARALLAX)
             for (i in 0..4) {
                 remove("${KEY_SOUNDCLOUD_SLOT_PREFIX}$i")
@@ -3472,6 +3499,34 @@ class PlayerPreferences(context: Context) {
         }
     }
 
+    /**
+     * Controls what swiping a track row does. Defaults to [TrackSwipeAction.REMOVE] to preserve
+     * KittyTune's existing behavior until the user opts into SoundCloud-style Swipe-to-Play-Next.
+     */
+    fun getTrackSwipeAction(): TrackSwipeAction {
+        val raw = prefs.getString(KEY_TRACK_SWIPE_ACTION, TrackSwipeAction.REMOVE.name)
+        return try {
+            TrackSwipeAction.valueOf(raw ?: TrackSwipeAction.REMOVE.name)
+        } catch (_: Exception) {
+            TrackSwipeAction.REMOVE
+        }
+    }
+
+    fun getTrackSwipeActionFlow(): kotlinx.coroutines.flow.Flow<TrackSwipeAction> = kotlinx.coroutines.flow.callbackFlow {
+        trySend(getTrackSwipeAction())
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_TRACK_SWIPE_ACTION) {
+                trySend(getTrackSwipeAction())
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    fun setTrackSwipeAction(action: TrackSwipeAction) {
+        prefs.edit { putString(KEY_TRACK_SWIPE_ACTION, action.name) }
+    }
+
     fun setCachedUserId(id: Long) {
         prefs.edit { putLong(KEY_CACHED_USER_ID, id) }
     }
@@ -3750,9 +3805,14 @@ class PlayerPreferences(context: Context) {
             }
         }
         val raw = prefs.getString(key, null) ?: return defaultHiddenMenuTiles(menu)
-        return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val stored = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        // A choice saved before "Report" was off by default does not mention it, which is not the same as wanting it.
+        return if (menu == MENU_TRACK && !prefs.getBoolean(KEY_REPORT_TILE_CHOSEN, false)) stored + "report" else stored
     }
-    fun setHiddenMenuTiles(menu: String, tiles: Set<String>) = prefs.edit { putString("menu_tiles_hidden_$menu", tiles.joinToString(",")) }
+    fun setHiddenMenuTiles(menu: String, tiles: Set<String>) = prefs.edit {
+        if (menu == MENU_TRACK) putBoolean(KEY_REPORT_TILE_CHOSEN, true)
+        putString("menu_tiles_hidden_$menu", tiles.joinToString(","))
+    }
 
     fun getMenuTileOrder(menu: String): List<String> {
         val raw = prefs.getString("menu_tile_order_$menu", null) ?: return emptyList()

@@ -1,18 +1,20 @@
-    package com.alananasss.kittytune.ui.widget
+package com.alananasss.kittytune.ui.widget
 
-    import androidx.glance.appwidget.GlanceAppWidget
-    import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
 
-    class MusicWidgetReceiver : GlanceAppWidgetReceiver() {
-        override val glanceAppWidget: GlanceAppWidget = MusicWidget()
+class MusicWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = MusicWidget()
 
-        override fun onUpdate(
-            context: android.content.Context,
-            appWidgetManager: android.appwidget.AppWidgetManager,
-            appWidgetIds: IntArray,
-        ) {
-            super.onUpdate(context, appWidgetManager, appWidgetIds)
-            MusicWidget.onWidgetAdded(context)
-        }
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        MusicWidget.update(context.applicationContext, force = true)
     }
 
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        MusicWidget.update(context.applicationContext, force = true)
+    }
+}

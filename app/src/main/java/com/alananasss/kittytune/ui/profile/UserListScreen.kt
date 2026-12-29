@@ -24,7 +24,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.alananasss.kittytune.KittyTuneApp
 import com.alananasss.kittytune.R
+import com.alananasss.kittytune.core.str
+import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.hapticClickable
@@ -53,6 +56,7 @@ fun UserListScreen(
     type: String,
     onBack: () -> Unit,
     onUserClick: (Long) -> Unit,
+    onFriends: () -> Unit = {},
     viewModel: UserListViewModel = viewModel()
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -64,8 +68,9 @@ fun UserListScreen(
     val listState = rememberLazyListState()
     var selectedFilter by remember { mutableStateOf(UserFilterType.ALL) }
 
-    val title =
-        if (type == "followers") stringResource(R.string.profile_followers) else stringResource(R.string.profile_followings)
+    val myId = remember { PlayerPreferences(KittyTuneApp.instance).getCachedUserId() }
+    val mine = userId == myId
+    val title = userListTitle(type, mine)
 
     val artistsCount = remember(viewModel.users.size) { viewModel.users.count { it.isArtist } }
     val profilesCount = remember(viewModel.users.size) { viewModel.users.count { !it.isArtist } }
@@ -127,7 +132,18 @@ fun UserListScreen(
                     .padding(innerPadding)
                     .fillMaxSize()
             ) {
-                if (viewModel.users.isNotEmpty()) {
+                if (type == "followings" && mine) item(key = "friends") { TrueFriendsRow(onFriends) }
+                if (type == FRIENDS && viewModel.users.isEmpty()) item(key = "no_friends") {
+                    Text(
+                        str("friends_empty"),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(32.dp),
+                    )
+                }
+                // SoundCloud only gives friends' names and pictures: nothing to sort artists from profiles with.
+                if (type != FRIENDS && viewModel.users.isNotEmpty()) {
                     item {
                         ExpressiveConnectedButtonGroup(
                             options = listOf(UserFilterType.ALL, UserFilterType.ARTISTS, UserFilterType.PROFILES),
@@ -271,44 +287,46 @@ fun UserRow(user: User, onClick: () -> Unit) {
 
             Spacer(Modifier.height(3.dp))
 
-            val formattedFollowers = NumberFormat.getNumberInstance(Locale.getDefault()).format(user.followersCount)
-            val followersLabel = if (user.followersCount <= 1) {
-                stringResource(R.string.profile_followers).removeSuffix("s")
-            } else {
-                stringResource(R.string.profile_followers)
-            }
-
-            val tracksLabel = if (user.trackCount <= 1) {
-                stringResource(R.string.profile_tracks).removeSuffix("s")
-            } else {
-                stringResource(R.string.profile_tracks)
-            }
-
-            val playlistsLabel = stringResource(R.string.lib_playlists)
-
-            val city = user.city?.trim()?.takeIf { it.isNotBlank() }
-            val country = (user.countryCode?.trim() ?: user.country?.trim())?.takeIf { it.isNotBlank() }
-            val location = listOfNotNull(city, country).joinToString(", ").takeIf { it.isNotBlank() }
-
-            val statsDetails = buildList {
-                add("$formattedFollowers $followersLabel")
-                if (user.isArtist && user.trackCount > 0) {
-                    add("${user.trackCount} $tracksLabel")
-                } else if (!user.isArtist && user.playlistCount > 0) {
-                    add("${user.playlistCount} $playlistsLabel")
+            if (user.followersCount > 0) {
+                val formattedFollowers = NumberFormat.getNumberInstance(Locale.getDefault()).format(user.followersCount)
+                val followersLabel = if (user.followersCount <= 1) {
+                    stringResource(R.string.profile_followers).removeSuffix("s")
+                } else {
+                    stringResource(R.string.profile_followers)
                 }
-                if (location != null) {
-                    add(location)
-                }
-            }.joinToString(" • ")
 
-            Text(
-                text = statsDetails,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+                val tracksLabel = if (user.trackCount <= 1) {
+                    stringResource(R.string.profile_tracks).removeSuffix("s")
+                } else {
+                    stringResource(R.string.profile_tracks)
+                }
+
+                val playlistsLabel = stringResource(R.string.lib_playlists)
+
+                val city = user.city?.trim()?.takeIf { it.isNotBlank() }
+                val country = (user.countryCode?.trim() ?: user.country?.trim())?.takeIf { it.isNotBlank() }
+                val location = listOfNotNull(city, country).joinToString(", ").takeIf { it.isNotBlank() }
+
+                val statsDetails = buildList {
+                    add("$formattedFollowers $followersLabel")
+                    if (user.isArtist && user.trackCount > 0) {
+                        add("${user.trackCount} $tracksLabel")
+                    } else if (!user.isArtist && user.playlistCount > 0) {
+                        add("${user.playlistCount} $playlistsLabel")
+                    }
+                    if (location != null) {
+                        add(location)
+                    }
+                }.joinToString(" • ")
+
+                Text(
+                    text = statsDetails,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

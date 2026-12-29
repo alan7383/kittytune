@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFBFE" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <!-- Avatar circle -->
+    <item
+        android:width="36dp"
+        android:height="36dp"
+        android:left="14dp"
+        android:top="14dp">
+        <shape android:shape="oval">
+            <solid android:color="#EADDFF" />
+        </shape>
+    </item>
+    <!-- Title pill -->
+    <item
+        android:width="88dp"
+        android:height="14dp"
+        android:left="60dp"
+        android:top="16dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#1C1B1F" />
+            <corners android:radius="7dp" />
+        </shape>
+    </item>
+    <!-- Subtitle count pill -->
+    <item
+        android:width="56dp"
+        android:height="12dp"
+        android:left="60dp"
+        android:top="34dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#E8DEF8" />
+            <corners android:radius="6dp" />
+        </shape>
+    </item>
+    <!-- Cookie heart badge top right -->
+    <item
+        android:width="32dp"
+        android:height="32dp"
+        android:right="14dp"
+        android:top="16dp"
+        android:gravity="top|right">
+        <shape android:shape="oval">
+            <solid android:color="#EADDFF" />
+        </shape>
+    </item>
+    <!-- Track squares -->
+    <item
+        android:width="64dp"
+        android:height="64dp"
+        android:left="14dp"
+        android:bottom="14dp"
+        android:gravity="bottom|left">
+        <shape android:shape="rectangle">
+            <solid android:color="#E7E0EC" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+    <item
+        android:width="64dp"
+        android:height="64dp"
+        android:left="86dp"
+        android:bottom="14dp"
+        android:gravity="bottom|left">
+        <shape android:shape="rectangle">
+            <solid android:color="#F3EDF7" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+    <item
+        android:width="64dp"
+        android:height="64dp"
+        android:left="158dp"
+        android:bottom="14dp"
+        android:gravity="bottom|left">
+        <shape android:shape="rectangle">
+            <solid android:color="#E7E0EC" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+</layer-list>
