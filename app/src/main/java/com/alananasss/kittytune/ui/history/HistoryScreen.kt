@@ -268,7 +268,7 @@ fun HistoryScreen(
             com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup(
                 options = listOf(HistoryTab.TRACKS, HistoryTab.CONTEXTS),
                 selectedOption = currentTab,
-                onOptionSelected = { historyViewModel.selectedTab = it },
+                onOptionSelected = { historyViewModel.selectTab(it) },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 labelProvider = { tab ->
                     Text(
