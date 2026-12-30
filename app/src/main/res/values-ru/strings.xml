@@ -5471,4 +5471,6 @@
     <string name="track_swipe_action_play_next">Включить следующим</string>
     <string name="track_swipe_action_play_next_desc">Свайп вправо по любому треку в списках добавит его следующим в очередь</string>
     <string name="track_swipe_default_badge">По умолчанию</string>
+    <string name="offline_backup_title">Всё ещё доступно</string>
+    <string name="offline_backup_sub">Недавнее, без сети</string>
 </resources>

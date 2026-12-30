@@ -5410,4 +5410,6 @@
     <string name="track_swipe_action_play_next">Sıradaki olarak çal</string>
     <string name="track_swipe_action_play_next_desc">Listelerdeki herhangi bir parçayı sağa kaydırarak sıranın önüne ekle</string>
     <string name="track_swipe_default_badge">Varsayılan</string>
+    <string name="offline_backup_title">Hâlâ kullanılabilir</string>
+    <string name="offline_backup_sub">Son dinlenenler, internetsiz</string>
 </resources>

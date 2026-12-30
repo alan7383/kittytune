@@ -5419,4 +5419,6 @@
     <string name="track_swipe_action_play_next">Tocar em seguida</string>
     <string name="track_swipe_action_play_next_desc">Deslize para a direita em qualquer faixa das listas para adicioná-la em seguida na fila</string>
     <string name="track_swipe_default_badge">Padrão</string>
+    <string name="offline_backup_title">Ainda disponíveis</string>
+    <string name="offline_backup_sub">Ouvidas há pouco, sem rede</string>
 </resources>

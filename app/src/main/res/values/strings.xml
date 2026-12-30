@@ -5433,4 +5433,6 @@
     <string name="track_swipe_action_play_next">Play next</string>
     <string name="track_swipe_action_play_next_desc">Swipe right on any track across lists and search results to queue it next</string>
     <string name="track_swipe_default_badge">Default</string>
+    <string name="offline_backup_title">Still here</string>
+    <string name="offline_backup_sub">Played lately, no network needed</string>
 </resources>

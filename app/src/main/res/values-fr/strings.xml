@@ -5423,4 +5423,6 @@
     <string name="track_swipe_action_play_next">Lire ensuite</string>
     <string name="track_swipe_action_play_next_desc">Glisse vers la droite sur n\'importe quel titre pour l\'ajouter juste après dans la file</string>
     <string name="track_swipe_default_badge">Par défaut</string>
+    <string name="offline_backup_title">Toujours disponibles</string>
+    <string name="offline_backup_sub">Écoutés récemment, sans réseau</string>
 </resources>

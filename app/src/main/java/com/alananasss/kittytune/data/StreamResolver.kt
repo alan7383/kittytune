@@ -314,6 +314,9 @@
                         Log.e(TAG, "Error checking local file", e)
                     }
                     if (track.playbackKey().source == "local") return@run null
+                    if (!forDownload && !com.alananasss.kittytune.utils.NetworkUtils.isInternetAvailable(context)) {
+                        OfflineBackup.stream(context, track)?.let { return@run it }
+                    }
                     if (isYoutubeTrack(track)) {
                         Log.d(TAG, "Resolving YouTube track: ${track.title}")
                         val url = resolveFromYoutubeDirect(context, track)
@@ -455,10 +458,11 @@
                     }
                 }
 
-                if (!forDownload) {
-                    resolved?.let { com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.onStreamSource(track.id, it.source) }
-                }
-                resolved
+                if (forDownload) return@withContext resolved
+                // A network that is there but answers nothing is as good as none.
+                val playable = resolved?.also { OfflineBackup.remember(context, track, it) } ?: OfflineBackup.stream(context, track)
+                playable?.let { com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.onStreamSource(track.id, it.source) }
+                playable
             }
         }
 

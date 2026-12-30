@@ -5412,4 +5412,6 @@
     <string name="track_swipe_action_play_next">Phát tiếp theo</string>
     <string name="track_swipe_action_play_next_desc">Vuốt sang phải trên bất kỳ bài hát nào trong danh sách để thêm vào tiếp theo</string>
     <string name="track_swipe_default_badge">Mặc định</string>
+    <string name="offline_backup_title">Vẫn nghe được</string>
+    <string name="offline_backup_sub">Nghe gần đây, không cần mạng</string>
 </resources>

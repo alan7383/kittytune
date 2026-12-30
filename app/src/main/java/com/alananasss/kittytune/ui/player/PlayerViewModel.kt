@@ -10283,7 +10283,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private suspend fun canPlayOffline(track: Track): Boolean = withContext(Dispatchers.IO) {
         val path = findLocalTrack(track)?.let { com.alananasss.kittytune.data.DownloadHealth.playablePath(context, it) }
         when {
-            path == null -> false
+            path == null -> com.alananasss.kittytune.data.OfflineBackup.stream(context, track) != null
             path.startsWith("exo_cache://") -> com.alananasss.kittytune.data.OfflineDrmLicenses.resolve(context, path) != null
             else -> true
         }

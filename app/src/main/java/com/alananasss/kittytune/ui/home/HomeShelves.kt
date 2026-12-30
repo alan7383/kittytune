@@ -660,7 +660,7 @@ private fun CarouselShelf(
 }
 
 @Composable
-private fun ShelfRow(gap: Dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+internal fun ShelfRow(gap: Dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = homeGutter()),
         horizontalArrangement = Arrangement.spacedBy(gap),
@@ -674,7 +674,7 @@ private fun ShelfRow(gap: Dp, content: androidx.compose.foundation.lazy.LazyList
 private fun PlayingBadge(playing: Boolean, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     if (!playing) return
     Box(
-        Modifier
+        modifier
             .size(size)
             .clip(MaterialShapes.Cookie9Sided.toShape())
             .background(MaterialTheme.colorScheme.primary),

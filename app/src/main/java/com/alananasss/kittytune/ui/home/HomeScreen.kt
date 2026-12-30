@@ -17,6 +17,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -707,7 +708,10 @@ fun HomeScreen(
                 } else if (homeViewModel.isOfflineMode && homeViewModel.homeSections.isEmpty()) {
                     OfflineHomeView(
                         onRetry = { homeViewModel.refreshData() },
-                        onGoToDownloads = { onNavigate("downloads") }
+                        onGoToDownloads = { onNavigate("downloads") },
+                        backup = rememberOfflineBackup(true).orEmpty().takeIf { it.isNotEmpty() }?.let { tracks ->
+                            { OfflineShelf(tracks, playerViewModel) }
+                        },
                     )
                 } else {
                     val pullRefreshState = rememberPullToRefreshState()
@@ -821,6 +825,7 @@ fun HomeContent(
     val scrollState = rememberLazyListState()
     // Let vertical swipes on the landscape navigation rail scroll the home feed.
     RegisterLandscapeScrollable(scrollState)
+    val offlineBackup = rememberOfflineBackup(homeViewModel.isOfflineMode)
     val allSections = homeViewModel.homeSections
     val shortcuts = allSections.firstOrNull { it.layout == HomeLayout.SHORTCUTS }
     val shelves = remember(allSections.toList()) {
@@ -949,6 +954,10 @@ fun HomeContent(
                     }
                 }
             }
+        }
+
+        if (!offlineBackup.isNullOrEmpty()) {
+            item(key = "offline_backup") { OfflineShelf(offlineBackup, playerViewModel) }
         }
 
         items(feedEntries, key = { it.stableKey }) { entry ->
@@ -4979,75 +4988,82 @@ fun HistoryCard(
 @Composable
 fun OfflineHomeView(
     onRetry: () -> Unit,
-    onGoToDownloads: () -> Unit
+    onGoToDownloads: () -> Unit,
+    backup: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .verticalScroll(rememberScrollState())
+            .padding(top = 32.dp, bottom = if (backup != null) 180.dp else 32.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        Surface(
-            modifier = Modifier.size(120.dp),
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Rounded.CloudOff,
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
+        if (backup != null) {
+            backup()
+            Spacer(Modifier.height(40.dp))
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Surface(
+                modifier = Modifier.size(120.dp),
+                shape = RoundedCornerShape(32.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudOff,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
-        }
 
-        Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(32.dp))
 
-        Text(
-            text = stringResource(R.string.home_offline_title),
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.5).sp
-            ),
-            textAlign = TextAlign.Center
-        )
+            Text(
+                text = stringResource(R.string.home_offline_title),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.5).sp
+                ),
+                textAlign = TextAlign.Center
+            )
 
-        Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
 
-        Text(
-            text = stringResource(R.string.home_offline_desc),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
+            Text(
+                text = stringResource(R.string.home_offline_desc),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
 
-        Spacer(Modifier.height(48.dp))
+            Spacer(Modifier.height(48.dp))
 
-        Button(
-            onClick = hapticAction(HapticKind.MEDIUM, onRetry),
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = PaddingValues(horizontal = 24.dp)
-        ) {
-            Icon(Icons.Rounded.Refresh, null)
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.home_offline_btn_retry), fontWeight = FontWeight.Bold)
-        }
+            Button(
+                onClick = hapticAction(HapticKind.MEDIUM, onRetry),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = PaddingValues(horizontal = 24.dp)
+            ) {
+                Icon(Icons.Rounded.Refresh, null)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.home_offline_btn_retry), fontWeight = FontWeight.Bold)
+            }
 
-        Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
 
-        FilledTonalButton(
-            onClick = hapticAction(HapticKind.UI, onGoToDownloads),
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = PaddingValues(horizontal = 24.dp)
-        ) {
-            Icon(Icons.Rounded.Download, null)
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.home_offline_btn_downloads), fontWeight = FontWeight.Bold)
+            FilledTonalButton(
+                onClick = hapticAction(HapticKind.UI, onGoToDownloads),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = PaddingValues(horizontal = 24.dp)
+            ) {
+                Icon(Icons.Rounded.Download, null)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.home_offline_btn_downloads), fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

@@ -5426,4 +5426,6 @@
     <string name="track_swipe_action_play_next">Als Nächstes abspielen</string>
     <string name="track_swipe_action_play_next_desc">Bei jedem Titel in Listen und Suchergebnissen nach rechts wischen, um ihn als Nächstes abzuspielen</string>
     <string name="track_swipe_default_badge">Standard</string>
+    <string name="offline_backup_title">Weiterhin verfügbar</string>
+    <string name="offline_backup_sub">Zuletzt gehört, ohne Netz</string>
 </resources>
