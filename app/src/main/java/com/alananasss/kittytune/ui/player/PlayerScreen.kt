@@ -1919,7 +1919,7 @@ fun PlayerHeader(
     subContentColor: Color,
     accentColor: Color
 ) {
-    val context = viewModel.currentContext
+    val context = viewModel.uiCurrentContext
 
     val textShadow = androidx.compose.ui.graphics.Shadow(
         color = Color.Black.copy(alpha = 0.5f),
@@ -13931,9 +13931,9 @@ fun PhoneLandscapePlayerView(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp
                     )
-                    if (viewModel.currentContext != null) {
+                    if (viewModel.uiCurrentContext != null) {
                         Text(
-                            text = viewModel.currentContext?.displayText ?: "",
+                            text = viewModel.uiCurrentContext?.displayText ?: "",
                             style = MaterialTheme.typography.labelSmall,
                             color = subContentColor,
                             maxLines = 1,

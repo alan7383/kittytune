@@ -72,6 +72,7 @@ fun AudioPlaybackSettingsScreen(
     val prefs = remember { PlayerPreferences(context) }
 
     var autoplayEnabled by remember { mutableStateOf(prefs.getAutoplayEnabled()) }
+    var autoplayAhead by remember { mutableStateOf(prefs.getAutoplayAheadEnabled()) }
     var stopOnTaskClear by remember { mutableStateOf(prefs.getStopOnTaskClear()) }
     var persistentQueueEnabled by remember { mutableStateOf(prefs.getPersistentQueueEnabled()) }
     var queueAutoArchiveEnabled by remember { mutableStateOf(prefs.getQueueAutoArchiveEnabled()) }
@@ -130,8 +131,19 @@ fun AudioPlaybackSettingsScreen(
                                 subtitle = stringResource(R.string.pref_autoplay_sub),
                                 hasSwitch = true,
                                 switchState = autoplayEnabled,
-                                onSwitchChange = { autoplayEnabled = it; prefs.setAutoplayEnabled(it) },
+                                onSwitchChange = { autoplayEnabled = it; playerViewModel.setAutoplay(it) },
                                 highlightKey = "pref_autoplay"
+                            )
+                        }
+                        if (autoplayEnabled) add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_autoplay_ahead),
+                                subtitle = stringResource(R.string.pref_autoplay_ahead_sub),
+                                hasSwitch = true,
+                                switchState = autoplayAhead,
+                                onSwitchChange = { autoplayAhead = it; playerViewModel.setAutoplayAhead(it) },
+                                highlightKey = "pref_autoplay_ahead"
                             )
                         }
                         add { shape ->

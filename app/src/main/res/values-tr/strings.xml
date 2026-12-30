@@ -854,6 +854,8 @@
     <string name="pref_audio_subtitle">Ekolayzer, çalma, geçişler ve titreşimler</string>
     <string name="pref_autoplay">Otomatik Çalma</string>
     <string name="pref_autoplay_sub">Sıra bittiğinde benzer parçaları çal</string>
+    <string name="pref_autoplay_ahead">Benzer parçalar önceden</string>
+    <string name="pref_autoplay_ahead_sub">Sıranın ardından yaklaşık 10 benzer parçayı hazır tut</string>
     <string name="pref_stop_on_task_clear">Uygulama kapatıldığında müziği durdur</string>
     <string name="pref_persist_queue">Sırayı Kaydet</string>
     <string name="pref_persist_queue_sub">Yeniden başlatmanın ardından çalmayı sürdür</string>

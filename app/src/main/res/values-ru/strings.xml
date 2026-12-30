@@ -664,6 +664,8 @@
     <string name="pref_audio_subtitle">Эквалайзер, воспроизведение, переходы и тактильный отклик</string>
     <string name="pref_autoplay">Автовоспроизведение</string>
     <string name="pref_autoplay_sub">Воспроизводить похожие треки по окончании очереди</string>
+    <string name="pref_autoplay_ahead">Похожие треки заранее</string>
+    <string name="pref_autoplay_ahead_sub">Держать около 10 похожих треков наготове после очереди</string>
     <string name="pref_stop_on_task_clear">Остановить музыку при закрытии приложения</string>
     <string name="pref_persist_queue">Сохранить очередь</string>
     <string name="pref_persist_queue_sub">Восстановление воспроизведения после перезапуска</string>

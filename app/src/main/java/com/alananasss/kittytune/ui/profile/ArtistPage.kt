@@ -18,6 +18,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -907,6 +908,7 @@ internal fun NewReleaseCard(
     previous: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(if (previous) 20.dp else 24.dp),
 ) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val isTablet = rememberWindowSizeInfo().isTablet
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -928,9 +930,14 @@ internal fun NewReleaseCard(
         modifier = modifier
             .pressScale(interaction, pressedScale = 0.98f)
             .clip(shape)
-            .clickable(interactionSource = interaction, indication = ripple()) {
-                playerViewModel.openArtistRelease(release, context, onNavigate)
-            },
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = ripple(),
+                onLongClick = {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    playerViewModel.showArtistReleaseOptions(release)
+                },
+            ) { playerViewModel.openArtistRelease(release, context, onNavigate) },
     ) {
         Row(Modifier.padding(if (previous) 12.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
             AsyncImage(

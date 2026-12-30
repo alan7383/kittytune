@@ -826,6 +826,8 @@
     <string name="pref_audio_subtitle">Equalizer, Wiedergabe, Übergänge und Haptik</string>
     <string name="pref_autoplay">Autoplay</string>
     <string name="pref_autoplay_sub">Ähnliche Titel abspielen, wenn die Warteschlange endet</string>
+    <string name="pref_autoplay_ahead">Ähnliche Titel im Voraus</string>
+    <string name="pref_autoplay_ahead_sub">Etwa 10 ähnliche Titel nach deiner Warteschlange bereithalten</string>
     <string name="pref_stop_on_task_clear">Musik beim Schließen der App stoppen</string>
     <string name="pref_persist_queue">Warteschlange speichern</string>
     <string name="pref_persist_queue_sub">Wiedergabe nach Neustart fortsetzen</string>

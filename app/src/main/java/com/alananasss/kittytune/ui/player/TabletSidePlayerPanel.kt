@@ -206,7 +206,7 @@ fun TabletSidePlayerPanel(
                 }
 
                 Text(
-                    text = viewModel.currentContext?.displayText ?: track.title.orEmpty(),
+                    text = viewModel.uiCurrentContext?.displayText ?: track.title.orEmpty(),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,

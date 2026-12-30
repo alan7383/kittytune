@@ -858,6 +858,8 @@
 <string name="pref_audio_subtitle">Equalizer, playback, transitions and haptics</string>
 <string name="pref_autoplay">Autoplay</string>
 <string name="pref_autoplay_sub">Play similar tracks when queue ends</string>
+<string name="pref_autoplay_ahead">Similar tracks ahead</string>
+<string name="pref_autoplay_ahead_sub">Keep about 10 similar tracks ready after your queue</string>
 <string name="pref_stop_on_task_clear">Stop music on app close</string>
 <string name="pref_persist_queue">Save Queue</string>
 <string name="pref_persist_queue_sub">Restore playback after restart</string>

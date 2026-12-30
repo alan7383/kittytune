@@ -830,6 +830,8 @@
     <string name="pref_audio_subtitle">Égaliseur, lecture, transitions et haptique</string>
     <string name="pref_autoplay">Lecture automatique</string>
     <string name="pref_autoplay_sub">Jouer des titres similaires à la fin de la file</string>
+    <string name="pref_autoplay_ahead">Titres similaires d’avance</string>
+    <string name="pref_autoplay_ahead_sub">Garder environ 10 titres similaires prêts après ta file</string>
     <string name="pref_stop_on_task_clear">Arrêter la musique à la fermeture</string>
     <string name="pref_persist_queue">Sauvegarder la file d\'attente</string>
     <string name="pref_persist_queue_sub">Restaurer la lecture après redémarrage</string>

@@ -808,6 +808,8 @@
     <string name="pref_audio_subtitle">Bộ cân bằng, phát lại, chuyển tiếp và phản hồi xúc giác</string>
     <string name="pref_autoplay">Tự động phát</string>
     <string name="pref_autoplay_sub">Phát các bài hát tương tự khi hết danh sách chờ</string>
+    <string name="pref_autoplay_ahead">Chuẩn bị trước bài tương tự</string>
+    <string name="pref_autoplay_ahead_sub">Luôn sẵn khoảng 10 bài tương tự sau danh sách chờ</string>
     <string name="pref_stop_on_task_clear">Dừng nhạc khi đóng ứng dụng</string>
     <string name="pref_persist_queue">Lưu danh sách chờ</string>
     <string name="pref_persist_queue_sub">Khôi phục danh sách phát sau khi khởi động lại</string>

@@ -81,6 +81,7 @@ import com.alananasss.kittytune.ui.profile.WrappedHubScreen
 import com.alananasss.kittytune.ui.profile.AllReleasesScreen
 import com.alananasss.kittytune.ui.profile.openArtistRelease
 import com.alananasss.kittytune.ui.profile.rememberVisibleArtistReleases
+import com.alananasss.kittytune.ui.profile.showArtistReleaseOptions
 import com.alananasss.kittytune.ui.common.AchievementNotification
 import com.alananasss.kittytune.ui.common.AchievementNotificationManager
 import com.alananasss.kittytune.ui.common.AchievementPopup
@@ -1297,6 +1298,7 @@ fun MainScreen(
                             AllReleasesScreen(
                                 title = title,
                                 releases = rememberVisibleArtistReleases(homeViewModel.artistReleases),
+                                onOptions = playerViewModel::showArtistReleaseOptions,
                                 onBack = { navController.popBackStack() },
                                 onOpen = { release ->
                                     playerViewModel.openArtistRelease(

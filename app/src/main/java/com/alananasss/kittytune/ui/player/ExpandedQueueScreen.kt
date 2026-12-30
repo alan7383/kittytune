@@ -95,7 +95,7 @@ fun ExpandedQueueScreen(
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
-                    val contextTitle = viewModel.currentContext?.displayText
+                    val contextTitle = viewModel.uiCurrentContext?.displayText
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = if (!contextTitle.isNullOrBlank()) {
@@ -201,7 +201,7 @@ fun QueueContent(
     val listState = rememberLazyListState()
     val queue = viewModel.uiQueueState
     val upNextCount = (queue.size - viewModel.uiCurrentQueueIndex - 1).coerceAtLeast(0)
-    val contextTitle = viewModel.currentContext?.displayText
+    val contextTitle = viewModel.uiCurrentContext?.displayText
 
     Column(
         modifier = Modifier

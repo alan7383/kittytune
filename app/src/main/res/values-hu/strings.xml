@@ -642,6 +642,8 @@
     <string name="pref_audio_subtitle">Hangszínszabályzó, lejátszás, átmenetek és haptika</string>
     <string name="pref_autoplay">Automatikus lejátszás</string>
     <string name="pref_autoplay_sub">Hasonló számok a lista végén</string>
+    <string name="pref_autoplay_ahead">Hasonló számok előre</string>
+    <string name="pref_autoplay_ahead_sub">Körülbelül 10 hasonló szám készenlétben a lista után</string>
     <string name="pref_stop_on_task_clear">Zene leállítása bezáráskor</string>
     <string name="pref_persist_queue">Queue mentése</string>
     <string name="pref_persist_queue_sub">Lejátszás visszaállítása újraindításkor</string>

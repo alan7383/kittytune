@@ -77,6 +77,17 @@ data class PlaybackSnapshot(
         val projected = start + advance.coerceAtMost(Long.MAX_VALUE - start)
         return playbackDurationMs?.let(projected::coerceAtMost) ?: projected
     }
+
+    /** The same state as it is at [nowMs]. A paused one stands still and keeps its time, which decides who is newest. */
+    internal fun projectedTo(nowMs: Long): PlaybackSnapshot {
+        val elapsed = nowMs - updatedAtMs
+        if (!isPlaying || elapsed <= 0L) return this
+        return copy(
+            updatedAtMs = nowMs,
+            positionMs = positionAfter(elapsed),
+            sleepTimerRemainingMs = sleepTimerRemainingMs?.let { (it - elapsed).coerceAtLeast(0L) },
+        )
+    }
 }
 
 /** A last-writer-wins register. Older peers ignore the optional exchange field. */

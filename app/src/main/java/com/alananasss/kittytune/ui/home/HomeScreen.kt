@@ -135,6 +135,7 @@ import com.alananasss.kittytune.ui.profile.ArtistRelease
 import com.alananasss.kittytune.ui.profile.ArtistReleaseStrip
 import com.alananasss.kittytune.ui.profile.SquareCard
 import com.alananasss.kittytune.ui.profile.openArtistRelease
+import com.alananasss.kittytune.ui.profile.showArtistReleaseOptions
 import com.alananasss.kittytune.ui.profile.rememberVisibleArtistReleases
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -5180,6 +5181,7 @@ private fun FromYourArtistsSection(
         )
         ArtistReleaseStrip(
             releases = visible,
+            onOptions = playerViewModel::showArtistReleaseOptions,
             onOpen = { release ->
                 playerViewModel.openArtistRelease(
                     release,

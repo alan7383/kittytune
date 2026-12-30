@@ -858,6 +858,8 @@
     <string name="pref_audio_subtitle">Equalizador, reprodução, transições e vibração</string>
     <string name="pref_autoplay">Reprodução automática</string>
     <string name="pref_autoplay_sub">Reproduza faixas parecidas quando a fila terminar</string>
+    <string name="pref_autoplay_ahead">Faixas parecidas adiantadas</string>
+    <string name="pref_autoplay_ahead_sub">Manter cerca de 10 faixas parecidas prontas depois da fila</string>
     <string name="pref_stop_on_task_clear">Parar a música ao fechar o app</string>
     <string name="pref_persist_queue">Salvar fila</string>
     <string name="pref_persist_queue_sub">Restaure a reprodução ao reiniciar</string>
