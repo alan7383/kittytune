@@ -829,6 +829,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
         isGuestUser = tokenManager.isGuestMode()
         val token = tokenManager.getAccessToken()
+        if (isGuestUser || token.isNullOrEmpty()) {
+            loadJob?.cancel()
+            lastFullLoadMs = 0L
+        }
         if (!isGuestUser && token.isNullOrEmpty()) {
             isLoading = false
             return
@@ -863,6 +867,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     lastFullLoadMs = System.currentTimeMillis()
                     loadOnlineData(user, forceRefresh = forceRefresh)
                 } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
                     Log.e("LibraryVM", "online error or not connected", e)
                     isLoading = false
                 }
@@ -873,9 +878,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun loadOnlineData(user: User, forceRefresh: Boolean = false) {
+    private suspend fun loadOnlineData(user: User, forceRefresh: Boolean = false) {
         DownloadManager.refreshFollowings(force = forceRefresh)
-        viewModelScope.launch {
+        kotlinx.coroutines.coroutineScope {
             try {
                 withContext(Dispatchers.IO) {
                     val likedPlaylistsDeferred = async {
@@ -902,28 +907,30 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             val firstPage = api.getUserTracks(user.id, limit = 50)
                             tracks.addAll(firstPage.collection.filterNotNull())
                             var nextUrl = firstPage.next_href
-                            var pageCount = 0
-                            while (nextUrl != null && pageCount < 5) {
+                            val pages = LibraryPageGuard()
+                            while (nextUrl != null && pages.count < 5) {
+                                pages.visit(nextUrl)
                                 val nextPage = api.getUserTracksNextPage(nextUrl)
                                 tracks.addAll(nextPage.collection.filterNotNull())
                                 nextUrl = nextPage.next_href
-                                pageCount++
                             }
                         } catch (e: Exception) {
                             currentCoroutineContext().ensureActive()
                             Log.e("LibraryVM", "Failed to fetch uploaded tracks", e)
+                            return@async null
                         }
                         tracks
                     }
                     val (likedResponse, likesComplete) = likedPlaylistsDeferred.await()
                     val (postsResponse, postsComplete) = myPostsDeferred.await()
                     val createdResponse = postsResponse.created.map { it.playlist }
-                    val uploadedResponse = uploadedTracksDeferred.await()
-                    withContext(Dispatchers.Main) {
-                        uploadsState.replace(uploadedResponse)
-                        publishUploads()
+                    // Never replace a complete offline cache with a failed or partial response.
+                    uploadedTracksDeferred.await()?.let { uploadedResponse ->
+                        withContext(Dispatchers.Main) {
+                            uploadsState.replace(uploadedResponse)
+                            publishUploads()
+                        }
                     }
-                    Log.d("LibraryVM", "Uploaded tracks count: ${uploadedResponse.size}")
 
                     // Resolve local cover overrides from one Room snapshot, not one query per card.
                     val localPlaylistsById = try {
@@ -1114,8 +1121,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             })
 
                             nextUrl = firstPage.next_href
+                            val pages = LibraryPageGuard()
                             while (nextUrl != null) {
-                                val page = api.getTrackLikesNextPage(nextUrl!!)
+                                val url = nextUrl ?: break
+                                pages.visit(url)
+                                val page = api.getTrackLikesNextPage(url)
                                 allCollectedLikes.addAll(page.collection.mapNotNull { item ->
                                     val t: Track = item.track ?: return@mapNotNull null
                                     val time = com.alananasss.kittytune.data.LikesDeltaSync

@@ -182,7 +182,16 @@ class PlaybackService : MediaLibraryService() {
             }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 super.onPositionDiscontinuity(oldPosition, newPosition, reason)
-                requestUpdate(delayed = false)
+                // A seek changes the remote playhead, but neither widget shows a position.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK &&
+                    oldPosition.mediaItemIndex == newPosition.mediaItemIndex &&
+                    oldPosition.mediaItem == newPosition.mediaItem
+                ) {
+                    refreshDiscordPresence()
+                    com.alananasss.kittytune.wear.WearableStatePublisher.publishCurrentState(this@PlaybackService)
+                } else {
+                    requestUpdate(delayed = false)
+                }
             }
             override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
                 super.onPlaybackParametersChanged(playbackParameters)
@@ -667,6 +676,7 @@ class PlaybackService : MediaLibraryService() {
             // loop was hammering the lyrics providers (and the radio's data plan) forever on
             // tracks that simply have no lyrics. A track change resets the attempt.
             var networkFetchAttemptedForMediaId: String? = null
+        var timeline: com.alananasss.kittytune.data.auto.AndroidAutoLyrics.Timeline? = null
 
             while (serviceScope.isActive && generation == automotiveLyricsGeneration) {
                 val currentTrack = MusicManager.currentTrack
@@ -679,6 +689,7 @@ class PlaybackService : MediaLibraryService() {
                 val mediaId = currentTrack.id.toString()
                 if (mediaId != currentMediaId) {
                     currentMediaId = mediaId
+                    timeline = null
                     originalSubtitle = currentTrack.displayArtist.ifBlank { currentTrack.user?.username ?: getString(R.string.unknown_artist) }
                     lastSegmentKey = null
                     lastSubtitle = null
@@ -742,12 +753,9 @@ class PlaybackService : MediaLibraryService() {
                 val trackDurationMs = player.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET && it > 0L }
                 val positionMs = player.currentPosition.coerceAtLeast(0L)
 
-                val currentLine = com.alananasss.kittytune.data.auto.AndroidAutoLyrics.currentLine(
-                    lines = lines,
-                    positionMs = positionMs,
-                    offsetMs = lyricsOffsetMs,
-                    trackDurationMs = trackDurationMs
-                )
+                val activeTimeline = timeline?.takeIf { it.lines === lines }
+                    ?: com.alananasss.kittytune.data.auto.AndroidAutoLyrics.Timeline(lines).also { timeline = it }
+                val currentLine = activeTimeline.at(positionMs, lyricsOffsetMs, trackDurationMs)
 
                 val isLyric = currentLine != null
                 val subtitle = currentLine?.text ?: originalSubtitle

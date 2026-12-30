@@ -9786,15 +9786,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     private fun cachePlayerArtwork(track: Track) {
-        val url = track.fullResArtwork
-        if (url.isBlank() || url.contains("picsum.photos")) return
-        viewModelScope.launch(Dispatchers.IO) {
-            val cache = com.alananasss.kittytune.utils.PlayerArtworkCache
-            if (cache.pathOrNull(context, track.id) != null) return@launch
-            val bitmap = loadBitmap(url) ?: return@launch
-            runCatching { cache.store(context, track.id, bitmap) }
-                .onFailure { Log.w("PlayerViewModel", "Unable to cache artwork for the widget", it) }
-        }
+        com.alananasss.kittytune.ui.widget.MusicWidget.ensureArtwork(context, track)
     }
 
     private fun startServiceSafe(context: Context, intent: Intent) {

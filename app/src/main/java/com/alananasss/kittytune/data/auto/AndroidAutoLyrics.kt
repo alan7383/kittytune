@@ -28,8 +28,78 @@ object AndroidAutoLyrics {
             .filterNot { lines[it].isBackground }
             .maxByOrNull { lines[it].startTime }
             ?: findCurrentLineIndex(lines, effectivePosition)
+        return render(lines, index, effectivePosition, offsetMs, trackDurationMs, null)
+    }
+
+    /** Owned by one Auto worker. Rebuild the index when the lyrics list is replaced. */
+    internal class Timeline(val lines: List<LyricLine>) {
+        private val ends = LongArray(lines.size)
+        private val latestEnd = LongArray(lines.size)
+        private var sorted = true
+        private var previous: CurrentLine? = null
+        private var previousOffset = 0L
+        private var previousDuration: Long? = null
+
+        init {
+            var maxEnd = Long.MIN_VALUE
+            for (i in lines.indices) {
+                val line = lines[i]
+                if (i > 0 && line.startTime < lines[i - 1].startTime) sorted = false
+                ends[i] = endOf(lines, i)
+                if (!line.isBackground) maxEnd = maxOf(maxEnd, ends[i])
+                latestEnd[i] = maxEnd
+            }
+        }
+
+        private fun lastStarted(position: Long): Int {
+            var lo = 0
+            var hi = lines.size
+            while (lo < hi) {
+                val mid = (lo + hi) ushr 1
+                if (lines[mid].startTime <= position) lo = mid + 1 else hi = mid
+            }
+            return lo - 1
+        }
+
+        private fun indexAt(position: Long): Int {
+            var best = -1
+            var i = lastStarted(position)
+            // Earlier vocal lines can outlive a short overlapping line. On equal
+            // timestamps keep the first active lead, just like maxByOrNull.
+            while (i >= 0 && latestEnd[i] >= position) {
+                if (best >= 0 && lines[i].startTime < lines[best].startTime) break
+                if (!lines[i].isBackground && ends[i] >= position) best = i
+                i--
+            }
+            return if (best >= 0) best else lastStarted(position + 99L)
+        }
+
+        fun at(positionMs: Long, offsetMs: Long, trackDurationMs: Long?): CurrentLine? {
+            if (!sorted) return currentLine(lines, positionMs, offsetMs, trackDurationMs)
+            val position = (positionMs + offsetMs).coerceAtLeast(0L)
+            if (previousOffset != offsetMs || previousDuration != trackDurationMs) previous = null
+            previousOffset = offsetMs
+            previousDuration = trackDurationMs
+            return render(lines, indexAt(position), position, offsetMs, trackDurationMs, previous)
+                .also { previous = it }
+        }
+    }
+
+    private fun select(previous: CurrentLine, position: Long): CurrentLine? {
+        val i = AutomotiveLyricSegmenter.segmentAt(previous.segments, position)
+        val segment = previous.segments.getOrNull(i) ?: return null
+        return if (i == previous.segmentIndex) previous else previous.copy(segmentIndex = i, text = segment.text)
+    }
+
+    private fun render(
+        lines: List<LyricLine>, index: Int, effectivePosition: Long, offsetMs: Long,
+        trackDurationMs: Long?, previous: CurrentLine?,
+    ): CurrentLine? {
         if (index !in lines.indices) return null
 
+        if (previous != null && previous.index == index && effectivePosition < previous.windowEndMs) {
+            return select(previous, effectivePosition)
+        }
         val line = lines[index]
         if (line.isInstrumental) return null
 
@@ -37,8 +107,7 @@ object AndroidAutoLyrics {
         if (text.isEmpty()) return null
 
         val windowStartMs = line.startTime
-        val nextTimestamp = lines.asSequence()
-            .drop(index + 1)
+        val nextTimestamp = lines.subList(index + 1, lines.size).asSequence()
             .filterNot { it.isBackground || it.isInstrumental }
             .map { it.startTime }
             .firstOrNull { it > windowStartMs }
@@ -82,17 +151,20 @@ object AndroidAutoLyrics {
         for (index in lines.indices) {
             val line = lines[index]
             if (line.startTime > position) break
-            val lineEndMs = if (line.endTime > line.startTime) {
-                line.endTime
-            } else if (!line.words.isNullOrEmpty()) {
-                line.words.last().endTime
-            } else {
-                if (index + 1 < lines.size) lines[index + 1].startTime else Long.MAX_VALUE
-            }
+            val lineEndMs = endOf(lines, index)
             if (position <= lineEndMs) {
                 active.add(index)
             }
         }
         return active
+    }
+
+    private fun endOf(lines: List<LyricLine>, index: Int): Long {
+        val line = lines[index]
+        return when {
+            line.endTime > line.startTime -> line.endTime
+            !line.words.isNullOrEmpty() -> line.words.last().endTime
+            else -> lines.getOrNull(index + 1)?.startTime ?: Long.MAX_VALUE
+        }
     }
 }
