@@ -161,15 +161,10 @@ object UsbAudioManager {
     val automixConflictsWithBitPerfect: StateFlow<Boolean> =
         status
             .map { s ->
-                if (!s.bitPerfectActive) return@map false
-                val ctx = appContext
-                val navId = com.alananasss.kittytune.data.MusicManager.contextFlow.value?.navigationId
-                val playlistMix = if (ctx != null && !navId.isNullOrBlank()) {
-                    runCatching {
-                        com.alananasss.kittytune.audio.automix.TransitionStore.isMixModeEnabledAny(ctx, navId)
-                    }.getOrNull()
-                } else null
-                (playlistMix ?: (prefs?.getAutomixEnabled() == true))
+                s.bitPerfectActive && (
+                    prefs?.getAutomixEnabled() == true ||
+                        com.alananasss.kittytune.data.mix.MixModePref.enabled.value
+                    )
             }
             .distinctUntilChanged()
             .stateIn(derivedScope, SharingStarted.Eagerly, false)
