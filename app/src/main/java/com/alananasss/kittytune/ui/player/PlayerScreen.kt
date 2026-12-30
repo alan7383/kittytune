@@ -9678,9 +9678,10 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
     val context = LocalContext.current
     val myId = viewModel.currentUserId
     val isGuest = myId == 0L
-    val replyingTo = viewModel.replyingToComment
     val targetTrack = viewModel.selectedTrackForSheet ?: viewModel.uiCurrentTrack
-    var commentText by remember(targetTrack?.id) { viewModel.commentDraft(targetTrack?.id ?: 0L) }
+    val composer = remember(targetTrack?.id) { SheetCommentComposer(viewModel.commentDraft(targetTrack?.id ?: 0L)) }
+    val replyingTo = composer.reply
+    val commentText = composer.text
     var commentToDelete by remember { mutableStateOf<Comment?>(null) }
     val commentSort = viewModel.commentSort
     val tabs = viewModel.popularComments.sorts
@@ -9691,7 +9692,6 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
 
     LaunchedEffect(targetTrack?.id) {
         targetTrack?.let {
-            viewModel.bindCommentsComposer(it.id)
             viewModel.loadTrackReactions(it.id)
             viewModel.loadComments(refresh = true, specificTrack = it)
         }
@@ -9712,14 +9712,6 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
         }
     }
 
-    LaunchedEffect(replyingTo) {
-        if (replyingTo != null) {
-            val username = replyingTo.user?.username ?: ""
-            if (username.isNotBlank() && !commentText.startsWith("@$username")) {
-                commentText = com.alananasss.kittytune.data.network.sanitizeCommentInput("@$username ")
-            }
-        }
-    }
     val isPosting = viewModel.isPostingComment
 
     val organizedComments = remember(comments.toList()) {
@@ -9727,7 +9719,14 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
     }
 
     commentToDelete?.let { comment ->
-        DeleteCommentDialog(onConfirm = { viewModel.deleteComment(comment) }, onClose = { commentToDelete = null })
+        DeleteCommentDialog(
+            onConfirm = {
+                viewModel.deleteComment(comment) {
+                    if (composer.reply?.id == comment.id) composer.cancel()
+                }
+            },
+            onClose = { commentToDelete = null },
+        )
     }
 
     if (isViewingReactions) {
@@ -9965,12 +9964,14 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            val targetUser = replyingTo?.user?.username?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.comment_anonymous)
                             Text(
-                                text = stringResource(R.string.comment_replying_to, replyingTo?.user?.username ?: ""),
+                                text = stringResource(R.string.comment_replying_to, targetUser),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             ); IconButton(
-                            onClick = { viewModel.cancelReplying(); commentText = "" },
+                            onClick = { composer.cancel(); viewModel.clearCommentsActionError() },
                             modifier = Modifier.size(24.dp)
                         ) { Icon(Icons.Default.Close, null, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
                         }
@@ -10018,7 +10019,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                                     value = commentText,
                                     onValueChange = {
                                         viewModel.clearCommentsActionError()
-                                        commentText = com.alananasss.kittytune.data.network.sanitizeCommentInput(it)
+                                        composer.text = com.alananasss.kittytune.data.network.sanitizeCommentInput(it)
                                     },
                                     placeholder = { Text(if (replyingTo != null) "Write a reply..." else stringResource(R.string.add_comment_hint)) },
                                     modifier = Modifier.weight(1f),
@@ -10034,14 +10035,22 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                                     keyboardActions = KeyboardActions(onSend = {
                                         val target = targetTrack
-                                        if (target != null) viewModel.postComment(commentText, null, target)
+                                        if (target != null && commentText.isNotBlank()) {
+                                            viewModel.postComment(commentText, null, target, reply = replyingTo) {
+                                                composer.sent(replyingTo)
+                                            }
+                                        }
                                     })
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 IconButton(
                                     onClick = hapticAction(HapticKind.UI) {
                                         val target = targetTrack
-                                        if (target != null) viewModel.postComment(commentText, null, target)
+                                        if (target != null && commentText.isNotBlank()) {
+                                            viewModel.postComment(commentText, null, target, reply = replyingTo) {
+                                                composer.sent(replyingTo)
+                                            }
+                                        }
                                     },
                                     enabled = !isPosting && commentText.isNotBlank(),
                                     modifier = Modifier.size(48.dp).background(
@@ -10264,6 +10273,12 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                         myId = myId,
                         isGuest = isGuest,
                         onDeleteComment = { commentToDelete = it },
+                        onReply = {
+                            if (!isPosting) {
+                                viewModel.clearCommentsActionError()
+                                composer.start(it)
+                            }
+                        },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)
                     )
                 }
@@ -10290,6 +10305,7 @@ fun CommentThreadCard(
     myId: Long = viewModel.currentUserId,
     isGuest: Boolean = (myId == 0L),
     onDeleteComment: (Comment) -> Unit = {},
+    onReply: ((Comment) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     CommentItemUI(
@@ -10299,6 +10315,7 @@ fun CommentThreadCard(
         isGuest = isGuest,
         isReply = false,
         onDeleteComment = onDeleteComment,
+        onReply = onReply,
         modifier = modifier
     )
 }
@@ -10311,6 +10328,7 @@ fun CommentItemUI(
     isGuest: Boolean = (myId == 0L),
     isReply: Boolean = false,
     onDeleteComment: (Comment) -> Unit = {},
+    onReply: ((Comment) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (isReply) {
@@ -10320,7 +10338,8 @@ fun CommentItemUI(
             myId = myId,
             isGuest = isGuest,
             isReply = true,
-            onDeleteComment = onDeleteComment
+            onDeleteComment = onDeleteComment,
+            onReply = onReply
         )
     } else {
         Surface(
@@ -10335,7 +10354,8 @@ fun CommentItemUI(
                     myId = myId,
                     isGuest = isGuest,
                     isReply = false,
-                    onDeleteComment = onDeleteComment
+                    onDeleteComment = onDeleteComment,
+                    onReply = onReply
                 )
             }
         }
@@ -10349,7 +10369,8 @@ private fun CommentThread(
     myId: Long,
     isGuest: Boolean,
     isReply: Boolean,
-    onDeleteComment: (Comment) -> Unit
+    onDeleteComment: (Comment) -> Unit,
+    onReply: ((Comment) -> Unit)?
 ) {
     val avatar = if (isReply) 26.dp else 38.dp
     val folded = foldedComment(comment, viewModel)
@@ -10392,7 +10413,8 @@ private fun CommentThread(
                         viewModel = viewModel,
                         myId = myId,
                         isGuest = isGuest,
-                        onDelete = { onDeleteComment(comment) }
+                        onDelete = { onDeleteComment(comment) },
+                        onReply = onReply
                     )
                 }
             }
@@ -10411,14 +10433,17 @@ private fun CommentThread(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     comment.replies.orEmpty().forEach { reply ->
-                        CommentItemUI(
-                            comment = reply,
-                            viewModel = viewModel,
-                            myId = myId,
-                            isGuest = isGuest,
-                            isReply = true,
-                            onDeleteComment = onDeleteComment
-                        )
+                        androidx.compose.runtime.key(reply.id) {
+                            CommentItemUI(
+                                comment = reply,
+                                viewModel = viewModel,
+                                myId = myId,
+                                isGuest = isGuest,
+                                isReply = true,
+                                onDeleteComment = onDeleteComment,
+                                onReply = onReply
+                            )
+                        }
                     }
                     MoreReplies(comment, viewModel)
                 }
@@ -10511,7 +10536,8 @@ private fun CommentActions(
     viewModel: PlayerViewModel,
     myId: Long,
     isGuest: Boolean,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onReply: ((Comment) -> Unit)?
 ) {
     val loginToInteractMsg = stringResource(R.string.login_to_interact)
     val isMine = myId != 0L && comment.user?.id == myId
@@ -10548,6 +10574,7 @@ private fun CommentActions(
         CommentActionPill(
             onClick = hapticAction(HapticKind.UI) {
                 if (isGuest) viewModel.promptLoginForComment(loginToInteractMsg)
+                else if (onReply != null) onReply(comment)
                 else viewModel.startReplying(comment)
             },
             tint = if (isGuest) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f) else MaterialTheme.colorScheme.onSurfaceVariant,

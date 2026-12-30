@@ -624,7 +624,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var isPostingComment by mutableStateOf(false)
 
     var replyingToComment by mutableStateOf<Comment?>(null)
-    private var commentsComposerTrackId: Long? = null
 
     private var _showAddToPlaylistSheet by mutableStateOf(false)
     var showAddToPlaylistSheet: Boolean
@@ -5326,10 +5325,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun startReplying(comment: Comment) {
         replyingToComment = comment
+        clearCommentsActionError()
     }
 
     fun cancelReplying() {
         replyingToComment = null
+        clearCommentsActionError()
     }
 
     fun dismissConfirmEmailDialog() {
@@ -5402,13 +5403,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
     }
 
-    fun bindCommentsComposer(trackId: Long) {
-        if (commentsComposerTrackId == trackId) return
-        commentsComposerTrackId = trackId
-        cancelReplying()
-        clearCommentsActionError()
-    }
-
     private fun commentErrorText(error: SoundCloudCommentError): String = when (error) {
         SoundCloudCommentError.Network -> getString(R.string.error_comment_network)
         SoundCloudCommentError.Disabled -> getString(R.string.error_comments_disabled)
@@ -5428,7 +5422,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         return if (isAuth) SoundCloudCommentError.Unauthorized else SoundCloudCommentError.Server
     }
 
-    fun postComment(body: String, timestamp: Long?, targetTrack: Track): Boolean {
+    fun postComment(
+        body: String,
+        timestamp: Long?,
+        targetTrack: Track,
+        reply: Comment?,
+        onSuccess: () -> Unit = {},
+    ): Boolean {
         clearCommentsActionError()
         if (!requireSignedInForCommentAction()) return false
         if (targetTrack.commentable == false) {
@@ -5436,35 +5436,40 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             return false
         }
         val normalizedBody = normalizeMobileCommentBody(body)
-        if (normalizedBody.isBlank() || isPostingComment || commentsComposerTrackId != targetTrack.id) return false
-        val reply = replyingToComment
+        if (normalizedBody.isBlank() || isPostingComment) return false
+        if (!isReplyAllowed(commentPageTrack?.id, targetTrack.id, reply)) {
+            setCommentActionError(SoundCloudCommentError.NotAllowed)
+            return false
+        }
         if (ensureReplyMention(normalizedBody, reply).length > MAX_SOUNDCLOUD_COMMENT_LENGTH) {
             setCommentActionError(SoundCloudCommentError.TooLong)
             return false
         }
-        val request = commentPostRequest(
-            trackId = targetTrack.id,
-            secretToken = targetTrack.secretToken,
-            body = body,
-            explicitTimestamp = timestamp,
-            playingTrackId = uiCurrentTrack?.id,
-            playingPosition = uiCurrentPosition,
-            parentId = reply?.let { child ->
-                commentsList.firstOrNull { root -> root.replies.orEmpty().any { it.id == child.id } }?.id ?: child.id
-            },
-            parentTimestamp = reply?.trackTimestamp,
+        val request = composerRequest(
+            targetTrack.id,
+            targetTrack.secretToken,
+            body,
+            timestamp,
+            uiCurrentTrack?.id,
+            uiCurrentPosition,
+            reply,
+            commentsList,
         )
-        submitComment(request, targetTrack)
+        submitComment(request, reply, targetTrack, onSuccess)
         return true
     }
 
-    private fun submitComment(request: CommentPostRequest, targetTrack: Track? = null) {
-        val submittedReply = replyingToComment
+    private fun submitComment(
+        request: CommentPostRequest,
+        reply: Comment?,
+        targetTrack: Track? = null,
+        onSuccess: () -> Unit = {},
+    ) {
         if (isPostingComment) return
         isPostingComment = true
         viewModelScope.launch {
             try {
-                val wireBody = ensureReplyMention(request.body, submittedReply)
+                val wireBody = ensureReplyMention(request.body, reply)
                 val wireTrackTime = resolveMobileCommentTrackTime(request.timestamp)
                 val response = api.postComment(
                     trackId = request.trackId,
@@ -5484,9 +5489,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     isLiked = false,
                     replies = emptyList(),
                 )
-                val draft = drafts[request.trackId]
-                val unchanged = draft != null && draft.value == request.body
-                if (unchanged) draft.value = ""
+                onSuccess()
                 clearCommentsActionError()
                 if (commentPageTrack?.id == request.trackId) {
                     if (isCommentsLoading) {
@@ -5495,7 +5498,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         loadComments(refresh = true, specificTrack = commentPageTrack)
                     }
                 }
-                if (unchanged && commentsComposerTrackId == request.trackId && replyingToComment === submittedReply) cancelReplying()
                 emitUiEvent(getString(R.string.success_generic))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -5655,8 +5657,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         if (replyingToComment?.id == comment.id) cancelReplying()
     }
 
-    fun deleteComment(comment: Comment) = changeComment(comment, { api.deleteComment(comment.id) }) {
+    fun deleteComment(comment: Comment, onSuccess: () -> Unit = {}) = changeComment(comment, { api.deleteComment(comment.id) }) {
         dropComment(comment)
+        onSuccess()
         emitUiEvent(getString(R.string.comment_deleted))
     }
 

@@ -389,7 +389,9 @@ private fun DesktopTrackInfoTabContent(
     val context = LocalContext.current
     val myId = viewModel.currentUserId
     val isGuest = myId == 0L
-    val replyingTo = viewModel.replyingToComment
+    val composer = remember(track.id) { SheetCommentComposer(viewModel.commentDraft(track.id)) }
+    val replyingTo = composer.reply
+    val newCommentText = composer.text
 
     val animatedColor by animateColorAsState(
         targetValue = viewModel.backgroundColor,
@@ -398,30 +400,29 @@ private fun DesktopTrackInfoTabContent(
     )
 
     var commentToDelete by remember { mutableStateOf<Comment?>(null) }
-    var newCommentText by remember(track.id) { viewModel.commentDraft(track.id) }
 
-    LaunchedEffect(replyingTo) {
-        if (replyingTo != null) {
-            val username = replyingTo.user?.username ?: ""
-            if (username.isNotBlank() && !newCommentText.startsWith("@$username")) {
-                newCommentText = com.alananasss.kittytune.data.network.sanitizeCommentInput("@$username ")
-            }
-        }
+    val commentsAsked = remember(track.id) { booleanArrayOf(false) }
+    LaunchedEffect(track.id, viewModel.showCommentsSheet) {
+        if (track.id <= 0L || viewModel.showCommentsSheet) return@LaunchedEffect
+        if (commentsAsked[0] && viewModel.commentPageTrack?.id == track.id) return@LaunchedEffect
+        commentsAsked[0] = true
+        viewModel.loadComments(refresh = true, specificTrack = track)
     }
 
-    LaunchedEffect(track.id) {
-        if (track.id > 0L) {
-            viewModel.bindCommentsComposer(track.id)
-            viewModel.loadComments(refresh = true, specificTrack = track)
-        }
-    }
-
-    val organizedComments = remember(viewModel.commentsList.toList()) {
-        commentRoots(viewModel.commentsList)
+    val ownsComments = viewModel.commentPageTrack?.id == track.id
+    val organizedComments = remember(viewModel.commentsList.toList(), ownsComments) {
+        if (ownsComments) commentRoots(viewModel.commentsList) else emptyList()
     }
 
     commentToDelete?.let { comment ->
-        DeleteCommentDialog(onConfirm = { viewModel.deleteComment(comment) }, onClose = { commentToDelete = null })
+        DeleteCommentDialog(
+            onConfirm = {
+                viewModel.deleteComment(comment) {
+                    if (composer.reply?.id == comment.id) composer.cancel()
+                }
+            },
+            onClose = { commentToDelete = null },
+        )
     }
 
     val isExternalTrack = track.source in listOf("deezer", "tidal", "qobuz", "youtube", "youtube_music", "spotify", "vk") ||
@@ -747,16 +748,15 @@ private fun DesktopTrackInfoTabContent(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            val targetUser = replyingTo?.user?.username?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.comment_anonymous)
                             Text(
-                                text = stringResource(
-                                    R.string.comment_replying_to,
-                                    "@${replyingTo?.user?.username ?: ""}"
-                                ),
+                                text = stringResource(R.string.comment_replying_to, targetUser),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                             IconButton(
-                                onClick = { viewModel.cancelReplying(); newCommentText = "" },
+                                onClick = { composer.cancel(); viewModel.clearCommentsActionError() },
                                 shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(24.dp)
                             ) {
@@ -802,7 +802,7 @@ private fun DesktopTrackInfoTabContent(
                             value = newCommentText,
                             onValueChange = {
                                 viewModel.clearCommentsActionError()
-                                newCommentText = com.alananasss.kittytune.data.network.sanitizeCommentInput(it)
+                                composer.text = com.alananasss.kittytune.data.network.sanitizeCommentInput(it)
                             },
                             modifier = Modifier.weight(1f),
                             placeholder = {
@@ -814,7 +814,11 @@ private fun DesktopTrackInfoTabContent(
                         )
                         IconButton(
                             onClick = hapticAction(HapticKind.UI) {
-                                viewModel.postComment(newCommentText, null, track)
+                                if (newCommentText.isNotBlank()) {
+                                    viewModel.postComment(newCommentText, null, track, reply = replyingTo) {
+                                        composer.sent(replyingTo)
+                                    }
+                                }
                             },
                             shapes = IconButtonDefaults.shapes(),
                             enabled = !viewModel.isPostingComment && newCommentText.isNotBlank(),
@@ -916,6 +920,12 @@ private fun DesktopTrackInfoTabContent(
                     isGuest = isGuest,
                     isReply = false,
                     onDeleteComment = { commentToDelete = it },
+                    onReply = {
+                        if (!viewModel.isPostingComment) {
+                            viewModel.clearCommentsActionError()
+                            composer.start(it)
+                        }
+                    },
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
             }
