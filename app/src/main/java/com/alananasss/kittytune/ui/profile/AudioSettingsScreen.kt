@@ -42,10 +42,6 @@ import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.audio.EqualizerSheet
 import kotlin.math.roundToInt
 
-/**
- * The Audio category folder hub:
- * Playback, Sound & Output, Transitions & Mix, Sleep Timer, Haptic Feedback.
- */
 @Composable
 fun AudioSettingsScreen(
     navController: NavController,
@@ -59,10 +55,6 @@ fun AudioSettingsScreen(
     )
 }
 
-/**
- * Audio Playback subpage:
- * Autoplay, queue persistence, position saving, YouTube fallback, speed.
- */
 @Composable
 fun AudioPlaybackSettingsScreen(
     onBackClick: () -> Unit,
@@ -318,11 +310,6 @@ fun AudioPlaybackSettingsScreen(
     }
 }
 
-/**
- * Sound & Output subpage:
- * Equalizer, volume normalization, mono audio, DRM download,
- * USB DAC & bit-perfect audio, audio path diagnostics.
- */
 @Composable
 fun AudioQualitySettingsScreen(
     onBackClick: () -> Unit,
@@ -542,13 +529,18 @@ fun AudioQualitySettingsScreen(
                         val usbStatusText = when {
                             usbStatus.reason == "android_version" -> stringResource(R.string.usb_status_android_version)
                             usbStatus.reason == "track_format_mismatch" -> stringResource(R.string.usb_status_track_mismatch)
+                            usbStatus.bitPerfectActive && !usbStatus.trackVerified ->
+                                stringResource(R.string.usb_status_verifying) +
+                                    if (usbStatus.activeSampleRate > 0) " · ${usbStatus.activeSampleRate / 1000} kHz" else ""
+                            usbStatus.bitPerfectActive && !usbStatus.volumeForcedToMax ->
+                                stringResource(R.string.usb_status_active) +
+                                    (if (usbStatus.activeSampleRate > 0) " · ${usbStatus.activeSampleRate / 1000} kHz" else "") +
+                                    "\n" + stringResource(R.string.usb_status_volume_warning)
                             usbStatus.bitPerfectActive -> stringResource(R.string.usb_status_active) +
                                     if (usbStatus.activeSampleRate > 0) " · ${usbStatus.activeSampleRate / 1000} kHz" else ""
                             usbStatus.usbDacConnected -> stringResource(R.string.usb_status_unsupported)
                             else -> stringResource(R.string.usb_status_no_device)
                         }
-                        // Bit-perfect and automix cannot coexist (two decks cannot be summed
-                        // bit-exactly): say so instead of silently falling back to hard switches.
                         val usbSubtitle = if (automixConflictsWithBitPerfect) {
                             usbStatusText + "\n" + stringResource(R.string.usb_automix_conflict)
                         } else usbStatusText
@@ -561,7 +553,7 @@ fun AudioQualitySettingsScreen(
                             onSwitchChange = { on ->
                                 usbBitPerfect = on
                                 prefs.setUsbBitPerfect(on)
-                                com.alananasss.kittytune.audio.usb.UsbAudioManager.refresh()
+                                com.alananasss.kittytune.audio.usb.UsbAudioManager.onSettingsChanged()
                             },
                             highlightKey = "pref_usb_bit_perfect"
                         )
@@ -583,13 +575,12 @@ fun AudioQualitySettingsScreen(
                             onSwitchChange = { on ->
                                 dapExclusive = on
                                 prefs.setDapAaudioExclusive(on)
-                                com.alananasss.kittytune.audio.usb.UsbAudioManager.refresh()
+                                com.alananasss.kittytune.audio.usb.UsbAudioManager.onSettingsChanged()
                             },
                             highlightKey = "pref_dap_exclusive"
                         )
                     }
 
-                    // Audio path diagnostics - under the USB DAC / Bit-Perfect section.
                     AudioPathHeroCard(
                         playerViewModel = playerViewModel,
                         onOpen = hapticAction(HapticKind.UI) { showAudioPathSheet = true },
@@ -609,10 +600,6 @@ fun AudioQualitySettingsScreen(
     }
 }
 
-/**
- * Transitions & Mix subpage:
- * Crossfade and DJ Automix.
- */
 @Composable
 fun AudioTransitionsSettingsScreen(
     onBackClick: () -> Unit,
@@ -949,8 +936,6 @@ fun AudioTransitionsSettingsScreen(
                             onSwitchChange = {
                                 automixEnabled = it
                                 prefs.setAutomixEnabled(it)
-                                // Turning Mix on restores playlist order: pair transitions
-                                // only fire on the exact track sequence they were saved for.
                                 playerViewModel.onAutomixEnabledChanged(it)
                                 if (it) {
                                     crossfadeEnabled = true
@@ -1050,10 +1035,6 @@ fun AudioTransitionsSettingsScreen(
     }
 }
 
-/**
- * Sleep Timer subpage:
- * Fade out and duration.
- */
 @Composable
 fun AudioSleepTimerSettingsScreen(
     onBackClick: () -> Unit

@@ -12,30 +12,25 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/**
- * Base class for all player DSP processors.
- *
- * When the Audio Routing Matrix routes no stage (Bit-Perfect on a USB DAC),
- * all DSP is switched off automatically — the incoming PCM stream is copied to the
- * output buffer byte-for-byte, without a single math operation.
- *
- * Float PCM uses the same internal sample units as PCM16. Keep fractional
- * samples throughout the DSP, including delay lines, until the output boundary.
- */
 abstract class BypassableAudioProcessor : BaseAudioProcessor() {
 
-    /** Whether this effect needs PCM work; independent of Media3 format activation. */
     internal abstract val effectEnabled: Boolean
 
-    final override fun onConfigure(f: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        // Bit-Perfect: the DAC owns the output. Identity configuration for ANY PCM
-        // encoding keeps the chain format 1:1, so the byte passthrough in queueInput
-        // stays bit-exact.
-        if (!com.alananasss.kittytune.audio.AudioRoutingMatrix.isRouted(com.alananasss.kittytune.audio.AudioStage.PLAYER_FX)) return f
+    private var effectStateReady: Boolean = false
 
-        if (f.encoding != C.ENCODING_PCM_16BIT && f.encoding != C.ENCODING_PCM_FLOAT)
+    final override fun onConfigure(f: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        if (!com.alananasss.kittytune.audio.AudioRoutingMatrix.isRouted(com.alananasss.kittytune.audio.AudioStage.PLAYER_FX)) {
+            effectStateReady = false
+            return f
+        }
+
+        if (f.encoding != C.ENCODING_PCM_16BIT && f.encoding != C.ENCODING_PCM_FLOAT) {
+            effectStateReady = false
             return AudioProcessor.AudioFormat.NOT_SET
-        return onConfigureEffect(f)
+        }
+        val configured = onConfigureEffect(f)
+        effectStateReady = configured != AudioProcessor.AudioFormat.NOT_SET
+        return configured
     }
 
     internal val headroom = PeakHeadroom()
@@ -62,15 +57,17 @@ abstract class BypassableAudioProcessor : BaseAudioProcessor() {
         writePcm(right * gain)
     }
 
-    /** Effect-specific format hook; default is an identity configuration. */
     protected open fun onConfigureEffect(f: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat = f
 
     final override fun queueInput(inputBuffer: ByteBuffer) {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
 
-        // Bit-Perfect: pass the PCM through unchanged
-        if (!com.alananasss.kittytune.audio.AudioRoutingMatrix.isRouted(com.alananasss.kittytune.audio.AudioStage.PLAYER_FX)) {
+        val enc = inputAudioFormat.encoding
+        if (!com.alananasss.kittytune.audio.AudioRoutingMatrix.isRouted(com.alananasss.kittytune.audio.AudioStage.PLAYER_FX) ||
+            (enc != C.ENCODING_PCM_16BIT && enc != C.ENCODING_PCM_FLOAT) ||
+            !effectStateReady
+        ) {
             val buffer = replaceOutputBuffer(remaining)
             buffer.put(inputBuffer)
             buffer.flip()
@@ -80,7 +77,6 @@ abstract class BypassableAudioProcessor : BaseAudioProcessor() {
         processAudio(inputBuffer)
     }
 
-    /** The effect's original DSP logic lives here. */
     abstract fun processAudio(inputBuffer: ByteBuffer)
 }
 
@@ -206,7 +202,6 @@ class FxAudioProcessor : BypassableAudioProcessor() {
     }
 
     fun setBassBoostGain(normalizedIntensity: Float) {
-        // The classic curve, with a true flat minimum.
         val level = normalizedIntensity.coerceIn(0f, 5f)
         bassBoostGain = if (level == 0f) 0f else 4f + level * 12f
         rampFrames = rate / 50
@@ -266,8 +261,6 @@ class FxAudioProcessor : BypassableAudioProcessor() {
         }
 
         if (isBassBoost) {
-            // 200 Hz, not 100: the filter used to run over interleaved stereo, which doubled its corner. That fuller
-            // bass is the sound of this effect, so it is kept now that each channel has its own filter.
             val f0 = 200f
             val gain = currentGain
             val S = 1f
@@ -291,7 +284,6 @@ class FxAudioProcessor : BypassableAudioProcessor() {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
 
-        // Read cross-thread switches once per block, not twice per PCM sample.
         val muffled = isMuffled
         val bassBoost = isBassBoost
         if (!muffled && !bassBoost) {
@@ -326,7 +318,6 @@ class FxAudioProcessor : BypassableAudioProcessor() {
                         l = shelf[0].filter(l, b0_b, b1_b, b2_b, a1_b, a2_b)
                         r = shelf[1].filter(r, b0_b, b1_b, b2_b, a1_b, a2_b)
                     }
-                    // Clipped on purpose: peak reduction turned the whole song down on every bass hit.
                     buffer.writePcm(l)
                     buffer.writePcm(r)
                 }
@@ -361,8 +352,6 @@ class ReverbAudioProcessor : BypassableAudioProcessor() {
 
     fun setEnabled(enabled: Boolean) {
         if (this.enabled != enabled) {
-            // Delay storage belongs to the audio thread. Clearing it here used to leave an
-            // empty array on the next live enable (and could race a running audio block).
             resetGeneration.incrementAndGet()
             this.enabled = enabled
         }
@@ -461,9 +450,6 @@ class EarrapeAudioProcessor : BypassableAudioProcessor() {
         val buffer = replaceOutputBuffer(remaining)
 
         val wet = (intensity / 0.1f).coerceIn(0f, 1f)
-        // A single continuous drive curve avoids the old drop in output at 100%.
-        // Preserve the old 100% and 500% peak ceilings. Below 100%, keep the
-        // lower ceiling instead of making quieter settings louder than the preset.
         val drive = 40f * intensity + 800f * intensity * intensity
         val ceiling = 0.25f + 0.06f * (intensity - 1f).coerceAtLeast(0f)
         val slope = drive / (32768f * ceiling)
@@ -3915,6 +3901,8 @@ class StadiumAudioProcessor : BypassableAudioProcessor() {
     private val erTapsMs = doubleArrayOf(32.0, 68.0, 105.0, 142.0, 185.0, 228.0, 275.0, 320.0)
     private val erGains = floatArrayOf(0.45f, 0.38f, 0.32f, 0.28f, 0.22f, 0.18f, 0.14f, 0.10f)
 
+    private val tapSamples = IntArray(8)
+
     private val combLengthsL = intArrayOf(2687, 3163, 3719, 4273)
     private val combLengthsR = intArrayOf(2711, 3191, 3761, 4327)
     private val combBuffersL = Array(4) { FloatArray(5000) }
@@ -3976,8 +3964,10 @@ class StadiumAudioProcessor : BypassableAudioProcessor() {
         val atmosphericDamp = 0.42f
         val wetMix = 0.25f + atmosphere * 0.45f
 
-        val tapSamples = IntArray(8) { i ->
-            ((erTapsMs[i] * sizeFactor * 0.001 * sampleRate).toInt()).coerceIn(100, erBufferSize - 1)
+        val tapSamples = this.tapSamples
+        for (i in 0 until 8) {
+            tapSamples[i] =
+                ((erTapsMs[i] * sizeFactor * 0.001 * sampleRate).toInt()).coerceIn(100, erBufferSize - 1)
         }
 
         val amount = entrance(atmosphere)
@@ -4325,13 +4315,16 @@ class AsmrVocalAudioProcessor : BypassableAudioProcessor() {
             binBufferL[binWrite] = (intimateMid + side * 0.85f).toFloat()
             binBufferR[binWrite] = (intimateMid - side * 0.85f).toFloat()
 
+            val curL = binBufferL[binWrite]
+            val curR = binBufferR[binWrite]
+
             val delayedL = binBufferL[(binWrite - delaySamples + binBufferSize) and binBufferMask]
             val delayedR = binBufferR[(binWrite - delaySamples + binBufferSize) and binBufferMask]
 
             binWrite = (binWrite + 1) and binBufferMask
 
-            val outSampleL = (binBufferL[binWrite] * 0.75f + delayedR * 0.25f)
-            val outSampleR = (binBufferR[binWrite] * 0.75f + delayedL * 0.25f)
+            val outSampleL = (curL * 0.75f + delayedR * 0.25f)
+            val outSampleR = (curR * 0.75f + delayedL * 0.25f)
 
             val finalL = outSampleL
             val finalR = outSampleR
@@ -4475,11 +4468,8 @@ class NightDriveAudioProcessor : BypassableAudioProcessor() {
     }
 }
 
-// Leave established settings above the first fifth unchanged.
 private fun entrance(level: Float): Float = (level * 5f).coerceIn(0f, 1f)
 
-// Link channels before narrowing samples. Hold the peak across bass cycles, then
-// release gradually. No delay or additional PCM buffers in the stereo path.
 internal class PeakHeadroom {
     private var scale = 1f
     private var hold = 0

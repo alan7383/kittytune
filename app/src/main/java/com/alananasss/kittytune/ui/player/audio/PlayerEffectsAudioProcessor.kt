@@ -5,14 +5,6 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import java.nio.ByteBuffer
 
-/**
- * Runs the format-preserving, synchronous player effects as one sink stage.
- *
- * Children stay configured even while disabled so a live toggle works without rebuilding the sink.
- * Disabled effects need neither a PCM copy nor an output buffer. The final copy is intentional:
- * output must not outlive codec-owned input or a child's reusable buffer during sink backpressure.
- * Effects used directly (for example by export) retain their original AudioProcessor behavior.
- */
 class PlayerEffectsAudioProcessor(
     private val effects: Array<BypassableAudioProcessor>,
     private val deck: FxDeck? = null,
@@ -20,8 +12,6 @@ class PlayerEffectsAudioProcessor(
     private val pendingActive = BooleanArray(effects.size)
     private val active = BooleanArray(effects.size)
 
-    // Android's standard quad, 5.1 and 7.1 layouts have paired fronts and
-    // surrounds. Never mix center/LFE as though they were another stereo pair.
     private class PairLane(val first: Int) {
         val deck = FxDeck()
         val chain = deck.creativeChain()
@@ -40,7 +30,6 @@ class PlayerEffectsAudioProcessor(
         val childFormat = stereoFormat(inputAudioFormat) ?: inputAudioFormat
         for (i in effects.indices) {
             val output = effects[i].configure(childFormat)
-            // This composition is only valid for identity formats, not resamplers or buffered DSP.
             check(output == AudioProcessor.AudioFormat.NOT_SET || output == childFormat)
             pendingActive[i] = output != AudioProcessor.AudioFormat.NOT_SET
         }
@@ -48,8 +37,16 @@ class PlayerEffectsAudioProcessor(
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
-        if (!inputBuffer.hasRemaining()) return
-        deck?.beginBlock(inputBuffer.remaining() / inputAudioFormat.bytesPerFrame, inputAudioFormat.sampleRate)
+        val remaining = inputBuffer.remaining()
+        if (remaining == 0) return
+        val enc = inputAudioFormat.encoding
+        if (!com.alananasss.kittytune.audio.AudioRoutingMatrix.isRouted(com.alananasss.kittytune.audio.AudioStage.PLAYER_FX) ||
+            (enc != C.ENCODING_PCM_16BIT && enc != C.ENCODING_PCM_FLOAT)
+        ) {
+            replaceOutputBuffer(remaining).put(inputBuffer).flip()
+            return
+        }
+        deck?.beginBlock(remaining / inputAudioFormat.bytesPerFrame.coerceAtLeast(1), inputAudioFormat.sampleRate)
         val format = pairFormat
         if (format != null) {
             val state = deck?.appliedEffects
@@ -79,8 +76,6 @@ class PlayerEffectsAudioProcessor(
             val effect = effects[i]
             if (active[i] && effect.effectEnabled) {
                 effect.queueInput(pcm)
-                // All BypassableAudioProcessor effects consume one complete block and emit it
-                // synchronously. Keep this invariant explicit if an effect changes in the future.
                 check(!pcm.hasRemaining())
                 pcm = effect.output
             }
@@ -133,8 +128,6 @@ class PlayerEffectsAudioProcessor(
         clearPairs()
         pairFormat = stereoFormat(inputAudioFormat)
         pairFormat?.let { format ->
-            // The original processors own the front pair. Build only the
-            // additional histories here, never in the middle of a PCM block.
             val indices = when (inputAudioFormat.channelCount) {
                 4 -> intArrayOf(2)
                 6 -> intArrayOf(4)
