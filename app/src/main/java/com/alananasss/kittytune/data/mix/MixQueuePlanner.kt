@@ -3,51 +3,40 @@ package com.alananasss.kittytune.data.mix
 import android.content.Context
 import com.alananasss.kittytune.audio.automix.AutomixManager
 import com.alananasss.kittytune.audio.automix.BeatAnalysisPriority
+import com.alananasss.kittytune.audio.automix.BassSwapAnalyzer
+import com.alananasss.kittytune.audio.automix.EvidenceCodec
+import com.alananasss.kittytune.audio.automix.KeyHarmony
+import com.alananasss.kittytune.audio.automix.PairGateInput
+import com.alananasss.kittytune.audio.automix.VocalActivityAnalyzer
+import com.alananasss.kittytune.audio.automix.TransitionClass
+import com.alananasss.kittytune.audio.automix.TransitionGates
 import com.alananasss.kittytune.data.local.AppDatabase
+import com.alananasss.kittytune.data.local.BeatInfoEntity
+import com.alananasss.kittytune.data.local.gridTrust
 import com.alananasss.kittytune.domain.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-// Playlist-level Mix Mode: per-track BPM/Camelot profiles and the greedy "smart mix sort".
-//
-// Two pieces live here:
-//
-//  - [MixPlaylistAnalyzer] - turns the beat/key analysis [AutomixManager] already produces into
-//    a small display profile (`124 BPM • 8A`) per track, with a cold [Flow] the playlist screen
-//    can collect per row: read the cache, fire a LOOKAHEAD analysis when empty, re-emit when the
-//    analysis lands. No polling, no second analyzer.
-//  - [MixQueuePlanner] - the ordering arithmetic. A greedy nearest-neighbour walk over the
-//    playlist that minimizes the Euclidean distance in (tempo, Camelot wheel) space, so the
-//    queue plays like a DJ set: every step is a same-number, ±1-number or relative-major/minor
-//    move where possible, and the tempo drifts by a couple of BPM at a time instead of jumping.
 object MixPlaylistAnalyzer {
 
-    // What a list row shows and sorts by.
     data class MixTrackProfile(
         val songId: String,
-        // Rounded BPM, as DJs say it. 0 when unknown.
         val bpm: Int,
-        // Camelot code ("8A"/"11B") or null when the key is not (yet) known.
         val camelot: String?,
-        // 0..1 energy from the beat analysis; null when not (yet) analyzed.
         val energy: Float? = null,
     ) {
         val hasData: Boolean get() = bpm > 0
     }
 
-    // How a row's key sits against the track playing right now - the badge's colour.
     enum class MixKeyFit { SAME, NEIGHBOUR, CLASH, UNKNOWN }
 
-    // Compatibility of [trackKey] against the currently playing [currentKey] by the Camelot
-    // rules: same number (any letter - a relative major/minor holds the same notes) is SAME,
-    // one step around the wheel is NEIGHBOUR, anything else CLASH. Unknown on either side is
-    // UNKNOWN and renders neutral.
     fun keyFit(trackKey: String?, currentKey: String?): MixKeyFit {
         if (trackKey == null || currentKey == null) return MixKeyFit.UNKNOWN
         return when (com.alananasss.kittytune.audio.automix.KeyHarmony.between(currentKey, trackKey)) {
@@ -58,10 +47,7 @@ object MixPlaylistAnalyzer {
         }
     }
 
-    // Cold flow of a track's profile: the cached value (possibly null) first, then a LOOKAHEAD
-    // analysis if there is nothing yet, then a re-read every time any beat analysis completes.
-    // Collected per row by the playlist screen; cancellation on dispose is the teardown.
-    fun profileFlow(context: Context, track: Track): Flow<MixTrackProfile?> = flow {
+    fun profileFlow(context: Context, track: Track): Flow<MixTrackProfile?> = channelFlow {
         val db = AppDatabase.getDatabase(context)
         val songId = track.id.toString()
 
@@ -77,26 +63,26 @@ object MixPlaylistAnalyzer {
             )
         }
 
+        val collector = launch(Dispatchers.IO) {
+            AutomixManager.onBeatAnalysisCompleted.collect { completedId ->
+                if (completedId == songId) send(read())
+            }
+        }
         val cached = read()
-        emit(cached)
+        send(cached)
         if (cached == null) {
-            // Row-scoped, low priority: the player's own IMMEDIATE analyses must not queue
-            // behind a playlist view, and a LOOKAHEAD that loses the race costs nothing.
             AutomixManager.maybeAnalyzeBeat(track, BeatAnalysisPriority.LOOKAHEAD)
         }
-        AutomixManager.onBeatAnalysisCompleted.collect { completedId ->
-            if (completedId == songId) emit(read())
-        }
+        collector.join()
     }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
-    // One-shot batch read for the smart sort: whatever is already known, no analysis triggered
-    // (the flow above warms the cache while Mix Mode is on; sorting uses what exists).
     suspend fun profilesFor(context: Context, tracks: List<Track>): Map<Long, MixTrackProfile?> =
         withContext(Dispatchers.IO) {
             val db = AppDatabase.getDatabase(context)
-            val ids = tracks.map { it.id.toString() }
-            val infos = ids.distinct().chunked(900).flatMap { batch ->
-                runCatching { db.beatInfoDao().getBeatInfoForSongs(batch) }.getOrDefault(emptyList())
+            val ids = tracks.map { it.id.toString() }.distinct()
+            val dao = db.beatInfoDao()
+            val infos = ids.chunked(400).flatMap { chunk ->
+                runCatching { dao.getBeatInfoForSongs(chunk) }.getOrDefault(emptyList())
             }
             val byId = infos.associateBy { it.songId }
             tracks.associate { track ->
@@ -112,40 +98,31 @@ object MixPlaylistAnalyzer {
                 track.id to profile
             }
         }
+
+    suspend fun beatInfosFor(context: Context, tracks: List<Track>): Map<Long, BeatInfoEntity?> =
+        withContext(Dispatchers.IO) {
+            val db = AppDatabase.getDatabase(context)
+            val ids = tracks.map { it.id.toString() }.distinct()
+            val dao = db.beatInfoDao()
+            val infos = ids.chunked(400).flatMap { chunk ->
+                runCatching { dao.getBeatInfoForSongs(chunk) }.getOrDefault(emptyList())
+            }
+            val byId = infos.associateBy { it.songId }
+            tracks.associate { track -> track.id to byId[track.id.toString()] }
+        }
 }
 
-// The ordering arithmetic of the "smart mix sorting" feature.
-//
-// Distance between two tracks is Euclidean in a two-dimensional space:
-//
-//  - **tempo axis**: |bpmA − bpmB| normalized by the mean of the two (so 120->124 and 160->164
-//    cost the same - DJs hear *relative* drift);
-//  - **harmony axis**: the Camelot wheel cost, where the moves a DJ actually makes are free:
-//    same number (A or B - the relative major/minor swap), ±1 number, and one more step
-//    (the "energy boost"). Anything further pays proportionally to its wheel distance.
-//
-// The sort is a greedy nearest-neighbour walk starting from the first track (the one currently
-// playing stays where it is); every next slot takes the remaining track closest to the previous
-// one. Greedy is O(n²) and never optimal, but for playlist-sized n the 2-opt-style improvements
-// buy nothing a listener can hear, and greedy has the property that matters: it is stable and
-// predictable - the same playlist always orders the same way.
 object MixQueuePlanner {
 
-    // Weight of each axis. Harmony weighs double: a key clash is worse than a small drift.
     const val WEIGHT_TEMPO = 1.0f
     const val WEIGHT_HARMONY = 2.0f
 
-    // Weight of the energy axis: a mood swing matters, but less than a key clash.
     const val WEIGHT_ENERGY = 0.5f
 
-    // The neutral cost when a profile is missing, between a neighbour (0.5) and a far move (1+).
     const val UNKNOWN_HARMONY_COST = 1.0f
     const val UNKNOWN_TEMPO_COST = 0.08f
     const val UNKNOWN_ENERGY_COST = 0.25f
 
-    // Camelot wheel cost of A->B: 0 same number (any letter), 0.5 one step, 0.7 the +2
-    // same-letter "energy boost", 0.9 the +7 semitone "super boost" diagonal, then
-    // 1 + wheel/12 for anything further. Unknown codes pay [UNKNOWN_HARMONY_COST].
     fun camelotStepDistance(a: String?, b: String?): Float {
         if (a == null || b == null) return UNKNOWN_HARMONY_COST
         val pa = parseCamelot(a) ?: return UNKNOWN_HARMONY_COST
@@ -159,10 +136,10 @@ object MixQueuePlanner {
         val wheel = minOf(diff, 12 - diff)
         val sameLetter = pa.second == pb.second
         return when {
-            wheel == 0 -> 0f           // same digit: A->B relative swap included
-            wheel == 1 -> 0.5f         // ±1 digit: the classic harmonic move (either letter)
-            sameLetter && wheel == 2 -> 0.7f   // +2 semitones, same letter: the energy boost
-            else -> 1f + wheel / 12f   // further around the wheel, worse the further it is
+            wheel == 0 -> 0f
+            wheel == 1 -> 0.5f
+            sameLetter && wheel == 2 -> 0.7f
+            else -> 1f + wheel / 12f
         }
     }
 
@@ -175,11 +152,6 @@ object MixQueuePlanner {
         return if (letter == 'A' || letter == 'B') number to letter else null
     }
 
-    // Tempo cost: relative drift between the two BPMs (0 when either is unknown).
-    //
-    // Octave-aware: 140 vs 70 BPM is a mixable pair (the decks lock at 2×/½× tempo), not a
-    // 67 % "distance". The cost is the best of the direct and the 2×/½× fold comparisons -
-    // matching what a DJ actually does with the pitch fader.
     fun tempoDistance(bpmA: Int, bpmB: Int): Float {
         if (bpmA <= 0 || bpmB <= 0) return UNKNOWN_TEMPO_COST
         fun drift(x: Float, y: Float): Float {
@@ -190,19 +162,17 @@ object MixQueuePlanner {
         val b = bpmB.toFloat()
         return minOf(
             drift(a, b),
-            drift(a * 2f, b), // A folded up: 70 BPM track matched at 140
-            drift(a, b * 2f),  // B folded up
+            drift(a * 2f, b),
+            drift(a, b * 2f),
         )
     }
 
-    // Energy cost: |energy(A) − energy(B)|, 0..1; neutral when unknown.
     fun energyDistance(energyA: Float?, energyB: Float?): Float {
         if (energyA == null && energyB == null) return 0f
         if (energyA == null || energyB == null) return UNKNOWN_ENERGY_COST
         return abs(energyA - energyB).coerceIn(0f, 1f)
     }
 
-    // Euclidean mix distance between two profiles, either possibly null (unknown costs).
     fun mixDistance(from: MixPlaylistAnalyzer.MixTrackProfile?, to: MixPlaylistAnalyzer.MixTrackProfile?): Float {
         return distance(from, to, camelotStepDistance(from?.camelot, to?.camelot))
     }
@@ -220,46 +190,52 @@ object MixQueuePlanner {
             WEIGHT_ENERGY * WEIGHT_ENERGY * energy * energy)
     }
 
-    // Greedy nearest-neighbour order. The first element keeps its position (it is what is
-    // playing, or what the listener put first); every subsequent slot takes the remaining
-    // track closest to the previously chosen one. Unknown profiles never block the walk -
-    // they just carry the neutral cost, so analyzed tracks are preferred neighbours.
 
-    // Recalculates transitions for altered adjacent pairs after tracks order changes in Mix mode.
-    // Only recalculates automatic transitions, leaving manual Custom ones intact.
     fun recomputeTransitionsForReorderedTracks(
         context: Context,
         playlistKey: String?,
         tracks: List<Track>,
         profiles: Map<Long, MixPlaylistAnalyzer.MixTrackProfile?>,
+        numericPlaylistId: Long = 0L,
     ) {
         if (tracks.size < 2) return
         for (i in 0 until tracks.lastIndex) {
             val trackA = tracks[i]
             val trackB = tracks[i + 1]
-            val existingPlan = com.alananasss.kittytune.audio.automix.TransitionStore.load(context, playlistKey, trackA.id, trackB.id)
-            if (existingPlan == null || existingPlan.isAuto) {
-                val profA = profiles[trackA.id]
-                val profB = profiles[trackB.id]
-                val outBpm = profA?.bpm?.toFloat() ?: 0f
-                val inBpm = profB?.bpm?.toFloat() ?: 0f
-                val basePlan = existingPlan ?: com.alananasss.kittytune.audio.automix.TransitionPlan()
-                val resolved = basePlan.resolveAuto(outBpm, inBpm, profA?.camelot, profB?.camelot)
-                com.alananasss.kittytune.audio.automix.TransitionStore.save(context, playlistKey, trackA.id, trackB.id, resolved)
-            }
+            val existingPlan = com.alananasss.kittytune.audio.automix.TransitionStore.loadAny(context, playlistKey, trackA.id, trackB.id)
+                ?: continue
+            if (!existingPlan.isAuto) continue
+            val profA = profiles[trackA.id]
+            val profB = profiles[trackB.id]
+            val outBpm = profA?.bpm?.toFloat() ?: 0f
+            val inBpm = profB?.bpm?.toFloat() ?: 0f
+            if (outBpm <= 0f || inBpm <= 0f) continue
+            val energyGap = if (profA?.energy != null && profB?.energy != null) {
+                abs(profA.energy - profB.energy)
+            } else null
+            val refreshed = existingPlan
+                .resolveAuto(outBpm, inBpm, profA?.camelot, profB?.camelot, energyGap)
+                .copy(preset = com.alananasss.kittytune.audio.automix.TransitionPreset.AUTO)
+            com.alananasss.kittytune.audio.automix.TransitionStore.saveAll(
+                context = context,
+                playlistKey = playlistKey,
+                numericPlaylistId = numericPlaylistId,
+                fromId = trackA.id,
+                toId = trackB.id,
+                plan = refreshed,
+            )
         }
     }
 
     fun <T> greedyMixOrder(
         items: List<T>,
         profileOf: (T) -> MixPlaylistAnalyzer.MixTrackProfile?,
+        energyTarget: Float? = null,
     ): List<T> {
         if (items.size <= 2) return items
         val profiles = items.map(profileOf)
         if (profiles.all { it == null }) return items
         val keys = profiles.map { it?.camelot?.let(::parseCamelot) }
-        // All missing profiles have the same cost. Only the earliest is a
-        // candidate. Preserve the original index as tie-breaker across groups.
         val unknown = ArrayDeque<Int>()
         val known = ArrayList<Int>()
         for (i in 1 until items.size) {
@@ -274,12 +250,16 @@ object MixQueuePlanner {
             var slot = -1
             for (i in known.indices) {
                 val candidate = known[i]
-                val cost = distance(profiles[current], profiles[candidate], wheelDistance(keys[current], keys[candidate]))
+                var cost = distance(profiles[current], profiles[candidate], wheelDistance(keys[current], keys[candidate]))
+                val candidateEnergy = profiles[candidate]?.energy
+                if (energyTarget != null && candidateEnergy != null) {
+                    cost += WEIGHT_ENERGY * 0.9f * kotlin.math.abs(candidateEnergy - energyTarget)
+                }
                 if (cost < best || (cost == best && candidate < next)) {
                     next = candidate
                     best = cost
                     slot = i
-                    if (best == 0f) break
+                    if (best == 0f && energyTarget == null) break
                 }
             }
             if (slot >= 0) known.removeAt(slot)
@@ -289,5 +269,239 @@ object MixQueuePlanner {
             ordered.add(items[next])
         }
         return ordered
+    }
+
+    const val PLAY_OUT_COST = 20.0
+    const val BRIDGE_COST = 8.0
+    const val CONSERVATIVE_COST = 4.0
+    const val MAX_TEMPO_DEVIATION = 0.08f
+    const val PLANS_PER_SONG = 3
+    const val MAX_MOVE = 3
+
+    data class PairPrediction(val beatmatch: Boolean, val cost: Double)
+
+    fun predict(from: MixPlaylistAnalyzer.MixTrackProfile?, to: MixPlaylistAnalyzer.MixTrackProfile?): PairPrediction {
+        if (from == null || to == null || !from.hasData || !to.hasData) {
+            return PairPrediction(false, PLAY_OUT_COST)
+        }
+        val tempo = tempoDistance(from.bpm, to.bpm)
+        val harmony = camelotStepDistance(from.camelot, to.camelot)
+        val energy = energyDistance(from.energy, to.energy)
+        val quality = (WEIGHT_TEMPO * tempo + 0.5f * WEIGHT_HARMONY * harmony + WEIGHT_ENERGY * energy).toDouble()
+        return when {
+            tempo > MAX_TEMPO_DEVIATION -> PairPrediction(false, PLAY_OUT_COST + quality)
+            harmony >= 1f -> PairPrediction(false, BRIDGE_COST + quality)
+            else -> PairPrediction(true, CONSERVATIVE_COST + quality)
+        }
+    }
+
+    private class Costs(val start: DoubleArray, val pair: Array<DoubleArray>) {
+        fun path(order: List<Int>): Double =
+            (order.firstOrNull()?.let { start[it] } ?: 0.0) +
+                (1 until order.size).sumOf { pair[order[it - 1]][order[it]] }
+
+        fun edge(from: Int?, to: Int): Double = from?.let { pair[it][to] } ?: start[to]
+    }
+
+    private fun optimize(costs: Costs, seed: List<Int>?): List<Int> {
+        val count = costs.start.size
+        if (count <= 1) return seed ?: (0 until count).toList()
+        var order = seed ?: run {
+            val left = (0 until count).toMutableList()
+            val walk = ArrayList<Int>(count)
+            var previous: Int? = null
+            while (left.isNotEmpty()) {
+                var best = 0
+                var bestCost = Double.MAX_VALUE
+                for (i in left.indices) {
+                    val c = costs.edge(previous, left[i])
+                    if (c < bestCost) {
+                        bestCost = c
+                        best = i
+                    }
+                }
+                previous = left.removeAt(best)
+                walk.add(previous)
+            }
+            walk
+        }
+        var best = costs.path(order)
+        val maxLength = minOf(MAX_MOVE, count - 1)
+        while (true) {
+            var improved = false
+            for (length in 1..maxLength) {
+                for (from in 1..count - length) {
+                    for (to in 1..count - length) {
+                        if (to == from) continue
+                        val candidate = order.toMutableList()
+                        val moved = candidate.subList(from, from + length).let { sub ->
+                            val copy = sub.toList()
+                            sub.clear()
+                            copy
+                        }
+                        candidate.addAll(to.coerceAtMost(candidate.size), moved)
+                        val cost = costs.path(candidate)
+                        if (cost + 1e-9 < best) {
+                            order = candidate
+                            best = cost
+                            improved = true
+                        }
+                    }
+                }
+            }
+            if (!improved) return order
+        }
+    }
+
+    private fun verifiedCost(from: BeatInfoEntity?, to: BeatInfoEntity?): Double? {
+        if (from == null || to == null || from.bpm <= 0f || to.bpm <= 0f) return null
+        val maxStretch = com.alananasss.kittytune.audio.automix.AutomixEngineConfig.effectiveMaxTempoStretch()
+        val allowOctave = com.alananasss.kittytune.audio.automix.AutomixEngineConfig.isOctaveBpmMatchAllowed()
+        val bestInBpm = if (allowOctave) {
+            listOf(to.bpm, to.bpm * 2f, to.bpm * 0.5f)
+                .minByOrNull { abs(from.bpm - it) } ?: to.bpm
+        } else {
+            to.bpm
+        }
+        val rawTempoRatio = from.bpm / bestInBpm.coerceAtLeast(1f)
+        val beatmatchViable = rawTempoRatio in (1f - maxStretch)..(1f + maxStretch)
+
+        val outCamelot = AutomixManager.camelotCode(from.keyPitchClass, from.keyIsMinor)
+        val inCamelot = AutomixManager.camelotCode(to.keyPitchClass, to.keyIsMinor)
+        val rawKeyFit = if (outCamelot != null && inCamelot != null) {
+            KeyHarmony.between(outCamelot, inCamelot)
+        } else KeyHarmony.Fit.UNKNOWN
+        val pitchShift = if (beatmatchViable &&
+            rawKeyFit == KeyHarmony.Fit.CLASH &&
+            com.alananasss.kittytune.audio.automix.AutomixEngineConfig.useSignalsmithStretch() &&
+            com.alananasss.kittytune.audio.automix.AutomixEngineConfig.isHarmonicPitchShiftEnabled()
+        ) {
+            AutomixManager.computeHarmonicPitchShift(
+                outKeyClass = from.keyPitchClass,
+                outIsMinor = from.keyIsMinor,
+                inKeyClass = to.keyPitchClass,
+                inIsMinor = to.keyIsMinor,
+            )
+        } else null
+        val keyFit = pitchShift?.resultingFit ?: rawKeyFit
+
+        val localHarmony = if (from.hasCurrentEvidence && to.hasCurrentEvidence) {
+            val outChroma = EvidenceCodec.decodeChroma(from.chromaProfile)
+            val inChroma = EvidenceCodec.decodeChroma(to.chromaProfile)
+            if (outChroma.isNotEmpty() && inChroma.isNotEmpty()) {
+                val outEnd = outChroma.maxOf { it.endMs }
+                val inStart = to.mixInPointMs?.takeIf { it >= 0L } ?: 0L
+                BassSwapAnalyzer.overlapHarmony(
+                    outChroma = outChroma,
+                    inChroma = inChroma,
+                    outContext = (outEnd - BassSwapAnalyzer.KEY_CONTEXT_SECONDS * 1000L)..outEnd,
+                    inContext = inStart..(inStart + BassSwapAnalyzer.KEY_CONTEXT_SECONDS * 1000L),
+                    inPitchShiftSemitones = pitchShift?.semitones ?: 0,
+                )
+            } else null
+        } else null
+        val vocalEvidence = if (from.hasCurrentEvidence && to.hasCurrentEvidence) {
+            val outVocal = EvidenceCodec.decodeVocalCurve(from.vocalCurve)
+            val inVocal = EvidenceCodec.decodeVocalCurve(to.vocalCurve)
+            if (outVocal.isNotEmpty() && inVocal.isNotEmpty()) {
+                val overlapMs = (16f * 60_000f / from.bpm).toLong().coerceIn(4_000L, 12_000L)
+                val outEnd = outVocal.maxOf { it.startMs + it.values.size * 100L }
+                val outStart = from.mixOutPointMs?.takeIf { it > 0L } ?: (outEnd - overlapMs).coerceAtLeast(0L)
+                val inStart = to.mixInPointMs?.takeIf { it >= 0L } ?: 0L
+                VocalActivityAnalyzer.evidenceFor(
+                    outSegments = outVocal,
+                    inSegments = inVocal,
+                    outStartMs = outStart,
+                    inStartMs = inStart,
+                    overlapMs = overlapMs,
+                    inTempoRatio = rawTempoRatio.coerceIn(1f - maxStretch, 1f + maxStretch),
+                    targetBpm = from.bpm,
+                    outTrackEndMs = outEnd,
+                )
+            } else null
+        } else null
+        val input = PairGateInput(
+            outBpm = from.bpm,
+            inBpm = to.bpm,
+            outConfidence = from.confidence,
+            inConfidence = to.confidence,
+            beatmatchAttempted = true,
+            beatmatchViable = beatmatchViable,
+            keyFit = keyFit,
+            keysTrusted = from.keyPitchClass != null && to.keyPitchClass != null,
+            pitchCorrected = pitchShift != null,
+            outGridTrust = from.gridTrust,
+            inGridTrust = to.gridTrust,
+            outDownbeatConfidence = from.downbeatConfidence,
+            inDownbeatConfidence = to.downbeatConfidence,
+            outEnergy = from.energy,
+            inEnergy = to.energy,
+            beatIntervalSec = minOf(60_000.0 / from.bpm, 60_000.0 / to.bpm) / 1000.0,
+            phaseErrorSec = null,
+            vocal = vocalEvidence,
+            localHarmony = localHarmony,
+            vocalGuardLevel = com.alananasss.kittytune.audio.automix.AutomixEngineConfig.getVocalGuardLevel(),
+        )
+        val verdict = TransitionGates.evaluate(input)
+        return when {
+            verdict.transitionClass <= TransitionClass.SILENCE_TRIM -> PLAY_OUT_COST * 2.0
+            verdict.maximumClass <= TransitionClass.SIMPLE_XFADE ->
+                CONSERVATIVE_COST + 1.0 + 2.0 * (1.0 - verdict.confidence)
+            else -> CONSERVATIVE_COST + 2.0 * (1.0 - verdict.confidence)
+        }
+    }
+
+    fun <T> bestMixOrder(
+        items: List<T>,
+        profileOf: (T) -> MixPlaylistAnalyzer.MixTrackProfile?,
+        beatInfoOf: (T) -> BeatInfoEntity?,
+        energyTarget: Float? = null,
+    ): List<T> {
+        if (items.size <= 2) return items
+        val count = items.size
+
+        val start = DoubleArray(count)
+        val pair = Array(count) { DoubleArray(count) }
+        for (i in 0 until count) {
+            start[i] = if (i == 0) 0.0 else Double.MAX_VALUE
+            for (j in 0 until count) {
+                pair[i][j] = if (i == j) Double.MAX_VALUE else predict(profileOf(items[i]), profileOf(items[j])).cost
+            }
+        }
+        if (energyTarget != null) {
+            for (i in 0 until count) for (j in 0 until count) {
+                val e = profileOf(items[j])?.energy
+                if (i != j && e != null) {
+                    pair[i][j] += (WEIGHT_ENERGY * 0.9f * abs(e - energyTarget)).toDouble()
+                }
+            }
+        }
+        val costs = Costs(start, pair)
+
+        val seed = greedyMixOrder(items.indices.toList(), { profileOf(items[it]) }, energyTarget)
+        var order = optimize(costs, seed)
+
+        val verified = HashSet<Long>()
+        var budget = PLANS_PER_SONG * count
+        while (true) {
+            val pending = ArrayList<Pair<Int, Int>>()
+            for (position in 1 until order.size) {
+                val from = order[position - 1]
+                val to = order[position]
+                if (!verified.contains(from * count + to.toLong())) pending.add(from to to)
+            }
+            if (pending.isEmpty()) break
+            val exhausted = pending.size >= budget
+            val batch = if (exhausted) pending.take(budget.coerceAtLeast(0)) else pending
+            for ((from, to) in batch) {
+                val cost = verifiedCost(beatInfoOf(items[from]), beatInfoOf(items[to])) ?: continue
+                pair[from][to] = cost
+                verified.add(from * count + to.toLong())
+            }
+            if (exhausted) break
+            budget -= batch.size
+            order = optimize(costs, order)
+        }
+        return order.map { items[it] }
     }
 }

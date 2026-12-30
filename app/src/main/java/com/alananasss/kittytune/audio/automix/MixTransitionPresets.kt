@@ -6,23 +6,8 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
 
-// The eight Spotify-Mix-style transition presets, as pure math.
-//
-// Everything here is sample-rate agnostic and allocation free at process time: the crossfade
-// loop in [com.alananasss.kittytune.data.MusicManager] asks for one [TransitionFrame] per fade
-// step and translates the numbers onto the decks (volume, duck-processor mix, stem bass swap,
-// filter sweep, playback speed, limiter hold). Keeping the math out of the audio objects is what
-// makes every curve unit-testable without an ExoPlayer.
-//
-// Terminology used across the docs below:
-//  - `progress` - 0..1 position inside the transition's wall-clock span;
-//  - `beatProgress` - progress measured in the transition's own beat grid (0 = beat 1);
-//  - "outgoing" (deck A) is the track fading out, "incoming" (deck B) the one fading in.
 object MixTransitionPresets {
 
-    // @param title human name shown in the preset selector.
-    // @param defaultPhraseBeats the transition length this style sounds best at, in beats.
-    // @param description one line under the title in the settings panel.
     enum class MixTransitionStyle(
         val title: String,
         val defaultPhraseBeats: Int,
@@ -36,31 +21,20 @@ object MixTransitionPresets {
         MELT("Melt", 4, "Tape-stop pitch drop into the downbeat"),
         SLAM("Slam", 4, "Straight cut on beat 1, limiter catches the click"),
         DISSOLVE("Dissolve", 8, "Echo tail freezes, new track rises from underneath"),
+        MUFFLE("Muffle", 8, "Low-pass closes over the old song, bass swaps on the drop"),
+        BRIDGE("Bridge", 8, "Beatless outro under a beatless intro, clean equal-power weave"),
+        LOOP("Beat Roll", 8, "Progressive 1 -> 1/2 -> 1/4 -> 1/8 DJ stutter roll + HPF build into the drop"),
+
+        ECHO_OUT("Echo Out", 8, "Last beat repeats on the beat into the drop"),
+        FILTER_SWEEP("Filter Sweep", 16, "Low-pass closes on the old song, high-pass opens on the new"),
+        DUB_THROW("Dub Throw", 8, "Dark half-beat echo swallows the old song at the cut"),
+        REVERB_WASH("Reverb Wash", 24, "Old song drowns in a reverb wash while the new one rises"),
+        VOCAL_HANDOFF("Vocal Handoff", 8, "The last line rings out into the room, new track steps in"),
+        TAPE_STOP("Tape Stop", 8, "Short platter stop on the last two beats into the drop"),
     }
 
-    // Fallback when nothing about the pair is known: the safe classic.
     val DEFAULT_STYLE = MixTransitionStyle.BLEND
 
-    // One fade step's worth of parameters, all already computed.
-    //
-    // @param fadeIn loudness of the incoming deck (0..1), applied as player volume.
-    // @param fadeOut loudness of the outgoing deck (0..1).
-    // @param bassDuckOut how much the outgoing deck's low-shelf duck (LR4-pair at 150 Hz) is
-    //   engaged, 0 = dry .. 1 = full duck. Drives [com.alananasss.kittytune.audio.automix.AutomixDuckAudioProcessor].
-    // @param bassDuckIn same for the incoming deck.
-    // @param bassSwapOut true once the outgoing deck's bass stem must be muted for the rest of
-    //   the blend (the "smart bass cross" handover). The bass then lives only on deck B.
-    // @param bassSwapIn true once the incoming deck's bass stem must be unmuted.
-    // @param sweepHz filter cutoff the sweep processor should run at on the outgoing deck
-    //   (null = bypass / flat). Only [MixTransitionStyle.RISE] and [MixTransitionStyle.WAVE] use it.
-    // @param sweepHzIn same for the incoming deck (the Wave preset sweeps it in anti-phase).
-    // @param sweepQ resonance of the sweep filter, 0.7 (wide) .. 8 (whistle).
-    // @param speedOut playback-speed multiplier for the outgoing deck. 1 = normal; Melt drops it
-    //   below 1 (speed AND pitch together, like a record slowing down).
-    // @param limiterHoldMs how long the safety limiter stays force-enabled from this step
-    //   (Slam only; 0 elsewhere).
-    // @param echoTailOut how strongly the outgoing deck's "frozen echo tail" envelope is engaged
-    //   (Dissolve only), 0..1. Rendered as a ducked, exponentially decaying level on deck A.
     data class TransitionFrame(
         val fadeIn: Float,
         val fadeOut: Float,
@@ -74,42 +48,22 @@ object MixTransitionPresets {
         val speedOut: Float = 1f,
         val limiterHoldMs: Int = 0,
         val echoTailOut: Float = 0f,
-        // Explicit sweep modes for plan-driven frames ([planFrameAt] - the saved Custom
-        // seam's own filter legs): which filter each deck runs while [sweepHz]/[sweepHzIn]
-        // sweep. Null = the fade loop derives the mode from the preset branch as before.
         val sweepModeOut: com.alananasss.kittytune.audio.automix.MixSweepAudioProcessor.FilterMode? = null,
         val sweepModeIn: com.alananasss.kittytune.audio.automix.MixSweepAudioProcessor.FilterMode? = null,
+        val effectWet: Float = 0f,
+        val effectDelayMs: Float = 95f,
+        val effectFeedback: Float = 0.30f,
     )
 
-    // Auto selection (the "Auto" preset itself)
 
-    // How close the two BPMs must be for a smooth blend, as a fraction (4 %).
     const val BLEND_BPM_TOLERANCE = 0.04f
 
-    // A next track this much faster than the playing one earns a build-and-drop instead.
+    const val MIN_MELT_SPEED = 0.35f
+
     const val RISE_BPM_JUMP = 0.08f
 
-    // An energy jump this wide is a mood change, not a weave: cut it short.
     const val ENERGY_GAP_SLAM = 0.35f
 
-    // The Auto decision, straight from the DJ rulebook:
-    //
-    //  - tempos within 4 % **and** keys that fit (same number or one step on the Camelot wheel)
-    //    -> [MixTransitionStyle.BLEND]: nothing needs hiding, blend everything (tempo proximity
-    //    is octave-normalized - a 2× / 0.5× BPM relative counts as the same tempo);
-    //  - the incoming track > 8 % faster -> [MixTransitionStyle.RISE]: the tempo jump reads as a
-    //    build-up, so sell it as one;
-    //  - clashing keys or a violent energy jump -> the seam has to be short: a hard
-    //    [MixTransitionStyle.SLAM] when energy *rises* (the drop excuses the cut), a
-    //    [MixTransitionStyle.DISSOLVE] when it falls (the echo tail softens the landing).
-    //  - anything else (mild tempo drift, unknown keys) -> [MixTransitionStyle.FADE], the neutral
-    //    equal-power crossfade that never embarrasses itself.
-    //
-    // @param outBpm/inBpm canonical (normalized) BPMs, 0 when unknown.
-    // @param keyFit harmonic fit of the two Camelot codes; null when either key is unknown.
-    // @param energyGap |energy(out) − energy(in)|, 0..1; null when unknown.
-    // internal: the parameter type KeyHarmony.Fit is internal to the app module, and a public
-    // signature would leak it (Kotlin EXPOSED_PARAMETER_TYPE). Every caller lives in :app.
     internal fun autoSelect(
         outBpm: Float,
         inBpm: Float,
@@ -117,45 +71,41 @@ object MixTransitionPresets {
         energyGap: Float?,
     ): MixTransitionStyle {
         val hasTempos = outBpm > 0f && inBpm > 0f
-        // Octave-normalized tempo distance: a 2× / 0.5× BPM relative (70 into 140) is the
-        // same tempo one octave apart, not a 50 % jump. The ratio is folded into
-        // [0.667, 1.5] first, so a perfect-octave pair reads 0 - RISE stays reserved for
-        // genuine tempo jumps, and the octave pair earns its BLEND.
-        val tempoDiff = if (hasTempos) {
-            var ratio = inBpm / outBpm
-            while (ratio > 1.5f) ratio /= 2f
-            while (ratio < 0.667f) ratio *= 2f
-            abs(1f - ratio)
-        } else 0f
+        val rawRatio = if (hasTempos) inBpm / outBpm else 1f
+        val effectiveRatio = if (hasTempos) {
+            val octaveCandidates = listOf(rawRatio, rawRatio * 2f, rawRatio * 0.5f)
+            val bestOctave = octaveCandidates.minBy { abs(it - 1f) }
+            if (abs(bestOctave - 1f) <= 0.15f) bestOctave else rawRatio
+        } else 1f
+        val tempoDelta = effectiveRatio - 1f
+        val absTempoDiff = abs(tempoDelta)
+
         val keysCompatible = keyFit == null ||
+            keyFit == KeyHarmony.Fit.UNKNOWN ||
             keyFit == KeyHarmony.Fit.SAME ||
             keyFit == KeyHarmony.Fit.NEIGHBOUR ||
             keyFit == KeyHarmony.Fit.DIAGONAL ||
             keyFit == KeyHarmony.Fit.LIFT
 
         return when {
-            hasTempos && tempoDiff > RISE_BPM_JUMP -> MixTransitionStyle.RISE
+            hasTempos && tempoDelta > RISE_BPM_JUMP -> MixTransitionStyle.RISE
             !keysCompatible -> {
-                // Rising energy wants the slam; falling or unknown energy gets the echo tail.
                 if (energyGap != null && energyGap >= ENERGY_GAP_SLAM) MixTransitionStyle.SLAM
                 else MixTransitionStyle.DISSOLVE
             }
-            hasTempos && tempoDiff < BLEND_BPM_TOLERANCE && keysCompatible -> MixTransitionStyle.BLEND
+            hasTempos && tempoDelta < -0.10f -> MixTransitionStyle.DISSOLVE
+            hasTempos && absTempoDiff < BLEND_BPM_TOLERANCE && keysCompatible -> {
+                if (energyGap != null && energyGap >= 0.22f) MixTransitionStyle.WAVE
+                else MixTransitionStyle.BLEND
+            }
             else -> MixTransitionStyle.FADE
         }
     }
 
-    // Camelot codes ("8A"/"11B") straight into a fit, so callers need no wheel knowledge.
-    // internal: returns KeyHarmony.Fit, which is internal - same visibility reasoning as autoSelect.
     internal fun keyFitOf(outCamelot: String?, inCamelot: String?): KeyHarmony.Fit? =
         if (outCamelot == null || inCamelot == null) null else KeyHarmony.between(outCamelot, inCamelot)
 
-    // Per-style frame math
 
-    // The frame at [progress] (0..1) for a transition of [beatsTotal] beats at [bpm]
-    // (canonical BPM of the outgoing deck; 0 when unknown, which only affects the beat-grid
-    // styles). Unknown tempo degrades Rise/Melt/Slam to their progress-based fallbacks instead
-    // of crashing - a transition must never need analysis to be safe.
     fun frame(
         style: MixTransitionStyle,
         progress: Float,
@@ -164,34 +114,32 @@ object MixTransitionPresets {
     ): TransitionFrame {
         val p = progress.coerceIn(0f, 1f)
         return when (style) {
-            MixTransitionStyle.AUTO -> frame(DEFAULT_STYLE, p, beatsTotal, bpm) // resolved before playback
+            MixTransitionStyle.AUTO -> frame(DEFAULT_STYLE, p, beatsTotal, bpm)
             MixTransitionStyle.BLEND -> blend(p)
             MixTransitionStyle.RISE -> rise(p, beatsTotal, bpm)
             MixTransitionStyle.FADE -> fade(p)
             MixTransitionStyle.WAVE -> wave(p, beatsTotal)
             MixTransitionStyle.MELT -> melt(p, beatsTotal, bpm)
             MixTransitionStyle.SLAM -> slam(p)
-            MixTransitionStyle.DISSOLVE -> dissolve(p, beatsTotal)
+            MixTransitionStyle.DISSOLVE -> dissolve(p, beatsTotal, bpm)
+            MixTransitionStyle.MUFFLE -> muffle(p, beatsTotal)
+            MixTransitionStyle.BRIDGE -> bridge(p)
+            MixTransitionStyle.LOOP -> beatRoll(p, bpm)
+            MixTransitionStyle.ECHO_OUT -> echoOut(p, bpm)
+            MixTransitionStyle.FILTER_SWEEP -> filterSweep(p)
+            MixTransitionStyle.DUB_THROW -> dubThrow(p, bpm)
+            MixTransitionStyle.REVERB_WASH -> reverbWash(p)
+            MixTransitionStyle.VOCAL_HANDOFF -> vocalHandoff(p)
+            MixTransitionStyle.TAPE_STOP -> tapeStop(p)
         }
     }
 
-    // Blend - the classic harmonic club blend.
-    //
-    // Levels ride an equal-power pair, so the perceived loudness inside the fade is flat
-    // (sin/cos sum to unity for uncorrelated program material). The bass is *not* faded -
-    // two kick drums summing in the sub band is the "+5 dB of mud" every DJ dreads - instead
-    // the outgoing deck's low shelf ducks progressively (its energy leaves through the
-    // Linkwitz-Riley shelf at 150 Hz) while the incoming deck's shelf opens up in mirror image.
-    // At the midpoint bar line the stem bass hard-swaps: deck A keeps only mids/highs, deck B
-    // owns everything below 160 Hz from that moment. Mid and high content crossfades along the
-    // exponential-weighted equal-power curve.
     private fun blend(p: Float): TransitionFrame {
         val fadeIn = equalPowerIn(p)
         val fadeOut = equalPowerOut(p)
-        // Duck ramps are offset from the fades so the bass handover is audible but not abrupt:
-        // A's low end starts leaving at 30 % and is fully gone by 60 %, B's arrives mirrored.
-        val duckOut = smoothstep(0.30f, 0.60f, p)
-        val duckIn = 1f - smoothstep(0.40f, 0.70f, p)
+        val bt = smoothstep(0.46f, 0.54f, p)
+        val duckOut = 1f - equalPowerOut(bt)
+        val duckIn = 1f - equalPowerIn(bt)
         val swapped = p >= 0.5f
         return TransitionFrame(
             fadeIn = fadeIn,
@@ -203,38 +151,36 @@ object MixTransitionPresets {
         )
     }
 
-    // Rise - build-up and drop.
-    //
-    // For the first half of the transition the outgoing deck runs through a resonant high-pass
-    // whose cutoff sweeps 40 Hz -> 3 kHz exponentially. Exponential (geometric) because pitch
-    // perception is logarithmic: a linear sweep spends 80 % of its time in the last octave and
-    // sounds like a stuck filter. Resonance Q grows alongside so the sweeping band whistles
-    // thinner and thinner. At the first beat of the next bar (the drop, computed from the beat
-    // grid) deck A is cut to silence instantly and deck B enters at full level - the classic
-    // "kill the filter, drop the record" move.
     private fun rise(p: Float, beatsTotal: Int, bpm: Float): TransitionFrame {
-        val sweepBeats = 8
+        val sweepBeats = if (beatsTotal <= 8) 4 else 8
         val beatFraction = if (bpm > 0f && beatsTotal > 0) {
-            (sweepBeats.toFloat() / beatsTotal).coerceIn(0.25f, 0.75f)
+            (sweepBeats.toFloat() / beatsTotal).coerceIn(0.25f, 0.55f)
         } else 0.5f
 
-        // Before the drop: sweep A up, keep B silent (the drop is what brings B in).
-        if (p < beatFraction) {
-            val t = p / beatFraction // 0..1 across the sweep
-            // Geometric sweep 40 Hz -> 3000 Hz: f(t) = f0 * (f1/f0)^t, one octave every ~14 %
-            val cutoff = 40f * (3000f / 40f).pow(t)
-            val q = 0.7f + 4.3f * t // resonance grows to ~5 for the thin whistle
+        val seamStart = (beatFraction - 0.08f).coerceAtLeast(0.16f)
+        val seamEnd = (beatFraction + 0.08f).coerceAtMost(0.85f)
+        val u = if (p < seamStart) {
+            0.235f * smoothstep(0.12f, seamStart, p)
+        } else {
+            0.235f + 0.765f * smoothstep(seamStart, seamEnd, p)
+        }
+        val fadeIn = equalPowerIn(u)
+        val fadeOut = equalPowerOut(u)
+
+        if (p < seamEnd) {
+            val t = (p / seamEnd).coerceIn(0f, 1f)
+            val cutoff = 40f * (1_800f / 40f).pow(t)
+            val q = 0.7f + 0.45f * t
             return TransitionFrame(
-                fadeIn = 0f,
-                fadeOut = 1f,
+                fadeIn = fadeIn,
+                fadeOut = fadeOut,
                 sweepHz = cutoff,
                 sweepQ = q,
+                sweepModeOut = MixSweepAudioProcessor.FilterMode.HIGH_PASS,
+                limiterHoldMs = if (p >= beatFraction) 50 else 0,
             )
         }
 
-        // The drop: A hard-cut, B full. One frame of limiter hold (50 ms) glues the seam -
-        // the incoming downbeat plus the outgoing cut can momentarily sum, and the limiter
-        // is what keeps a DC-step click out of the ear.
         return TransitionFrame(
             fadeIn = 1f,
             fadeOut = 0f,
@@ -242,65 +188,33 @@ object MixTransitionPresets {
         )
     }
 
-    // Fade - the plain musical crossfade on an equal-power curve:
-    // in(t) = sin(πt/2), out(t) = cos(πt/2). For uncorrelated stereo programs the sum of the
-    // two powers is constant, so the transition is loudness-flat end to end. This is also the
-    // shape every other preset falls back on for its level envelope.
     private fun fade(p: Float): TransitionFrame = TransitionFrame(
         fadeIn = equalPowerIn(p),
         fadeOut = equalPowerOut(p),
     )
 
-    // Wave - phase-frequency wave.
-    //
-    // Both decks run through a band-pass whose center frequency is swept by a common LFO, in
-    // counter-phase: while A's window opens on the low band, B's opens on the high band, and
-    // they swap on every half-cycle. Musically the pair "takes turns" breathing - one deck
-    // muffled low while the other rings bright - over [beatsTotal] beats (2 full LFO cycles so
-    // the weave completes a whole number of times). The LFO drives frequency, not gain, so the
-    // loudness stays flat and only the timbre shuttles.
     private fun wave(p: Float, beatsTotal: Int): TransitionFrame {
         val fadeIn = equalPowerIn(p)
         val fadeOut = equalPowerOut(p)
-        // Two full cycles across the transition. The LFO starts at its extreme, so the very
-        // first frame already has the pair at opposite ends of the band - A opens on the high
-        // side while B opens on the low side - and they cross in the middle twice per cycle.
         val lfoPhase = 2f * PI.toFloat() * 2f * p
-        // Centers sweep geometrically around 866 Hz (the geometric middle of 300..2400),
-        // one deck up while the other goes down, ±0.9 octaves each.
         val center = 866f
-        val spread = center * 0.9f // ±~0.9 octave-ish span in Hz
-        val centerOut = center * 2f.pow(cos(lfoPhase) * 0.9f)      // ±0.9 octaves
-        val centerIn = center * 2f.pow(-cos(lfoPhase) * 0.9f)
-        // Sweep bounds the center away from the extremes so the band never collapses onto DC
-        // or Nyquist: keep 300 Hz .. 2400 Hz regardless of LFO.
+        val centerOut = center * 2f.pow(cos(lfoPhase) * 0.78f)
+        val centerIn = center * 2f.pow(-cos(lfoPhase) * 0.78f)
         val clampHz: (Float) -> Float = { it.coerceIn(300f, 2400f) }
-        // The spread keeps Q wide enough to stay musical at both extremes.
-        val q = 1.2f + spread / center * 0.4f
+        val q = 0.80f
         return TransitionFrame(
             fadeIn = fadeIn,
             fadeOut = fadeOut,
-            bassDuckOut = 0.35f * fadeIn, // keep the low end from stacking while the bands weave
-            bassDuckIn = 0.35f * fadeOut,
+            bassDuckOut = 0.22f * fadeIn,
+            bassDuckIn = 0.22f * fadeOut,
             sweepHz = clampHz(centerOut),
             sweepHzIn = clampHz(centerIn),
             sweepQ = q,
+            sweepModeOut = MixSweepAudioProcessor.FilterMode.BAND_PASS,
+            sweepModeIn = MixSweepAudioProcessor.FilterMode.BAND_PASS,
         )
     }
 
-    // Melt - tape-stop / pitch-drop.
-    //
-    // In the last 4 beats the outgoing deck's playback speed (and with it the pitch - that is
-    // what "turntable power-off" means: speed and pitch are one motor) is eased down by a
-    // fourth-power curve, the shape a physical platter actually follows once the motor is
-    // disengaged (exponential-ish decay dominated by its inertia; a quartic matches it within
-    // a couple of percent and stops at a mathematically exact 0). The incoming deck starts
-    // exactly on the downbeat of the next bar at full level, so the drop lands on the One.
-    //
-    // Wall-clock honesty: the deck is slowed by `speed`, so "4 beats remaining" in deck A's
-    // musical time is 4·period/speed in wall time - the speed schedule below is expressed
-    // against musical progress and the engine feeds it musical progress, which keeps the melt
-    // exactly 4 beats long however slow the platter gets
     private fun melt(p: Float, beatsTotal: Int, bpm: Float): TransitionFrame {
         val meltBeats = 4
         val meltStart = if (bpm > 0f && beatsTotal > 0) {
@@ -315,83 +229,230 @@ object MixTransitionPresets {
         }
 
         val t = ((p - meltStart) / (1f - meltStart)).coerceIn(0f, 1f)
-        // Quartic ease-out: v(t) = (1 - t)^4. Fast at first (the finger leaves the platter),
-        // crawling at the end (bearing friction) - and exactly 0 at t = 1, so the deck stops
-        // on the frame, not somewhere in the buffer.
-        val speed = (1f - t).pow(4).coerceAtLeast(0f)
+        val speed = (MIN_MELT_SPEED + (1f - MIN_MELT_SPEED) * (1f - t).pow(2)).coerceIn(MIN_MELT_SPEED, 1f)
+        val fadeIn = equalPowerIn((t / 0.85f).coerceIn(0f, 1f))
+        val fadeOut = equalPowerOut(t)
         return TransitionFrame(
-            fadeIn = if (t >= 1f) 1f else 0f,
-            fadeOut = if (t >= 1f) 0f else 1f,
-            // Speed AND pitch together: vinyl emulation. `speedOut` is applied as both
-            // parameters of PlaybackParameters by the engine.
+            fadeIn = fadeIn,
+            fadeOut = fadeOut,
             speedOut = speed,
         )
     }
 
-    // Slam - the straight cut
-    //
-    // A is full until the cut point (0.5 - the engine aligns that with beat 1 of a bar), then
-    // instantly silent; B mirrors it. No fades: the entire musical justification is the cut
-    // landing on the One. What makes a slam clean rather than clicky is the 50 ms of safety
-    // limiter across the seam (two full-level decks summing for one buffer can hit +6 dB, and
-    // a hard step in a DC-offset waveform is an audible tick) - [TransitionFrame.limiterHoldMs].
     private fun slam(p: Float): TransitionFrame = if (p < 0.5f) {
         TransitionFrame(fadeIn = 0f, fadeOut = 1f)
     } else {
         TransitionFrame(fadeIn = 1f, fadeOut = 0f, limiterHoldMs = 50)
     }
 
-    // Dissolve - the echo tail
-    //
-    // Deck A never gets faded by a gain curve; instead its "tail" is frozen and left to decay
-    // like a delay line: from 0.35 onward its level follows an exponential decay with a
-    // half-life of a bar (8 beats), which is exactly how a feedback-delay tail dies (each
-    // repeat × feedback < 1). Deck B enters *underneath* the tail from the start - its level
-    // reaches full as the tail is 12 dB down, so the new track appears to rise out of the
-    // echo of the old one. The high shelf of the tail darkens as it decays (High-Shelf
-    // decay): the duck processor's shelf sits at 150 Hz for bass, and the tail envelope
-    // below includes a brightness factor that the engine translates onto the shelf drive.
-    private fun dissolve(p: Float, beatsTotal: Int): TransitionFrame {
-        // Tail begins at 35 % of the transition and dies over the remaining span.
+    private fun dissolve(p: Float, beatsTotal: Int, bpm: Float): TransitionFrame {
         val tailStart = 0.35f
-        val fadeIn = equalPowerIn((p / 0.65f).coerceIn(0f, 1f)) // B arrives under the tail
+        val fadeIn = equalPowerIn((p / 0.60f).coerceIn(0f, 1f))
+        val effectWet = 0.8f * smoothstep(0.18f, 0.45f, p)
+        val effectDelayMs = if (bpm > 0f) 60_000f / bpm else 250f
         return if (p < tailStart) {
-            TransitionFrame(fadeIn = fadeIn, fadeOut = 1f)
+            TransitionFrame(fadeIn = fadeIn, fadeOut = 1f, effectWet = effectWet, effectDelayMs = effectDelayMs, effectFeedback = 0.45f)
         } else {
             val t = ((p - tailStart) / (1f - tailStart)).coerceIn(0f, 1f)
-            // One half-life per bar of the transition: with beatsTotal spanning 2 bars this
-            // gives −12 dB at the cut and −24 dB by the end - the shape of a real tail.
             val halfLives = (beatsTotal.coerceAtLeast(1) / 8f) * t * 2f
-            val tail = 2f.pow(-halfLives * 3.32f / 2f) // ~ −10 dB per half-life, softened
+            val tail = 2f.pow(-halfLives * 3.32f / 2f) * (1f - smoothstep(0.92f, 1f, p))
             TransitionFrame(
                 fadeIn = fadeIn,
                 fadeOut = tail.coerceIn(0f, 1f),
-                echoTailOut = 1f - t, // engine drives the shelf darker as this falls
-                bassDuckOut = smoothstep(0.4f, 0.8f, p), // tail loses its bass first
+                echoTailOut = 1f - t,
+                bassDuckOut = smoothstep(0.4f, 0.8f, p),
+                effectWet = effectWet,
+                effectDelayMs = effectDelayMs,
+                effectFeedback = 0.45f,
             )
         }
     }
 
-    // Tempo release (Sonic/ExoPlayer speed ramp-back)
+    private fun muffle(p: Float, beatsTotal: Int): TransitionFrame {
+        val beats = beatsTotal.coerceAtLeast(4)
+        val swap = 0.75f
+        val exit = (swap + 2f / beats).coerceAtMost(1f)
+        val lead = (swap - 8f / beats).coerceAtLeast(0f)
+        val span = (swap - lead).coerceAtLeast(0.05f)
+        val t = ((p - lead) / span).coerceIn(0f, 1f)
+        val fadeIn = equalPowerIn(t)
+        val fadeOut = if (p < swap) 1f - 0.15f * t else 0.85f * (1f - smoothstep(swap, exit, p))
+        val cutoff = 16_000f * (180f / 16_000f).pow(t)
+        val bassT = smoothstep((swap - 0.04f).coerceAtLeast(0f), (swap + 0.04f).coerceAtMost(1f), p)
+        return TransitionFrame(
+            fadeIn = fadeIn,
+            fadeOut = fadeOut,
+            bassDuckOut = 1f - equalPowerOut(bassT),
+            bassDuckIn = 1f - equalPowerIn(bassT),
+            bassSwapOut = p >= swap,
+            bassSwapIn = p >= swap,
+            sweepHz = cutoff,
+            sweepModeOut = MixSweepAudioProcessor.FilterMode.LOW_PASS,
+            sweepQ = 0.9f,
+        )
+    }
 
-    // One step of the tempo release schedule.
-    //
-    // @param atMs wall-clock offset from the end of the transition.
-    // @param speed the playbackParameters.speed to apply at that moment.
+    private fun beatRoll(p: Float, bpm: Float): TransitionFrame {
+        val beatMs = if (bpm > 0f) 60_000f / bpm else 500f
+        val dropSeam = smoothstep(0.76f, 0.85f, p)
+        val fadeOut = equalPowerOut(dropSeam)
+        val teaserIn = 0.28f * smoothstep(0.28f, 0.72f, p)
+        val fadeIn = (teaserIn + (1f - teaserIn) * equalPowerIn(dropSeam)).coerceIn(0f, 1f)
+        val rollBuild = smoothstep(0.30f, 0.80f, p)
+        val hpOutHz = 28f * (1_500f / 28f).pow(rollBuild)
+        val hpInHz = entryHighPass(p, topHz = 900f, openBy = 0.82f)
+        val echoSend = smoothstep(0.58f, 0.74f, p) * (1f - smoothstep(0.79f, 0.86f, p)) * 0.45f
+        val bassSwap = smoothstep(0.72f, 0.82f, p)
+        return TransitionFrame(
+            fadeIn = fadeIn,
+            fadeOut = fadeOut,
+            bassDuckOut = 1f - equalPowerOut(bassSwap),
+            bassDuckIn = 1f - equalPowerIn(bassSwap),
+            bassSwapOut = p >= 0.78f,
+            bassSwapIn = p >= 0.78f,
+            sweepHz = hpOutHz,
+            sweepHzIn = hpInHz,
+            sweepQ = 0.75f + 0.55f * rollBuild,
+            sweepModeOut = MixSweepAudioProcessor.FilterMode.HIGH_PASS,
+            sweepModeIn = if (hpInHz > 22f) MixSweepAudioProcessor.FilterMode.HIGH_PASS else MixSweepAudioProcessor.FilterMode.BYPASS,
+            effectWet = echoSend,
+            effectDelayMs = (beatMs * 0.5f).coerceIn(160f, 420f),
+            effectFeedback = 0.40f,
+            limiterHoldMs = if (p >= 0.76f) 50 else 0,
+        )
+    }
+
+    private fun bridge(p: Float): TransitionFrame = TransitionFrame(
+        fadeIn = equalPowerIn(p),
+        fadeOut = equalPowerOut(p),
+    )
+
+
+    private fun entryHighPass(p: Float, topHz: Float, openBy: Float): Float {
+        val remaining = 1f - smoothstep(0f, openBy, p)
+        if (remaining <= 0f) return 20f
+        return 20f * (topHz / 20f).pow(remaining.pow(0.35f))
+    }
+
+    private fun echoOut(p: Float, bpm: Float): TransitionFrame {
+        val cut = 0.46f
+        val beatMs = if (bpm > 0f) 60_000f / bpm else 500f
+        val seam = smoothstep(cut - 0.11f, cut + 0.11f, p)
+        val fadeOut = equalPowerOut(seam)
+        val fadeIn = equalPowerIn(seam)
+        val sendUp = smoothstep(0.14f, cut, p)
+        val sendCut = 1f - smoothstep(cut, 0.54f, p)
+        val wet = 0.86f * sendUp * sendCut
+        return TransitionFrame(
+            fadeIn = fadeIn,
+            fadeOut = fadeOut,
+            effectWet = wet,
+            effectDelayMs = (beatMs * 0.5f).coerceIn(180f, 450f),
+            effectFeedback = 0.56f,
+            limiterHoldMs = if (p in 0.40f..0.50f) 50 else 0,
+        )
+    }
+
+    private fun filterSweep(p: Float): TransitionFrame {
+        val lp = 20_000f * (300f / 20_000f).pow(p.pow(0.6f))
+        val hp = entryHighPass(p, 1_200f, 0.36f)
+        val q = 0.707f + 0.15f * sin(PI.toFloat() * p)
+        return TransitionFrame(
+            fadeIn = equalPowerIn(smoothstep(0f, 0.58f, p)),
+            fadeOut = equalPowerOut(smoothstep(0.42f, 1f, p)),
+            sweepHz = lp,
+            sweepHzIn = hp,
+            sweepQ = q,
+            sweepModeOut = MixSweepAudioProcessor.FilterMode.LOW_PASS,
+            sweepModeIn = if (hp > 22f) MixSweepAudioProcessor.FilterMode.HIGH_PASS else MixSweepAudioProcessor.FilterMode.BYPASS,
+            bassDuckOut = 1f - equalPowerOut(smoothstep(0.35f, 0.70f, p)),
+            bassDuckIn = 1f - equalPowerIn(smoothstep(0.35f, 0.70f, p)),
+        )
+    }
+
+    private fun dubThrow(p: Float, bpm: Float): TransitionFrame {
+        val cut = 0.875f
+        val beatMs = if (bpm > 0f) 60_000f / bpm else 500f
+        val seam = smoothstep(cut - 0.05f, cut + 0.05f, p)
+        val fadeIn = equalPowerIn(seam)
+        val fadeOut = equalPowerOut(seam)
+        val wet = 0.95f * smoothstep(0.25f, cut, p)
+        val lp = 20_000f * (1_800f / 20_000f).pow(smoothstep(0.5f, 1f, p))
+        return TransitionFrame(
+            fadeIn = fadeIn,
+            fadeOut = fadeOut,
+            sweepHz = lp,
+            sweepQ = 0.8f,
+            sweepModeOut = MixSweepAudioProcessor.FilterMode.LOW_PASS,
+            bassDuckOut = smoothstep(0.84f, 0.92f, p),
+            effectWet = wet,
+            effectDelayMs = beatMs / 2f,
+            effectFeedback = 0.72f,
+            limiterHoldMs = if (p >= cut) 50 else 0,
+        )
+    }
+
+    private fun reverbWash(p: Float): TransitionFrame {
+        val fadeIn = equalPowerIn(smoothstep(0.20f, 0.90f, p))
+        val fadeOut = equalPowerOut(smoothstep(0.15f, 0.90f, p))
+        val wet = 0.85f * smoothstep(0f, 0.5f, p)
+        val lp = 20_000f * (2_200f / 20_000f).pow(smoothstep(0.3f, 1f, p))
+        return TransitionFrame(
+            fadeIn = fadeIn,
+            fadeOut = fadeOut,
+            sweepHz = lp,
+            sweepQ = 0.75f,
+            sweepModeOut = MixSweepAudioProcessor.FilterMode.LOW_PASS,
+            bassDuckOut = smoothstep(0.4f, 0.8f, p),
+            effectWet = wet,
+            effectDelayMs = 95f,
+            effectFeedback = 0.30f,
+        )
+    }
+
+    private fun vocalHandoff(p: Float): TransitionFrame {
+        val seam = smoothstep(0.22f, 0.88f, p)
+        val fadeIn = equalPowerIn(seam)
+        val fadeOut = equalPowerOut(seam)
+        val wet = 0.65f * smoothstep(0.25f, 0.78f, p)
+        val lp = 20_000f * (2_600f / 20_000f).pow(smoothstep(0.30f, 0.95f, p))
+        val hpOpen = smoothstep(0.18f, 0.62f, p)
+        val hpHz = 320f * (20f / 320f).pow(hpOpen)
+        return TransitionFrame(
+            fadeIn = fadeIn,
+            fadeOut = fadeOut,
+            sweepHz = lp,
+            sweepHzIn = hpHz,
+            sweepQ = 0.75f,
+            sweepModeOut = MixSweepAudioProcessor.FilterMode.LOW_PASS,
+            sweepModeIn = if (hpHz > 22f) MixSweepAudioProcessor.FilterMode.HIGH_PASS else MixSweepAudioProcessor.FilterMode.BYPASS,
+            effectWet = wet,
+            effectDelayMs = 95f,
+            effectFeedback = 0.30f,
+            limiterHoldMs = if (p >= 0.85f) 50 else 0,
+        )
+    }
+
+    private fun tapeStop(p: Float): TransitionFrame {
+        val spinStart = 0.72f
+        val t = smoothstep(spinStart, 1f, p)
+        val speed = (1f - 0.65f * t * t).coerceAtLeast(MIN_MELT_SPEED)
+        val seam = smoothstep(0.84f, 0.98f, p)
+        val reverbWet = 0.48f * smoothstep(spinStart, 0.92f, p)
+        return TransitionFrame(
+            fadeIn = equalPowerIn(seam),
+            fadeOut = equalPowerOut(seam),
+            speedOut = speed,
+            effectWet = reverbWet,
+            effectDelayMs = 95f,
+            effectFeedback = 0.30f,
+            limiterHoldMs = if (p >= 0.84f) 50 else 0,
+        )
+    }
+
+
     data class SpeedStep(val atMs: Long, val speed: Float)
 
-    // The schedule that returns the incoming deck from matched tempo to its own tempo after
-    // the transition, per the spec: spread over 32 beats, changing by at most 0.5 %/s.
-    //
-    // Sonic (ExoPlayer's built-in time-stretcher) can follow `playbackParameters.speed`
-    // continuously; what would be audible is not the stretch itself but a step in it. So the
-    // release is a staircase whose steps are all below the audibility threshold:
-    // stepCount = totalChange / (0.5 %/s · stepPeriod).
-    //
-    // @param fromSpeed speed during the blend (the matched tempo), e.g. 1.06.
-    // @param toSpeed the track's own tempo, 1.0.
-    // @param bpm canonical BPM for beat math (0 -> fall back to a 4 s ramp).
-    // @param beats release length in beats (spec: 32).
     fun tempoReleaseSchedule(
         fromSpeed: Float,
         toSpeed: Float,
@@ -403,44 +464,33 @@ object MixTransitionPresets {
         val totalChange = abs(start - end)
         if (totalChange < 0.0005f) return emptyList()
 
-        // Ramp length in wall-clock ms. 32 beats at bpm; unknown bpm degrades to 4 s.
         val rampMs = if (bpm > 0f) (beats * 60_000f / bpm).toLong().coerceIn(2_000L, 30_000L) else 4_000L
 
-        // Max 0.5 % of speed per second -> the whole change needs at least change/0.005 seconds.
         val minMsForRate = (totalChange / 0.005f * 1000f).toLong()
         val effectiveRampMs = maxOf(rampMs, minMsForRate)
 
-        // A step every 250 ms keeps the staircase under Sonic's smoothing and far under hearing.
         val stepPeriodMs = 250L
         val stepCount = (effectiveRampMs / stepPeriodMs).toInt().coerceIn(4, 200)
         val steps = ArrayList<SpeedStep>(stepCount)
         for (i in 1..stepCount) {
             val frac = i.toFloat() / stepCount
-            // Linear in speed (Sonic's stretch ratio is what the ear tracks), not in pitch.
             val speed = start + (end - start) * frac
             steps.add(SpeedStep(atMs = (effectiveRampMs * frac).toLong(), speed = speed))
         }
         return steps
     }
 
-    // Shared curve helpers
 
-    // Equal-power fade-in: sin(πt/2).
     fun equalPowerIn(t: Float): Float = sin(t.coerceIn(0f, 1f) * PI.toFloat() / 2f)
 
-    // Equal-power fade-out: cos(πt/2).
-    fun equalPowerOut(t: Float): Float = cos(t.coerceIn(0f, 1f) * PI.toFloat() / 2f)
+    fun equalPowerOut(t: Float): Float = cos(t.coerceIn(0f, 1f) * PI.toFloat() / 2f).coerceAtLeast(0f)
 
-    // Hermite smoothstep, the click-free 0->1 ramp used for all duck envelopes.
     fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
         if (edge1 <= edge0) return if (x >= edge1) 1f else 0f
         val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
         return t * t * (3f - 2f * t)
     }
 
-    // RMS-to-linear loudness match for the incoming deck, so a −14 LUFS track does not jump
-    // out of a −9 LUFS one inside the blend. Power domain: gain = 10^((target − actual)/20),
-    // clamped to the useful DJ range. 0 dB when either value is unknown.
     fun loudnessMatchGain(targetLufs: Float?, actualLufs: Float?): Float {
         if (targetLufs == null || actualLufs == null) return 1f
         if (targetLufs.isNaN() || actualLufs.isNaN()) return 1f

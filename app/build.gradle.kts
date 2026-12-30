@@ -29,11 +29,6 @@ extensions.configure<ApplicationExtension> {
         applicationId = "com.alananasss.kittytune"
         minSdk = 26
         targetSdk = 37
-        // Timestamp-based versionCode (Morphe-style): minutes since epoch plus an
-        // offset. Every build — beta or stable — gets a higher code than any
-        // previous one, so switching channels is always an upgrade and user
-        // data survives. The offset exceeds all legacy sequential codes (54)
-        // and early beta-scheme codes, making this a one-way jump.
         versionCode = (System.currentTimeMillis() / 60000).toInt() + 10_000_000
         versionName = "3.3.3"
 
@@ -44,8 +39,6 @@ extensions.configure<ApplicationExtension> {
         }
         externalNativeBuild {
             cmake {
-                // ccache (CI sets USE_CCACHE=1): native code hits the cache
-                // instead of recompiling from scratch on every clean runner.
                 if (System.getenv("USE_CCACHE") == "1") {
                     arguments += listOf(
                         "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
@@ -94,7 +87,8 @@ extensions.configure<ApplicationExtension> {
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
+                "proguard-automix.pro"
             )
         }
     }
@@ -150,6 +144,7 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.gson)
     implementation(libs.okhttp)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
     implementation(libs.logging.interceptor)
     implementation(libs.androidx.palette.ktx)
     implementation(libs.androidx.media)
@@ -159,7 +154,6 @@ dependencies {
     implementation(libs.compose.markdown)
     implementation(libs.newpipe.extractor)
     implementation(libs.paho.mqtt)
-    // The phone answers Connect on the LAN too, so a PC whose firewall drops incoming connections still links.
     implementation(libs.java.websocket)
     implementation(libs.rhino)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
@@ -196,16 +190,14 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    implementation("androidx.graphics:graphics-shapes:1.1.0")
     implementation(libs.material.kolor)
     implementation(libs.accompanist.drawablepainter)
     implementation(libs.lottie.compose)
     implementation(libs.zxing.core)
 
-    // AI music detector — on-device LiteRT inference (ArtifactNet TFLite, ~17.4 MB on-demand)
     implementation(libs.litert)
 
-    // Scanning the desktop's pairing QR. zxing above already does the decoding; these are only
-    // the camera frames to hand it (issue #33).
     implementation(libs.camera.core)
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
@@ -217,8 +209,6 @@ dependencies {
     implementation(libs.rive.android)
     implementation(libs.androidx.documentfile)
 
-    // "Sign in with Google" for the Qobuz account: the same Google Identity
-    // stack the official Qobuz app uses to get an id token.
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 }

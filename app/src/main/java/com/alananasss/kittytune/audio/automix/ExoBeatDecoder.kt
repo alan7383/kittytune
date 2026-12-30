@@ -27,31 +27,22 @@ import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
 
-/**
- * Headless ExoPlayer decoder that decodes Widevine DRM-protected streams
- * (such as SoundCloud CENC HLS) directly into mono PCM samples for [BeatAnalyzer].
- */
 @UnstableApi
 object ExoBeatDecoder {
 
     private const val TAG = "ExoBeatDecoder"
 
-    // One headless decoder at a time. Every decode pass spins up a full ExoPlayer with its
-    // own MediaCodec instances; two of them plus the live playback player is three codec
-    // sets, which starves low-end devices and is exactly how the UI/audio freezes happened.
-    // IMMEDIATE and LOOKAHEAD analyses run under different mutexes in AutomixManager, so
-    // this gate is what actually serializes them. Fair, so the waiters queue in arrival order.
-    private val decodeGate = Semaphore(1, true)
+    private val decodeGate = Semaphore(2, true)
 
-    // Longest a caller may wait for the gate before giving up (the peer decode takes ≤ 25 s).
     private const val GATE_WAIT_MS = 30_000L
 
     class DecodedMonoPcm(
         val samples: FloatArray,
         val sampleRate: Int,
         val actualStartUs: Long,
-        /** 1, or 2 when decoded with stereo = true (then [samples] is interleaved left/right). */
         val channels: Int = 1,
+        val streamDurationMs: Long = 0L,
+        val complete: Boolean = true,
     )
 
     fun decodeMono(
@@ -66,8 +57,6 @@ object ExoBeatDecoder {
     ): DecodedMonoPcm? {
         if (streamUrl.isBlank() || shouldCancel()) return null
 
-        // Serialize with any other headless decode in flight (see decodeGate). Waiting is
-        // cancellable so a cancelled analysis never parks its IO thread for the full window.
         try {
             val deadline = SystemClock.elapsedRealtime() + GATE_WAIT_MS
             while (!decodeGate.tryAcquire(200, TimeUnit.MILLISECONDS)) {
@@ -119,8 +108,6 @@ object ExoBeatDecoder {
             onComplete = { latch.countDown() }
         )
 
-        // Fixed thread name: a timestamped name created a new named thread (and cluttered
-        // thread dumps) for every decode pass.
         val thread = HandlerThread("ExoBeatDecoder").apply { start() }
         val handler = Handler(thread.looper)
 
@@ -144,8 +131,9 @@ object ExoBeatDecoder {
                     .setReadTimeoutMs(15_000)
 
                 val defaultDataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
+                val deezerAwareFactory = com.alananasss.kittytune.audio.providers.deezer.DeezerAudioAwareDataSourceFactory(defaultDataSourceFactory)
 
-                val cacheFactory = ExoCacheManager.getAnalysisCacheFactory(context, defaultDataSourceFactory)
+                val cacheFactory = ExoCacheManager.getAnalysisCacheFactory(context, deezerAwareFactory)
 
                 val drmProvider = DrmSessionManagerProvider {
                     if (!licenseAuthToken.isNullOrEmpty()) {
@@ -192,6 +180,7 @@ object ExoBeatDecoder {
                     .setMediaSourceFactory(mediaSourceFactory)
                     .setRenderersFactory(renderersFactory)
                     .build()
+                p.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
                 player = p
 
                 p.volume = 0f
@@ -214,11 +203,15 @@ object ExoBeatDecoder {
                 playerListener = listener
                 p.addListener(listener)
 
-                val isDrm = !licenseAuthToken.isNullOrEmpty() || streamUrl.contains("cenc") || streamUrl.contains("encrypted")
+                val isDeezerCustom = streamUrl.startsWith("metrofuse-deezer://", ignoreCase = true)
+                val isDrm = !isDeezerCustom && (!licenseAuthToken.isNullOrEmpty() || streamUrl.contains("cenc") || streamUrl.contains("encrypted"))
+                val normalizedUri = if (streamUrl.startsWith("/")) {
+                    android.net.Uri.fromFile(java.io.File(streamUrl)).toString()
+                } else streamUrl
                 val mediaItem = MediaItem.Builder()
-                    .setUri(streamUrl)
+                    .setUri(normalizedUri)
                     .apply {
-                        if (streamUrl.contains(".m3u8") || streamUrl.contains("hls") || isDrm) {
+                        if (!isDeezerCustom && (streamUrl.contains(".m3u8") || streamUrl.contains("hls") || isDrm)) {
                             setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
                         }
                         if (isDrm) {
@@ -243,7 +236,6 @@ object ExoBeatDecoder {
             }
         }
 
-        // Wait on the calling thread
         val startTime = SystemClock.elapsedRealtime()
         while (latch.count > 0) {
             if (shouldCancel() || decodeFailed || SystemClock.elapsedRealtime() - startTime > timeoutMs) {
@@ -256,13 +248,16 @@ object ExoBeatDecoder {
             }
         }
 
-        // Retrieve captured PCM before releasing player
+        val complete = latch.count == 0L && !decodeFailed && !shouldCancel()
+
         val captured = sink.getPcm()
 
-        // Cleanup on player thread
+        var detectedDurationMs = 0L
         val releaseLatch = CountDownLatch(1)
         handler.post {
             try {
+                val dur = player?.duration ?: C.TIME_UNSET
+                if (dur > 0L && dur != C.TIME_UNSET) detectedDurationMs = dur
                 playerListener?.let { player?.removeListener(it) }
                 player?.stop()
                 player?.clearMediaItems()
@@ -270,9 +265,6 @@ object ExoBeatDecoder {
             } catch (_: Exception) {}
             finally {
                 releaseLatch.countDown()
-                // Quitting after a brief delay ensures all asynchronous release callbacks posted by
-                // ExoPlayer internal threads to this looper drain cleanly without triggering
-                // "sending message to a Handler on a dead thread".
                 handler.postDelayed({
                     try {
                         thread.quitSafely()
@@ -295,6 +287,8 @@ object ExoBeatDecoder {
             sampleRate = captured.sampleRate,
             actualStartUs = max(0L, captured.firstSampleTimeUs),
             channels = captured.channels,
+            streamDurationMs = detectedDurationMs,
+            complete = complete,
         )
     }
 }

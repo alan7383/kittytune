@@ -33,8 +33,6 @@
 
     @Dao
     interface DownloadDao {
-        // tracks
-        // A playlist may use a non-downloaded member's artwork as its fallback.
         @Query("""
             SELECT P.id, P.title, P.artist, P.artworkUrl, P.localCoverPath, P.isAlbum, P.permalinkUrl,
                    COUNT(*) AS downloadedCount,
@@ -75,7 +73,6 @@
             WHERE id = :id AND (artworkUrl = :previous OR artworkUrl = :url) AND localArtworkPath = :artPath""")
         suspend fun repairArtwork(id: Long, previous: String, artPath: String, url: String): Int
 
-        // The migration may have published a new path since the directory scan.
         @Query("""UPDATE downloaded_tracks SET localAudioPath = '', localArtworkPath = ''
             WHERE id = :id AND localAudioPath = :path AND downloadedAt = :stamp
               AND localArtworkPath = :artPath""")
@@ -137,7 +134,6 @@
         fun downloadedMemberships(): Flow<List<PlaylistTrackCrossRef>>
 
 
-        // ID membership only: same predicate as getAllTracks, with no full-row hydration/sort.
         @Query("SELECT id FROM downloaded_tracks WHERE localAudioPath != ''")
         fun getDownloadedTrackIds(): Flow<List<Long>>
 
@@ -153,7 +149,6 @@
         @Query("UPDATE downloaded_tracks SET title = :title, artist = :artist, duration = :duration, artworkUrl = :artwork, localArtworkPath = :localArtwork, lufs = NULL, truePeak = NULL WHERE id = :id AND localAudioPath = :path")
         suspend fun refreshImportedMetadata(id: Long, path: String, title: String, artist: String, duration: Long, artwork: String, localArtwork: String)
 
-        // playlists
         @Insert(onConflict = OnConflictStrategy.REPLACE)
         suspend fun insertPlaylist(playlist: LocalPlaylist)
 
@@ -187,7 +182,6 @@
         @Query("DELETE FROM playlist_track_cross_ref WHERE playlistId = :playlistId")
         suspend fun deletePlaylistRefs(playlistId: Long)
 
-        /** Checked in the statement itself: a download started meanwhile keeps its playlist. */
         @Query("""DELETE FROM downloaded_playlists WHERE id = :playlistId AND id > 0 AND isUserCreated = 0 AND isDownloaded = 0
             AND (localCoverPath IS NULL OR localCoverPath = '')
             AND NOT EXISTS (SELECT 1 FROM playlist_track_cross_ref R INNER JOIN downloaded_tracks T ON T.id = R.trackId
@@ -197,7 +191,6 @@
         @Query("DELETE FROM playlist_track_cross_ref WHERE playlistId = :playlistId AND trackId = :trackId")
         suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long)
 
-        /** When a song was last added to each playlist or moved in it. */
         @Query("SELECT playlistId, MAX(addedAt) AS addedAt FROM playlist_track_cross_ref GROUP BY playlistId")
         suspend fun getLastSongAddedAt(): List<PlaylistSongDate>
 
@@ -272,7 +265,6 @@
         """)
         suspend fun cleanEmptyDownloadedPlaylists()
 
-        // relationships
         @Transaction
         @Query("""
                 SELECT downloaded_tracks.* FROM downloaded_tracks 
@@ -282,7 +274,6 @@
             """)
         fun getTracksForPlaylist(playlistId: Long): Flow<List<LocalTrack>>
 
-        // artists
         @Insert(onConflict = OnConflictStrategy.REPLACE)
         suspend fun insertArtist(artist: LocalArtist)
 
@@ -301,7 +292,6 @@
         @Query("SELECT * FROM saved_artists ORDER BY savedAt DESC")
         fun getAllSavedArtists(): Flow<List<LocalArtist>>
 
-        // history
         @Insert(onConflict = OnConflictStrategy.REPLACE)
         suspend fun insertHistory(item: HistoryItem)
 
@@ -314,8 +304,6 @@
         @Query("SELECT * FROM play_history WHERE numericId = :numericId OR id = :id LIMIT 1")
         suspend fun getHistoryItemById(numericId: Long, id: String): HistoryItem?
 
-        // Rows written by the trailer flow, which described the artist they came from
-        // under a hashed id. They are repaired on start-up, not shown as they are.
         @Query("SELECT * FROM play_history WHERE originalUrl LIKE 'trailer:%'")
         suspend fun getTrailerRoutedHistoryItems(): List<HistoryItem>
 
@@ -354,47 +342,19 @@
         @Query("DELETE FROM play_history WHERE type != 'TRACK' AND (id IN (:routeIds) OR originalUrl IN (:routeIds))")
         suspend fun deleteGeneratedMixHistory(routeIds: List<String>)
 
-        // listening stats
-        //
-        // Every aggregate below asks the same question — was enough of this track heard? — instead of
-        // asking how it ended (issue #33). The filter used to be
-        // `eventType IN ('PLAY_COMPLETE', 'MANUAL_REPLAY', 'REPEAT_ONE_LOOP')`, so a track played to its
-        // last ten seconds and then skipped counted for nothing while one that ran out on its own counted
-        // fully. Same listening, different statistics, depending on which button was pressed.
-        //
-        // The rule is interpolated from StatsSql rather than written out, so there is one definition of it
-        // in the whole app and the two platforms cannot drift again. Room accepts it because a template of
-        // `const val`s is still a compile-time constant, which is all its processor needs.
 
-        /**
-         * `OR IGNORE`, keyed on the unique sync event id.
-         *
-         * Applying a synced listen twice is not merely unlikely, it is impossible: the second attempt is
-         * dropped by the database rather than by whatever bookkeeping happened to be intact.
-         */
         @Insert(onConflict = OnConflictStrategy.IGNORE)
         suspend fun insertStatsEvent(event: ListeningStatsEvent)
 
-        /** Fills in a track's genre on the rows that lack one; rows that already have one keep it. */
         @Query("UPDATE listening_stats SET genre = :genre WHERE trackId = :trackId AND genre IS NULL")
         suspend fun setGenreForTrack(trackId: Long, genre: String)
 
-        /** Artists heard before [before], to tell the recaps' discoveries from old favourites. */
         @Query("SELECT DISTINCT artistName FROM listening_stats WHERE timestamp < :before")
         suspend fun getArtistNamesBefore(before: Long): List<String>
 
-        /** Tracks heard before [before], for the same reason. */
         @Query("SELECT DISTINCT trackId FROM listening_stats WHERE timestamp < :before")
         suspend fun getTrackIdsBefore(before: Long): List<Long>
 
-        /**
-         * A whole batch in one transaction, for what arrives from the other device.
-         *
-         * Room wraps a list insert in a single transaction; a loop of single inserts would be one commit
-         * each, which turns a first pairing carrying hundreds of rows into a visible pause. The returned
-         * row ids are `-1` for the ones the unique id caused to be ignored, so the caller can report what
-         * it actually received rather than what it was offered (issue #33).
-         */
         @Insert(onConflict = OnConflictStrategy.IGNORE)
         suspend fun insertStatsEvents(events: List<ListeningStatsEvent>): List<Long>
 
@@ -404,29 +364,15 @@
         @Query("SELECT * FROM listening_stats WHERE timestamp >= :since ORDER BY timestamp DESC")
         suspend fun getEventsAfter(since: Long): List<ListeningStatsEvent>
 
-        /**
-         * The most recent [limit] rows, newest first.
-         *
-         * "All time" only ever charts its last two years and compares against nothing, so its report
-         * is built from a bounded read rather than from every listen ever recorded.
-         */
         @Query("SELECT * FROM listening_stats WHERE timestamp >= :since ORDER BY timestamp DESC LIMIT :limit")
         suspend fun getRecentEventsAfter(since: Long, limit: Int): List<ListeningStatsEvent>
 
         @Query("SELECT * FROM listening_stats WHERE timestamp >= :since AND timestamp < :until ORDER BY timestamp DESC LIMIT :limit")
         suspend fun getRecentEventsBetween(since: Long, until: Long, limit: Int): List<ListeningStatsEvent>
 
-        /** Listening time inside a closed range, for comparing a span against the one before it. */
         @Query("SELECT COALESCE(SUM(listenDurationMs), 0) FROM listening_stats WHERE timestamp >= :since AND timestamp < :until")
         suspend fun getTotalListenTimeBetween(since: Long, until: Long): Long
 
-        /**
-         * Every number the statistics header shows, in one query.
-         *
-         * This replaces nine separate scalar queries. Nine round trips each rescanning the same rows is
-         * what made the screen take seconds to open, and it got worse with every listen — and worse again
-         * once the other device's history started landing in the same table.
-         */
         @Query("""
             SELECT
               COALESCE(SUM(listenDurationMs), 0) AS totalListenMs,
@@ -447,13 +393,6 @@
         @Query("SELECT MIN(timestamp) FROM listening_stats WHERE timestamp > 0")
         suspend fun getOldestEventTimestamp(): Long?
 
-        /**
-         * Which months hold anything, newest first.
-         *
-         * The timeline used to discover this by walking a month at a time and counting the whole table
-         * twice per step to guess whether to keep going — and when a month turned up empty it called
-         * itself again, so a gap in the history could spin.
-         */
         @Query("""
             SELECT
               CAST(strftime('%Y', timestamp / 1000, 'unixepoch', 'localtime') AS INTEGER) AS year,
@@ -505,7 +444,6 @@
         @Query("DELETE FROM listening_stats")
         suspend fun clearStats()
 
-        // --- trim / smart skip -------------------------------------------------------------------
         @Query("SELECT * FROM track_trim WHERE trackId = :trackId")
         suspend fun getTrackTrim(trackId: Long): TrackTrimRow?
 
@@ -600,19 +538,6 @@
         suspend fun deleteItemMeta(itemKey: String)
     }
 
-    /**
-     * Every headline number for one span of time, from one query (issue #33).
-     *
-     * Exists because the statistics screen wanted nine scalars and asked for them one at a time,
-     * rescanning the same rows for each. They are all sums over the same set, so they come back together.
-     *
-     * @param rows every recorded listen in the span, including the ones too short to count. Kept because
-     *   skip rates need a denominator that includes what was skipped.
-     * @param plays the ones that count, by [com.alananasss.kittytune.data.stats.ListenRules].
-     * @param completed the ones that reached the end of the track.
-     * @param skips left early, without enough being heard. Not simply "did not complete": pausing halfway
-     *   through and coming back tomorrow is neither a completion nor a skip.
-     */
     data class StatsSnapshot(
         val totalListenMs: Long = 0,
         @androidx.room.ColumnInfo(name = "rowCount") val rows: Int = 0,
@@ -621,7 +546,6 @@
         val skips: Int = 0,
         val uniqueTracks: Int = 0,
         val uniqueArtists: Int = 0,
-        /** Still counted by how the listen ended, because that is what these two actually are. */
         val replays: Int = 0,
         val loops: Int = 0,
         val firstAtMs: Long? = null,
@@ -634,7 +558,6 @@
         val skipRate: Float get() = if (rows > 0) skips.toFloat() / rows else 0f
     }
 
-    /** One calendar month that holds listens, for the timeline. */
     data class StatsMonth(
         val year: Int,
         val month: Int,
@@ -677,7 +600,7 @@
             BlockedContent::class,
             QueueHistoryEntity::class
         ],
-        version = 29,
+        version = 30,
         exportSchema = false
     )
     abstract class AppDatabase : RoomDatabase() {
@@ -695,11 +618,6 @@
                 }
             }
 
-            /**
-             * Carries the streaming source with every saved track. Playlists created before this
-             * migration keep working: existing rows default to SoundCloud, and VK tracks are
-             * recognised again as soon as they are re-added or re-resolved.
-             */
             val MIGRATION_17_18 = object : Migration(17, 18) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE downloaded_tracks ADD COLUMN source TEXT NOT NULL DEFAULT 'soundcloud'")
@@ -709,15 +627,6 @@
                 }
             }
 
-            /**
-             * Carries how far playback reached, and the identity of the sync event a row came from.
-             *
-             * Both are additive, so nothing in the existing history is touched: old rows get
-             * `furthestPositionMs = 0`, which the aggregates read as "judge this one on how it ended"
-             * rather than as "this track was never finished". The unique index is what makes applying a
-             * synced listen twice impossible; SQLite counts NULLs as distinct, so the rows that predate
-             * sync do not collide with one another (issue #33).
-             */
             val MIGRATION_18_19 = object : Migration(18, 19) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE listening_stats ADD COLUMN furthestPositionMs INTEGER NOT NULL DEFAULT 0")
@@ -729,12 +638,6 @@
                 }
             }
 
-            /**
-             * The table behind "trim this track" (issue #33).
-             *
-             * Additive and empty on creation: an install that never trims a track carries one unused table and
-             * nothing else changes.
-             */
             val MIGRATION_19_20 = object : Migration(19, 20) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL(
@@ -745,9 +648,6 @@
                 }
             }
 
-            /**
-             * Beat and tempo analysis cache for AutoMix DJ-blend transitions.
-             */
             val MIGRATION_20_21 = object : Migration(20, 21) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL(
@@ -759,11 +659,6 @@
                 }
             }
 
-            /**
-             * Downbeat and phrase anchors for the beat grid. Existing rows keep their BPM but
-             * are marked unanalyzed (analyzedAt = 0) so the downbeat pass re-runs for them —
-             * a cached grid without a downbeat cannot be quantized against.
-             */
             val MIGRATION_21_22 = object : Migration(21, 22) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE beat_info ADD COLUMN downbeatOffsetMs INTEGER NOT NULL DEFAULT 0")
@@ -773,31 +668,18 @@
                 }
             }
 
-            /**
-             * Explicit analyzer version on each cached row. Existing rows default to 0, which is
-             * below the current version, so they are re-analyzed on next use — clearing analyzedAt
-             * alone did nothing, because the cache check never looked at it.
-             */
             val MIGRATION_22_23 = object : Migration(22, 23) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE beat_info ADD COLUMN analysisVersion INTEGER NOT NULL DEFAULT 0")
                 }
             }
 
-            /**
-             * Separate confidence for the phrase phase. Existing rows keep 0, which
-             * [gridTrust] reads as "analysed before this existed" rather than "unsure".
-             */
             val MIGRATION_23_24 = object : Migration(23, 24) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE beat_info ADD COLUMN phraseConfidence REAL NOT NULL DEFAULT 0")
                 }
             }
 
-            /**
-             * Blocked tracks and artists for content filtering (issue #41).
-             * Also stores AI-generated auto-blocks from ArtifactNet.
-             */
             val MIGRATION_24_25 = object : Migration(24, 25) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL(
@@ -818,19 +700,12 @@
                 }
             }
 
-            /**
-             * Automix key/energy blends (PR #77): track body energy — loudness and pace in one 0..1
-             * number — for sizing transitions against a big energy gap.
-             */
             val MIGRATION_25_26 = object : Migration(25, 26) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE beat_info ADD COLUMN energy REAL")
                 }
             }
 
-            /**
-             * Preserves historical listening queues when new ones are started (issue #68).
-             */
             val MIGRATION_26_27 = object : Migration(26, 27) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL(
@@ -854,17 +729,28 @@
                 }
             }
 
-            /** The genre of each listen, for the listening recaps. Nullable: older rows simply have none. */
             val MIGRATION_27_28 = object : Migration(27, 28) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE listening_stats ADD COLUMN genre TEXT")
                 }
             }
 
-            /** Optional custom cover image path for library folders. */
             val MIGRATION_28_29 = object : Migration(28, 29) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE library_folders ADD COLUMN localCoverPath TEXT")
+                }
+            }
+
+            val MIGRATION_29_30 = object : Migration(29, 30) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE beat_info ADD COLUMN vocalCurve TEXT")
+                    db.execSQL("ALTER TABLE beat_info ADD COLUMN bassCurve TEXT")
+                    db.execSQL("ALTER TABLE beat_info ADD COLUMN chromaProfile TEXT")
+                    db.execSQL("ALTER TABLE beat_info ADD COLUMN kickProfile TEXT")
+                    db.execSQL("ALTER TABLE beat_info ADD COLUMN evidenceVersion INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE beat_info ADD COLUMN tailFirstBeatOffsetMs INTEGER")
+                    db.execSQL("ALTER TABLE beat_info ADD COLUMN tailDownbeatOffsetMs INTEGER")
+                    db.execSQL("ALTER TABLE beat_info ADD COLUMN tailPhraseOffsetMs INTEGER")
                 }
             }
 
@@ -876,7 +762,7 @@
                         AppDatabase::class.java,
                         "soundtune_db"
                     )
-                        .addMigrations(MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29)
+                        .addMigrations(MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30)
                         .fallbackToDestructiveMigration()
                         .build()
                     INSTANCE = instance

@@ -40,16 +40,116 @@ object AppLogManager {
     private const val CRASH_FILE_NAME = "last_crash.log"
     private const val MAX_LOGCAT_LINES = 6000
     private const val MAX_RECORDED_ERRORS = 50
+    private const val STRESS_LOG_FILE_NAME = "automix_stress_log.txt"
+    private const val MAX_STRESS_LOG_BYTES = 10L * 1024L * 1024L
+    private const val MAX_AUTOMIX_DIAG_ENTRIES = 2500
     private var isInitialized = false
 
-    /** Kept apart from logcat, whose small buffer the system can overwrite within seconds. */
     private val recordedErrors = ArrayDeque<String>()
 
-    /** What Android's decoders and views write by the hundred each second, drowning the app's own lines. */
     private val NOISY_LINE = Regex(
         "^\\S+ \\S+ (?:[VDI]/(?:CCodec|MediaCodec|PipelineWatcher|ReflectedParamUpdater|AidlBufferPool|SkJpegCodec|HWUI|" +
             "MIUIInput|VRI\\[|AudioTrackImpl|xlog_client)|[VDIW]/RenderInspector)"
     )
+    @Volatile private var appContext: Context? = null
+    private val automixDiagBuffer = ArrayDeque<String>(MAX_AUTOMIX_DIAG_ENTRIES)
+    private val automixDiagLock = Any()
+    private val stressFileLock = Any()
+
+    private val NOISY_LOGCAT_MARKERS = arrayOf(
+        "HwForceDarkManager",
+        "HiTouch_PressGestureDetector",
+        "FullScreenUtils",
+        "WearableStatePublisher",
+        "BufferPoolAccessor2.0",
+        "HwViewRootImpl",
+    )
+
+    fun recordAutomixDiag(level: Char, message: String) {
+        val ts = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date())
+        val line = "$ts $level/AutomixDiag: ${sanitizeLogLine(message)}"
+        synchronized(automixDiagLock) {
+            if (automixDiagBuffer.size >= MAX_AUTOMIX_DIAG_ENTRIES) {
+                automixDiagBuffer.removeFirst()
+            }
+            automixDiagBuffer.addLast(line)
+        }
+        appendStressLogLine(line)
+    }
+
+    fun appendStressLogLine(line: String) {
+        val ctx = appContext ?: return
+        synchronized(stressFileLock) {
+            runCatching {
+                val file = File(ctx.filesDir, STRESS_LOG_FILE_NAME)
+                if (file.exists() && file.length() > MAX_STRESS_LOG_BYTES) {
+                    val prev = File(ctx.filesDir, "${STRESS_LOG_FILE_NAME}.prev")
+                    if (prev.exists()) prev.delete()
+                    file.renameTo(prev)
+                }
+                file.appendText("$line\n", Charsets.UTF_8)
+            }
+        }
+    }
+
+    fun stressLogFile(context: Context): File = File(context.applicationContext.filesDir, STRESS_LOG_FILE_NAME)
+
+    fun stressLogSizeBytes(context: Context): Long = runCatching {
+        val f = stressLogFile(context)
+        if (f.exists()) f.length() else 0L
+    }.getOrDefault(0L)
+
+    fun clearStressLog(context: Context) {
+        synchronized(stressFileLock) {
+            runCatching {
+                stressLogFile(context).delete()
+                File(context.applicationContext.filesDir, "${STRESS_LOG_FILE_NAME}.prev").delete()
+            }
+        }
+        synchronized(automixDiagLock) {
+            automixDiagBuffer.clear()
+        }
+    }
+
+    fun shareStressLog(context: Context) {
+        try {
+            val src = stressLogFile(context)
+            val logsDir = File(context.cacheDir, "logs").apply { mkdirs() }
+            val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val outFile = File(logsDir, "automix_stress_$ts.txt")
+            if (src.exists() && src.length() > 0L) {
+                synchronized(stressFileLock) {
+                    src.copyTo(outFile, overwrite = true)
+                }
+            } else {
+                val lines = getAutomixDiagLines()
+                outFile.writeText(
+                    if (lines.isEmpty()) "No automix events recorded yet.\n"
+                    else lines.joinToString("\n") + "\n",
+                    Charsets.UTF_8,
+                )
+            }
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", outFile)
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "KittyTune Automix Stress Log")
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri("KittyTune Automix Stress Log", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(sendIntent, "Поделиться полным логом Автомикса").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(chooser)
+        } catch (e: Throwable) {
+            android.util.Log.e("AppLogManager", "Failed to share stress log", e)
+        }
+    }
+
+    fun getAutomixDiagLines(): List<String> = synchronized(automixDiagLock) {
+        automixDiagBuffer.toList()
+    }
 
     private val SENSITIVE_PATTERNS = listOf(
         Regex("(?i)(authorization\\s*:\\s*bearer\\s+)[a-zA-Z0-9_.-]+"),
@@ -58,17 +158,16 @@ object AppLogManager {
         Regex("(?i)(cookie\\s*:\\s*)[^\\r\\n]+"),
         Regex("(?i)(token=)[a-zA-Z0-9_.-]+"),
         Regex("(?i)(password=)[^&\\s\\r\\n]+"),
-        // The same secrets in a JSON answer: "user_auth_token":"…"
         Regex("(?i)(\"[a-z_]*(?:token|secret|password)\"\\s*:\\s*\")(?:[^\"\\\\]|\\\\.)+")
     )
 
     fun init(context: Context) {
+        appContext = context.applicationContext
         if (isInitialized) return
         isInitialized = true
 
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            // Catch known finalizer crash from third-party libraries (e.g. ai.onnxruntime.telemetry.HttpClient)
             if (thread.name == "FinalizerDaemon") {
                 val msg = throwable.message.orEmpty()
                 val isReceiverNotRegistered = msg.contains("Receiver not registered") ||
@@ -268,7 +367,6 @@ object AppLogManager {
         }
     }
 
-    /** Logs an error that a bug report must contain, however much is logged after it. */
     fun recordError(tag: String, message: String, error: Throwable? = null) {
         android.util.Log.e(tag, message, error)
         val time = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
@@ -292,11 +390,21 @@ object AppLogManager {
         val pid = Process.myPid()
         val lines = mutableListOf<String>()
 
+        fun isNoisyLine(line: String): Boolean {
+            if (isNoise(line)) return true
+            for (marker in NOISY_LOGCAT_MARKERS) {
+                if (line.contains(marker)) return true
+            }
+            return false
+        }
+
         fun readProcess(process: java.lang.Process) {
             val reader = BufferedReader(InputStreamReader(process.inputStream))
             var line = reader.readLine()
             while (line != null) {
-                if (!isNoise(line)) lines.add(sanitizeLogLine(line))
+                if (!isNoisyLine(line)) {
+                    lines.add(sanitizeLogLine(line))
+                }
                 line = reader.readLine()
             }
             reader.close()
@@ -304,14 +412,12 @@ object AppLogManager {
         }
 
         try {
-            // First try with --pid filter (cleanest and fastest)
             val p1 = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time", "--pid=$pid"))
             readProcess(p1)
         } catch (_: Exception) {}
 
         if (lines.isEmpty()) {
             try {
-                // Fallback: standard logcat dump filtered in-memory
                 val p2 = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time"))
                 val pidString = "($pid)"
                 val pidColon = "$pid:"
@@ -319,7 +425,7 @@ object AppLogManager {
                 var line = reader.readLine()
                 while (line != null) {
                     val isOurs = line.contains(pidString) || line.contains(pidColon) || line.contains("KittyTune") || line.contains("ExoPlayer")
-                    if (isOurs && !isNoise(line)) {
+                    if (isOurs && !isNoisyLine(line)) {
                         lines.add(sanitizeLogLine(line))
                     }
                     line = reader.readLine()
@@ -347,11 +453,18 @@ object AppLogManager {
     suspend fun getFullReport(context: Context): String = withContext(Dispatchers.IO) {
         val diagnostics = getDiagnosticsSummary(context)
         val crash = getLastCrash(context)
+        val automixDiag = getAutomixDiagLines()
         val logcat = getLogcat()
 
         buildString {
             append(diagnostics)
             appendLine()
+            if (automixDiag.isNotEmpty()) {
+                appendLine("=== AUTOMIX DIAGNOSTICS (${automixDiag.size} events) ===")
+                for (entry in automixDiag) appendLine(entry)
+                appendLine("=============================================")
+                appendLine()
+            }
             if (!crash.isNullOrBlank()) {
                 appendLine("=== LAST RECORDED CRASH ===")
                 appendLine(crash)
@@ -377,8 +490,6 @@ object AppLogManager {
 
     fun copyToClipboard(context: Context, text: String, label: String = "KittyTune Logs"): Boolean {
         return try {
-            // Android Binder IPC has a 1MB limit for the entire process.
-            // Putting > 150KB into a ClipData parcel risks TransactionTooLargeException.
             val maxClipboardChars = 150_000
             val safeText = if (text.length > maxClipboardChars) {
                 text.take(maxClipboardChars) + "\n\n... [TRUNCATED: Log exceeded clipboard limit (${text.length} chars). Please save to a file instead.] ..."

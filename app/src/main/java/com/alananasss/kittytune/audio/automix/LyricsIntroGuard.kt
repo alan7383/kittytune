@@ -5,23 +5,10 @@ import com.alananasss.kittytune.ui.player.lyrics.LyricLine
 import kotlin.math.floor
 import kotlin.math.roundToLong
 
-/**
- * Keeps Automix's Smart Intro Skip (#22) from ever jumping over sung lyrics.
- *
- * Acoustic energy detection alone cannot always distinguish a soft vocal opening or quiet verse
- * from an instrumental intro, and rounding *up* (`ceil`) onto an 8- or 16-beat phrase boundary
- * routinely pushes the entry point past the first one or two lines of singing.
- *
- * When synced lyrics are available, this guard clamps the intro skip strictly before the earliest
- * sung vocal timestamp (with [VOCAL_PREROLL_MS] of breathing room) and quantizes *down* (`floor`)
- * onto a clean musical bar/phrase boundary so playback never enters mid-lyric.
- */
 object LyricsIntroGuard {
 
-    /** Breathing room kept before the very first sung syllable so vocals never feel clipped. */
     const val VOCAL_PREROLL_MS = 1_500L
 
-    /** Don't bother skipping tiny openings; start cleanly from 0:00 instead. */
     const val MIN_USEFUL_INTRO_SKIP_MS = 2_000L
 
     private val SECTION_TAG_REGEX = Regex(
@@ -34,10 +21,6 @@ object LyricsIntroGuard {
     )
     private val SYMBOL_ONLY_REGEX = Regex("^[\\s♪♫♬♩•·.…~—–\\-_*|/\\\\]+$")
 
-    /**
-     * Earliest audio-timeline timestamp (ms) where real singing begins, or null when no timed
-     * vocal line exists.
-     */
     fun firstVocalTimestampMs(
         lines: List<LyricLine>,
         sync: LyricsSync = LyricsSync.NONE,
@@ -53,12 +36,9 @@ object LyricsIntroGuard {
         return sync.audioPositionFor(lyricMs).coerceAtLeast(0L)
     }
 
-    /**
-     * Computes a safe incoming start position (ms) for Smart Intro Skip:
-     * - Never exceeds `firstVocalMs - VOCAL_PREROLL_MS` when synced lyrics exist.
-     * - Quantizes *down* (`floor`) onto the beat grid rather than jumping forward (`ceil`).
-     * - Returns `0L` whenever the safe intro is too short (< [MIN_USEFUL_INTRO_SKIP_MS]) to skip.
-     */
+    fun firstVocalTimestampFromSpans(spans: List<LongRange>): Long? =
+        spans.minOfOrNull { it.first }?.coerceAtLeast(0L)
+
     fun resolveSafeIntroStartMs(
         rawMixInMs: Long?,
         anchorMs: Long,

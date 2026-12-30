@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="automix_ai_section_title">AI &amp; Fine-Tuning</string>
+
+    <string name="automix_ai_autopilot_title">Full AI autopilot</string>
+    <string name="automix_ai_autopilot_on_desc">AI manages every transition automatically - turn off to open manual tuning</string>
+    <string name="automix_ai_autopilot_off_desc">Manual fine-tuning is open below</string>
+
+    <string name="automix_stretcher_title">Tempo stretcher</string>
+    <string name="automix_stretcher_sonic_title">Media3 Sonic (Recommended)</string>
+    <string name="automix_stretcher_sonic_desc">Smooth and stutter-free with every AI model active</string>
+    <string name="automix_stretcher_signalsmith_title">C++ Signalsmith (Experimental)</string>
+    <string name="automix_stretcher_signalsmith_desc">Phase-vocoder time-stretching; may stutter on some devices</string>
+
+    <string name="automix_ai_planner_title">AI transition planner</string>
+    <string name="automix_ai_planner_desc">Automatically picks cue points, overlap length and transition style</string>
+
+    <string name="automix_ai_key_title">Neural key detection (Keysh)</string>
+    <string name="automix_ai_key_desc">Use the Keysh CQT neural network instead of classic FFT</string>
+
+    <string name="automix_ai_vibe_title">Vibe &amp; genre matching (EffNet)</string>
+    <string name="automix_ai_vibe_desc">Factor in sonic &amp; genre similarity between tracks when picking transition style</string>
+
+    <string name="automix_ai_stems_title">Neural 4-stem separation (SCNet)</string>
+    <string name="automix_ai_stems_desc">Separate short transition windows into vocals, drums, bass and synths (higher CPU)</string>
+
+    <string name="automix_ai_battery_saver_title">AI battery saver (&lt; 20%)</string>
+    <string name="automix_ai_battery_saver_desc">Pause heavy EffNet and SCNet below 20% battery when unplugged</string>
+
+    <string name="automix_mix_character_title">Mix character</string>
+    <string name="automix_mix_character_smooth_title">Smooth</string>
+    <string name="automix_mix_character_smooth_desc">Prefers long blends, waves and gentle fades without abrupt cuts</string>
+    <string name="automix_mix_character_balanced_title">Balanced</string>
+    <string name="automix_mix_character_balanced_desc">Adapts freely to each pair of tracks (default)</string>
+    <string name="automix_mix_character_club_title">Club DJ</string>
+    <string name="automix_mix_character_club_desc">Prefers energetic filter sweeps, build-up rises and crisp handovers</string>
+
+    <string name="automix_creative_fx_title">Creative DJ effects</string>
+    <string name="automix_creative_fx_desc">Allow Echo Out, Reverb Wash, Tape Stop and Dub Throw transitions</string>
+
+    <string name="automix_vocal_guard_title">Vocal clash protection</string>
+    <string name="automix_vocal_guard_relaxed_title">Relaxed</string>
+    <string name="automix_vocal_guard_relaxed_desc">Mixes even dense vocal tracks instead of skipping the transition</string>
+    <string name="automix_vocal_guard_standard_title">Standard</string>
+    <string name="automix_vocal_guard_standard_desc">Balances clean vocals with seamless transitions (default)</string>
+    <string name="automix_vocal_guard_strict_title">Strict</string>
+    <string name="automix_vocal_guard_strict_desc">Avoids overlapping singing voices whenever possible</string>
+
+    <string name="automix_overlap_bias_title">Transition length bias</string>
+    <string name="automix_overlap_bias_shorter_title">Shorter (4-8 beats)</string>
+    <string name="automix_overlap_bias_shorter_desc">Quick, punchy handovers with brief overlap</string>
+    <string name="automix_overlap_bias_auto_title">Auto</string>
+    <string name="automix_overlap_bias_auto_desc">Let AI pick the musical phrase length for each pair (default)</string>
+    <string name="automix_overlap_bias_longer_title">Longer (16-32 beats)</string>
+    <string name="automix_overlap_bias_longer_desc">Extended DJ blends riding across multiple bars</string>
+
+    <string name="automix_tempo_limit_title">Tempo stretch limit</string>
+    <string name="automix_tempo_limit_auto_title">Auto</string>
+    <string name="automix_tempo_limit_auto" formatted="false">Auto (±8% Sonic / ±12% Signalsmith)</string>
+    <string name="automix_tempo_limit_fmt">Up to ±%1$d%%</string>
+    <string name="automix_tempo_limit_4_desc">Very subtle tempo adjustment (best for acoustic &amp; live music)</string>
+    <string name="automix_tempo_limit_6_desc">Gentle beatmatching with minimal stretching</string>
+    <string name="automix_tempo_limit_8_desc">Classic DJ beatmatch range (recommended)</string>
+    <string name="automix_tempo_limit_12_desc">Wide club beatmatch window for electronic playlists</string>
+    <string name="automix_tempo_limit_16_desc">Maximum lock range for large tempo jumps</string>
+
+    <string name="automix_octave_bpm_title">Half/double-time BPM matching (½x / 2x)</string>
+    <string name="automix_octave_bpm_desc">Match tracks across octaves (e.g. 70 BPM with 140 BPM)</string>
+
+    <string name="automix_drop_entry_title">Jump straight to drops</string>
+    <string name="automix_drop_entry_desc">Allow skipping quiet intros right onto the first loud drop after a pause</string>
+
+    <string name="automix_vibe_weight_title">Vibe matching strength</string>
+    <string name="automix_vibe_weight_fmt">%1$d%% influence on transition style</string>
+    <string name="automix_vibe_weight_0_desc">Ignore EffNet timbre similarity</string>
+    <string name="automix_vibe_weight_25_desc">Light hint toward smoother blends on similar genres</string>
+    <string name="automix_vibe_weight_50_desc">Moderate genre &amp; timbre influence</string>
+    <string name="automix_vibe_weight_75_desc">Strong vibe awareness between adjacent tracks</string>
+    <string name="automix_vibe_weight_100_desc">Full neural vibe weighting (default)</string>
+
+    <string name="automix_clear_cache_title">Reset analysis cache</string>
+    <string name="automix_clear_cache_desc">Clear saved BPM, key and AI curves to re-analyze tracks fresh</string>
+    <string name="automix_clear_cache_done">Automix analysis cache cleared</string>
+    <string name="automix_beat_model_title">Beat &amp; downbeat model</string>
+    <string name="automix_beat_model_fp32_title">Beat This! Final (~79.3 MB)</string>
+    <string name="automix_beat_model_fp32_desc">Best accuracy · auto-falls back to Small if slow or low RAM</string>
+    <string name="automix_beat_model_fp32_download_desc">Best accuracy · not downloaded</string>
+    <string name="automix_beat_model_fp32_download_toast">Downloading Beat This! Final (~79.3 MB)…</string>
+    <string name="automix_beat_model_fp32_staging">Beat This! Final · Downloading…</string>
+    <string name="automix_beat_model_fp32_missing">Beat This! Final · Not downloaded</string>
+    <string name="automix_beat_model_int8_title">Beat This! Small (~10.0 MB)</string>
+    <string name="automix_beat_model_int8_ready_desc">Faster &amp; much lighter · downloaded</string>
+    <string name="automix_beat_model_int8_download_desc">Faster &amp; much lighter · not downloaded</string>
+    <string name="automix_beat_model_int8_download_toast">Downloading Beat This! Small (~10.0 MB)…</string>
+    <string name="automix_beat_model_int8_staging">Beat This! Small · Downloading…</string>
+    <string name="automix_beat_model_int8_missing">Beat This! Small · Not downloaded</string>
+    <string name="automix_build_dj_set">Build DJ set</string>
+    <string name="automix_dj_set_ready">DJ set built (%1$d tracks)</string>
+    <string name="automix_dj_set_analyzing">Analyzing tracks for DJ set…</string>
+</resources>

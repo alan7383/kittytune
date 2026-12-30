@@ -12,31 +12,9 @@ import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.sin
 
-// Real-time swept filter for the Mix transition presets - the piece that turns the preset
-// math into sound:
-//
-//  - Rise drives mode [FilterMode.HIGH_PASS] with a 40 Hz ->3 kHz exponential cutoff sweep
-//    and growing resonance, the build-up before the drop;
-//  - Wave drives mode [FilterMode.BAND_PASS] on both decks with center frequencies swept
-//    in counter-phase, the timbre shuttle;
-//  - hand-drawn Custom plan legs ([planFrameAt] frames) drive [FilterMode.LOW_PASS] -
-//    the muffle the SVF preview twin ([TransitionSweepAudioProcessor]) already had — or
-//    [FilterMode.HIGH_PASS], at the exact fractions the editor's curve drew;
-//  - every other preset leaves it in [FilterMode.BYPASS], where it is a bit-transparent copy.
-//
-//  Sweeping a biquad without clicks
-//
-// Recomputing coefficients every buffer is safe only if the cutoff cannot jump: a step in
-// the cutoff of an IIR filter whose delay lines still hold the old phase response is a step
-// discontinuity in the output. So the processor owns its own smoothing: whatever cutoff the
-// fade loop publishes is approached by up to [MAX_CUTOFF_OCTAVES_PER_SECOND] octaves of
-// travel per second, split evenly across the buffers that arrive in between. The fade loop
-// publishes a new target every ~15 ms; the filter glides between them at ≤ 6 oct/s, which is
-// faster than any musical sweep in the presets and slow enough to be seamless.
 @UnstableApi
 class MixSweepAudioProcessor : BaseAudioProcessor() {
 
-    // Bypass (bit-transparent), the climbing high-pass, the muffle, the timbre shuttle
     enum class FilterMode { BYPASS, HIGH_PASS, LOW_PASS, BAND_PASS }
 
     private var sampleRate = 0
@@ -54,11 +32,10 @@ class MixSweepAudioProcessor : BaseAudioProcessor() {
     private var currentQ = 0.7f
     private var currentWet = 0f
 
-    // Transposed Direct Form II state, per channel
     private var s1 = FloatArray(2)
     private var s2 = FloatArray(2)
+    private var appliedMode = FilterMode.BYPASS
 
-    // Coefficients for the current design point
     private var b0 = 1f; private var b1 = 0f; private var b2 = 0f
     private var a1 = 0f; private var a2 = 0f
 
@@ -74,16 +51,11 @@ class MixSweepAudioProcessor : BaseAudioProcessor() {
         }
     }
 
-    /** A wet-to-dry ramp also works for a band-pass, which cannot glide to a flat response. */
     fun resetSweep() {
         target.updateAndGet { if (it.mode == FilterMode.BYPASS || it.releasing) it else it.copy(releasing = true) }
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        // State is initialized BEFORE the Bit-Perfect early return: sampleRate/channelCount
-        // left at 0 (or s1/s2 null) hit a division by channelCount in queueInput the moment
-        // a DAC disconnects mid-stream and the buffers still flow through. The BP branch
-        // still returns identity for ANY PCM encoding - chain format stays 1:1
         sampleRate = inputAudioFormat.sampleRate
         channelCount = inputAudioFormat.channelCount.coerceAtLeast(1)
         s1 = FloatArray(channelCount)
@@ -101,13 +73,9 @@ class MixSweepAudioProcessor : BaseAudioProcessor() {
 
     @Deprecated("Deprecated in Java")
     override fun onFlush() {
-        // A flush arrives on seeks and stream changes - including the phase-lock
-        // correction seeks the automix fade loop performs mid-transition. Zeroing the
-        // delay lines while the sweep is ENGAGED is a step discontinuity in a running
-        // IIR filter: an audible click. The state is kept while the filter works; a
-        // bypassed filter keeps the old always-clean-restart contract
         if (target.get().mode == FilterMode.BYPASS) {
             currentWet = 0f
+            appliedMode = FilterMode.BYPASS
             s1.fill(0f)
             s2.fill(0f)
         }
@@ -141,27 +109,45 @@ class MixSweepAudioProcessor : BaseAudioProcessor() {
             return
         }
 
-        val seconds = frames.toFloat() / sampleRate
-        val maxCutoffStep = MAX_CUTOFF_OCTAVES_PER_SECOND * seconds
-        val cutoffStep = (ln(requested.cutoffHz / currentCutoffHz) / LN2).coerceIn(-maxCutoffStep, maxCutoffStep)
-        currentCutoffHz = (currentCutoffHz * 2f.pow(cutoffStep)).coerceIn(20f, 20_000f)
-        currentQ += (requested.q - currentQ).coerceIn(-Q_MOVE_PER_BUFFER, Q_MOVE_PER_BUFFER)
-        recompute(requested.mode)
-
+        if (requested.mode != appliedMode) {
+            s1.fill(0f)
+            s2.fill(0f)
+            appliedMode = requested.mode
+        }
         val wantedWet = if (requested.releasing) 0f else 1f
         val wetStep = WET_RELEASE_PER_SECOND / sampleRate
         var wet = currentWet
-        repeat(frames) {
-            for (channel in 0 until channelCount) {
-                val dry = inputBuffer.short.toFloat()
-                val filtered = b0 * dry + s1[channel]
-                s1[channel] = b1 * dry - a1 * filtered + s2[channel]
-                s2[channel] = b2 * dry - a2 * filtered
-                val sample = dry + wet * (filtered - dry)
-                output.putShort(sample.coerceIn(-32768f, 32767f).toInt().toShort())
+        var done = 0
+        while (done < frames) {
+            val block = minOf(BLOCK_FRAMES, frames - done)
+            if (wet <= 0.001f && !requested.releasing) {
+                currentCutoffHz = requested.cutoffHz.coerceIn(20f, 20_000f)
+                currentQ = requested.q.coerceIn(0.5f, 10f)
+            } else {
+                val maxCutoffStep = MAX_CUTOFF_OCTAVES_PER_SECOND * block / sampleRate
+                val cutoffStep = (ln(requested.cutoffHz / currentCutoffHz) / LN2).coerceIn(-maxCutoffStep, maxCutoffStep)
+                currentCutoffHz = (currentCutoffHz * 2f.pow(cutoffStep)).coerceIn(20f, 20_000f)
+                val qStep = Q_MOVE_PER_SECOND * block / sampleRate
+                currentQ += (requested.q - currentQ).coerceIn(-qStep, qStep)
             }
-            wet = if (requested.releasing) (wet - wetStep).coerceAtLeast(0f)
-                else (wet + wetStep).coerceAtMost(wantedWet)
+            recompute(requested.mode)
+
+            repeat(block) {
+                for (channel in 0 until channelCount) {
+                    val dry = inputBuffer.short.toFloat()
+                    val filtered = b0 * dry + s1[channel]
+                    s1[channel] = b1 * dry - a1 * filtered + s2[channel]
+                    s2[channel] = b2 * dry - a2 * filtered
+                    if (wet <= 0f) {
+                        output.putShort(dry.toInt().toShort())
+                    } else {
+                        output.putShort(softClipPcm16(dry + wet * (filtered - dry)))
+                    }
+                }
+                wet = if (requested.releasing) (wet - wetStep).coerceAtLeast(0f)
+                    else (wet + wetStep).coerceAtMost(wantedWet)
+            }
+            done += block
         }
         currentWet = wet
         if (inputBuffer.hasRemaining()) output.put(inputBuffer)
@@ -189,16 +175,14 @@ class MixSweepAudioProcessor : BaseAudioProcessor() {
     companion object {
         private val LN2 = kotlin.math.ln(2f)
 
-        // Sweep glide speed: faster than any preset sweep, slow enough to be click-free.
         private const val MAX_CUTOFF_OCTAVES_PER_SECOND = 6f
 
-        // Q changes at most this much per buffer; 0.05 per ~3 ms buffer ≈ 16 Q/s.
         private const val WET_RELEASE_PER_SECOND = 5f
 
-        private const val Q_MOVE_PER_BUFFER = 0.05f
+        private const val Q_MOVE_PER_SECOND = 2.5f
 
-        // RBJ Audio EQ Cookbook high-pass, normalized so b0..b2/a1..a2 are Direct-Form ready.
-        // Returns [b0, b1, b2, a1, a2]
+        private const val BLOCK_FRAMES = 128
+
         fun rbjHighPass(sampleRate: Int, cutoffHz: Float, q: Float): FloatArray {
             val fs = sampleRate.coerceAtLeast(1).toFloat()
             val w0 = 2.0 * PI * cutoffHz.toDouble().coerceIn(10.0, fs * 0.45) / fs
@@ -214,9 +198,6 @@ class MixSweepAudioProcessor : BaseAudioProcessor() {
             return floatArrayOf(b0, b1, b2, a1, a2)
         }
 
-        // RBJ Audio EQ Cookbook low-pass - the muffle leg of a hand-drawn Custom plan: as
-        // the cutoff falls toward 20 Hz the deck sinks into the floor, exactly the shape
-        // the preview's SVF low tap renders. Returns [b0, b1, b2, a1, a2].
         fun rbjLowPass(sampleRate: Int, cutoffHz: Float, q: Float): FloatArray {
             val fs = sampleRate.coerceAtLeast(1).toFloat()
             val w0 = 2.0 * PI * cutoffHz.toDouble().coerceIn(10.0, fs * 0.45) / fs
@@ -232,10 +213,6 @@ class MixSweepAudioProcessor : BaseAudioProcessor() {
             return floatArrayOf(b0, b1, b2, a1, a2)
         }
 
-        // RBJ band-pass with constant 0 dB peak gain (b0 = alpha): the peak stays at unity for
-        // every Q, so a narrow resonant sweep gets thinner, not louder. (The "constant skirt
-        // gain" variant would use b0 = Q·alpha instead.)
-        // Returns [b0, b1, b2, a1, a2]
         fun rbjBandPass(sampleRate: Int, centerHz: Float, q: Float): FloatArray {
             val fs = sampleRate.coerceAtLeast(1).toFloat()
             val w0 = 2.0 * PI * centerHz.toDouble().coerceIn(10.0, fs * 0.45) / fs

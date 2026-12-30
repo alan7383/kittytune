@@ -22,7 +22,6 @@ import java.io.File
 
 class KittyTuneApp : Application(), ImageLoaderFactory {
 
-    // The playback service and Connect session outlive the activity's task.
     private val playbackViewModels = ViewModelStore()
     private val playerDependencies = com.alananasss.kittytune.core.ProcessInitializer()
     internal val playerViewModel: PlayerViewModel
@@ -30,10 +29,6 @@ class KittyTuneApp : Application(), ImageLoaderFactory {
 
     internal fun clearPlaybackViewModels() = playbackViewModels.clear()
 
-    /**
-     * Initializes the persistence stores required by [PlayerViewModel] once per process.
-     * Safe to invoke from [MainActivity] or off the main thread before Connect spins up the renderer.
-     */
     internal fun ensurePlayerDependencies() {
         playerDependencies.initialize {
             com.alananasss.kittytune.data.LikeRepository.init(this)
@@ -55,7 +50,6 @@ class KittyTuneApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        // Only there to ring an alarm on a phone nobody has unlocked yet: nothing else can run.
         if (com.alananasss.kittytune.data.alarm.BeforeUnlock.isThisProcess) {
             LocaleUtils.applyAppLanguage(this)
             com.alananasss.kittytune.data.alarm.AlarmCenter.init(this)
@@ -79,33 +73,27 @@ class KittyTuneApp : Application(), ImageLoaderFactory {
         com.alananasss.kittytune.data.network.ProxyManager.init(this)
         com.alananasss.kittytune.data.SessionManager.start(this)
 
-        // In-app DPI bypass (zapret): no folder, no VPN, no proxy. Installs the fragmenting
-        // socket factories and restores the bypass domain list into the dynamic policy.
         com.alananasss.kittytune.data.zapret.ZapretManager.init(this)
+        com.alananasss.kittytune.audio.automix.AutomixEngineConfig.init(this)
+        com.alananasss.kittytune.audio.automix.AutomixModels.install(this)
         coil.Coil.setImageLoader(this)
         com.zionhuang.innertube.YouTube.okHttpClient =
             com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient(this)
         com.zionhuang.innertube.YouTube.socketFactory =
             com.alananasss.kittytune.data.zapret.ZapretManager.bypassSocketFactory()
-        // Recognition (Shazam) and KuGou lyrics run on their own Ktor engines in library
-        // modules: same dynamic factory, set once, follows toggles without rebuilds.
         com.metrolist.shazamkit.Shazam.socketFactory =
             com.alananasss.kittytune.data.zapret.ZapretManager.bypassSocketFactory()
         com.zionhuang.kugou.KuGou.socketFactory =
             com.alananasss.kittytune.data.zapret.ZapretManager.bypassSocketFactory()
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { com.alananasss.kittytune.audio.automix.AutomixNative.available }
             try {
                 com.alananasss.kittytune.data.zapret.ZapretManager.autoConfigureOnce(this@KittyTuneApp)
             } catch (_: Throwable) {}
         }
 
-        // Paired once, in step from then on. Costs nothing until something is paired: no port is opened
-        // and no timer runs on an install that has never paired (issue #33).
         if (!com.alananasss.kittytune.data.sync.SyncPeers.isEmpty()) {
             com.alananasss.kittytune.data.sync.SyncScheduler.start()
-            // The half that used to be missing. Without a listener here the computer could never start an
-            // exchange, so its "sync now" button could not fetch anything and sync looked one-way — which
-            // it was.
             com.alananasss.kittytune.data.sync.SyncService.startIfWanted()
         }
         com.alananasss.kittytune.data.alarm.AlarmCenter.init(this)
@@ -114,7 +102,6 @@ class KittyTuneApp : Application(), ImageLoaderFactory {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             com.alananasss.kittytune.ui.common.LauncherShortcuts.publish(this@KittyTuneApp)
         }
-        // The journal can recover listens even with the other device disconnected or unpaired.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             runCatching { com.alananasss.kittytune.data.sync.SyncApply.reconcile() }
                 .onFailure { android.util.Log.e("SyncApply", "Could not recover listening statistics", it) }
@@ -125,26 +112,17 @@ class KittyTuneApp : Application(), ImageLoaderFactory {
         return ImageLoader.Builder(this)
             .okHttpClient { com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient(this) }
             .components {
-                // A track with no cover is given a picsum address by the models, which drew a random photo from
-                // the web. It shows the app's own picture for a missing cover instead.
                 add(Mapper<String, Int> { data, _ ->
                     if (data.startsWith("https://picsum.photos")) R.drawable.missing_artwork else null
                 })
                 add(Mapper<String, File> { data, _ ->
                     if (data.startsWith("/") && !data.startsWith("http")) File(data) else null
                 })
-                // Animated image support (animated playlist covers etc.). Decoders sniff
-                // the actual bytes, so a GIF stored with a .jpg extension still animates.
-                // ImageDecoderDecoder (API 28+) covers animated GIF/WebP/AVIF via the
-                // platform AnimatedImageDrawable; GifDecoder is the software fallback
-                // for API 26-27 (app minSdk).
                 if (Build.VERSION.SDK_INT >= 28) {
                     add(ImageDecoderDecoder.Factory())
                 } else {
                     add(GifDecoder.Factory())
                 }
-                // Data saver & CDN header support: ensures browser User-Agent / Referer
-                // so CDNs (SoundCloud CloudFront, Google, picsum) do not block requests.
                 add(object : coil.intercept.Interceptor {
                     override suspend fun intercept(chain: coil.intercept.Interceptor.Chain): coil.request.ImageResult {
                         var req = chain.request

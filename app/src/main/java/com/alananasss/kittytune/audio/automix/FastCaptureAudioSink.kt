@@ -11,22 +11,11 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.max
 
-/**
- * Headless, zero-latency [AudioSink] for offline audio analysis.
- *
- * Captures decoded PCM audio frames directly into memory as mono floats.
- * Bypasses Android [android.media.AudioTrack] entirely, so decoding proceeds
- * at the maximum speed possible (as fast as the hardware decoder can output).
- */
 @UnstableApi
 class FastCaptureAudioSink(
     private val targetDurationUs: Long,
     private val shouldCancel: () -> Boolean = { false },
     private val onComplete: () -> Unit = {},
-    /**
-     * Keep left and right, interleaved, instead of mixing to mono. Loudness needs it: a mono sum of
-     * a wide stereo mix reads up to 3 dB quieter than the mix actually plays.
-     */
     private val keepStereo: Boolean = false,
 ) : AudioSink {
 
@@ -34,7 +23,6 @@ class FastCaptureAudioSink(
         val samples: FloatArray,
         val sampleRate: Int,
         val firstSampleTimeUs: Long,
-        /** 1, or 2 when captured with keepStereo (then [samples] is interleaved). */
         val channels: Int = 1,
     )
 
@@ -49,8 +37,16 @@ class FastCaptureAudioSink(
     private var lastPositionUs: Long = 0L
     private var firstSampleTimeUs: Long = -1L
     private var isEndedFlag: Boolean = false
+    @Volatile private var streamOffsetUs: Long = 0L
+    private val completed = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private var cachedPcm: CapturedPcm? = null
+
+    private fun fireCompleteOnce() {
+        if (completed.compareAndSet(false, true)) {
+            onComplete()
+        }
+    }
 
     @Synchronized
     fun getPcm(): CapturedPcm? {
@@ -75,12 +71,17 @@ class FastCaptureAudioSink(
         this.listener = listener
     }
 
-    // Only 16-bit int and float PCM are decoded correctly here (handleBuffer reads
-    // shorts/floats). Claiming 24/32-bit support used to hand raw 3-byte samples to a
-    // 16-bit reader - Hi-Res analysis turned into noise. UNSUPPORTED makes ExoPlayer
-    // convert 24/32-bit PCM to 16-bit before it ever reaches this sink.
+    override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
+        streamOffsetUs = outputStreamOffsetUs
+    }
+
     override fun supportsFormat(format: Format): Boolean =
-        format.pcmEncoding == C.ENCODING_PCM_16BIT || format.pcmEncoding == C.ENCODING_PCM_FLOAT
+        MimeTypes.AUDIO_RAW == format.sampleMimeType && (
+            format.pcmEncoding == C.ENCODING_PCM_16BIT ||
+                format.pcmEncoding == C.ENCODING_PCM_24BIT ||
+                format.pcmEncoding == C.ENCODING_PCM_32BIT ||
+                format.pcmEncoding == C.ENCODING_PCM_FLOAT
+        )
 
     override fun getFormatSupport(format: Format): Int =
         if (supportsFormat(format)) {
@@ -96,9 +97,21 @@ class FastCaptureAudioSink(
         specifiedBufferSize: Int,
         outputChannels: IntArray?
     ) {
-        sampleRate = if (inputFormat.sampleRate > 0) inputFormat.sampleRate else 44100
-        channelCount = if (inputFormat.channelCount > 0) inputFormat.channelCount else 2
-        pcmEncoding = if (inputFormat.pcmEncoding != C.ENCODING_INVALID) inputFormat.pcmEncoding else C.ENCODING_PCM_16BIT
+        val newRate = if (inputFormat.sampleRate > 0) inputFormat.sampleRate else 44100
+        val newChannels = if (inputFormat.channelCount > 0) inputFormat.channelCount else 2
+        val newEncoding = if (inputFormat.pcmEncoding != C.ENCODING_INVALID) inputFormat.pcmEncoding else C.ENCODING_PCM_16BIT
+        synchronized(this) {
+            if (chunks.isNotEmpty() && (newRate != sampleRate || newChannels != channelCount || newEncoding != pcmEncoding)) {
+                chunks.clear()
+                totalFrames = 0
+                capturedDurationUs = 0L
+                firstSampleTimeUs = -1L
+                cachedPcm = null
+            }
+            sampleRate = newRate
+            channelCount = newChannels
+            pcmEncoding = newEncoding
+        }
         android.util.Log.d("FastCaptureAudioSink", "configure: rate=$sampleRate, channels=$channelCount, encoding=$pcmEncoding, inputFormat=$inputFormat")
     }
 
@@ -111,7 +124,17 @@ class FastCaptureAudioSink(
     }
 
     override fun flush() {
-        android.util.Log.d("FastCaptureAudioSink", "flush() called")
+        android.util.Log.d("FastCaptureAudioSink", "flush() called (completed=${completed.get()})")
+        if (!completed.get()) {
+            synchronized(this) {
+                chunks.clear()
+                totalFrames = 0
+                capturedDurationUs = 0L
+                lastPositionUs = 0L
+                firstSampleTimeUs = -1L
+                cachedPcm = null
+            }
+        }
     }
 
     override fun reset() {
@@ -126,6 +149,7 @@ class FastCaptureAudioSink(
             lastPositionUs = 0L
             firstSampleTimeUs = -1L
             isEndedFlag = false
+            completed.set(false)
         }
     }
 
@@ -140,93 +164,158 @@ class FastCaptureAudioSink(
         presentationTimeUs: Long,
         encodedAccessUnitCount: Int
     ): Boolean {
-        // No per-buffer logging here: a single 18s decode at maximum speed passes hundreds of
-        // buffers through this method, each log line costs a String allocation + logcat write
-        // on the decode thread while music is playing.
-        if (shouldCancel() || capturedDurationUs >= targetDurationUs) {
+        val alreadyDone = synchronized(this) { capturedDurationUs >= targetDurationUs }
+        if (shouldCancel() || alreadyDone) {
             buffer.position(buffer.limit())
             isEndedFlag = true
-            onComplete()
+            fireCompleteOnce()
             return true
         }
 
-        if (firstSampleTimeUs < 0L) {
-            firstSampleTimeUs = presentationTimeUs
-        }
+        val normalizedPtsUs = (presentationTimeUs - streamOffsetUs).coerceAtLeast(0L)
 
         val remainingBytes = buffer.remaining()
         if (remainingBytes <= 0) return true
 
         val channels = max(1, channelCount)
         val rate = max(1, sampleRate)
-        buffer.order(ByteOrder.LITTLE_ENDIAN)
+        val dup = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
 
         val mono: FloatArray
         var framesInBuffer = 0
-        if (keepStereo) {
-            // Left and right as they are (a mono source on both sides), interleaved.
-            val isFloat = pcmEncoding == C.ENCODING_PCM_FLOAT
-            if (isFloat) {
-                val fb = buffer.asFloatBuffer()
+        when (pcmEncoding) {
+            C.ENCODING_PCM_FLOAT -> {
+                val fb = dup.asFloatBuffer()
                 val frames = fb.remaining() / channels
-                mono = FloatArray(frames * 2)
-                for (f in 0 until frames) {
-                    val l = fb.get(f * channels)
-                    val r = if (channels > 1) fb.get(f * channels + 1) else l
-                    mono[2 * f] = l
-                    mono[2 * f + 1] = r
-                }
                 framesInBuffer = frames
-            } else {
-                val sb = buffer.asShortBuffer()
+                if (keepStereo) {
+                    mono = FloatArray(frames * 2)
+                    for (f in 0 until frames) {
+                        val l = fb.get(f * channels)
+                        val r = if (channels > 1) fb.get(f * channels + 1) else l
+                        mono[2 * f] = l
+                        mono[2 * f + 1] = r
+                    }
+                } else {
+                    mono = FloatArray(frames)
+                    for (f in 0 until frames) {
+                        var acc = 0f
+                        for (c in 0 until channels) acc += fb.get(f * channels + c)
+                        mono[f] = acc / channels
+                    }
+                }
+            }
+            C.ENCODING_PCM_24BIT -> {
+                val frameBytes = channels * 3
+                val frames = remainingBytes / frameBytes
+                framesInBuffer = frames
+                val startPos = dup.position()
+                val inv = 1f / 8388608f
+                if (keepStereo) {
+                    mono = FloatArray(frames * 2)
+                    for (f in 0 until frames) {
+                        val fOff = startPos + f * frameBytes
+                        val lInt = (dup.get(fOff).toInt() and 0xFF) or
+                            ((dup.get(fOff + 1).toInt() and 0xFF) shl 8) or
+                            (dup.get(fOff + 2).toInt() shl 16)
+                        val l = lInt * inv
+                        val r = if (channels > 1) {
+                            val rOff = fOff + 3
+                            val rInt = (dup.get(rOff).toInt() and 0xFF) or
+                                ((dup.get(rOff + 1).toInt() and 0xFF) shl 8) or
+                                (dup.get(rOff + 2).toInt() shl 16)
+                            rInt * inv
+                        } else l
+                        mono[2 * f] = l
+                        mono[2 * f + 1] = r
+                    }
+                } else {
+                    mono = FloatArray(frames)
+                    for (f in 0 until frames) {
+                        val fOff = startPos + f * frameBytes
+                        var acc = 0f
+                        for (c in 0 until channels) {
+                            val cOff = fOff + c * 3
+                            val vInt = (dup.get(cOff).toInt() and 0xFF) or
+                                ((dup.get(cOff + 1).toInt() and 0xFF) shl 8) or
+                                (dup.get(cOff + 2).toInt() shl 16)
+                            acc += vInt * inv
+                        }
+                        mono[f] = acc / channels
+                    }
+                }
+            }
+            C.ENCODING_PCM_32BIT -> {
+                val ib = dup.asIntBuffer()
+                val frames = ib.remaining() / channels
+                framesInBuffer = frames
+                val inv = 1f / 2147483648f
+                if (keepStereo) {
+                    mono = FloatArray(frames * 2)
+                    for (f in 0 until frames) {
+                        val l = ib.get(f * channels) * inv
+                        val r = if (channels > 1) ib.get(f * channels + 1) * inv else l
+                        mono[2 * f] = l
+                        mono[2 * f + 1] = r
+                    }
+                } else {
+                    mono = FloatArray(frames)
+                    for (f in 0 until frames) {
+                        var acc = 0f
+                        for (c in 0 until channels) acc += ib.get(f * channels + c) * inv
+                        mono[f] = acc / channels
+                    }
+                }
+            }
+            C.ENCODING_PCM_16BIT -> {
+                val sb = dup.asShortBuffer()
                 val frames = sb.remaining() / channels
-                mono = FloatArray(frames * 2)
-                for (f in 0 until frames) {
-                    val l = sb.get(f * channels) / 32768f
-                    val r = if (channels > 1) sb.get(f * channels + 1) / 32768f else l
-                    mono[2 * f] = l
-                    mono[2 * f + 1] = r
-                }
                 framesInBuffer = frames
+                val inv = 1f / 32768f
+                if (keepStereo) {
+                    mono = FloatArray(frames * 2)
+                    for (f in 0 until frames) {
+                        val l = sb.get(f * channels) * inv
+                        val r = if (channels > 1) sb.get(f * channels + 1) * inv else l
+                        mono[2 * f] = l
+                        mono[2 * f + 1] = r
+                    }
+                } else {
+                    mono = FloatArray(frames)
+                    for (f in 0 until frames) {
+                        var acc = 0f
+                        for (c in 0 until channels) acc += sb.get(f * channels + c) * inv
+                        mono[f] = acc / channels
+                    }
+                }
             }
-        } else if (pcmEncoding == C.ENCODING_PCM_FLOAT) {
-            val fb = buffer.asFloatBuffer()
-            val frames = fb.remaining() / channels
-            mono = FloatArray(frames)
-            for (f in 0 until frames) {
-                var acc = 0f
-                for (c in 0 until channels) acc += fb.get(f * channels + c)
-                mono[f] = acc / channels
-            }
-        } else {
-            // 16-bit PCM
-            val sb = buffer.asShortBuffer()
-            val frames = sb.remaining() / channels
-            mono = FloatArray(frames)
-            for (f in 0 until frames) {
-                var acc = 0f
-                for (c in 0 until channels) acc += sb.get(f * channels + c) / 32768f
-                mono[f] = acc / channels
+            else -> {
+                mono = FloatArray(0)
+                framesInBuffer = 0
             }
         }
-        if (!keepStereo) framesInBuffer = mono.size
 
-        if (mono.isNotEmpty()) {
+        val reachedTarget = if (mono.isNotEmpty() && framesInBuffer > 0) {
+            val addedUs = framesInBuffer * 1_000_000L / rate
             synchronized(this) {
+                if (firstSampleTimeUs < 0L) {
+                    firstSampleTimeUs = normalizedPtsUs
+                }
                 chunks.add(mono)
                 totalFrames += framesInBuffer
+                capturedDurationUs += addedUs
+                lastPositionUs = normalizedPtsUs + addedUs
+                capturedDurationUs >= targetDurationUs
             }
-            val framesAdded = framesInBuffer
-            val addedUs = framesAdded * 1_000_000L / rate
-            capturedDurationUs += addedUs
-            lastPositionUs = presentationTimeUs + addedUs
+        } else {
+            synchronized(this) { capturedDurationUs >= targetDurationUs }
         }
 
         buffer.position(buffer.limit())
 
-        if (capturedDurationUs >= targetDurationUs) {
+        if (reachedTarget) {
             isEndedFlag = true
-            onComplete()
+            fireCompleteOnce()
         }
 
         return true
@@ -235,7 +324,7 @@ class FastCaptureAudioSink(
     override fun playToEndOfStream() {
         android.util.Log.d("FastCaptureAudioSink", "playToEndOfStream() called -> onComplete()")
         isEndedFlag = true
-        onComplete()
+        fireCompleteOnce()
     }
 
     override fun isEnded(): Boolean = isEndedFlag

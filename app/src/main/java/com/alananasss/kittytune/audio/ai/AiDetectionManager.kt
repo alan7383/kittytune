@@ -36,17 +36,6 @@ import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/**
- * Singleton that manages ArtifactNet LiteRT (TensorFlow Lite) model downloading,
- * multi-point upfront track scanning, background queue pre-analysis, and real-time audio inference.
- *
- * ArtifactNet (4.2M params) detects AI-generated music by extracting forensic
- * residual artifacts from neural audio codecs — generalises across 22+ generators.
- * The full pipeline (STFT → UNet → HPSS → CNN → sigmoid) is executed natively via Google LiteRT.
- *
- * Guarantees a single, immutable verdict per track: once [Status.DONE] is published,
- * [isVerdictFinal] is locked so the score and classification never fluctuate during playback.
- */
 object AiDetectionManager {
 
     private const val TAG = "AiDetectionManager"
@@ -118,7 +107,6 @@ object AiDetectionManager {
     val downloadState: StateFlow<ModelDownloadState> = _downloadState.asStateFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    /** Single-worker lane for model inference so it cannot saturate the shared Default pool. */
     private val inferenceDispatcher = Dispatchers.Default.limitedParallelism(1)
     @Volatile private var interpreter: Interpreter? = null
     @Volatile private var interpreterLoading = false
@@ -174,9 +162,6 @@ object AiDetectionManager {
 
     fun isModelLoaded(): Boolean = interpreter != null
 
-    /**
-     * Check if model file is on disk and load the interpreter if so.
-     */
     fun init(context: Context) {
         if (interpreter != null || interpreterLoading) return
         val ready = isModelReady(context)
@@ -204,9 +189,6 @@ object AiDetectionManager {
         }
     }
 
-    /**
-     * Download the ArtifactNet LiteRT model file (~17.4 MB) from GitHub Releases.
-     */
     fun downloadModel(context: Context) {
         if (_downloadState.value is ModelDownloadState.Downloading) return
         _downloadState.value = ModelDownloadState.Downloading(0f, 0L, TOTAL_MODEL_BYTES)
@@ -265,9 +247,6 @@ object AiDetectionManager {
         }
     }
 
-    /**
-     * Delete the downloaded model file and release memory.
-     */
     fun deleteModel(context: Context) {
         analysisJob?.cancel()
         analysisJob = null
@@ -275,9 +254,13 @@ object AiDetectionManager {
         upfrontAnalysisJob = null
         queuePreAnalysisJob?.cancel()
         queuePreAnalysisJob = null
-        try {
-            interpreter?.close()
+        val old = synchronized(engineLock) {
+            val current = interpreter
             interpreter = null
+            current
+        }
+        try {
+            old?.close()
         } catch (_: Exception) {}
         val dir = getModelsDir(context)
         File(dir, MODEL_FILENAME).delete()
@@ -296,10 +279,6 @@ object AiDetectionManager {
         }
     }
 
-    /**
-     * Called when active track changes. Checks cache first for instantaneous verdict,
-     * or begins upfront multi-point scan if model is ready.
-     */
     fun onTrackChanged(
         trackId: Long,
         track: Track? = null,
@@ -326,7 +305,6 @@ object AiDetectionManager {
                 return
             }
 
-            // Avoid wiping out an already-computed verdict or restarting an active scan if onMediaItemTransition fires twice
             if (currentTrackId == trackId && trackId != 0L) {
                 if (isVerdictFinal || _result.value?.status == Status.DONE) {
                     return
@@ -353,7 +331,6 @@ object AiDetectionManager {
 
         analysisJob?.cancel()
         upfrontAnalysisJob?.cancel()
-        // Cancel any background queue pre-analysis so the active track gets immediate access to inferenceDispatcher
         queuePreAnalysisJob?.cancel()
 
         if (track != null && context != null && isModelReady(context)) {
@@ -361,10 +338,6 @@ object AiDetectionManager {
         }
     }
 
-    /**
-     * Records a progressive sampling checkpoint during playback (fallback when upfront scan cannot run, e.g. DRM).
-     * Never flips or changes a verdict once [Status.DONE] is emitted.
-     */
     fun recordCheckpointScore(
         score: Float,
         trackId: Long = currentTrackId,
@@ -372,7 +345,7 @@ object AiDetectionManager {
     ) {
         if (score.isNaN()) return
         synchronized(resultLock) {
-            if (isVerdictFinal) return // Never overwrite a locked verdict
+            if (isVerdictFinal) return
 
             val clamped = score.coerceIn(0f, 1f)
             checkpointScores.add(clamped)
@@ -387,12 +360,10 @@ object AiDetectionManager {
             val median = sortedScores[n / 2]
             val highCount = checkpointScores.count { it >= threshold }
 
-            // Consecutive AI chunks: 2 adjacent windows both elevated >= threshold
             val hasConsecutiveAi = checkpointScores.zipWithNext().any { (a, b) ->
                 a >= threshold && b >= threshold
             }
 
-            // Transition detection: high chunk with elevated neighbor (e.g. intro build-up)
             val hasTransitionAi = checkpointScores.indices.any { i ->
                 val s = checkpointScores[i]
                 if (s < threshold) return@any false
@@ -426,9 +397,6 @@ object AiDetectionManager {
             } else {
                 val displayScore = maxOf(peakScore, median)
                 peakScore = displayScore
-                // Wait for at least 2 checkpoints (0..4s and 4..8s) when the first chunk is a quiet intro
-                // so the badge never says "Human" at 4s and flips to "AI" at 8s.
-                // Once published, lock isVerdictFinal = true so the score never changes!
                 val readyToLockHuman = n >= 2 || hasSeekedDeep
                 if (readyToLockHuman) {
                     isVerdictFinal = true
@@ -445,9 +413,6 @@ object AiDetectionManager {
         }
     }
 
-    /**
-     * Calculates the consensus verdict from multiple sampling points across a track.
-     */
     fun calculateVerdictFromScores(scores: List<Float>, threshold: Float): Result {
         val clamped = scores.map { it.coerceIn(0f, 1f) }
         val sorted = clamped.sorted()
@@ -456,10 +421,6 @@ object AiDetectionManager {
         val maxScore = sorted.lastOrNull() ?: 0f
         val highCount = clamped.count { it >= threshold }
 
-        // AI confirmation criteria:
-        // - At least 2 points >= threshold
-        // - OR 1 point >= 0.90 with another point elevated >= 0.35 (vocal transition)
-        // - OR any point with extreme forensic confidence >= 0.95
         val isConfirmed = highCount >= 2 ||
             (maxScore >= 0.90f && clamped.count { it >= 0.35f } >= 2) ||
             maxScore >= 0.95f
@@ -473,11 +434,6 @@ object AiDetectionManager {
         }
     }
 
-    /**
-     * Upfront multi-point background analysis across the entire track.
-     * Samples multiple strategic positions across the track (10%, 35%, 60%, 85%),
-     * computes consensus score, and locks the final immutable verdict.
-     */
     fun analyzeTrackUpfront(context: Context, track: Track, resolvedUri: String? = null) {
         if (trackVerdictCache.containsKey(track.id)) return
         if (!isModelReady(context)) return
@@ -536,10 +492,6 @@ object AiDetectionManager {
         }
     }
 
-    /**
-     * Pre-analyzes the full audio for the next 1–2 songs in the queue in the background.
-     * Caches verdicts ahead of time so songs play with zero AI detection latency or false triggers.
-     */
     fun preAnalyzeQueue(context: Context, tracks: List<Track>) {
         if (!isModelReady(context)) return
         init(context)
@@ -547,8 +499,6 @@ object AiDetectionManager {
         queuePreAnalysisJob?.cancel()
         queuePreAnalysisJob = scope.launch(Dispatchers.IO) {
             try {
-                // Always yield to the currently playing track's upfront scan so queue pre-analysis
-                // never contends for LiteRT CPU, MediaCodec, or network bandwidth.
                 kotlinx.coroutines.delay(400)
                 upfrontAnalysisJob?.join()
 
@@ -614,7 +564,6 @@ object AiDetectionManager {
         val windowSeconds = getEffectiveWindowSeconds(context)
         val effectiveRatios = if (windowSeconds == 1) listOf(0.35, 0.85) else ratios
 
-        // Fast Path: use already-resolved URI if provided by MusicManager / PlayerViewModel
         if (!resolvedUri.isNullOrBlank() && !resolvedUri.startsWith("soundtune://") && !resolvedUri.startsWith("exo_cache://")) {
             when {
                 resolvedUri.startsWith("content://") -> {
@@ -672,7 +621,6 @@ object AiDetectionManager {
             }
         }
 
-        // 1. Check local or downloaded audio file in DB
         val localExtractorInfo = resolveLocalExtractorForTrack(context, track)
         if (localExtractorInfo != null) {
             val (extractor, format) = localExtractorInfo
@@ -695,12 +643,10 @@ object AiDetectionManager {
 
         if (!checkActive()) return emptyList()
 
-        // 2. Resolve remote stream (prefers full-bandwidth 160k HLS / progressive just like KittyTuneDesktop)
         val resolvedStream = StreamResolver.resolveStreamForAiAnalysis(context, track) ?: return emptyList()
         val url = resolvedStream.url
         if (url.isBlank() || resolvedStream.isDrmProtected) return emptyList()
 
-        // 3. Handle HLS (.m3u8) playlists by sampling segments in parallel (mirrors Desktop HlsStreamAdapter)
         if (url.contains(".m3u8")) {
             return sampleHlsPlaylist(
                 context = context,
@@ -713,7 +659,6 @@ object AiDetectionManager {
             )
         }
 
-        // 4. Direct HTTP stream
         val extractor = MediaExtractor()
         try {
             val headers = mapOf("User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
@@ -737,10 +682,6 @@ object AiDetectionManager {
         }
     }
 
-    /**
-     * Samples multiple seek positions from [extractor] reusing a SINGLE [MediaCodec] instance
-     * via [MediaCodec.flush] for ~5x faster multi-point extraction (<200ms on local files).
-     */
     private suspend fun sampleExtractorSource(
         extractor: MediaExtractor,
         format: MediaFormat,
@@ -793,7 +734,6 @@ object AiDetectionManager {
                     }
                     if (score != null && !score.isNaN()) {
                         chunkScores.add(score)
-                        // In 1-second ultra-fast mode, early-exit as soon as AI is confirmed
                         if (windowSeconds == 1 && calculateVerdictFromScores(chunkScores, threshold).isAi) {
                             break
                         }
@@ -801,11 +741,6 @@ object AiDetectionManager {
                 }
             }
 
-            // Low-bitrate AAC/MP3 local files (e.g. 64 kbps re-encoded m4a) can strip high-frequency
-            // spectral bins during loud bass drops in the middle (10%..85%), while preserving clear
-            // synthesis residuals in the vocal/melodic intro (~2.6%) and outro (~97%).
-            // Require BOTH bookends to be elevated (>= 0.35) so a lone synthetic intro on a human
-            // track never triggers a false positive.
             if (includeBookendsFallback &&
                 checkActive() &&
                 durationUs > 30_000_000L &&
@@ -898,10 +833,6 @@ object AiDetectionManager {
         }
     }
 
-    /**
-     * Fetches the strategic HLS segments in parallel and decodes [windowSeconds] float PCM from each
-     * as soon as each segment completes downloading (streaming pipeline + early exit in 1s mode).
-     */
     private suspend fun sampleHlsPlaylist(
         context: Context,
         playlistUrl: String,
@@ -915,7 +846,6 @@ object AiDetectionManager {
         val bodyText = String(bodyBytes)
         var playlist = parseHlsPlaylist(playlistUrl, bodyText)
 
-        // If this was a master playlist pointing to child .m3u8 variants, follow the first variant
         if (playlist.segments.isNotEmpty() && playlist.totalDurationMs == 0L &&
             playlist.segments.first().url.contains(".m3u8")
         ) {
@@ -981,8 +911,6 @@ object AiDetectionManager {
                             }
                             if (score != null && !score.isNaN()) {
                                 chunkScores.add(score)
-                                // In 1-second ultra-fast mode, early-exit as soon as AI is confirmed
-                                // and cancel any remaining segment downloads immediately!
                                 if (windowSeconds == 1 && calculateVerdictFromScores(chunkScores, threshold).isAi) {
                                     segDeferreds.forEach { it.cancel() }
                                     break
@@ -1218,14 +1146,7 @@ object AiDetectionManager {
 
     private fun resampleMono(src: FloatArray, srcSr: Int, targetSr: Int): FloatArray {
         if (srcSr == targetSr || src.isEmpty()) return src
-        val ratio = srcSr.toDouble() / targetSr
-        val outLen = (src.size / ratio).toInt()
-        return FloatArray(outLen) { i ->
-            val srcPos = i * ratio
-            val lo = srcPos.toInt().coerceAtMost(src.size - 1)
-            val hi = (lo + 1).coerceAtMost(src.size - 1)
-            src[lo] * (1f - (srcPos - lo).toFloat()) + src[hi] * (srcPos - lo).toFloat()
-        }
+        return com.alananasss.kittytune.audio.automix.OnnxBeatTracker.linearResample(src, srcSr, targetSr)
     }
 
     fun analyzeFloatAsync(monoSamples: FloatArray, sampleRate: Int, trackId: Long = currentTrackId) {
@@ -1334,7 +1255,6 @@ object AiDetectionManager {
     ): Float? {
         if (resampled.isEmpty()) return null
 
-        // Check audio energy (RMS) — if lead-in is pure silence (RMS < 0.001), wait for music
         var sumSq = 0f
         var maxPeak = 0f
         for (sample in resampled) {
@@ -1348,7 +1268,6 @@ object AiDetectionManager {
             return null
         }
 
-        // Peak normalization: prevent numerical overflow / NaN if float audio overshoots 1.0 (matches Desktop)
         val normalized = if (maxPeak > 1.0f) {
             val scale = 1.0f / maxPeak
             FloatArray(resampled.size) { resampled[it] * scale }
@@ -1402,7 +1321,6 @@ object AiDetectionManager {
             outputBuffer.rewind()
             var prob = outputBuffer.float
 
-            // Fallback if high-energy compressed master causes STFT/UNet numerical overflow (NaN)
             if (prob.isNaN()) {
                 inputBuffer.clear()
                 for (i in offset until offset + CHUNK_SAMPLES) {

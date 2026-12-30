@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="automix_ai_section_title">ИИ и тонкая настройка</string>
+
+    <string name="automix_ai_autopilot_title">Полный автопилот ИИ</string>
+    <string name="automix_ai_autopilot_on_desc">ИИ сам управляет всеми параметрами сведения (выкл - открыть ручную настройку)</string>
+    <string name="automix_ai_autopilot_off_desc">Открыта ручная тонкая настройка параметров ниже</string>
+
+    <string name="automix_stretcher_title">Стретчер темпа</string>
+    <string name="automix_stretcher_sonic_title">Media3 Sonic (рекомендуется)</string>
+    <string name="automix_stretcher_sonic_desc">Чистое звучание без прерываний при работе всех ИИ-моделей</string>
+    <string name="automix_stretcher_signalsmith_title">C++ Signalsmith (экспериментальный)</string>
+    <string name="automix_stretcher_signalsmith_desc">Фазовый вокодер; на части устройств может давать прерывистый звук</string>
+
+    <string name="automix_ai_planner_title">ИИ-планировщик переходов</string>
+    <string name="automix_ai_planner_desc">Автоматический выбор точек сведения, длины и стиля перехода</string>
+
+    <string name="automix_ai_key_title">Нейро-тональность (Keysh)</string>
+    <string name="automix_ai_key_desc">Определение тональности CQT-нейросетью Keysh вместо классического FFT</string>
+
+    <string name="automix_ai_vibe_title">Подбор по вайбу (EffNet)</string>
+    <string name="automix_ai_vibe_desc">Учитывать сходство жанра и звучания треков при выборе типа перехода</string>
+
+    <string name="automix_ai_stems_title">Нейро-стемы (SCNet 4-stem)</string>
+    <string name="automix_ai_stems_desc">Разделение коротких переходов на вокал, бит, бас и синты (выше нагрузка на CPU)</string>
+
+    <string name="automix_ai_battery_saver_title">Энергосбережение ИИ (&lt; 20%)</string>
+    <string name="automix_ai_battery_saver_desc">Отключать тяжёлые EffNet и SCNet при заряде ниже 20% без зарядки</string>
+
+    <string name="automix_mix_character_title">Характер микса</string>
+    <string name="automix_mix_character_smooth_title">Плавный</string>
+    <string name="automix_mix_character_smooth_desc">Приоритет долгих блендов, волн и мягких переходов без резких стыков</string>
+    <string name="automix_mix_character_balanced_title">Сбалансированный</string>
+    <string name="automix_mix_character_balanced_desc">Свободный подбор стиля под каждую пару треков (по умолчанию)</string>
+    <string name="automix_mix_character_club_title">Клубный DJ</string>
+    <string name="automix_mix_character_club_desc">Энергичные фильтр-свипы, разгоны и чёткие диджейские стыки</string>
+
+    <string name="automix_creative_fx_title">Творческие DJ-эффекты</string>
+    <string name="automix_creative_fx_desc">Разрешать Echo Out, Reverb Wash, Tape Stop и Dub Throw на стыках</string>
+
+    <string name="automix_vocal_guard_title">Защита вокала</string>
+    <string name="automix_vocal_guard_relaxed_title">Мягкая</string>
+    <string name="automix_vocal_guard_relaxed_desc">Сводит даже вокальные треки вместо пропуска перехода</string>
+    <string name="automix_vocal_guard_standard_title">Стандартная</string>
+    <string name="automix_vocal_guard_standard_desc">Баланс чистого вокала и плавных переходов (по умолчанию)</string>
+    <string name="automix_vocal_guard_strict_title">Строгая</string>
+    <string name="automix_vocal_guard_strict_desc">Максимально избегает наложения двух голосов друг на друга</string>
+
+    <string name="automix_overlap_bias_title">Предпочитаемая длина стыка</string>
+    <string name="automix_overlap_bias_shorter_title">Короче (4-8 битов)</string>
+    <string name="automix_overlap_bias_shorter_desc">Быстрые и собранные переходы с коротким наложением</string>
+    <string name="automix_overlap_bias_auto_title">Авто</string>
+    <string name="automix_overlap_bias_auto_desc">ИИ сам подбирает длину музыкальной фразы (по умолчанию)</string>
+    <string name="automix_overlap_bias_longer_title">Длиннее (16-32 бита)</string>
+    <string name="automix_overlap_bias_longer_desc">Плавные длинные бленды на несколько тактов</string>
+
+    <string name="automix_tempo_limit_title">Лимит подстройки темпа</string>
+    <string name="automix_tempo_limit_auto_title">Авто</string>
+    <string name="automix_tempo_limit_auto" formatted="false">Авто (±8% Sonic / ±12% Signalsmith)</string>
+    <string name="automix_tempo_limit_fmt">До ±%1$d%%</string>
+    <string name="automix_tempo_limit_4_desc">Деликатная подстройка (лучше для живой музыки и акустики)</string>
+    <string name="automix_tempo_limit_6_desc">Мягкий битматч с минимальным растяжением</string>
+    <string name="automix_tempo_limit_8_desc">Классический DJ-диапазон (рекомендуется)</string>
+    <string name="automix_tempo_limit_12_desc">Расширенный клубный диапазон для электроники</string>
+    <string name="automix_tempo_limit_16_desc">Максимальный захват при большой разнице темпов</string>
+
+    <string name="automix_octave_bpm_title">Половинный / двойной темп (½x / 2x)</string>
+    <string name="automix_octave_bpm_desc">Сводить треки кратных темпов (например, 70 BPM с 140 BPM)</string>
+
+    <string name="automix_drop_entry_title">Вход прямо в дроп</string>
+    <string name="automix_drop_entry_desc">Разрешать перепрыгивать тихое интро сразу на главный дроп после паузы</string>
+
+    <string name="automix_vibe_weight_title">Сила влияния вайба</string>
+    <string name="automix_vibe_weight_fmt">Влияние на выбор стиля: %1$d%%</string>
+    <string name="automix_vibe_weight_0_desc">Не учитывать тембровое сходство EffNet</string>
+    <string name="automix_vibe_weight_25_desc">Лёгкий акцент на плавные бленды в похожих жанрах</string>
+    <string name="automix_vibe_weight_50_desc">Умеренное влияние жанра и вайба</string>
+    <string name="automix_vibe_weight_75_desc">Заметный учёт близости звучания треков</string>
+    <string name="automix_vibe_weight_100_desc">Полный учёт нейро-вайба (по умолчанию)</string>
+
+    <string name="automix_clear_cache_title">Сбросить кэш анализа</string>
+    <string name="automix_clear_cache_desc">Очистить сохранённые BPM, тональность и ИИ-кривые для пересчёта</string>
+    <string name="automix_clear_cache_done">Кэш анализа автомикса очищен</string>
+    <string name="automix_beat_model_title">Модель битов и тактов</string>
+    <string name="automix_beat_model_fp32_title">Beat This! Final (~79,3 МБ)</string>
+    <string name="automix_beat_model_fp32_desc">Максимум точности · сам переключится на Small при нехватке ОЗУ/скорости</string>
+    <string name="automix_beat_model_fp32_download_desc">Максимум точности · не скачана</string>
+    <string name="automix_beat_model_fp32_download_toast">Загружаю Beat This! Final (~79,3 МБ)…</string>
+    <string name="automix_beat_model_fp32_staging">Beat This! Final · Загрузка…</string>
+    <string name="automix_beat_model_fp32_missing">Beat This! Final · Не скачана</string>
+    <string name="automix_beat_model_int8_title">Beat This! Small (~10,0 МБ)</string>
+    <string name="automix_beat_model_int8_ready_desc">Быстрее и намного легче · скачана</string>
+    <string name="automix_beat_model_int8_download_desc">Быстрее и намного легче · не скачана</string>
+    <string name="automix_beat_model_int8_download_toast">Загружаю Beat This! Small (~10,0 МБ)…</string>
+    <string name="automix_beat_model_int8_staging">Beat This! Small · Загрузка…</string>
+    <string name="automix_beat_model_int8_missing">Beat This! Small · Не скачана</string>
+    <string name="automix_build_dj_set">Собрать DJ-сет</string>
+    <string name="automix_dj_set_ready">DJ-сет собран (%1$d треков)</string>
+    <string name="automix_dj_set_analyzing">Анализирую треки для DJ-сета…</string>
+</resources>

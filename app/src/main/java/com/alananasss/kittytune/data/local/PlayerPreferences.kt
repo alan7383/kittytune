@@ -1,9 +1,3 @@
-/**
- * Developed by Jason-Marshall Fastner, Germany <jasonfastner@protonmail.com>
- * Questions, feedback, or beat-matching debates? Feel free to reach out via email!
- * 
- * Note: Cats always land on their feet, and with this engine, your transitions will too.
- */
 package com.alananasss.kittytune.data.local
 
 import com.alananasss.kittytune.data.sameQueueEntries
@@ -42,21 +36,17 @@ enum class AppThemeMode { SYSTEM, LIGHT, DARK }
 enum class PlayerBackgroundStyle { THEME, GRADIENT, BLUR, APPLE_MUSIC, LIVE_MESH }
 enum class StartDestination { HOME, LIBRARY }
 enum class LyricsAlignment { LEFT, CENTER, RIGHT }
-/** Which lyrics presentation surface is being configured. */
 enum class LyricsSurfaceMode(val keyPrefix: String) {
     CENTRAL("lyrics_"),
     FULLSCREEN("lyrics_fullscreen_"),
     SIDEBAR("lyrics_sidebar_"),
 }
 
-/** How the lyrics on the player screen behave. */
 enum class LyricsUiStyle {
     ENHANCED,
     CLASSIC;
 
     companion object {
-        // Any former style entry silently migrates to ENHANCED: the style
-        // selector no longer offers it, the wipe fill is a plain on/off toggle now
         fun fromString(name: String?): LyricsUiStyle = when (name) {
             "CLASSIC" -> CLASSIC
             else -> ENHANCED
@@ -91,18 +81,14 @@ enum class PlayerProgressMode { SOUNDCLOUD, HYBRID_WAVEFORM, CLASSIC_BAR }
 enum class PlayerSliderStyle { BAR, WAVY, SLIM, SQUIGGLY, EXPRESSIVE }
 enum class PlayerDesign { PIXEL_PLAYER, SOUNDCLOUD, MODERN, CLASSIC, APPLE_MUSIC, IPAD }
 
- // iPad player (the separate "iPad" design): how the cover art is shown in
- // landscape — centered (as in Apple Music on iPad) or full screen
  
 enum class AppleTabletCoverMode { CENTERED, FULL_SCREEN }
 
 enum class AppleMusicControlsAlign { RIGHT, CENTER_LOW }
 
-// Apple Music player: how the artwork is presented in portrait.
 
 enum class AppleMusicPortraitArt { FULL_BLEED, SQUARE, NO_ARTWORK }
 
-// Mini player look: the mini-style pill (modern) or the previous KittyTune strip (classic). */
 enum class MiniPlayerStyle {
     CLASSIC,
     MODERN;
@@ -115,7 +101,6 @@ enum class MiniPlayerStyle {
     }
 }
 
-// background painted inside the modern mini player pill. Liquid glass intentionally excluded
 enum class MiniPlayerBackgroundStyle {
     SOLID,
     GRADIENT,
@@ -134,11 +119,8 @@ enum class MiniPlayerBackgroundStyle {
     }
 }
 
-// where the navigation bar lives on tablets in landscape
 enum class TabletNavPlacement { BOTTOM, LEFT, CLASSIC_DOCK }
 
- // one switch for both navigation styles: when on the bar shows icons only - no text under
- // the classic bar's icons and no expanding label next to the selected modern dock pill
  
 enum class NavLabelsMode { LABELS, ICONS_ONLY;
     companion object {
@@ -146,21 +128,18 @@ enum class NavLabelsMode { LABELS, ICONS_ONLY;
     }
 }
 
-// Modern mini player: horizontal swipe switches tracks (on) or is disabled (off)
 enum class MiniPlayerSwipeTrack { ON, OFF;
     companion object {
         fun fromBoolean(on: Boolean) = if (on) ON else OFF
     }
 }
 
-// Modern mini player: show the previous / next track buttons next to play/pause
 enum class MiniPlayerTrackButtons { ON, OFF;
     companion object {
         fun fromBoolean(on: Boolean) = if (on) ON else OFF
     }
 }
 
-// Modern mini player width: full-width pill or the narrower centered mini pill
 enum class MiniPlayerWidth { WIDE, NARROW;
     companion object {
         fun fromString(name: String?): MiniPlayerWidth = when (name) {
@@ -170,10 +149,8 @@ enum class MiniPlayerWidth { WIDE, NARROW;
     }
 }
 
-// Line-by-line lyrics: how the current line "fills in" as it is sung
 enum class LyricsLineAnimation { FADE, SWEEP }
 
-// What to show over long instrumental gaps in line-by-line lyrics
 enum class InstrumentalIndicatorStyle {
     DOTS,
     CIRCLE,
@@ -190,7 +167,6 @@ enum class InstrumentalIndicatorStyle {
     }
 }
 
-// Album cards: how much of the release date to show
 enum class ReleaseDateDisplay { OFF, SHORT, FULL }
 
 enum class MiniPlayerSwipeAction {
@@ -205,7 +181,6 @@ enum class MiniPlayerSwipeAction {
     }
 }
 
-// how far a vertical swipe on the mini player must travel before it counts as "close"
 enum class MiniPlayerVerticalGesture { OFF, CLOSE }
 
 enum class TrackSourceBadgeStyle(
@@ -252,13 +227,9 @@ enum class LyricsUnderCoverPlacement { REPLACE_TITLE_ARTIST, ABOVE_TITLE_ARTIST 
 enum class LyricsDisplayState { OFF, UNDER_COVER, COVER_REPLACED }
 enum class WaveformColorMode { SOUNDCLOUD, COVER_ART, APP_THEME, CUSTOM }
 
- // Where the inline lyrics open in the two-pane landscape layouts of the classic,
- // KittyTune modern and pixel players: RIGHT swaps the controls pane for the lyrics
- // (cover stays), LEFT swaps the cover for the lyrics (controls stay)
  
 enum class InlineLyricsSide { LEFT, RIGHT }
 
-// What the waveform does while playback is paused
 enum class WaveformPauseMode { KEEP_AS_IS, COLLAPSE_TO_LINE, SOLID_LINE }
 
 enum class PlayerActionButtonSlot(@StringRes val titleRes: Int) {
@@ -640,6 +611,10 @@ class PlayerPreferences(context: Context) {
         const val KEY_AUTOMIX_ENABLED = "automix_enabled"
         const val KEY_AUTOMIX_INDICATOR = "automix_indicator"
         const val KEY_AUTOMIX_DEBUG_OVERLAY = "automix_debug_overlay"
+        const val AUTOMIX_ENGINE_KOTLIN = 0
+        const val AUTOMIX_ENGINE_CPP_STRETCH = 1
+        const val AUTOMIX_ENGINE_AI_ONNX = 2
+        private const val KEY_AUTOMIX_ENGINE_MODE = "automix_engine_mode"
         private const val KEY_AUTOMIX_TEMPO_MATCH = "automix_tempo_match"
         private const val KEY_AUTOMIX_HARMONIC_MIX = "automix_harmonic_mix"
         private const val KEY_AUTOMIX_DYNAMIC_MIX_POINTS = "automix_dynamic_mix_points"
@@ -664,9 +639,6 @@ class PlayerPreferences(context: Context) {
         private const val KEY_DJ_FLOW_INFINITE_STREAM = "dj_flow_infinite_stream"
         private const val KEY_DJ_FLOW_CATEGORY = "dj_flow_category"
         private const val KEY_DJ_FLOW_AUTO_STEM_CUT = "dj_flow_auto_stem_cut"
-        // Spotify-Mix transition presets (Mix panel): which style and how long.
-        // Style stores the enum name of MixTransitionPresets.MixTransitionStyle, or "AUTO";
-        // beats stores 0 (follow the automix overlap setting) or one of 4/8/16/32.
         private const val KEY_MIX_TRANSITION_STYLE = "mix_transition_style"
         private const val KEY_MIX_TRANSITION_BEATS = "mix_transition_beats"
         const val AUTOMIX_START_OFFSET_AUTO = 0
@@ -713,7 +685,6 @@ class PlayerPreferences(context: Context) {
         const val KEY_PROXY_PROFILES = "saved_proxy_profiles_json"
         const val KEY_SELECTED_PROXY_PROFILE_ID = "selected_proxy_profile_id"
 
-        // Zapret: in-app DPI bypass (no folder, no VPN, no proxy)
         const val KEY_ZAPRET_ENABLED = "zapret_enabled"
         const val KEY_ZAPRET_STRATEGY = "zapret_strategy"
         const val KEY_ZAPRET_DOMAINS = "zapret_domains_csv"
@@ -779,7 +750,6 @@ class PlayerPreferences(context: Context) {
         const val KEY_EXPLORER_GRID_LAYOUT = "explorer_grid_layout"
         const val KEY_LIBRARY_CATEGORY_LAYOUT = "library_category_layout"
 
-        // AI music detection
         private const val KEY_AI_AUTO_SKIP = "ai_auto_skip_enabled"
         private const val KEY_AI_AUTO_BLOCK = "ai_auto_block_enabled"
         private const val KEY_AI_SPARE_FAVORITES = "ai_spare_favorites"
@@ -788,18 +758,14 @@ class PlayerPreferences(context: Context) {
         const val KEY_AI_SHOW_BADGE = "ai_show_badge"
         const val KEY_AI_SHOW_HUMAN_BADGE = "ai_show_human_badge"
 
-        // Settings search history
         private const val KEY_SETTINGS_RECENT_SEARCHES = "settings_recent_searches_json"
         const val SETTINGS_RECENT_SEARCHES_MAX = 10
 
         const val KEY_SHOW_PLAYLIST_TOTAL_DURATION = "show_playlist_total_duration"
-        /** Experimental (issue #128): past SoundCloud's 500, an add goes to a linked part playlist. */
         const val KEY_PLAYLIST_OVERFLOW_PARTS = "experimental_playlist_overflow_parts"
         const val KEY_FULL_PLAYER_SOURCE_INDICATOR_ENABLED = "full_player_source_indicator_enabled"
         const val KEY_TRACK_SOURCE_BADGE_STYLE = "track_source_badge_style"
 
-        // ── Ported feature keys ──
-        // Use a new key so choices saved before this reset fall back to FADE.
         const val KEY_LYRICS_LINE_ANIMATION = "lyrics_line_animation_v2"
         private const val KEY_LYRICS_LINE_ANIMATION_FORCE_DISABLED = "lyrics_line_animation_force_disabled"
         const val KEY_INSTRUMENTAL_INDICATOR = "instrumental_indicator_style"
@@ -817,8 +783,6 @@ class PlayerPreferences(context: Context) {
         const val KEY_MINI_PLAYER_CLASSIC_COVER_AS_BACKGROUND = "mini_player_classic_cover_as_background"
         const val KEY_MINI_PLAYER_CLASSIC_PROGRESS_FILL = "mini_player_classic_progress_fill"
         private const val KEY_MINI_PLAYER_CLASSIC_MIGRATED = "mini_player_classic_look_migrated"
-        // Legacy keys of the older selector builds (one fixed mode, then three three-choice
-        // settings); read once by migrateLegacyClassicLook() and dropped.
         private const val LEGACY_KEY_MINI_PLAYER_CLASSIC_MODE = "mini_player_classic_mode"
         private const val LEGACY_KEY_MINI_PLAYER_CLASSIC_COVER = "mini_player_classic_cover"
         private const val LEGACY_KEY_MINI_PLAYER_CLASSIC_PROGRESS = "mini_player_classic_progress"
@@ -844,10 +808,8 @@ class PlayerPreferences(context: Context) {
         const val KEY_APPLE_MUSIC_SLOT_PREFIX = "applemusic_slot_"
         const val KEY_LANDSCAPE_MINI_LYRICS = "landscape_mini_lyrics"
 
-        // USB DAC / bit-perfect audio
         const val KEY_USB_BIT_PERFECT = "usb_bit_perfect_enabled"
         const val KEY_USB_ROUTE_ALL_AUDIO = "usb_route_all_audio"
-        /** STREAM_MUSIC volume saved BEFORE forcing the maximum in bit-perfect mode (-1 = not forced). */
         const val KEY_USB_SAVED_VOLUME_INDEX = "usb_saved_volume_index"
         const val KEY_USB_FORCE_MAX_VOLUME = "usb_force_max_volume"
         const val KEY_USB_SHOW_STATUS = "usb_show_status_badge"
@@ -904,42 +866,31 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    // ─── AI music detection prefs ─────────────────────────────────────────────
 
-    /** Auto-skip tracks detected as AI-generated (P(AI) ≥ threshold). Default: off. */
     var aiAutoSkip: Boolean
         get() = prefs.getBoolean(KEY_AI_AUTO_SKIP, false)
         set(value) = prefs.edit { putBoolean(KEY_AI_AUTO_SKIP, value) }
 
-    /**
-     * When [aiAutoSkip] is true, also add the track to the block list so it
-     * never reappears in queues or recommendations. Default: false.
-     */
     var aiAutoBlock: Boolean
         get() = prefs.getBoolean(KEY_AI_AUTO_BLOCK, false)
         set(value) = prefs.edit { putBoolean(KEY_AI_AUTO_BLOCK, value) }
 
-    /** Never auto-skip tracks that the user has liked / saved to favorites. Default: true. */
     var aiSpareFavorites: Boolean
         get() = prefs.getBoolean(KEY_AI_SPARE_FAVORITES, true)
         set(value) = prefs.edit { putBoolean(KEY_AI_SPARE_FAVORITES, value) }
 
-    /** P(AI) threshold above which a track is considered AI-generated. Range [0.5, 0.95]. Default: 0.85 (85% Strict). */
     var aiScoreThreshold: Float
         get() = getSafeFloat(KEY_AI_SCORE_THRESHOLD, 0.85f).coerceIn(0.5f, 0.95f)
         set(value) = prefs.edit { putFloat(KEY_AI_SCORE_THRESHOLD, value.coerceIn(0.5f, 0.95f)) }
 
-    /** Show AI detection badge in the player during playback. Default: false. */
     var aiShowBadge: Boolean
         get() = prefs.getBoolean(KEY_AI_SHOW_BADGE, false)
         set(value) = prefs.edit { putBoolean(KEY_AI_SHOW_BADGE, value) }
 
-    /** Also show the badge when track is classified as human music. Default: true. */
     var aiShowHumanBadge: Boolean
         get() = prefs.getBoolean(KEY_AI_SHOW_HUMAN_BADGE, true)
         set(value) = prefs.edit { putBoolean(KEY_AI_SHOW_HUMAN_BADGE, value) }
 
-    /** Audio duration analyzed before classifying AI music (1s or 4s). Default: ACCURATE (4s). */
     var aiDetectionWindow: AiDetectionWindow
         get() = AiDetectionWindow.fromId(prefs.getString(KEY_AI_DETECTION_WINDOW, AiDetectionWindow.ACCURATE.id))
         set(value) = prefs.edit { putString(KEY_AI_DETECTION_WINDOW, value.id) }
@@ -952,6 +903,17 @@ class PlayerPreferences(context: Context) {
 
     fun getCrossfadeIndicatorEnabled(): Boolean = prefs.getBoolean(KEY_CROSSFADE_INDICATOR, false)
     fun setCrossfadeIndicatorEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_CROSSFADE_INDICATOR, enabled) }
+
+    fun getTransitionEnabled(): Boolean = getCrossfadeEnabled() || getAutomixEnabled()
+
+    fun getAutomixEngineMode(): Int = prefs.getInt(KEY_AUTOMIX_ENGINE_MODE, AUTOMIX_ENGINE_AI_ONNX)
+        .coerceIn(AUTOMIX_ENGINE_KOTLIN, AUTOMIX_ENGINE_AI_ONNX)
+
+    fun setAutomixEngineMode(mode: Int) {
+        val clamped = mode.coerceIn(AUTOMIX_ENGINE_KOTLIN, AUTOMIX_ENGINE_AI_ONNX)
+        prefs.edit { putInt(KEY_AUTOMIX_ENGINE_MODE, clamped) }
+        com.alananasss.kittytune.audio.automix.AutomixEngineConfig.setMode(clamped)
+    }
 
     fun getAutomixEnabled(): Boolean = prefs.getBoolean(KEY_AUTOMIX_ENABLED, false)
     fun setAutomixEnabled(enabled: Boolean) {
@@ -1027,14 +989,9 @@ class PlayerPreferences(context: Context) {
     fun getDjFlowAutoStemCut(): Boolean = prefs.getBoolean(KEY_DJ_FLOW_AUTO_STEM_CUT, true)
     fun setDjFlowAutoStemCut(enabled: Boolean) = prefs.edit { putBoolean(KEY_DJ_FLOW_AUTO_STEM_CUT, enabled) }
 
-    /**
-     * The Mix panel's transition preset: the [com.alananasss.kittytune.audio.automix.MixTransitionPresets.MixTransitionStyle]
-     * enum name, or "AUTO" (the default) to let the engine decide per pair.
-     */
     fun getMixTransitionStyle(): String = prefs.getString(KEY_MIX_TRANSITION_STYLE, "AUTO") ?: "AUTO"
     fun setMixTransitionStyle(style: String) = prefs.edit { putString(KEY_MIX_TRANSITION_STYLE, style) }
 
-    /** The Mix panel's transition length in beats: 0 (follow the automix setting) or 4/8/16/32. */
     fun getMixTransitionBeats(): Int = prefs.getInt(KEY_MIX_TRANSITION_BEATS, 0)
     fun setMixTransitionBeats(beats: Int) = prefs.edit { putInt(KEY_MIX_TRANSITION_BEATS, beats) }
 
@@ -1151,14 +1108,6 @@ class PlayerPreferences(context: Context) {
     fun getShowLyricsButtonEnabled(): Boolean = prefs.getBoolean(KEY_SHOW_LYRICS_BUTTON, true)
     fun setShowLyricsButtonEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_SHOW_LYRICS_BUTTON, enabled) }
 
-    /**
-     * Which code style the share card uses: 0 automatic, 1 solid, 2 halftone.
-     *
-     * Automatic is the default because the choice turns on something the listener cannot see -
-     * whether the artwork has room for a forced dot in both directions - but it stays a choice,
-     * since someone sharing a code they will scan themselves values the robust style, and
-     * someone posting a picture values the cover.
-     */
     fun getShareCardCodeMode(): Int = prefs.getInt(KEY_SHARE_CARD_CODE, 0)
     fun setShareCardCodeMode(mode: Int) = prefs.edit { putInt(KEY_SHARE_CARD_CODE, mode) }
 
@@ -1168,8 +1117,6 @@ class PlayerPreferences(context: Context) {
     fun getHideYoutubeVideos(): Boolean = prefs.getBoolean(KEY_HIDE_YOUTUBE_VIDEOS, true)
     fun setHideYoutubeVideos(enabled: Boolean) = prefs.edit { putBoolean(KEY_HIDE_YOUTUBE_VIDEOS, enabled) }
 
-    // ── YouTube content filters, split from the old combined switch ──
-    /** Legacy migration: the old single switch hid both at once, so it seeds both new keys. */
     private fun youtubeSplitSeeded(): Boolean = prefs.contains(KEY_HIDE_VIDEO_SONGS) || prefs.contains(KEY_HIDE_YOUTUBE_SHORTS)
 
     fun getHideVideoSongs(): Boolean {
@@ -1186,7 +1133,6 @@ class PlayerPreferences(context: Context) {
 
     fun setHideYoutubeShorts(enabled: Boolean) = prefs.edit { putBoolean(KEY_HIDE_YOUTUBE_SHORTS, enabled) }
 
-    // ── Ported feature accessors ──────────────────────────────────────────────────
 
     fun getLyricsLineAnimation(): LyricsLineAnimation {
         if (!prefs.getBoolean(KEY_LYRICS_LINE_ANIMATION_FORCE_DISABLED, false)) {
@@ -1202,7 +1148,6 @@ class PlayerPreferences(context: Context) {
 
     fun setLyricsLineAnimation(style: LyricsLineAnimation) = prefs.edit { putString(KEY_LYRICS_LINE_ANIMATION, style.name) }
 
-    /** The line-by-line fill (wipe) as a plain on/off toggle: on = wipe, off = plain line swap. */
     fun getLyricsSweepEnabled(): Boolean = getLyricsLineAnimation() == LyricsLineAnimation.SWEEP
 
     fun setLyricsSweepEnabled(enabled: Boolean) = setLyricsLineAnimation(if (enabled) LyricsLineAnimation.SWEEP else LyricsLineAnimation.FADE)
@@ -1252,7 +1197,6 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /** True = icons only (no labels in either bar style). */
     fun getNavHideLabels(): Boolean = prefs.getBoolean(KEY_NAV_HIDE_LABELS, false)
     fun setNavHideLabels(hidden: Boolean) = prefs.edit { putBoolean(KEY_NAV_HIDE_LABELS, hidden) }
 
@@ -1277,13 +1221,6 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /**
-     * The two previous builds stored the classic look as choices instead of toggles: the oldest as
-     * ONE of three fixed modes, the last one as three three-choice settings. The first read after an
-     * upgrade maps whatever is stored onto the three toggles, drops the stale keys and never runs
-     * again: COVER_LEFT -> cover shown, COVER_BACKGROUND -> cover as background, PROGRESS_FILL ->
-     * hidden cover + fill; the intermediate choices map directly (hidden artwork -> off, fill -> on).
-     */
     private fun migrateLegacyClassicLook() = synchronized(prefs) {
         if (prefs.getBoolean(KEY_MINI_PLAYER_CLASSIC_MIGRATED, false)) return@synchronized
         val legacyMode = prefs.getString(LEGACY_KEY_MINI_PLAYER_CLASSIC_MODE, null)
@@ -1316,7 +1253,6 @@ class PlayerPreferences(context: Context) {
         }
     }
 
-    /** A small artwork sits on the left of the strip; off, the title takes the full width. */
     fun getMiniPlayerClassicShowCover(): Boolean {
         migrateLegacyClassicLook()
         return prefs.getBoolean(KEY_MINI_PLAYER_CLASSIC_SHOW_COVER, true)
@@ -1333,7 +1269,6 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /** The artwork stretches across the whole strip behind the title, white text over a scrim. */
     fun getMiniPlayerClassicCoverAsBackground(): Boolean {
         migrateLegacyClassicLook()
         return prefs.getBoolean(KEY_MINI_PLAYER_CLASSIC_COVER_AS_BACKGROUND, false)
@@ -1350,7 +1285,6 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /** The song time as a fill sweeping across the strip; off, the familiar 2 dp progress line. */
     fun getMiniPlayerClassicProgressFill(): Boolean {
         migrateLegacyClassicLook()
         return prefs.getBoolean(KEY_MINI_PLAYER_CLASSIC_PROGRESS_FILL, false)
@@ -1397,7 +1331,6 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /** Modern mini player only: horizontal swipe switches tracks. */
     fun getMiniPlayerSwipeTrack(): Boolean = prefs.getBoolean(KEY_MINI_PLAYER_SWIPE_TRACK, true)
     fun setMiniPlayerSwipeTrack(on: Boolean) = prefs.edit { putBoolean(KEY_MINI_PLAYER_SWIPE_TRACK, on) }
 
@@ -1410,7 +1343,6 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /** Modern mini player only: previous / next buttons around play/pause. */
     fun getMiniPlayerShowTrackButtons(): Boolean = prefs.getBoolean(KEY_MINI_PLAYER_SHOW_TRACK_BUTTONS, true)
     fun setMiniPlayerShowTrackButtons(on: Boolean) = prefs.edit { putBoolean(KEY_MINI_PLAYER_SHOW_TRACK_BUTTONS, on) }
 
@@ -1423,7 +1355,6 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /** Modern mini player only: WIDE pill or the narrower centered mini pill. */
     fun getMiniPlayerWidth(): MiniPlayerWidth = MiniPlayerWidth.fromString(prefs.getString(KEY_MINI_PLAYER_WIDTH, MiniPlayerWidth.WIDE.name))
     fun setMiniPlayerWidth(width: MiniPlayerWidth) = prefs.edit { putString(KEY_MINI_PLAYER_WIDTH, width.name) }
 
@@ -1517,9 +1448,6 @@ class PlayerPreferences(context: Context) {
     fun getHideVolumeSlider(): Boolean = prefs.getBoolean(KEY_HIDE_VOLUME_SLIDER, false)
     fun setHideVolumeSlider(enabled: Boolean) = prefs.edit { putBoolean(KEY_HIDE_VOLUME_SLIDER, enabled) }
 
-     // Apple Music iPad player design (tablet only + landscape mode only).
-     // Off by default and toggled with a switch in the player's top-right
-     // corner rather than automatically by orientation
      
     fun getAppleMusicTabletLandscapeLayout(): Boolean = prefs.getBoolean(KEY_APPLE_TABLET_LANDSCAPE_LAYOUT, false)
     fun setAppleMusicTabletLandscapeLayout(enabled: Boolean) = prefs.edit { putBoolean(KEY_APPLE_TABLET_LANDSCAPE_LAYOUT, enabled) }
@@ -1539,13 +1467,6 @@ class PlayerPreferences(context: Context) {
 
     fun setAppleMusicPortraitArt(style: AppleMusicPortraitArt) = prefs.edit { putString(KEY_APPLE_MUSIC_PORTRAIT_ART, style.name) }
 
-    /**
-     * iPad player: cover art in landscape is either "centered" (classic
-     * iPad) or "full screen" (the cover fills the entire background). The
-     * setting lives in the player personalization's "iPad" design section
-     * and applies both there and when the iPad layout is enabled via the
-     * tablet icon inside Apple Music.
-     */
     fun getAppleTabletCoverMode(): AppleTabletCoverMode {
         val name = prefs.getString(KEY_APPLE_TABLET_COVER_MODE, AppleTabletCoverMode.CENTERED.name)
         return runCatching { AppleTabletCoverMode.valueOf(name!!) }.getOrDefault(AppleTabletCoverMode.CENTERED)
@@ -1571,12 +1492,9 @@ class PlayerPreferences(context: Context) {
     fun getLandscapeMiniLyrics(): Boolean = prefs.getBoolean(KEY_LANDSCAPE_MINI_LYRICS, true)
     fun setLandscapeMiniLyrics(enabled: Boolean) = prefs.edit { putBoolean(KEY_LANDSCAPE_MINI_LYRICS, enabled) }
 
-    // ===USB DAC / bit-perfect 
     fun getUsbBitPerfect(): Boolean = prefs.getBoolean(KEY_USB_BIT_PERFECT, false)
     fun setUsbBitPerfect(enabled: Boolean) = prefs.edit { putBoolean(KEY_USB_BIT_PERFECT, enabled) }
 
-    // Persistent copy of the volume: survives swipe-away/LMK/crash while the maximum is forced
-    // commit() instead of apply(): the value must land on disk BEFORE the volume is raised
     fun getUsbSavedVolumeIndex(): Int = prefs.getInt(KEY_USB_SAVED_VOLUME_INDEX, -1)
     fun setUsbSavedVolumeIndex(index: Int) {
         prefs.edit(commit = true) { putInt(KEY_USB_SAVED_VOLUME_INDEX, index) }
@@ -1600,25 +1518,9 @@ class PlayerPreferences(context: Context) {
     fun getUsbDsdOverPcm(): Boolean = prefs.getBoolean(KEY_USB_DSD_OVER_PCM, false)
     fun setUsbDsdOverPcm(enabled: Boolean) = prefs.edit { putBoolean(KEY_USB_DSD_OVER_PCM, enabled) }
 
-    /**
-     * Whether the signed-in SoundCloud account holds a Go+ subscription.
-     *
-     * Cached from `/me` so the stream resolver can tell a track this account is entitled to from
-     * one it is not, without a network round trip on every resolve. Absent until the account has
-     * been fetched once, which reads as no subscription - the safe direction, since it only means
-     * the fallback is preferred over a stream that would have failed anyway.
-     */
     fun getSoundCloudGoPlus(): Boolean = prefs.getBoolean(KEY_SC_GO_PLUS, false)
     fun setSoundCloudGoPlus(active: Boolean) = prefs.edit { putBoolean(KEY_SC_GO_PLUS, active) }
 
-    /**
-     * Records the tier from a freshly fetched account.
-     *
-     * Called wherever `/me` is already being loaded, so the resolver knows the tier after
-     * ordinary use of the app rather than only once the account screen has been opened. It
-     * reads a response that is already in hand and makes no request of its own, and keeping
-     * the comparison here means the tier is recognised the same way at every call site.
-     */
     fun rememberSoundCloudTier(user: com.alananasss.kittytune.domain.User) {
         setSoundCloudGoPlus(user.consumerPlanTitle == "SoundCloud Go+")
     }
@@ -1749,7 +1651,6 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /** The playing song's music video, without its sound, behind the player. */
     fun getMusicVideoBackgroundEnabled(): Boolean = prefs.getBoolean(KEY_MUSIC_VIDEO_BACKGROUND, false)
     fun setMusicVideoBackgroundEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_MUSIC_VIDEO_BACKGROUND, enabled) }
     fun getMusicVideoBackgroundFlow(): Flow<Boolean> = switchFlow(KEY_MUSIC_VIDEO_BACKGROUND)
@@ -1757,7 +1658,6 @@ class PlayerPreferences(context: Context) {
     fun setMusicVideoBlurEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_MUSIC_VIDEO_BLUR, enabled) }
     fun getMusicVideoBlurFlow(): Flow<Boolean> = switchFlow(KEY_MUSIC_VIDEO_BLUR)
 
-    /** A switch that is off until turned on, as it changes. */
     private fun switchFlow(switch: String): Flow<Boolean> = callbackFlow {
         trySend(prefs.getBoolean(switch, false))
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -1773,7 +1673,6 @@ class PlayerPreferences(context: Context) {
     fun getAnimatedCoversFadeUiEnabled(): Boolean = prefs.getBoolean(KEY_ANIMATED_COVERS_FADE_UI, false)
     fun setAnimatedCoversFadeUiEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_ANIMATED_COVERS_FADE_UI, enabled) }
 
-    /** When on, the feed shows only tracks from official artists (verified / Pro / ISRC release). */
     fun getFeedVideoSamplesEnabled(): Boolean = prefs.getBoolean("feed_video_samples_enabled", false)
     fun setFeedVideoSamplesEnabled(enabled: Boolean) =
         prefs.edit { putBoolean("feed_video_samples_enabled", enabled) }
@@ -1795,12 +1694,6 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /**
-     * 3D gyro covers: "no overlay" mode. The layered shadowbox (blurred backdrop plate,
-     * midground, cast shadow, specular glint) is replaced by one clean artwork that is
-     * slightly enlarged and simply rotates with the gyroscope - toggled by the button on
-     * the cover itself in the player.
-     */
     fun getGyroscopeFlatCover(): Boolean = prefs.getBoolean(KEY_GYROSCOPE_FLAT_COVER, false)
     fun setGyroscopeFlatCover(enabled: Boolean) = prefs.edit { putBoolean(KEY_GYROSCOPE_FLAT_COVER, enabled) }
 
@@ -1915,12 +1808,6 @@ class PlayerPreferences(context: Context) {
     }
 
 
-    /**
-     * How much the beat haptics follow contrast rather than absolute loudness, 0..1.
-     *
-     * At 0 the motor tracks level, which means a build-up buzzes as hard as the drop it leads
-     * into. Higher values keep sustained passages light so the drop has somewhere to go.
-     */
     fun getHapticContrast(): Float =
         prefs.getFloat(KEY_HAPTICS_CONTRAST, com.alananasss.kittytune.audio.haptics.HapticDynamics.DEFAULT_CONTRAST)
 
@@ -2139,7 +2026,6 @@ class PlayerPreferences(context: Context) {
     fun getLyricsDuetBlacklist(): Set<String> = prefs.getStringSet(KEY_LYRICS_DUET_BLACKLIST, emptySet()) ?: emptySet()
     fun setLyricsDuetBlacklist(blacklist: Set<String>) = prefs.edit { putStringSet(KEY_LYRICS_DUET_BLACKLIST, blacklist) }
 
-    /** Comments the user reported: SoundCloud keeps serving them, so the app remembers to fold them away. */
     fun getReportedComments(): Set<String> = prefs.getStringSet(KEY_REPORTED_COMMENTS, emptySet())?.toSet().orEmpty()
     fun setReportedComments(ids: Set<String>) = prefs.edit { putStringSet(KEY_REPORTED_COMMENTS, ids) }
     fun isTrackDuetBlacklisted(trackId: Long): Boolean = getLyricsDuetBlacklist().contains(trackId.toString())
@@ -2326,7 +2212,6 @@ class PlayerPreferences(context: Context) {
 
     fun getKeyColor(): Int = prefs.getInt(KEY_KEY_COLOR, 0)
 
-    /** A key colour replaces whatever ready-made palette or hand-set colours were on. */
     fun setKeyColor(color: Int) = prefs.edit {
         clearOwnColors()
         putInt(KEY_KEY_COLOR, color)
@@ -2338,17 +2223,14 @@ class PlayerPreferences(context: Context) {
         remove(KEY_THEME_COLORS_LIGHT)
     }
 
-    /** Follows the system's colours, letting go of the palette and the hand-set ones. */
     fun useSystemColors() = prefs.edit {
         clearOwnColors()
         putBoolean(KEY_DYNAMIC_THEME, true)
         putBoolean(KEY_TRACK_DYNAMIC_THEME, false)
     }
 
-    /** The id of the ready-made palette in use, or null when the colours are generated. */
     fun getThemePalette(): String? = prefs.getString(KEY_THEME_PALETTE, null)?.takeIf { it.isNotBlank() }
 
-    /** Also stores [seed], so a version or an app that does not know the palette still lands close to it. */
     fun setThemePalette(id: String, seed: Int) = prefs.edit {
         clearOwnColors()
         putInt(KEY_KEY_COLOR, seed)
@@ -2356,18 +2238,15 @@ class PlayerPreferences(context: Context) {
         putString(KEY_THEME_PALETTE, id)
     }
 
-    /** The colours set one by one, as `ThemeColors.encode` writes them; each brightness has its own. */
     fun getThemeColors(isDark: Boolean): String =
         prefs.getString(if (isDark) KEY_THEME_COLORS_DARK else KEY_THEME_COLORS_LIGHT, null).orEmpty()
     fun setThemeColors(isDark: Boolean, encoded: String) = prefs.edit {
         putString(if (isDark) KEY_THEME_COLORS_DARK else KEY_THEME_COLORS_LIGHT, encoded.ifBlank { null })
     }
 
-    /** The wallpaper's file name inside the app's wallpapers folder, or null for none. */
     fun getWallpaperFile(): String? = prefs.getString(KEY_WALLPAPER_FILE, null)?.takeIf { it.isNotBlank() }
     fun setWallpaperFile(name: String?) = prefs.edit { putString(KEY_WALLPAPER_FILE, name) }
 
-    /** All three in percent. */
     fun getWallpaperBlur(): Int = prefs.getInt(KEY_WALLPAPER_BLUR, 15).coerceIn(0, 100)
     fun setWallpaperBlur(value: Int) = prefs.edit { putInt(KEY_WALLPAPER_BLUR, value) }
     fun getWallpaperDim(): Int = prefs.getInt(KEY_WALLPAPER_DIM, 25).coerceIn(0, 90)
@@ -2376,7 +2255,6 @@ class PlayerPreferences(context: Context) {
     fun setWallpaperPanels(value: Int) = prefs.edit { putInt(KEY_WALLPAPER_PANELS, value) }
 
     fun getColorStyle(): String = prefs.getString(KEY_COLOR_STYLE, "System") ?: "System"
-    /** Only means something for generated colours, so it lets go of a ready-made palette. */
     fun setColorStyle(style: String) = prefs.edit {
         remove(KEY_THEME_PALETTE)
         putString(KEY_COLOR_STYLE, style)
@@ -2431,9 +2309,6 @@ class PlayerPreferences(context: Context) {
     fun getBottomMenuItems(): List<String> {
         val csv = prefs.getString(KEY_BOTTOM_MENU_ITEMS, DEFAULT_BOTTOM_MENU_ITEMS) ?: DEFAULT_BOTTOM_MENU_ITEMS
         var items = csv.split(",").filter { it.isNotBlank() }
-        // The feed tab is disabled by default. If any previous installation received "feed"
-        // enabled automatically via the previous migration or default, clean it up once so it
-        // stays off unless explicitly enabled by the user in settings.
         if (!prefs.getBoolean(KEY_FEED_DEFAULT_OFF_CLEANUP, false)) {
             if ("feed" in items && (csv == "home,feed,search,genres,library" || prefs.getBoolean("feed_tab_migrated", false))) {
                 items = items.filter { it != "feed" }
@@ -2619,10 +2494,8 @@ class PlayerPreferences(context: Context) {
     fun setSoundCloudReactionsBarEnabled(enabled: Boolean) =
         prefs.edit { putBoolean(KEY_SOUNDCLOUD_REACTIONS_BAR, enabled) }
 
-    /** The top fans and the badges beside a track's numbers, both off until asked for. */
     fun getPanelTopFansShown(): Boolean = prefs.getBoolean(KEY_PANEL_TOP_FANS, false)
     fun setPanelTopFansShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_TOP_FANS, shown) }
-    /** The way to help the artist, beside the numbers of a track. */
     fun getPanelSupportShown(): Boolean = prefs.getBoolean(KEY_PANEL_SUPPORT, true)
     fun setPanelSupportShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_SUPPORT, shown) }
     fun getPendingPurchase(): String? = prefs.getString(KEY_PENDING_PURCHASE, null)
@@ -2631,11 +2504,9 @@ class PlayerPreferences(context: Context) {
     fun getPanelBadgesShown(): Boolean = prefs.getBoolean(KEY_PANEL_BADGES, false)
     fun setPanelBadgesShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_BADGES, shown) }
 
-    /** Whether 💸 can be left without paying the artist, which SoundCloud's own app never does. */
     fun getFreeSupportEmoji(): Boolean = prefs.getBoolean(KEY_FREE_SUPPORT, false)
     fun setFreeSupportEmoji(on: Boolean) = prefs.edit { putBoolean(KEY_FREE_SUPPORT, on) }
 
-    /** The payment to an artist the browser was last opened for. */
     fun getPendingSupport(): String? = prefs.getString(KEY_PENDING_SUPPORT, null)
     fun setPendingSupport(value: String?) = prefs.edit { if (value == null) remove(KEY_PENDING_SUPPORT) else putString(KEY_PENDING_SUPPORT, value) }
 
@@ -2659,9 +2530,6 @@ class PlayerPreferences(context: Context) {
         }
     }
 
-     // Raw slider style: null when the user has never picked one in settings.
-     // Players with their own signature look (e.g. the Apple Music capsule
-     // slider) fall back to their own design when this is null.
      
     fun getPlayerSliderStyleOrNull(): PlayerSliderStyle? {
         val raw = prefs.getString(KEY_PLAYER_SLIDER_STYLE, null) ?: return null
@@ -2741,8 +2609,6 @@ class PlayerPreferences(context: Context) {
         return when (design) {
             PlayerDesign.PIXEL_PLAYER -> getPixelSlot(index)
             PlayerDesign.SOUNDCLOUD -> getSoundCloudSlot(index)
-            // The iPad design inherits the Apple Music slots: it has a fixed row
-            // of glass buttons (like, lyrics, queue, menu), just like Apple's.
             PlayerDesign.APPLE_MUSIC, PlayerDesign.IPAD -> getAppleMusicSlot(index)
             PlayerDesign.MODERN, PlayerDesign.CLASSIC -> getClassicSlot(index)
         }
@@ -2796,7 +2662,6 @@ class PlayerPreferences(context: Context) {
                     }
                 }
                 PlayerDesign.IPAD -> {
-                    // The iPad design has no customizable slots — only the cover mode.
                     remove(KEY_APPLE_TABLET_COVER_MODE)
                 }
             }
@@ -2886,7 +2751,6 @@ class PlayerPreferences(context: Context) {
 
         synchronized(queueLock) {
             val previous = lastWrittenQueue
-            // Identity includes metadata replacements even when the song ID is unchanged.
             if (previous == null || writtenVersion != queueVersion || !queueFile.exists() ||
                 !sameQueueEntries(previous, queue)
             ) {
@@ -2959,11 +2823,6 @@ class PlayerPreferences(context: Context) {
         return AudioFxPresetActivation(name, previous)
     }
 
-    /**
-     * Reads a preset whatever version of the app wrote it. Gson fills a missing field with null or zero
-     * rather than its Kotlin default, so a preset saved before an effect existed came back with holes in
-     * it; each part is laid over a default instance instead, and numbers that cannot be right fall back.
-     */
     private fun decodeAudioFxPreset(element: com.google.gson.JsonElement?): AudioFxPreset? {
         val saved = element?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
         val effects = decodeWithDefaults(saved.get("effects"), AudioEffectsState(), AudioEffectsState::class.java) ?: return null
@@ -2979,14 +2838,12 @@ class PlayerPreferences(context: Context) {
         return AudioFxPreset(effects.copy(speed = speed), cleanEqualizer).portable()
     }
 
-    /** [defaults] with every field [element] holds that still makes a valid object laid on top. */
     private fun <T : Any> decodeWithDefaults(element: com.google.gson.JsonElement?, defaults: T, type: Class<T>): T? {
         val saved = element?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
         fun valid(value: T?): Boolean = value != null && runCatching { value.hashCode() }.isSuccess
         val merged = gson.toJsonTree(defaults).asJsonObject
         saved.entrySet().forEach { (key, value) -> if (!value.isJsonNull) merged.add(key, value) }
         runCatching { gson.fromJson(merged, type) }.getOrNull()?.takeIf(::valid)?.let { return it }
-        // Something in there does not fit (an unknown enum, a string where a number was): keep the rest.
         val safe = gson.toJsonTree(defaults).asJsonObject
         for ((key, value) in saved.entrySet()) {
             if (value.isJsonNull) continue
@@ -3028,7 +2885,6 @@ class PlayerPreferences(context: Context) {
         prefs.edit { putString(KEY_EQUALIZER_STATE, gson.toJson(state)) }
     }
 
-    /** Whether a profile remembered for a headphone is restored when it is connected again. */
     fun getAutoEqAutoApply(): Boolean = prefs.getBoolean(KEY_EQ_AUTO_APPLY, false)
 
     fun setAutoEqAutoApply(enabled: Boolean) = prefs.edit { putBoolean(KEY_EQ_AUTO_APPLY, enabled) }
@@ -3071,7 +2927,6 @@ class PlayerPreferences(context: Context) {
     }
 
     fun getDownloadLocation(): String? = prefs.getString(KEY_DOWNLOAD_DIR, null)
-    /** How many songs of a list one click on Download fetches; 0 is all of them. */
     fun getDownloadCount(): Int = prefs.getInt(KEY_DOWNLOAD_COUNT, 0).coerceAtLeast(0)
     fun setDownloadCount(count: Int) = prefs.edit { putInt(KEY_DOWNLOAD_COUNT, count) }
 
@@ -3090,10 +2945,6 @@ class PlayerPreferences(context: Context) {
     fun getLastQueueIndex(): Int = if (getPersistentQueueEnabled()) prefs.getInt("last_queue_index", -1) else -1
     fun getLastQueue(): List<Track> {
         if (!getPersistentQueueEnabled()) return emptyList()
-        // Deliberately parse a concrete Track[] instead of using TypeToken<List<Track>>.
-        // The queue is the one persisted structure whose corruption used to reach the
-        // player's save path (LinkedTreeMap cannot be cast to Track), so it must not
-        // depend on reflective generic signatures surviving R8.
         if (queueFile.exists()) {
             return try {
                 synchronized(queueLock) {
@@ -3258,7 +3109,6 @@ class PlayerPreferences(context: Context) {
                 gson.fromJson<List<String?>>(raw, type)?.filterNotNull()?.distinct()
             }.getOrNull()
         } ?: DEFAULT_PINNED_AUDIO_FX
-        // Saved presets have a row of their own now; the grid holds effects only.
         return pinned.filterNot(AudioFxPreset::isTileId)
     }
 
@@ -3272,8 +3122,6 @@ class PlayerPreferences(context: Context) {
         prefs.edit { putBoolean(KEY_SOUNDCLOUD_HISTORY_SYNC, enabled) }
     }
 
-    // What the SoundCloud telemetry may carry beyond the plays themselves. The plays are the
-    // master switch above; these only narrow what goes with them.
     fun getScTelemetryContextsEnabled(): Boolean = prefs.getBoolean("sc_telemetry_contexts", true)
     fun setScTelemetryContextsEnabled(enabled: Boolean) = prefs.edit { putBoolean("sc_telemetry_contexts", enabled) }
 
@@ -3341,7 +3189,6 @@ class PlayerPreferences(context: Context) {
         prefs.edit { putString(KEY_PROXY_PASSWORD, password) }
     }
 
-    // Proxy Profiles (Multi-proxy list)
     fun getSavedProxyProfiles(): List<com.alananasss.kittytune.data.network.ProxyProfile> {
         val json = prefs.getString(KEY_PROXY_PROFILES, null) ?: return emptyList()
         return try {
@@ -3375,7 +3222,6 @@ class PlayerPreferences(context: Context) {
         }
     }
 
-    // Zapret: in-app DPI bypass (no folder, no VPN, no proxy)
     fun getZapretEnabled(): Boolean = prefs.getBoolean(KEY_ZAPRET_ENABLED, false)
 
     fun setZapretEnabled(enabled: Boolean) {
@@ -3500,10 +3346,6 @@ class PlayerPreferences(context: Context) {
         }
     }
 
-    /**
-     * Controls what swiping a track row does. Defaults to [TrackSwipeAction.REMOVE] to preserve
-     * KittyTune's existing behavior until the user opts into SoundCloud-style Swipe-to-Play-Next.
-     */
     fun getTrackSwipeAction(): TrackSwipeAction {
         val raw = prefs.getString(KEY_TRACK_SWIPE_ACTION, TrackSwipeAction.REMOVE.name)
         return try {
@@ -3556,7 +3398,6 @@ class PlayerPreferences(context: Context) {
 
     fun getCachedAvatarUrl(): String? = prefs.getString(KEY_CACHED_AVATAR_URL, null)
 
-    // Audio Provider Order
     fun getAudioProviderOrder(): List<com.alananasss.kittytune.audio.providers.AudioProviderOrderItem> {
         val raw = prefs.getString(KEY_AUDIO_PROVIDER_ORDER, null)
         return com.alananasss.kittytune.audio.providers.AudioProviderOrder.deserialize(raw)
@@ -3566,7 +3407,6 @@ class PlayerPreferences(context: Context) {
         prefs.edit { putString(KEY_AUDIO_PROVIDER_ORDER, com.alananasss.kittytune.audio.providers.AudioProviderOrder.serialize(order)) }
     }
 
-    // Disabled audio providers (traffic saver for Qobuz / TIDAL / Deezer)
     fun getDisabledAudioProviders(): Set<com.alananasss.kittytune.audio.providers.AudioProviderOrderItem> {
         val raw = prefs.getString(KEY_DISABLED_AUDIO_PROVIDERS, null)
         return com.alananasss.kittytune.audio.providers.AudioProviderOrder.deserializeDisabled(raw)
@@ -3583,37 +3423,24 @@ class PlayerPreferences(context: Context) {
         prefs.edit { putString(KEY_DISABLED_AUDIO_PROVIDERS, com.alananasss.kittytune.audio.providers.AudioProviderOrder.serializeDisabled(current)) }
     }
 
-    /** When true, Qobuz / TIDAL / Deezer are skipped automatically while on a metered (mobile) network. */
     fun getDisableProvidersOnMetered(): Boolean = prefs.getBoolean(KEY_DISABLE_PROVIDERS_ON_METERED, false)
 
     fun setDisableProvidersOnMetered(enabled: Boolean) = prefs.edit { putBoolean(KEY_DISABLE_PROVIDERS_ON_METERED, enabled) }
 
-    /** Master traffic switch: eco streams, light covers and no animated artwork on every source at once. */
     fun getDataSaverEnabled(): Boolean = prefs.getBoolean(KEY_DATA_SAVER, false)
 
     fun setDataSaverEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_DATA_SAVER, enabled) }
 
-    /** When true, the data saver only bites while the device is on a metered (mobile) network. */
     fun getDataSaverMeteredOnly(): Boolean = prefs.getBoolean(KEY_DATA_SAVER_METERED_ONLY, false)
 
     fun setDataSaverMeteredOnly(enabled: Boolean) = prefs.edit { putBoolean(KEY_DATA_SAVER_METERED_ONLY, enabled) }
 
-    /**
-     * When true, lyrics lookups are limited to [getDataSaverLyricsProviders] while the
-     * data saver is in effect. Off by default: the saver alone keeps the previous
-     * behaviour of asking every enabled provider.
-     */
     fun getDataSaverLyricsRestrictEnabled(): Boolean =
         prefs.getBoolean(KEY_DATA_SAVER_LYRICS_RESTRICT, false)
 
     fun setDataSaverLyricsRestrictEnabled(enabled: Boolean) =
         prefs.edit { putBoolean(KEY_DATA_SAVER_LYRICS_RESTRICT, enabled) }
 
-    /**
-     * The allowlist used while [getDataSaverLyricsRestrictEnabled] is on. An empty or
-     * unreadable value falls back to Musixmatch + LrcLib, the two sources that cover
-     * most tracks without the heavier provider fan-out.
-     */
     fun getDataSaverLyricsProviders(): List<PreferredLyricsProvider> {
         val raw = prefs.getString(KEY_DATA_SAVER_LYRICS_PROVIDERS, null)
         if (raw.isNullOrBlank()) return DefaultDataSaverLyricsProviders
@@ -3628,7 +3455,6 @@ class PlayerPreferences(context: Context) {
         prefs.edit { putString(KEY_DATA_SAVER_LYRICS_PROVIDERS, serialized) }
     }
 
-    // Qobuz
     fun getQobuzCountry(): String = prefs.getString(KEY_QOBUZ_COUNTRY, "US") ?: "US"
     fun setQobuzCountry(country: String) = prefs.edit { putString(KEY_QOBUZ_COUNTRY, country.trim().uppercase(java.util.Locale.US)) }
 
@@ -3650,7 +3476,6 @@ class PlayerPreferences(context: Context) {
     fun getQobuzQuality(): Int = prefs.getInt(KEY_QOBUZ_QUALITY, 27)
     fun setQobuzQuality(quality: Int) = prefs.edit { putInt(KEY_QOBUZ_QUALITY, quality) }
 
-    // Tidal
     fun getTidalResolverEndpoints(): String = prefs.getString(KEY_TIDAL_RESOLVER_ENDPOINTS, "") ?: ""
     fun setTidalResolverEndpoints(endpoints: String) = prefs.edit { putString(KEY_TIDAL_RESOLVER_ENDPOINTS, endpoints.trim()) }
 
@@ -3668,7 +3493,6 @@ class PlayerPreferences(context: Context) {
     fun getTidalCookie(): String = prefs.getString(KEY_TIDAL_COOKIE, "") ?: ""
     fun setTidalCookie(cookie: String) = prefs.edit { putString(KEY_TIDAL_COOKIE, cookie.trim()) }
 
-    // Deezer
     fun getDeezerResolverUrl(): String = prefs.getString(KEY_DEEZER_RESOLVER_URL, com.alananasss.kittytune.audio.providers.deezer.DeezerAudioProvider.DEFAULT_RESOLVER_URL) ?: com.alananasss.kittytune.audio.providers.deezer.DeezerAudioProvider.DEFAULT_RESOLVER_URL
     fun setDeezerResolverUrl(url: String) = prefs.edit { putString(KEY_DEEZER_RESOLVER_URL, url.trim()) }
 
@@ -3726,10 +3550,8 @@ class PlayerPreferences(context: Context) {
     fun shouldShowSupportBanner(historyTrackCount: Int = 0): Boolean {
         if (isSupportBannerDismissed()) return false
 
-        // Check if snoozed via "Remind me later"
         if (System.currentTimeMillis() < getSupportBannerRemindLaterUntil()) return false
 
-        // Check install / first launch time
         val firstInstallTime = try {
             context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime
         } catch (_: Exception) {
@@ -3749,7 +3571,6 @@ class PlayerPreferences(context: Context) {
         val totalTracks = maxOf(historyTrackCount, getTracksPlayedCount())
         val hasPlayedEnoughTracks = totalTracks >= 5
 
-        // Condition: at least 5-10 tracks played OR at least 2 days of usage (with at least 1 track played)
         return hasPlayedEnoughTracks || (isUsedForTwoDays && totalTracks >= 1)
     }
 
@@ -3807,7 +3628,6 @@ class PlayerPreferences(context: Context) {
         }
         val raw = prefs.getString(key, null) ?: return defaultHiddenMenuTiles(menu)
         val stored = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-        // A choice saved before "Report" was off by default does not mention it, which is not the same as wanting it.
         return if (menu == MENU_TRACK && !prefs.getBoolean(KEY_REPORT_TILE_CHOSEN, false)) stored + "report" else stored
     }
     fun setHiddenMenuTiles(menu: String, tiles: Set<String>) = prefs.edit {
@@ -3847,12 +3667,6 @@ class PlayerPreferences(context: Context) {
         prefs.edit { putString(KEY_LAST_USED_PLAYLIST_TITLE, title) }
     }
 
-    /**
-     * Bookmarks the playlist the user just used, with the name the notification action shows.
-     *
-     * The two are written together: storing only the id left the notification's "Add to last
-     * playlist" action without a destination to name, and it gave up instead of adding the track.
-     */
     fun setLastUsedPlaylist(playlistId: Long, title: String?) {
         prefs.edit {
             putLong(KEY_LAST_USED_PLAYLIST_ID, playlistId)
@@ -3870,12 +3684,7 @@ class PlayerPreferences(context: Context) {
     fun getShowDevicesButtonBottomBar(): Boolean = prefs.getBoolean(KEY_SHOW_DEVICES_BUTTON_BOTTOM_BAR, false)
     fun setShowDevicesButtonBottomBar(enabled: Boolean) = prefs.edit { putBoolean(KEY_SHOW_DEVICES_BUTTON_BOTTOM_BAR, enabled) }
 
-    // ─── Settings search history ──────────────────────────────────────────────
 
-    /**
-     * Persisted representation of a single recently-accessed setting item.
-     * Stored as a JSON array in SharedPreferences.
-     */
     data class RecentSettingsEntry(
         @SerializedName("title") val title: String,
         @SerializedName("subtitle") val subtitle: String? = null,
@@ -3895,10 +3704,6 @@ class PlayerPreferences(context: Context) {
         }
     }
 
-    /**
-     * Prepends [entry] to the recent-searches list, deduplicates by [title], and caps at
-     * [SETTINGS_RECENT_SEARCHES_MAX] entries.
-     */
     fun addSettingsRecentSearch(entry: RecentSettingsEntry) {
         val current = getSettingsRecentSearches().toMutableList()
         current.removeAll { it.title == entry.title }
@@ -3919,7 +3724,6 @@ class PlayerPreferences(context: Context) {
         prefs.edit { remove(KEY_SETTINGS_RECENT_SEARCHES) }
     }
 
-    // ─── Mix Preferences ────────────────────────────────────────────────────────
 
     fun getMixDislikedTrackIds(): Set<Long> {
         val json = prefs.getString(KEY_MIX_DISLIKED_TRACK_IDS, null) ?: return emptySet()
@@ -3946,7 +3750,6 @@ class PlayerPreferences(context: Context) {
     fun getMixPrioritizeTrusted(): Boolean = prefs.getBoolean(KEY_MIX_PRIORITIZE_TRUSTED, true)
     fun setMixPrioritizeTrusted(enabled: Boolean) = prefs.edit { putBoolean(KEY_MIX_PRIORITIZE_TRUSTED, enabled) }
 
-    // ─── Home Screen Cards Preferences ──────────────────────────────────────────
 
     fun getShowHomeListeningStats(): Boolean = prefs.getBoolean(KEY_SHOW_HOME_LISTENING_STATS, true)
     fun setShowHomeListeningStats(enabled: Boolean) = prefs.edit { putBoolean(KEY_SHOW_HOME_LISTENING_STATS, enabled) }
@@ -4015,7 +3818,6 @@ class PlayerPreferences(context: Context) {
         }
     }
 
-    // Off by default; resets legacy enabled values once on upgrade while leaving the toggle usable in Settings.
     fun getShowHomeCharts(): Boolean {
         migrateChartsDefaultOff()
         return prefs.getBoolean(KEY_SHOW_HOME_CHARTS, false)
@@ -4176,15 +3978,12 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /** Where the notifications feed was when last looked at (its startCursor), for SoundCloud's own new-count. */
     fun getActivitiesSeenCursor(): String? = prefs.getString(KEY_ACTIVITIES_SEEN_CURSOR, null)
     fun setActivitiesSeenCursor(cursor: String) = prefs.edit { putString(KEY_ACTIVITIES_SEEN_CURSOR, cursor) }
 
-    /** The newest activity seen, so the feed can mark what came after it and notifications skip the rest. */
     fun getActivitiesSeenAt(): Long = prefs.getLong(KEY_ACTIVITIES_SEEN_AT, 0L)
     fun setActivitiesSeenAt(ms: Long) = prefs.edit { putLong(KEY_ACTIVITIES_SEEN_AT, ms) }
 
-    /** A device notification for each new like, repost, follow, comment or reaction while active. */
     fun getActivityNotificationsEnabled(): Boolean = prefs.getBoolean(KEY_ACTIVITY_NOTIFICATIONS, true)
     fun setActivityNotificationsEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_ACTIVITY_NOTIFICATIONS, enabled) }
     fun activityNotificationsFlow(): kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.callbackFlow {
@@ -4196,14 +3995,11 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /** A device notification for the releases of followed artists, by the level chosen for each on their page. */
     fun getReleaseNotificationsEnabled(): Boolean = prefs.getBoolean(KEY_RELEASE_NOTIFICATIONS, true)
     fun setReleaseNotificationsEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_RELEASE_NOTIFICATIONS, enabled) }
-    /** Where ReleaseWatch left the feed; null before its first look. */
     fun getReleasesSeen(): String? = prefs.getString(KEY_RELEASES_SEEN, null)
     fun setReleasesSeen(seen: String?) = prefs.edit { putString(KEY_RELEASES_SEEN, seen) }
 
-    /** The kinds of activity that trigger device notifications (ActivityFilter names); all by default. */
     fun getActivityNotificationKinds(): Set<String> =
         prefs.getString(KEY_ACTIVITY_NOTIFICATION_KINDS, null)?.split(',')?.filter { it.isNotBlank() }?.toSet()
             ?: setOf("LIKE", "REPOST", "FOLLOW", "COMMENT", "REACTION")
@@ -4218,7 +4014,6 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /** A device notification for each new direct message. */
     fun getMessageNotificationsEnabled(): Boolean = prefs.getBoolean(KEY_MESSAGE_NOTIFICATIONS, true)
     fun setMessageNotificationsEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_MESSAGE_NOTIFICATIONS, enabled) }
     fun messageNotificationsFlow(): kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.callbackFlow {
@@ -4230,7 +4025,6 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    /** Whether a message notification shows what was written, or only who wrote. */
     fun getMessageNotificationPreview(): Boolean = prefs.getBoolean(KEY_MESSAGE_NOTIFICATION_PREVIEW, true)
     fun setMessageNotificationPreview(enabled: Boolean) = prefs.edit { putBoolean(KEY_MESSAGE_NOTIFICATION_PREVIEW, enabled) }
     fun messageNotificationPreviewFlow(): kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.callbackFlow {

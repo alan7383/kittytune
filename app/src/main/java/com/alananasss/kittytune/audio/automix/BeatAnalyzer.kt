@@ -1,9 +1,3 @@
-/**
- * Developed by Jason-Marshall Fastner, Germany <jasonfastner@protonmail.com>
- * Questions, feedback, or beat-matching debates? Feel free to reach out via email!
- * 
- * Note: Cats always land on their feet, and with this engine, your transitions will too.
- */
 package com.alananasss.kittytune.audio.automix
 
 import android.content.Context
@@ -18,6 +12,7 @@ import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.max
@@ -28,13 +23,6 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import com.alananasss.kittytune.data.zapret.ZapretManager
 
-/**
- * Offline BPM + beat-grid analyzer. Classical DSP, no ML:
- * decode -> mono PCM -> STFT -> spectral flux onset envelope ->
- * autocorrelation tempo estimate -> comb-filter phase for beat offset.
- *
- * Beat times of the track are: firstBeatOffsetMs + k * (60000 / bpm).
- */
 object BeatAnalyzer {
 
     data class Result(
@@ -43,53 +31,143 @@ object BeatAnalyzer {
         val confidence: Float,
         val mixInPointMs: Long? = null,
         val mixOutPointMs: Long? = null,
-        /** 0=C, 1=C#, ... 11=B. Null when the chroma signal was too weak to call a key. */
         val keyPitchClass: Int? = null,
         val keyIsMinor: Boolean? = null,
-        /**
-         * Time of the first beat 1 in the track. Downbeats are at
-         * downbeatOffsetMs + k * 4 * (60000 / bpm).
-         */
         val downbeatOffsetMs: Long = 0L,
-        /**
-         * Time of the first 16-beat phrase start. Every cue point must be quantized to
-         * phraseOffsetMs + k * 16 * (60000 / bpm), never to the raw beat grid.
-         */
         val phraseOffsetMs: Long = 0L,
-        /** 0..1 confidence that beat 1 was identified correctly (see [DownbeatTracker]). */
         val downbeatConfidence: Float = 0f,
-        /** 0..1 confidence that the 16-beat phrase boundary was identified correctly. */
         val phraseConfidence: Float = 0f,
-        /** How much body the track has: loudness and pace in one number, 0..1 (issue #66). */
         val energy: Float? = null,
+        val vocalSegments: List<VocalActivityAnalyzer.VocalSegment> = emptyList(),
+        val kickProfile: KickLockAnalyzer.KickProfile? = null,
+        val bassSegments: List<BassSwapAnalyzer.BassSegment> = emptyList(),
+        val chromaSegments: List<BassSwapAnalyzer.ChromaSegment> = emptyList(),
+        val usedOnnx: Boolean = false,
+        val tailFirstBeatOffsetMs: Long? = null,
+        val tailDownbeatOffsetMs: Long? = null,
+        val tailPhraseOffsetMs: Long? = null,
+        val silenceSpans: List<LongRange> = emptyList(),
+        val energySegments: List<EnergySegment> = emptyList(),
+        val styleEmbedding: FloatArray? = null,
+        val measuredLufs: Float? = null,
+        val measuredPeakDb: Float? = null,
+        val measuredLoudnessSec: Float = 0f,
+        val sections: List<OnnxSectionTracker.Section> = emptyList(),
     )
 
+    class EnergySegment(val startMs: Long, val values: FloatArray)
+
     private const val TAG = "BeatAnalyzer"
+
+    private val TITLE_BPM_REGEX = Regex("""\b(\d{2,3}(?:[.,]\d)?)\s*bpm\b""", RegexOption.IGNORE_CASE)
+
+    fun disambiguateOctaveWithTitle(measuredBpm: Float, title: String?): Float {
+        if (measuredBpm <= 0f || title.isNullOrBlank()) return measuredBpm
+        val hint: Float = TITLE_BPM_REGEX.find(title)?.groupValues?.getOrNull(1)
+            ?.replace(',', '.')?.toFloatOrNull()?.takeIf { it in 60f..220f }
+            ?: run {
+                val lower = title.lowercase()
+                when {
+                    lower.contains("drum and bass") || lower.contains("dnb") || lower.contains("d&b") -> 174f
+                    lower.contains("hardtekk") || lower.contains("tekk") -> 160f
+                    lower.contains("psytrance") || lower.contains("psy trance") -> 142f
+                    else -> return measuredBpm
+                }
+            }
+        if (abs(measuredBpm - hint) <= 3f) return measuredBpm
+        for (factor in floatArrayOf(2f, 0.5f)) {
+            val candidate = measuredBpm * factor
+            if (candidate in 60f..220f && abs(candidate - hint) <= 3.5f) {
+                return candidate
+            }
+        }
+        return measuredBpm
+    }
+
+    fun rescaleResultForOctaveFold(result: Result, newBpm: Float): Result {
+        if (newBpm <= 0f || result.bpm <= 0f || abs(newBpm - result.bpm) < 0.05f) return result
+        val newPeriod = 60_000.0 / newBpm.toDouble()
+        val newBarMs = newPeriod * BEATS_PER_BAR
+
+        fun positiveMod(v: Double, m: Double): Double = ((v % m) + m) % m
+
+        val baseDownbeat = if (result.downbeatConfidence >= 0.30f) {
+            result.downbeatOffsetMs.toDouble()
+        } else {
+            result.firstBeatOffsetMs.toDouble()
+        }
+        val newFirstBeat = positiveMod(baseDownbeat, newPeriod)
+        val newDownbeat = if (result.downbeatConfidence >= 0.30f) {
+            val dbOffsetBeats = Math.floorMod(
+                ((baseDownbeat - newFirstBeat) / newPeriod).roundToLong(),
+                BEATS_PER_BAR.toLong(),
+            )
+            newFirstBeat + dbOffsetBeats * newPeriod
+        } else {
+            newFirstBeat
+        }
+        val newPhrase = if (result.phraseConfidence > 0.25f) {
+            val phBars = Math.floorMod(
+                ((result.phraseOffsetMs - newDownbeat) / newBarMs).roundToLong(),
+                BARS_PER_PHRASE.toLong(),
+            )
+            newDownbeat + phBars * newBarMs
+        } else {
+            newDownbeat
+        }
+
+        fun snapTailAnchor(origMs: Long?, gridAnchor: Double, stepMs: Double): Long? {
+            if (origMs == null) return null
+            val k = ((origMs - gridAnchor) / stepMs).roundToLong().coerceAtLeast(0L)
+            return (gridAnchor + k * stepMs).roundToLong().coerceAtLeast(0L)
+        }
+
+        val newTailBeat = snapTailAnchor(result.tailFirstBeatOffsetMs, newFirstBeat, newPeriod)
+        val newTailDownbeat = if (result.tailDownbeatOffsetMs != null) {
+            val ref = result.tailDownbeatOffsetMs.toDouble()
+            val tb = newTailBeat?.toDouble() ?: ref
+            val k = kotlin.math.ceil((tb - ref) / newBarMs).toLong()
+            val aligned = ref + k * newBarMs
+            val bIdx = ((aligned - newFirstBeat) / newPeriod).roundToLong().coerceAtLeast(0L)
+            (newFirstBeat + bIdx * newPeriod).roundToLong().coerceAtLeast(0L)
+        } else null
+        val newTailPhrase = if (result.tailPhraseOffsetMs != null && newTailDownbeat != null) {
+            val phBars = Math.floorMod(
+                ((result.tailPhraseOffsetMs - newTailDownbeat) / newBarMs).roundToLong(),
+                BARS_PER_PHRASE.toLong(),
+            )
+            (newTailDownbeat + phBars * newBarMs).roundToLong().coerceAtLeast(0L)
+        } else null
+
+        return result.copy(
+            bpm = newBpm,
+            firstBeatOffsetMs = newFirstBeat.roundToLong().coerceAtLeast(0L),
+            downbeatOffsetMs = newDownbeat.roundToLong().coerceAtLeast(0L),
+            phraseOffsetMs = newPhrase.roundToLong().coerceAtLeast(0L),
+            tailFirstBeatOffsetMs = newTailBeat,
+            tailDownbeatOffsetMs = newTailDownbeat,
+            tailPhraseOffsetMs = newTailPhrase,
+            kickProfile = null,
+        )
+    }
 
     private const val FFT_SIZE = 1024
     private const val HOP_SIZE = 512
     private const val MIN_BPM = 60f
-    private const val MAX_BPM = 180f
+    private const val MAX_BPM = 195f
 
-    /** Analysis window: 18s taken from the middle of the track. */
-    private const val WINDOW_US = 18_000_000L
+    private const val WINDOW_US = 24_000_000L
 
-    /** Energy-scan windows for dynamic mix points. */
-    private const val HEAD_WINDOW_US = 16_000_000L
+    private const val HEAD_WINDOW_US = 20_000_000L
     private const val TAIL_WINDOW_US = 24_000_000L
+    private const val SILENCE_SCAN_END_US = 45_000_000L
 
-    /** Canonical BPM range; octave-fold estimates into electronic music range [90..180] (160 BPM Hardtekk stays 160 BPM, 80 BPM folds up). */
     private const val MIN_CANONICAL_BPM = 90f
-    private const val MAX_CANONICAL_BPM = 180f
+    private const val MAX_CANONICAL_BPM = 190f
 
-    // Perceptual tempo prior. Listeners tap along near 120–130 BPM (the centre of the
-    // tapping distribution is ~124), so when autocorrelation cannot separate a tempo
-    // from its half or double (a 160 BPM track with a halftime snare correlates exactly
-    // like 80 BPM), the octave closest to this centre wins.
     private const val PREFERRED_BPM = 124f
-    private const val TEMPO_PRIOR_OCTAVES = 0.85f
+    private const val TEMPO_PRIOR_OCTAVES = 1.10f
 
-    /** Beats per bar and bars per phrase. 4/4 with 4-bar phrases covers effectively all club music. */
     const val BEATS_PER_BAR = 4
     const val BARS_PER_PHRASE = 4
     const val BEATS_PER_PHRASE = BEATS_PER_BAR * BARS_PER_PHRASE
@@ -98,13 +176,13 @@ object BeatAnalyzer {
     private const val MAX_INTRO_SKIP_MS = 20_000L
     private const val MAX_OUTRO_CUT_MS = 45_000L
 
-    /** Hard cap on bytes fetched for analysis. Keeps automix responsive on slow streams. */
     private const val MAX_FETCH_BYTES = 5L * 1024 * 1024
 
     private val httpClient: OkHttpClient by lazy {
         ZapretManager.newBuilder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(12, TimeUnit.SECONDS)
+            .callTimeout(22, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
             .build()
@@ -123,16 +201,8 @@ object BeatAnalyzer {
     ): Result? =
         analyze(shouldCancel) { extractor -> extractor.setDataSource(filePath) }
 
-    /**
-     * @param result null when the (possibly partial) data couldn't be analyzed.
-     * @param complete true when the copied bytes are known to be the whole stream —
-     *   only then is a failed analysis worth negative-caching.
-     */
     class CachedAnalysis(val result: Result?, val complete: Boolean)
 
-    /**
-     * Analyzes DRM-protected audio streams (e.g. SoundCloud Widevine CENC) using [ExoBeatDecoder].
-     */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun analyzeDrmStream(
         context: Context,
@@ -143,42 +213,89 @@ object BeatAnalyzer {
     ): CachedAnalysis? {
         Log.d(TAG, "Starting DRM stream beat analysis: url=$streamUrl, hasToken=${!licenseAuthToken.isNullOrEmpty()}, durationMs=$totalDurationMs")
 
-        // 1. Decode 18s from position 0 for tempo / key / beat grid
-        val pcm = ExoBeatDecoder.decodeMono(
+        val windowMs = WINDOW_US / 1000L
+        val preferredSeekMs = if (totalDurationMs > 45_000L) {
+            (totalDurationMs / 2L - windowMs / 2L).coerceAtLeast(0L)
+        } else 0L
+        var usedMiddleSeek = preferredSeekMs > 0L
+        var pcm = ExoBeatDecoder.decodeMono(
             context = context,
             streamUrl = streamUrl,
             licenseAuthToken = licenseAuthToken,
-            seekToMs = 0L,
-            maxDurationMs = WINDOW_US / 1000,
+            seekToMs = preferredSeekMs,
+            maxDurationMs = windowMs,
             shouldCancel = shouldCancel
         )
+        if ((pcm == null || pcm.samples.size < FFT_SIZE * 8) && preferredSeekMs > 0L && !shouldCancel()) {
+            Log.d(TAG, "ExoBeatDecoder middle pass had ${pcm?.samples?.size ?: 0} samples; retrying from 0:00")
+            usedMiddleSeek = false
+            pcm = ExoBeatDecoder.decodeMono(
+                context = context,
+                streamUrl = streamUrl,
+                licenseAuthToken = licenseAuthToken,
+                seekToMs = 0L,
+                maxDurationMs = windowMs,
+                shouldCancel = shouldCancel
+            )
+        }
 
         if (pcm == null || pcm.samples.size < FFT_SIZE * 8) {
             Log.w(TAG, "ExoBeatDecoder pass failed or had insufficient samples (${pcm?.samples?.size ?: 0})")
             return null
         }
+        val effectiveDurationMs = max(totalDurationMs, pcm.streamDurationMs)
 
         if (shouldCancel()) return null
-        val key = estimateKey(pcm.samples, pcm.sampleRate)
+        val useOnnxBeat = AutomixEngineConfig.useOnnxModels() && AutomixModels.isBeatReady
+        val useOnnxVocal = AutomixEngineConfig.useOnnxModels() && AutomixModels.isVocalsReady
+        val useOnnxKey = AutomixEngineConfig.useOnnxKey()
+        val useOnnxStyle = AutomixEngineConfig.useOnnxVibe()
+        val useOnnxStems = AutomixEngineConfig.useOnnxStems()
+        val useOnnxSections = AutomixEngineConfig.useOnnxSections()
+        val styleEmbedding = if (useOnnxStyle && !shouldCancel()) {
+            OnnxStyleTracker.extractEmbedding(pcm.samples, pcm.sampleRate)
+        } else null
+        var usedOnnxBeat = false
+        val vocalSegments = ArrayList<VocalActivityAnalyzer.VocalSegment>()
+        val bassSegments = ArrayList<BassSwapAnalyzer.BassSegment>()
+        val chromaSegments = ArrayList<BassSwapAnalyzer.ChromaSegment>()
+        val silenceSpans = ArrayList<LongRange>()
+        val energySegments = ArrayList<EnergySegment>()
+        val midStartMs = pcm.actualStartUs / 1000L
+        val bodyRefRms = bodyReferenceRms(pcm.samples, pcm.sampleRate)
+        val midVocal = analyzeVocalsForWindow(pcm.samples, pcm.sampleRate, midStartMs, useOnnxVocal && !shouldCancel(), alignToEnd = false)
+            ?: VocalActivityAnalyzer.analyze(pcm.samples, pcm.sampleRate, midStartMs)
+        midVocal?.let(vocalSegments::add)
+        BassSwapAnalyzer.analyze(pcm.samples, pcm.sampleRate, midStartMs)?.let(bassSegments::add)
+        BassSwapAnalyzer.chromaOf(pcm.samples, pcm.sampleRate, midStartMs)?.let(chromaSegments::add)
+        silenceSpans.addAll(detectSilenceSpans(pcm.samples, pcm.sampleRate, midStartMs))
+        computeEnergySegment(pcm.samples, pcm.sampleRate, midStartMs, bodyRefRms)?.let(energySegments::add)
 
         if (shouldCancel()) return null
-        val grid = computeGrid(pcm.samples, pcm.sampleRate, pcm.actualStartUs / 1000) ?: return null
-        val bpm = grid.bpm
-        val periodMs = grid.periodMs.toFloat()
+        val onnxGrid = if (useOnnxBeat) OnnxBeatTracker.analyzeWindow(pcm.samples, pcm.sampleRate, midStartMs) else null
+        if (onnxGrid != null) usedOnnxBeat = true
+        var grid = onnxGrid ?: computeGrid(pcm.samples, pcm.sampleRate, midStartMs) ?: return null
+        var classicalTailGrid: Grid? = null
 
-        // 2. Mix-in point from the decoded samples, snapped to the phrase grid (not the raw beat grid)
-        val mixInPointMs = detectMixIn(
-            energyEnvelope(pcm.samples, pcm.sampleRate),
-            grid.phraseOffsetMs,
-            periodMs
-        )
+        val headSamples = if (usedMiddleSeek && !shouldCancel()) {
+            runCatching {
+                ExoBeatDecoder.decodeMono(
+                    context = context,
+                    streamUrl = streamUrl,
+                    licenseAuthToken = licenseAuthToken,
+                    seekToMs = 0L,
+                    maxDurationMs = HEAD_WINDOW_US / 1000L,
+                    timeoutMs = 10_000L,
+                    shouldCancel = shouldCancel
+                )
+            }.getOrNull()
+        } else pcm
 
-        // 3. Mix-out point from track outro (if duration is known and track is long enough)
-        var mixOutPointMs: Long? = null
-        if (totalDurationMs > 45_000L && !shouldCancel()) {
-            val tailSeekMs = max(0L, totalDurationMs - (TAIL_WINDOW_US / 1000L))
+        var tailPcm: ExoBeatDecoder.DecodedMonoPcm? = null
+        if (effectiveDurationMs > 45_000L && !shouldCancel()) {
+            val tailSeekMs = max(0L, effectiveDurationMs - (TAIL_WINDOW_US / 1000L))
             try {
-                val tailPcm = ExoBeatDecoder.decodeMono(
+                tailPcm = ExoBeatDecoder.decodeMono(
                     context = context,
                     streamUrl = streamUrl,
                     licenseAuthToken = licenseAuthToken,
@@ -186,24 +303,201 @@ object BeatAnalyzer {
                     maxDurationMs = TAIL_WINDOW_US / 1000L,
                     timeoutMs = 10_000L,
                     shouldCancel = shouldCancel
-                )
-                if (tailPcm != null && tailPcm.samples.size >= FFT_SIZE * 4) {
-                    val tailEnv = energyEnvelope(tailPcm.samples, tailPcm.sampleRate)
-                    val tailStartMs = tailPcm.actualStartUs / 1000L
-                    mixOutPointMs = detectMixOut(tailEnv, tailStartMs, totalDurationMs, grid.phraseOffsetMs, periodMs)
-                    Log.d(TAG, "DRM stream mix-out point detected: $mixOutPointMs ms")
-                }
+                )?.takeIf { it.complete }
             } catch (e: Exception) {
                 Log.d(TAG, "DRM stream outro scan skipped: ${e.message}")
             }
         }
 
+        var headGrid: Grid? = null
+        var headStartMs = 0L
+        if (headSamples != null && headSamples !== pcm && headSamples.samples.size >= FFT_SIZE * 8) {
+            headStartMs = headSamples.actualStartUs / 1000L
+            val runHeadOnnx = useOnnxBeat && (!usedOnnxBeat || grid.confidence < 0.75f)
+            headGrid = if (runHeadOnnx) {
+                OnnxBeatTracker.analyzeWindow(headSamples.samples, headSamples.sampleRate, headStartMs)
+                    ?: computeGrid(headSamples.samples, headSamples.sampleRate, headStartMs)
+            } else {
+                computeGrid(headSamples.samples, headSamples.sampleRate, headStartMs)
+            }
+        }
+
+        if (!usedOnnxBeat && grid.confidence < 0.45f) {
+            val tailGrid = tailPcm?.takeIf { it.samples.size >= FFT_SIZE * 8 }
+                ?.let { computeGrid(it.samples, it.sampleRate, it.actualStartUs / 1000L) }
+            classicalTailGrid = tailGrid
+            val midGrid = grid
+            val consensus = chooseConsensusGrid(midGrid, headGrid, tailGrid)
+            grid = reanchorConsensusToHead(consensus, midGrid, headGrid, tailGrid)
+        }
+        if (headGrid != null && headGrid.confidence >= 0.45f) {
+            grid = mergeHeadWindow(grid, midStartMs, headGrid, headStartMs)
+        }
+        var tailAnchors: TailAnchors? = null
+        if (tailPcm != null && tailPcm.samples.size >= FFT_SIZE * 8) {
+            val tailStartMs = tailPcm.actualStartUs / 1000L
+            val tailGrid = if (useOnnxBeat) {
+                OnnxBeatTracker.analyzeWindow(tailPcm.samples, tailPcm.sampleRate, tailStartMs)
+                    ?: classicalTailGrid
+                    ?: computeGrid(tailPcm.samples, tailPcm.sampleRate, tailStartMs)
+            } else {
+                classicalTailGrid ?: computeGrid(tailPcm.samples, tailPcm.sampleRate, tailStartMs)
+            }
+            if (tailGrid != null && tailGrid.confidence >= 0.45f) {
+                val merged = mergeTailWindow(grid, midStartMs, tailGrid, tailStartMs)
+                grid = merged.first
+                tailAnchors = merged.second
+            }
+        }
+        val key = (if (useOnnxKey && !shouldCancel()) {
+            val keyExcerpts = buildList {
+                if (headSamples != null && headSamples !== pcm && headSamples.sampleRate == pcm.sampleRate) {
+                    add(headSamples.samples)
+                }
+                add(pcm.samples)
+                if (tailPcm != null && tailPcm !== pcm && tailPcm.sampleRate == pcm.sampleRate) {
+                    add(tailPcm.samples)
+                }
+            }
+            OnnxKeyTracker.estimateKeyExcerpts(keyExcerpts, pcm.sampleRate)
+        } else null) ?: estimateKey(pcm.samples, pcm.sampleRate)
+
+        val bpm = grid.bpm
+        val periodMs = grid.periodMs.toFloat()
+
+        val kickAccumulator = KickLockAnalyzer.Accumulator()
+        kickAccumulator.add(pcm.samples, pcm.sampleRate, midStartMs, grid.firstBeatOffsetMs, grid.periodMs)
+
+        val mixInPointMs = if (headSamples != null && headSamples.samples.size >= FFT_SIZE * 4) {
+            if (headSamples !== pcm) {
+                val headStartMs = headSamples.actualStartUs / 1000L
+                val headVocBase = analyzeVocalsForWindow(headSamples.samples, headSamples.sampleRate, headStartMs, useOnnxVocal && !shouldCancel(), alignToEnd = false)
+                val headBassBase = BassSwapAnalyzer.analyze(headSamples.samples, headSamples.sampleRate, headStartMs)
+                val (headVocRef, headBassRef) = refineTransitionWithScnet(
+                    headSamples.samples, headSamples.sampleRate, headStartMs, alignToEnd = false,
+                    enabled = useOnnxStems && !shouldCancel(), vocal = headVocBase, bass = headBassBase,
+                )
+                headVocRef?.let(vocalSegments::add)
+                headBassRef?.let(bassSegments::add)
+                BassSwapAnalyzer.chromaOf(headSamples.samples, headSamples.sampleRate, headStartMs)?.let(chromaSegments::add)
+                silenceSpans.addAll(detectSilenceSpans(headSamples.samples, headSamples.sampleRate, headStartMs))
+                computeEnergySegment(headSamples.samples, headSamples.sampleRate, headStartMs, bodyRefRms)?.let(energySegments::add)
+                kickAccumulator.add(headSamples.samples, headSamples.sampleRate, headStartMs, grid.firstBeatOffsetMs, grid.periodMs)
+            }
+            detectMixIn(
+                energyEnvelope(headSamples.samples, headSamples.sampleRate),
+                grid.phraseOffsetMs,
+                periodMs
+            )
+        } else null
+
+        var mixOutPointMs: Long? = null
+        if (tailPcm != null && tailPcm.samples.size >= FFT_SIZE * 4) {
+            val tailEnv = energyEnvelope(tailPcm.samples, tailPcm.sampleRate)
+            val tailStartMs = tailPcm.actualStartUs / 1000L
+            val tailVocBase = analyzeVocalsForWindow(tailPcm.samples, tailPcm.sampleRate, tailStartMs, useOnnxVocal && !shouldCancel(), alignToEnd = true)
+            val tailBassBase = BassSwapAnalyzer.analyze(tailPcm.samples, tailPcm.sampleRate, tailStartMs)
+            val (tailVocRef, tailBassRef) = refineTransitionWithScnet(
+                tailPcm.samples, tailPcm.sampleRate, tailStartMs, alignToEnd = true,
+                enabled = useOnnxStems && !shouldCancel(), vocal = tailVocBase, bass = tailBassBase,
+            )
+            tailVocRef?.let(vocalSegments::add)
+            tailBassRef?.let(bassSegments::add)
+            BassSwapAnalyzer.chromaOf(tailPcm.samples, tailPcm.sampleRate, tailStartMs)?.let(chromaSegments::add)
+            silenceSpans.addAll(detectSilenceSpans(tailPcm.samples, tailPcm.sampleRate, tailStartMs))
+            computeEnergySegment(tailPcm.samples, tailPcm.sampleRate, tailStartMs, bodyRefRms)?.let(energySegments::add)
+            kickAccumulator.add(tailPcm.samples, tailPcm.sampleRate, tailStartMs, grid.firstBeatOffsetMs, grid.periodMs)
+            mixOutPointMs = detectMixOut(tailEnv, tailStartMs, effectiveDurationMs, tailAnchors?.phraseMs ?: grid.phraseOffsetMs, periodMs)
+            Log.d(TAG, "DRM stream mix-out point detected: $mixOutPointMs ms")
+        }
+
+        val scanEndMs = SILENCE_SCAN_END_US / 1000L
+        val headEndMs = HEAD_WINDOW_US / 1000L
+        if (effectiveDurationMs > headEndMs + 5_000L && !shouldCancel()) {
+            val maxEntryScanMs = (min(effectiveDurationMs, scanEndMs) - headEndMs).coerceAtLeast(0L)
+            if (maxEntryScanMs >= 1_000L) {
+                runCatching {
+                    ExoBeatDecoder.decodeMono(
+                        context = context,
+                        streamUrl = streamUrl,
+                        licenseAuthToken = licenseAuthToken,
+                        seekToMs = headEndMs,
+                        maxDurationMs = maxEntryScanMs,
+                        timeoutMs = 6_000L,
+                        shouldCancel = shouldCancel,
+                    )
+                }.getOrNull()?.let { entryScan ->
+                    val entryStartMs = entryScan.actualStartUs / 1000L
+                    silenceSpans.addAll(
+                        detectSilenceSpans(entryScan.samples, entryScan.sampleRate, entryStartMs)
+                    )
+                    computeEnergySegment(entryScan.samples, entryScan.sampleRate, entryStartMs, bodyRefRms)
+                        ?.let(energySegments::add)
+                    if (!shouldCancel()) {
+                        analyzeVocalsForWindow(
+                            entryScan.samples, entryScan.sampleRate, entryStartMs,
+                            useOnnxVocal && !shouldCancel(), alignToEnd = false,
+                        )?.let(vocalSegments::add)
+                        BassSwapAnalyzer.analyze(entryScan.samples, entryScan.sampleRate, entryStartMs)
+                            ?.let(bassSegments::add)
+                    }
+                }
+            }
+        }
+
+        var finalMixInMs = mixInPointMs
+        var finalMixOutMs = mixOutPointMs
+        var detectedSections: List<OnnxSectionTracker.Section> = emptyList()
+        if (useOnnxSections && !shouldCancel() && effectiveDurationMs > 10_000L) {
+            val secWindows = ArrayList<OnnxSectionTracker.AudioWindow>(3)
+            if (headSamples != null && headSamples !== pcm) {
+                secWindows.add(OnnxSectionTracker.AudioWindow(headSamples.samples, headSamples.sampleRate, headSamples.actualStartUs / 1000L))
+            }
+            secWindows.add(OnnxSectionTracker.AudioWindow(pcm.samples, pcm.sampleRate, midStartMs))
+            if (tailPcm != null) {
+                secWindows.add(OnnxSectionTracker.AudioWindow(tailPcm.samples, tailPcm.sampleRate, tailPcm.actualStartUs / 1000L))
+            }
+            val secs = OnnxSectionTracker.analyzeWindows(
+                windows = secWindows,
+                firstBeatOffsetMs = grid.firstBeatOffsetMs,
+                periodMs = grid.periodMs,
+                totalDurationMs = effectiveDurationMs,
+            )
+            if (secs.isNotEmpty()) {
+                detectedSections = secs
+                finalMixInMs = OnnxSectionTracker.refineMixInMs(
+                    sections = secs,
+                    fallbackMixInMs = finalMixInMs,
+                    phraseAnchorMs = grid.phraseOffsetMs,
+                    periodMs = periodMs,
+                    maxIntroSkipMs = MAX_INTRO_SKIP_MS,
+                )
+                if (tailPcm != null) {
+                    finalMixOutMs = OnnxSectionTracker.refineMixOutMs(
+                        sections = secs,
+                        fallbackMixOutMs = finalMixOutMs,
+                        tailStartMs = tailPcm.actualStartUs / 1000L,
+                        durationMs = effectiveDurationMs,
+                        phraseAnchorMs = tailAnchors?.phraseMs ?: grid.phraseOffsetMs,
+                        periodMs = periodMs,
+                        maxOutroCutMs = MAX_OUTRO_CUT_MS,
+                    )
+                }
+            }
+        }
+
+        val lufsWindows = ArrayList<FloatArray>(3).apply {
+            if (headSamples != null && headSamples !== pcm && headSamples.sampleRate == pcm.sampleRate) add(headSamples.samples)
+            add(pcm.samples)
+            if (tailPcm != null && tailPcm.sampleRate == pcm.sampleRate) add(tailPcm.samples)
+        }
+        val lufsTriple = measureLoudnessSafe(lufsWindows, pcm.sampleRate)
         val result = Result(
             bpm = bpm,
             firstBeatOffsetMs = grid.firstBeatOffsetMs,
             confidence = grid.confidence,
-            mixInPointMs = mixInPointMs,
-            mixOutPointMs = mixOutPointMs,
+            mixInPointMs = finalMixInMs,
+            mixOutPointMs = finalMixOutMs,
             keyPitchClass = key?.first,
             keyIsMinor = key?.second,
             downbeatOffsetMs = grid.downbeatOffsetMs,
@@ -211,14 +505,25 @@ object BeatAnalyzer {
             downbeatConfidence = grid.downbeatConfidence,
             phraseConfidence = grid.phraseConfidence,
             energy = bodyEnergy(pcm.samples, bpm),
+            vocalSegments = vocalSegments,
+            kickProfile = kickAccumulator.build(),
+            bassSegments = bassSegments,
+            chromaSegments = chromaSegments,
+            usedOnnx = usedOnnxBeat,
+            tailFirstBeatOffsetMs = tailAnchors?.beatMs,
+            tailDownbeatOffsetMs = tailAnchors?.downbeatMs,
+            tailPhraseOffsetMs = tailAnchors?.phraseMs,
+            silenceSpans = mergeSilenceSpans(silenceSpans),
+            energySegments = energySegments,
+            styleEmbedding = styleEmbedding,
+            measuredLufs = lufsTriple?.first,
+            measuredPeakDb = lufsTriple?.second,
+            measuredLoudnessSec = lufsTriple?.third ?: 0f,
+            sections = detectedSections,
         )
         return CachedAnalysis(result, complete = true)
     }
 
-    /**
-     * Fetches track stream chunks into a temp file and analyzes that.
-     * Fetches up to [MAX_FETCH_BYTES] for quick turnaround.
-     */
     fun analyzeStream(
         url: String,
         tempDir: File,
@@ -237,6 +542,7 @@ object BeatAnalyzer {
         try {
             var copied = 0L
             var reachedEnd = false
+            var cancelledDuringFetch = false
 
             val requestBuilder = Request.Builder().url(url)
             headers?.forEach { (k, v) -> requestBuilder.addHeader(k, v) }
@@ -255,7 +561,8 @@ object BeatAnalyzer {
                         val buf = ByteArray(64 * 1024)
                         while (copied < MAX_FETCH_BYTES) {
                             if (shouldCancel()) {
-                                Log.d(TAG, "Stream fetch cancelled at $copied bytes (will analyze partial)")
+                                cancelledDuringFetch = true
+                                Log.d(TAG, "Stream fetch cancelled at $copied bytes; aborting analysis")
                                 break
                             }
                             val read = inputStream.read(buf, 0, buf.size)
@@ -272,8 +579,10 @@ object BeatAnalyzer {
                 Log.d(TAG, "Stream fetch for $url stopped at $copied bytes (${e.message})")
             }
 
+            if (cancelledDuringFetch || shouldCancel()) {
+                return null
+            }
             Log.d(TAG, "Stream fetch: $copied bytes, complete=$reachedEnd")
-            // Check if fetched file is an HLS playlist (.m3u8)
             if (copied in 1..256 * 1024) {
                 val header = try {
                     val bytes = tempFile.readBytes().take(200).toByteArray()
@@ -281,13 +590,12 @@ object BeatAnalyzer {
                 } catch (_: Exception) { "" }
 
                 if (header.startsWith("#EXTM3U")) {
-                    Log.d(TAG, "Fetched file is HLS playlist, checking encryption & segments...")
+                    Log.d(TAG, "Fetched file is HLS playlist; delegating full stream analysis...")
+                    if (context != null) {
+                        return analyzeDrmStream(context, url, licenseAuthToken, totalDurationMs, shouldCancel)
+                    }
                     val text = try { tempFile.readText() } catch (_: Exception) { "" }
                     if (text.contains("METHOD=SAMPLE-AES") || text.contains("METHOD=AES-128") || text.contains("init.mp4")) {
-                        Log.d(TAG, "HLS playlist is DRM encrypted or fMP4, delegating to ExoBeatDecoder...")
-                        if (context != null) {
-                            return analyzeDrmStream(context, url, licenseAuthToken, totalDurationMs, shouldCancel)
-                        }
                         return null
                     }
                     val segmentLine = text.lines().firstOrNull { it.isNotBlank() && !it.startsWith("#") }?.trim()
@@ -296,7 +604,7 @@ object BeatAnalyzer {
                             val base = url.substringBeforeLast('/') + "/"
                             base + segmentLine
                         }
-                        Log.d(TAG, "Fetching HLS audio segment: $segmentUrl")
+                        Log.d(TAG, "Fetching single HLS audio segment fallback (partial): $segmentUrl")
                         try {
                             val segReq = Request.Builder().url(segmentUrl).build()
                             httpClient.newCall(segReq).execute().use { segResp ->
@@ -306,8 +614,8 @@ object BeatAnalyzer {
                                         segBody.byteStream().copyTo(out)
                                     }
                                     copied = tempFile.length()
-                                    reachedEnd = true
-                                    Log.d(TAG, "Fetched HLS segment: $copied bytes")
+                                    reachedEnd = false
+                                    Log.d(TAG, "Fetched HLS segment (partial): $copied bytes")
                                 }
                             }
                         } catch (e: Exception) {
@@ -318,20 +626,19 @@ object BeatAnalyzer {
                 }
             }
 
+            if (shouldCancel()) return null
             if (copied < 64 * 1024) {
                 Log.d(TAG, "Insufficient bytes fetched: $copied")
                 return null
             }
 
-            // Proceed to analyze regardless of whether the timeout has fired —
-            // the DSP (FFT + autocorrelation) takes only a few ms, and the data
-            // cost has already been paid.
-            // When partial: pass { false } as shouldCancel to analyze() so the already-expired
-            // timeout does not abort the codec decode loop (each decodeMono iteration checks it).
             val isPartial = !reachedEnd
             Log.d(TAG, "Stream fetch: $copied bytes, complete=$reachedEnd → analyzing (partial=$isPartial)")
-            val analysisCancel: () -> Boolean = if (isPartial) ({ false }) else shouldCancel
-            val result = analyze(analysisCancel, isPartialData = isPartial) { extractor ->
+            val result = analyze(
+                shouldCancel = shouldCancel,
+                isPartialData = isPartial,
+                fallbackDurationMs = totalDurationMs,
+            ) { extractor ->
                 extractor.setDataSource(tempFile.absolutePath)
             }
             return CachedAnalysis(result, reachedEnd)
@@ -343,6 +650,7 @@ object BeatAnalyzer {
     private fun analyze(
         shouldCancel: () -> Boolean = { false },
         isPartialData: Boolean = false,
+        fallbackDurationMs: Long = 0L,
         setSource: (MediaExtractor) -> Unit,
     ): Result? {
         val extractor = MediaExtractor()
@@ -363,22 +671,21 @@ object BeatAnalyzer {
             if (trackIndex < 0 || format == null) return null
 
             extractor.selectTrack(trackIndex)
-            val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) {
+            val fmtDurationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) {
                 format.getLong(MediaFormat.KEY_DURATION)
             } else 0L
+            val durationUs = if (fmtDurationUs > 0L) fmtDurationUs else (fallbackDurationMs * 1_000L).coerceAtLeast(0L)
 
             var actualStartUs = 0L
             var pcm: MonoPcm? = null
 
             if (!isPartialData) {
-                // Full data: analyze from the middle of the track for a representative sample.
                 val windowStartUs = max(0L, durationUs / 2 - WINDOW_US / 2)
                 extractor.seekTo(windowStartUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                 actualStartUs = max(0L, extractor.sampleTime)
                 if (shouldCancel()) return null
                 pcm = decodeMono(extractor, format, WINDOW_US, shouldCancel)
 
-                // If decoding at the middle returned too few samples (middle past EOF), retry from 0.
                 if (pcm == null || pcm.samples.size < FFT_SIZE * 8) {
                     Log.d(TAG, "decodeMono at middle had ${pcm?.samples?.size ?: 0} samples. Retrying from 0...")
                     extractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
@@ -386,8 +693,6 @@ object BeatAnalyzer {
                     pcm = decodeMono(extractor, format, WINDOW_US, shouldCancel)
                 }
             } else {
-                // Partial data (e.g. YouTube stream timed-out after ~47s): decode from the start.
-                // The middle is past the downloaded bytes and the tail is unavailable.
                 Log.d(TAG, "Analyzing partial data from position 0 (isPartialData=true)")
                 extractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                 actualStartUs = max(0L, extractor.sampleTime)
@@ -401,76 +706,265 @@ object BeatAnalyzer {
             }
 
             if (shouldCancel()) return null
-            val key = estimateKey(pcm.samples, pcm.sampleRate)
+            val useOnnxBeat = AutomixEngineConfig.useOnnxModels() && AutomixModels.isBeatReady
+            val useOnnxVocal = AutomixEngineConfig.useOnnxModels() && AutomixModels.isVocalsReady
+            val useOnnxKey = AutomixEngineConfig.useOnnxKey()
+            val useOnnxStyle = AutomixEngineConfig.useOnnxVibe()
+            val useOnnxStems = AutomixEngineConfig.useOnnxStems()
+            val useOnnxSections = AutomixEngineConfig.useOnnxSections()
+            val styleEmbedding = if (useOnnxStyle && !shouldCancel()) {
+                OnnxStyleTracker.extractEmbedding(pcm.samples, pcm.sampleRate)
+            } else null
+            var usedOnnxBeat = false
+            val vocalSegments = ArrayList<VocalActivityAnalyzer.VocalSegment>()
+            val bassSegments = ArrayList<BassSwapAnalyzer.BassSegment>()
+            val chromaSegments = ArrayList<BassSwapAnalyzer.ChromaSegment>()
+            val silenceSpans = ArrayList<LongRange>()
+            val energySegments = ArrayList<EnergySegment>()
+            val midStartMs = actualStartUs / 1000L
+            val bodyRefRms = bodyReferenceRms(pcm.samples, pcm.sampleRate)
+            val midVocal = analyzeVocalsForWindow(pcm.samples, pcm.sampleRate, midStartMs, useOnnxVocal && !shouldCancel(), alignToEnd = false)
+                ?: VocalActivityAnalyzer.analyze(pcm.samples, pcm.sampleRate, midStartMs)
+            midVocal?.let(vocalSegments::add)
+            BassSwapAnalyzer.analyze(pcm.samples, pcm.sampleRate, midStartMs)?.let(bassSegments::add)
+            BassSwapAnalyzer.chromaOf(pcm.samples, pcm.sampleRate, midStartMs)?.let(chromaSegments::add)
+            silenceSpans.addAll(detectSilenceSpans(pcm.samples, pcm.sampleRate, midStartMs))
+            computeEnergySegment(pcm.samples, pcm.sampleRate, midStartMs, bodyRefRms)?.let(energySegments::add)
 
             if (shouldCancel()) return null
-            val grid = computeGrid(pcm.samples, pcm.sampleRate, actualStartUs / 1000) ?: return null
+            val onnxGrid = if (useOnnxBeat) OnnxBeatTracker.analyzeWindow(pcm.samples, pcm.sampleRate, midStartMs) else null
+            if (onnxGrid != null) usedOnnxBeat = true
+            var grid = onnxGrid ?: computeGrid(pcm.samples, pcm.sampleRate, midStartMs) ?: return null
+
+            var headActualStartMs = 0L
+            val headPcm = if (!isPartialData && durationUs > HEAD_WINDOW_US) {
+                extractor.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                headActualStartMs = max(0L, extractor.sampleTime) / 1000
+                decodeMono(extractor, format, HEAD_WINDOW_US, shouldCancel)
+            } else null
+
+            val durationMs = durationUs / 1000
+            var tailActualStartMs = 0L
+            val tailPcm = if (!isPartialData && durationUs > TAIL_WINDOW_US) {
+                val tailStartUs = durationUs - TAIL_WINDOW_US
+                extractor.seekTo(tailStartUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                tailActualStartMs = max(0L, extractor.sampleTime) / 1000
+                decodeMono(extractor, format, TAIL_WINDOW_US, shouldCancel)
+            } else null
+
+            var headGrid: Grid? = null
+            if (headPcm != null && headPcm.samples.size >= FFT_SIZE * 8) {
+                val runHeadOnnx = useOnnxBeat && (!usedOnnxBeat || grid.confidence < 0.75f)
+                headGrid = if (runHeadOnnx) {
+                    OnnxBeatTracker.analyzeWindow(headPcm.samples, headPcm.sampleRate, headActualStartMs)
+                        ?: computeGrid(headPcm.samples, headPcm.sampleRate, headActualStartMs)
+                } else {
+                    computeGrid(headPcm.samples, headPcm.sampleRate, headActualStartMs)
+                }
+            }
+
+            var classicalTailGrid: Grid? = null
+            if (!usedOnnxBeat && grid.confidence < 0.45f) {
+                val tailGrid = tailPcm?.takeIf { it.samples.size >= FFT_SIZE * 8 }
+                    ?.let { computeGrid(it.samples, it.sampleRate, tailActualStartMs) }
+                classicalTailGrid = tailGrid
+                val midGrid = grid
+                val consensus = chooseConsensusGrid(midGrid, headGrid, tailGrid)
+                grid = reanchorConsensusToHead(consensus, midGrid, headGrid, tailGrid)
+            }
+            if (headGrid != null && headGrid.confidence >= 0.45f) {
+                grid = mergeHeadWindow(grid, midStartMs, headGrid, headActualStartMs)
+            }
+            var tailAnchors: TailAnchors? = null
+            if (tailPcm != null && tailPcm.samples.size >= FFT_SIZE * 8) {
+                val tailGrid = if (useOnnxBeat) {
+                    OnnxBeatTracker.analyzeWindow(tailPcm.samples, tailPcm.sampleRate, tailActualStartMs)
+                        ?: classicalTailGrid
+                        ?: computeGrid(tailPcm.samples, tailPcm.sampleRate, tailActualStartMs)
+                } else {
+                    classicalTailGrid ?: computeGrid(tailPcm.samples, tailPcm.sampleRate, tailActualStartMs)
+                }
+                if (tailGrid != null && tailGrid.confidence >= 0.45f) {
+                    val merged = mergeTailWindow(grid, midStartMs, tailGrid, tailActualStartMs)
+                    grid = merged.first
+                    tailAnchors = merged.second
+                }
+            }
+            val key = (if (useOnnxKey && !shouldCancel()) {
+                val keyExcerpts = buildList {
+                    if (headPcm != null && headPcm !== pcm && headPcm.sampleRate == pcm.sampleRate) {
+                        add(headPcm.samples)
+                    }
+                    add(pcm.samples)
+                    if (tailPcm != null && tailPcm !== pcm && tailPcm.sampleRate == pcm.sampleRate) {
+                        add(tailPcm.samples)
+                    }
+                }
+                OnnxKeyTracker.estimateKeyExcerpts(keyExcerpts, pcm.sampleRate)
+            } else null) ?: estimateKey(pcm.samples, pcm.sampleRate)
+
             val bpm = grid.bpm
             val periodMs = grid.periodMs.toFloat()
 
-            // Head pass: skip low-energy intros; start the incoming track on the first
-            // sustained-energy downbeat instead.
-            // Skipped when isPartialData — we only have the start of the file.
+            val kickAccumulator = KickLockAnalyzer.Accumulator()
+            kickAccumulator.add(pcm.samples, pcm.sampleRate, midStartMs, grid.firstBeatOffsetMs, grid.periodMs)
+
             var mixInPointMs: Long? = null
-            if (!isPartialData && durationUs > HEAD_WINDOW_US) {
-                extractor.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                decodeMono(extractor, format, HEAD_WINDOW_US, shouldCancel)?.let { head ->
-                    mixInPointMs = detectMixIn(
-                        energyEnvelope(head.samples, head.sampleRate),
-                        grid.phraseOffsetMs,
-                        periodMs,
-                    )
-                }
+            if (headPcm != null) {
+                val headVocBase = analyzeVocalsForWindow(headPcm.samples, headPcm.sampleRate, headActualStartMs, useOnnxVocal && !shouldCancel(), alignToEnd = false)
+                val headBassBase = BassSwapAnalyzer.analyze(headPcm.samples, headPcm.sampleRate, headActualStartMs)
+                val (headVocRef, headBassRef) = refineTransitionWithScnet(
+                    headPcm.samples, headPcm.sampleRate, headActualStartMs, alignToEnd = false,
+                    enabled = useOnnxStems && !shouldCancel(), vocal = headVocBase, bass = headBassBase,
+                )
+                headVocRef?.let(vocalSegments::add)
+                headBassRef?.let(bassSegments::add)
+                BassSwapAnalyzer.chromaOf(headPcm.samples, headPcm.sampleRate, headActualStartMs)?.let(chromaSegments::add)
+                silenceSpans.addAll(detectSilenceSpans(headPcm.samples, headPcm.sampleRate, headActualStartMs))
+                computeEnergySegment(headPcm.samples, headPcm.sampleRate, headActualStartMs, bodyRefRms)?.let(energySegments::add)
+                kickAccumulator.add(headPcm.samples, headPcm.sampleRate, headActualStartMs, grid.firstBeatOffsetMs, grid.periodMs)
+                mixInPointMs = detectMixIn(
+                    energyEnvelope(headPcm.samples, headPcm.sampleRate),
+                    grid.phraseOffsetMs,
+                    periodMs,
+                )
             }
 
-            // Tail pass: detect where the body of the song ends (outro starts) so the
-            // transition can begin there instead of a fixed distance from the end.
-            // Skipped when isPartialData — tail bytes were never downloaded.
             var mixOutPointMs: Long? = null
-            val durationMs = durationUs / 1000
-            if (!isPartialData && durationUs > TAIL_WINDOW_US) {
-                val tailStartUs = durationUs - TAIL_WINDOW_US
-                extractor.seekTo(tailStartUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                val tailActualStartMs = max(0L, extractor.sampleTime) / 1000
-                decodeMono(extractor, format, TAIL_WINDOW_US, shouldCancel)?.let { tail ->
-                    mixOutPointMs = detectMixOut(
-                        energyEnvelope(tail.samples, tail.sampleRate),
-                        tailActualStartMs,
-                        durationMs,
-                        grid.phraseOffsetMs,
-                        periodMs
-                    )
+            if (tailPcm != null) {
+                val tailVocBase = analyzeVocalsForWindow(tailPcm.samples, tailPcm.sampleRate, tailActualStartMs, useOnnxVocal && !shouldCancel(), alignToEnd = true)
+                val tailBassBase = BassSwapAnalyzer.analyze(tailPcm.samples, tailPcm.sampleRate, tailActualStartMs)
+                val (tailVocRef, tailBassRef) = refineTransitionWithScnet(
+                    tailPcm.samples, tailPcm.sampleRate, tailActualStartMs, alignToEnd = true,
+                    enabled = useOnnxStems && !shouldCancel(), vocal = tailVocBase, bass = tailBassBase,
+                )
+                tailVocRef?.let(vocalSegments::add)
+                tailBassRef?.let(bassSegments::add)
+                BassSwapAnalyzer.chromaOf(tailPcm.samples, tailPcm.sampleRate, tailActualStartMs)?.let(chromaSegments::add)
+                silenceSpans.addAll(detectSilenceSpans(tailPcm.samples, tailPcm.sampleRate, tailActualStartMs))
+                computeEnergySegment(tailPcm.samples, tailPcm.sampleRate, tailActualStartMs, bodyRefRms)?.let(energySegments::add)
+                kickAccumulator.add(tailPcm.samples, tailPcm.sampleRate, tailActualStartMs, grid.firstBeatOffsetMs, grid.periodMs)
+                mixOutPointMs = detectMixOut(
+                    energyEnvelope(tailPcm.samples, tailPcm.sampleRate),
+                    tailActualStartMs,
+                    durationMs,
+                    tailAnchors?.phraseMs ?: grid.phraseOffsetMs,
+                    periodMs
+                )
+            }
+
+            if (!isPartialData && durationUs > HEAD_WINDOW_US + 5_000_000L && !shouldCancel()) {
+                val scanDurUs = (min(durationUs, SILENCE_SCAN_END_US) - HEAD_WINDOW_US).coerceAtLeast(0L)
+                if (scanDurUs >= 1_000_000L) {
+                    runCatching {
+                        extractor.seekTo(HEAD_WINDOW_US, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                        val scanStartMs = max(0L, extractor.sampleTime) / 1000L
+                        val entryScan = decodeMono(extractor, format, scanDurUs, shouldCancel)
+                        if (entryScan != null) {
+                            silenceSpans.addAll(
+                                detectSilenceSpans(entryScan.samples, entryScan.sampleRate, scanStartMs)
+                            )
+                            computeEnergySegment(entryScan.samples, entryScan.sampleRate, scanStartMs, bodyRefRms)
+                                ?.let(energySegments::add)
+                            if (!shouldCancel()) {
+                                analyzeVocalsForWindow(
+                                    entryScan.samples, entryScan.sampleRate, scanStartMs,
+                                    useOnnxVocal && !shouldCancel(), alignToEnd = false,
+                                )?.let(vocalSegments::add)
+                                BassSwapAnalyzer.analyze(entryScan.samples, entryScan.sampleRate, scanStartMs)
+                                    ?.let(bassSegments::add)
+                            }
+                        }
+                    }
                 }
             }
 
+            var finalMixInMs = mixInPointMs
+            var finalMixOutMs = mixOutPointMs
+            var detectedSections: List<OnnxSectionTracker.Section> = emptyList()
+            if (useOnnxSections && !shouldCancel() && durationMs > 10_000L) {
+                val secWindows = ArrayList<OnnxSectionTracker.AudioWindow>(3)
+                if (headPcm != null) {
+                    secWindows.add(OnnxSectionTracker.AudioWindow(headPcm.samples, headPcm.sampleRate, headActualStartMs))
+                }
+                secWindows.add(OnnxSectionTracker.AudioWindow(pcm.samples, pcm.sampleRate, midStartMs))
+                if (tailPcm != null) {
+                    secWindows.add(OnnxSectionTracker.AudioWindow(tailPcm.samples, tailPcm.sampleRate, tailActualStartMs))
+                }
+                val secs = OnnxSectionTracker.analyzeWindows(
+                    windows = secWindows,
+                    firstBeatOffsetMs = grid.firstBeatOffsetMs,
+                    periodMs = grid.periodMs,
+                    totalDurationMs = durationMs,
+                )
+                if (secs.isNotEmpty()) {
+                    detectedSections = secs
+                    finalMixInMs = OnnxSectionTracker.refineMixInMs(
+                        sections = secs,
+                        fallbackMixInMs = finalMixInMs,
+                        phraseAnchorMs = grid.phraseOffsetMs,
+                        periodMs = periodMs,
+                        maxIntroSkipMs = MAX_INTRO_SKIP_MS,
+                    )
+                    if (tailPcm != null) {
+                        finalMixOutMs = OnnxSectionTracker.refineMixOutMs(
+                            sections = secs,
+                            fallbackMixOutMs = finalMixOutMs,
+                            tailStartMs = tailActualStartMs,
+                            durationMs = durationMs,
+                            phraseAnchorMs = tailAnchors?.phraseMs ?: grid.phraseOffsetMs,
+                            periodMs = periodMs,
+                            maxOutroCutMs = MAX_OUTRO_CUT_MS,
+                        )
+                    }
+                }
+            }
+
+            val lufsWindows = ArrayList<FloatArray>(3).apply {
+                if (headPcm != null && headPcm.sampleRate == pcm.sampleRate) add(headPcm.samples)
+                add(pcm.samples)
+                if (tailPcm != null && tailPcm.sampleRate == pcm.sampleRate) add(tailPcm.samples)
+            }
+            val lufsTriple = measureLoudnessSafe(lufsWindows, pcm.sampleRate)
             return Result(
                 bpm = bpm,
                 firstBeatOffsetMs = grid.firstBeatOffsetMs,
                 confidence = grid.confidence,
-                mixInPointMs = mixInPointMs,
-                mixOutPointMs = mixOutPointMs,
+                mixInPointMs = finalMixInMs,
+                mixOutPointMs = finalMixOutMs,
                 keyPitchClass = key?.first,
                 keyIsMinor = key?.second,
                 downbeatOffsetMs = grid.downbeatOffsetMs,
                 phraseOffsetMs = grid.phraseOffsetMs,
                 downbeatConfidence = grid.downbeatConfidence,
+                phraseConfidence = grid.phraseConfidence,
                 energy = bodyEnergy(pcm.samples, bpm),
+                vocalSegments = vocalSegments,
+                kickProfile = kickAccumulator.build(),
+                bassSegments = bassSegments,
+                chromaSegments = chromaSegments,
+                usedOnnx = usedOnnxBeat,
+                tailFirstBeatOffsetMs = tailAnchors?.beatMs,
+                tailDownbeatOffsetMs = tailAnchors?.downbeatMs,
+                tailPhraseOffsetMs = tailAnchors?.phraseMs,
+                silenceSpans = mergeSilenceSpans(silenceSpans),
+                energySegments = energySegments,
+                styleEmbedding = styleEmbedding,
+                measuredLufs = lufsTriple?.first,
+                measuredPeakDb = lufsTriple?.second,
+                measuredLoudnessSec = lufsTriple?.third ?: 0f,
+                sections = detectedSections,
             )
-        } catch (e: Exception) {
-            Log.w(TAG, "Beat analysis failed: ${e.message}")
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Log.w(TAG, "Beat analysis failed (${t.javaClass.simpleName}): ${t.message}")
             return null
         } finally {
             extractor.release()
         }
     }
 
-    /**
-     * Beat grid of one analysed window, resolved all the way up to phrase level.
-     *
-     * [firstBeatOffsetMs] only fixes *a* beat; [downbeatOffsetMs] fixes beat 1 and
-     * [phraseOffsetMs] fixes the start of a 4-bar phrase. Cue points must be quantized
-     * against the latter, otherwise they land 1–3 beats off the "One".
-     */
     class Grid(
         val bpm: Float,
         val periodMs: Double,
@@ -482,22 +976,290 @@ object BeatAnalyzer {
         val phraseConfidence: Float,
     )
 
-    /**
-     * Runs the full grid pipeline on one decoded window:
-     * multi-band onsets -> tempo period -> octave resolution -> beat phase -> downbeat + phrase phase.
-     *
-     * @param windowStartMs where [samples] begins inside the track, so the grid can be
-     *   extrapolated back to position 0.
-     */
+    private fun measureLoudnessSafe(
+        windows: List<FloatArray>,
+        sampleRate: Int,
+    ): Triple<Float, Float, Float>? {
+        if (windows.isEmpty() || sampleRate <= 0) return null
+        val totalSamples = windows.sumOf { it.size }
+        if (totalSamples < sampleRate) return null
+        val measured = runCatching {
+            com.alananasss.kittytune.data.AudioScannerManager.measureWindows(windows, sampleRate, 1)
+        }.getOrNull() ?: return null
+        val seconds = totalSamples.toFloat() / sampleRate.toFloat()
+        return Triple(measured.first, measured.second, seconds)
+    }
+
+    private fun analyzeVocalsForWindow(
+        samples: FloatArray,
+        sampleRate: Int,
+        startMs: Long,
+        useOnnx: Boolean,
+        alignToEnd: Boolean = false,
+    ): VocalActivityAnalyzer.VocalSegment? {
+        if (useOnnx) {
+            OnnxVocalTracker.analyzeWindow(samples, sampleRate, startMs, alignToEnd)?.let { return it }
+        }
+        return VocalActivityAnalyzer.analyze(samples, sampleRate, startMs)
+    }
+
+    private fun refineTransitionWithScnet(
+        samples: FloatArray,
+        sampleRate: Int,
+        startMs: Long,
+        alignToEnd: Boolean,
+        enabled: Boolean,
+        vocal: VocalActivityAnalyzer.VocalSegment?,
+        bass: BassSwapAnalyzer.BassSegment?,
+    ): Pair<VocalActivityAnalyzer.VocalSegment?, BassSwapAnalyzer.BassSegment?> {
+        if (!enabled) return vocal to bass
+        val env = OnnxStemSeparator.extractTransitionEnvelopes(samples, sampleRate, startMs, alignToEnd)
+            ?: return vocal to bass
+        val refinedVocal = if (vocal != null) {
+            OnnxStemSeparator.refineVocalSegment(vocal, env.vocal)
+        } else {
+            env.vocal
+        }
+        val refinedBass = if (bass != null) {
+            OnnxStemSeparator.refineBassSegment(bass, env.bass)
+        } else {
+            env.bass
+        }
+        return refinedVocal to refinedBass
+    }
+
+    internal fun chooseConsensusGrid(mid: Grid, head: Grid?, tail: Grid?): Grid {
+        if (mid.confidence >= 0.45f) return mid
+        val extras = listOfNotNull(head, tail).filter { it.bpm > 0f }
+        if (extras.isEmpty()) return mid
+        if (head != null && tail != null && head.bpm > 0f && tail.bpm > 0f) {
+            val foldedTail = listOf(tail.bpm, tail.bpm * 2f, tail.bpm * 0.5f)
+                .minByOrNull { abs(head.bpm - it) } ?: tail.bpm
+            val relDiff = abs(head.bpm - foldedTail) / max(head.bpm, foldedTail).coerceAtLeast(1f)
+            if (relDiff <= 0.035f) {
+                val winner = if (head.confidence >= tail.confidence) head else tail
+                if (winner.confidence >= mid.confidence + 0.05f) return winner
+            }
+        }
+        val bestExtra = extras.maxByOrNull { it.confidence } ?: return mid
+        return if (bestExtra.confidence >= mid.confidence + 0.12f) bestExtra else mid
+    }
+
+    class TailAnchors(
+        val beatMs: Long,
+        val downbeatMs: Long,
+        val phraseMs: Long,
+    )
+
+    private fun reanchorConsensusToHead(consensus: Grid, mid: Grid, head: Grid?, tail: Grid?): Grid {
+        if (consensus !== tail || head == null || head.confidence < 0.35f) return consensus
+        val sameOctave = consensus.periodMs > 0.0 && head.periodMs > 0.0 &&
+            abs(head.periodMs - consensus.periodMs) / consensus.periodMs <= 0.035
+        if (sameOctave) {
+            return Grid(
+                bpm = consensus.bpm,
+                periodMs = consensus.periodMs,
+                confidence = consensus.confidence,
+                firstBeatOffsetMs = head.firstBeatOffsetMs,
+                downbeatOffsetMs = head.downbeatOffsetMs,
+                phraseOffsetMs = head.phraseOffsetMs,
+                downbeatConfidence = head.downbeatConfidence,
+                phraseConfidence = head.phraseConfidence,
+            )
+        }
+        return reanchorGridForPeriod(
+            source = consensus,
+            anchorAbsBeatMs = head.firstBeatOffsetMs.toDouble(),
+            newPeriodMs = consensus.periodMs,
+            newConfidence = consensus.confidence,
+        )
+    }
+
+    internal fun mergeTailWindow(
+        grid: Grid,
+        midWindowStartMs: Long,
+        tail: Grid,
+        tailWindowStartMs: Long,
+    ): Pair<Grid, TailAnchors> {
+        val basePeriod = grid.periodMs
+        val foldedTailBpm = listOf(tail.bpm, tail.bpm * 2f, tail.bpm * 0.5f)
+            .minByOrNull { abs(it - grid.bpm) } ?: tail.bpm
+        val familiesAgree = grid.bpm > 0f && abs(foldedTailBpm - grid.bpm) / grid.bpm <= 0.035f
+
+        var refined = grid
+        val tailAbsBeat = firstBeatAtOrAfter(tail, tailWindowStartMs)
+        if (familiesAgree && tailAbsBeat != null && basePeriod > 0.0) {
+            val midAbsBeat = firstBeatAtOrAfter(grid, midWindowStartMs)
+            if (midAbsBeat != null) {
+                val gap = tailAbsBeat - midAbsBeat
+                val n = (gap / basePeriod).roundToLong()
+                if (n >= 8 && abs(gap - n * basePeriod) <= 0.35 * basePeriod) {
+                    val refinedPeriod = gap / n
+                    if (refinedPeriod / basePeriod in 0.98..1.02) {
+                        refined = reanchorGridForPeriod(
+                            source = grid,
+                            anchorAbsBeatMs = midAbsBeat,
+                            newPeriodMs = refinedPeriod,
+                            newConfidence = maxOf(grid.confidence, tail.confidence),
+                        )
+                    }
+                }
+            }
+        }
+        val period = refined.periodMs
+        val barMs = period * BEATS_PER_BAR
+
+        val anchorBeat = tailAbsBeat ?: tailWindowStartMs.toDouble()
+        val tailBeatMs = anchorBeat.roundToLong().coerceAtLeast(0L)
+
+        val tailSameOctave = tail.periodMs > 0.0 && abs(tail.periodMs - period) / period <= 0.035
+        val useTailDownbeat = tail.downbeatConfidence >= 0.45f && tailSameOctave
+        val dbRef = if (useTailDownbeat) tail else refined
+        val dbPeriod = if (useTailDownbeat) tail.periodMs else period
+        val dbRefPhase = Math.floorMod(
+            ((dbRef.downbeatOffsetMs - dbRef.firstBeatOffsetMs) / dbPeriod).roundToLong(),
+            BEATS_PER_BAR.toLong(),
+        )
+        val anchorBeatIdx = ((anchorBeat - dbRef.firstBeatOffsetMs) / dbPeriod).roundToLong()
+        val beatsToDownbeat = Math.floorMod(dbRefPhase - anchorBeatIdx, BEATS_PER_BAR.toLong())
+        val tailDownbeatExact = anchorBeat + beatsToDownbeat * period
+        val tailDownbeatMs = tailDownbeatExact.roundToLong().coerceAtLeast(0L)
+
+        val useTailPhrase = tail.phraseConfidence > 0.30f && tailSameOctave
+        val phRef = if (useTailPhrase) tail else refined
+        val phBarMs = (if (useTailPhrase) tail.periodMs else period) * BEATS_PER_BAR
+        val phRefBars = Math.floorMod(
+            ((phRef.phraseOffsetMs - phRef.downbeatOffsetMs) / phBarMs).roundToLong(),
+            BARS_PER_PHRASE.toLong(),
+        )
+        val downbeatBarIdx = ((tailDownbeatExact - phRef.downbeatOffsetMs) / phBarMs).roundToLong()
+        val barsToPhrase = Math.floorMod(phRefBars - downbeatBarIdx, BARS_PER_PHRASE.toLong())
+        val tailPhraseMs = (tailDownbeatExact + barsToPhrase * barMs).roundToLong().coerceAtLeast(0L)
+
+        return refined to TailAnchors(tailBeatMs, tailDownbeatMs, tailPhraseMs)
+    }
+
+    internal fun mergeHeadWindow(
+        grid: Grid,
+        midWindowStartMs: Long,
+        head: Grid,
+        headWindowStartMs: Long,
+    ): Grid {
+        val basePeriod = grid.periodMs
+        val foldedHeadBpm = listOf(head.bpm, head.bpm * 2f, head.bpm * 0.5f)
+            .minByOrNull { abs(it - grid.bpm) } ?: head.bpm
+        val familiesAgree = grid.bpm > 0f && foldedHeadBpm > 0f &&
+            abs(foldedHeadBpm - grid.bpm) / grid.bpm <= 0.035f
+        if (!familiesAgree || head.confidence < 0.45f) return grid
+
+        var refinedPeriod = basePeriod
+        val headAbsBeat = firstBeatAtOrAfter(head, headWindowStartMs)
+        val midAbsBeat = firstBeatAtOrAfter(grid, midWindowStartMs)
+        if (basePeriod > 0.0 && headAbsBeat != null && midAbsBeat != null) {
+            val gap = midAbsBeat - headAbsBeat
+            val n = (gap / basePeriod).roundToLong()
+            if (n >= 8 && abs(gap - n * basePeriod) <= 0.35 * basePeriod) {
+                val candidate = gap / n
+                if (candidate / basePeriod in 0.98..1.02) refinedPeriod = candidate
+            }
+        }
+
+        val headSameOctave = head.periodMs > 0.0 &&
+            abs(head.periodMs - refinedPeriod) / refinedPeriod <= 0.035
+        val anchorSource = if (headSameOctave) head else grid
+        val anchorAbsBeat = if (headSameOctave) {
+            headAbsBeat ?: head.firstBeatOffsetMs.toDouble()
+        } else {
+            midAbsBeat ?: grid.firstBeatOffsetMs.toDouble()
+        }
+        return reanchorGridForPeriod(
+            source = anchorSource,
+            anchorAbsBeatMs = anchorAbsBeat,
+            newPeriodMs = refinedPeriod,
+            newConfidence = maxOf(grid.confidence, head.confidence),
+        )
+    }
+
+    private fun reanchorGridForPeriod(
+        source: Grid,
+        anchorAbsBeatMs: Double,
+        newPeriodMs: Double,
+        newConfidence: Float,
+    ): Grid {
+        if (newPeriodMs <= 0.0 || source.periodMs <= 0.0) {
+            return Grid(
+                bpm = source.bpm,
+                periodMs = source.periodMs,
+                confidence = newConfidence,
+                firstBeatOffsetMs = source.firstBeatOffsetMs,
+                downbeatOffsetMs = source.downbeatOffsetMs,
+                phraseOffsetMs = source.phraseOffsetMs,
+                downbeatConfidence = source.downbeatConfidence,
+                phraseConfidence = source.phraseConfidence,
+            )
+        }
+        fun posMod(v: Double, m: Double): Double = ((v % m) + m) % m
+
+        val oldPeriod = source.periodMs
+        val oldBarMs = oldPeriod * BEATS_PER_BAR
+        val newBarMs = newPeriodMs * BEATS_PER_BAR
+        val newPhraseMs = newBarMs * BARS_PER_PHRASE
+
+        val anchorBeatIdx = ((anchorAbsBeatMs - source.firstBeatOffsetMs) / oldPeriod).roundToLong()
+        val oldDbPhase = Math.floorMod(
+            ((source.downbeatOffsetMs - source.firstBeatOffsetMs) / oldPeriod).roundToLong(),
+            BEATS_PER_BAR.toLong(),
+        )
+        val beatsToDb = Math.floorMod(oldDbPhase - anchorBeatIdx, BEATS_PER_BAR.toLong())
+        val oldAnchorDb = anchorAbsBeatMs + beatsToDb * oldPeriod
+        val newAnchorDb = anchorAbsBeatMs + beatsToDb * newPeriodMs
+
+        val oldDbBarIdx = ((oldAnchorDb - source.downbeatOffsetMs) / oldBarMs).roundToLong()
+        val oldPhBars = Math.floorMod(
+            ((source.phraseOffsetMs - source.downbeatOffsetMs) / oldBarMs).roundToLong(),
+            BARS_PER_PHRASE.toLong(),
+        )
+        val barsToPh = Math.floorMod(oldPhBars - oldDbBarIdx, BARS_PER_PHRASE.toLong())
+        val newAnchorPh = newAnchorDb + barsToPh * newBarMs
+
+        val newFirstBeat = posMod(anchorAbsBeatMs, newPeriodMs)
+        val newDownbeat = posMod(newAnchorDb, newBarMs)
+        val newPhrase = posMod(newAnchorPh, newPhraseMs)
+
+        return Grid(
+            bpm = (60_000.0 / newPeriodMs).toFloat(),
+            periodMs = newPeriodMs,
+            confidence = newConfidence,
+            firstBeatOffsetMs = newFirstBeat.roundToLong().coerceAtLeast(0L),
+            downbeatOffsetMs = newDownbeat.roundToLong().coerceAtLeast(0L),
+            phraseOffsetMs = newPhrase.roundToLong().coerceAtLeast(0L),
+            downbeatConfidence = source.downbeatConfidence,
+            phraseConfidence = source.phraseConfidence,
+        )
+    }
+
+    private fun firstBeatAtOrAfter(grid: Grid, windowStartMs: Long): Double? {
+        val period = grid.periodMs
+        if (period <= 0.0) return null
+        val phase = ((grid.firstBeatOffsetMs % period) + period) % period
+        val k = kotlin.math.floor((windowStartMs - phase) / period).toLong()
+        var beat = phase + k * period
+        while (beat < windowStartMs) beat += period
+        return beat
+    }
+
     fun computeGrid(samples: FloatArray, sampleRate: Int, windowStartMs: Long): Grid? {
         val onsets = multiBandFlux(samples, sampleRate)
         if (onsets.size < 8) return null
         val frameRate = onsets.frameRate
 
-        val (rawPeriodFrames, confidence) = estimateTempoPeriod(onsets.full, frameRate) ?: return null
-        val periodFrames = resolveTempoOctave(onsets.full, frameRate, rawPeriodFrames)
+        val rhythmFlux = FloatArray(onsets.size) { i ->
+            0.40f * onsets.full[i] + 0.40f * onsets.low[i] + 0.20f * onsets.high[i]
+        }
+        val (rawPeriodFrames, confidence) = estimateTempoPeriod(rhythmFlux, frameRate) ?: return null
+        val periodFrames = resolveTempoOctave(rhythmFlux, frameRate, rawPeriodFrames)
         if (periodFrames <= 0f) return null
-        val phaseFrames = estimateBeatPhase(onsets.full, periodFrames)
+        val phaseFrames = estimateBeatPhase(rhythmFlux, periodFrames)
 
         val periodMs = periodFrames / frameRate * 1000.0
         if (periodMs <= 0.0) return null
@@ -511,19 +1273,14 @@ object BeatAnalyzer {
             barsPerPhrase = BARS_PER_PHRASE,
         )
 
-        // Time of beat 0 of the analysed window, then the grid extrapolated back to the track start.
         val anchorMs = windowStartMs + phaseFrames / frameRate * 1000.0
         val firstBeatMs = anchorMs - kotlin.math.floor(anchorMs / periodMs) * periodMs
 
-        // Absolute beat index of the window anchor, counted from the extrapolated first beat.
         val anchorBeatIndex = ((anchorMs - firstBeatMs) / periodMs).roundToLong()
 
-        // The anchor sits barPhaseBeats before a downbeat, so the first downbeat of the track is
-        // whichever of the first BEATS_PER_BAR beats is congruent to it.
         val firstDownbeatIndex = Math.floorMod(anchorBeatIndex + downbeat.barPhaseBeats, BEATS_PER_BAR.toLong())
         val downbeatMs = firstBeatMs + firstDownbeatIndex * periodMs
 
-        // Same trick one level up: count bars from the first downbeat to the first phrase start.
         val barsFromDownbeat = (anchorBeatIndex + downbeat.barPhaseBeats - firstDownbeatIndex) / BEATS_PER_BAR
         val firstPhraseBar = Math.floorMod(barsFromDownbeat + downbeat.phrasePhaseBars, BARS_PER_PHRASE.toLong())
         val phraseMs = downbeatMs + firstPhraseBar * BEATS_PER_BAR * periodMs
@@ -559,19 +1316,28 @@ object BeatAnalyzer {
             var inputDone = false
             var outputDone = false
             val info = MediaCodec.BufferInfo()
+            val decodeStartMs = android.os.SystemClock.elapsedRealtime()
+            val decodeTimeoutMs = ((maxDurationUs / 1_000L) + 15_000L).coerceIn(15_000L, 45_000L)
+            var idlePolls = 0
 
             while (!outputDone && decodedUs < maxDurationUs) {
                 if (shouldCancel()) return null
+                if (android.os.SystemClock.elapsedRealtime() - decodeStartMs > decodeTimeoutMs) {
+                    Log.w(TAG, "decodeMono wall-clock timeout after ${decodeTimeoutMs}ms (decodedUs=$decodedUs)")
+                    break
+                }
+                var progressed = false
                 if (!inputDone) {
                     val inIndex = codec.dequeueInputBuffer(10_000)
                     if (inIndex >= 0) {
+                        progressed = true
                         val buffer = codec.getInputBuffer(inIndex) ?: continue
                         val size = extractor.readSampleData(buffer, 0)
                         if (size < 0) {
                             codec.queueInputBuffer(inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
-                            codec.queueInputBuffer(inIndex, 0, size, extractor.sampleTime, 0)
+                            codec.queueInputBuffer(inIndex, 0, size, extractor.sampleTime.coerceAtLeast(0L), 0)
                             extractor.advance()
                         }
                     }
@@ -579,6 +1345,7 @@ object BeatAnalyzer {
 
                 val outIndex = codec.dequeueOutputBuffer(info, 10_000)
                 if (outIndex >= 0) {
+                    progressed = true
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
                     if (info.size > 0) {
                         val outFormat = codec.outputFormat
@@ -593,35 +1360,79 @@ object BeatAnalyzer {
                         buf.limit(info.offset + info.size)
                         buf.order(java.nio.ByteOrder.LITTLE_ENDIAN)
 
-                        if (pcmEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
-                            val floats = buf.asFloatBuffer()
-                            val frames = floats.remaining() / channels
-                            val mono = FloatArray(frames)
-                            for (f in 0 until frames) {
-                                var acc = 0f
-                                for (c in 0 until channels) acc += floats.get(f * channels + c)
-                                mono[f] = acc / channels
+                        when (pcmEncoding) {
+                            AudioFormat.ENCODING_PCM_FLOAT -> {
+                                val floats = buf.asFloatBuffer()
+                                val frames = floats.remaining() / max(1, channels)
+                                val mono = FloatArray(frames)
+                                for (f in 0 until frames) {
+                                    var acc = 0f
+                                    for (c in 0 until channels) acc += floats.get(f * channels + c)
+                                    mono[f] = acc / channels
+                                }
+                                out.add(mono)
+                                decodedUs += frames * 1_000_000L / max(1, sampleRate)
                             }
-                            out.add(mono)
-                            decodedUs += frames * 1_000_000L / max(1, sampleRate)
-                        } else {
-                            val shorts = buf.asShortBuffer()
-                            val frames = shorts.remaining() / channels
-                            val mono = FloatArray(frames)
-                            for (f in 0 until frames) {
-                                var acc = 0f
-                                for (c in 0 until channels) acc += shorts.get(f * channels + c) / 32768f
-                                mono[f] = acc / channels
+                            21  -> {
+                                val bytesPerFrame = max(1, channels) * 3
+                                val frames = buf.remaining() / bytesPerFrame
+                                val mono = FloatArray(frames)
+                                val base = buf.position()
+                                for (f in 0 until frames) {
+                                    var acc = 0f
+                                    var idx = base + f * bytesPerFrame
+                                    for (c in 0 until channels) {
+                                        val b0 = buf.get(idx).toInt() and 0xFF
+                                        val b1 = buf.get(idx + 1).toInt() and 0xFF
+                                        val b2 = buf.get(idx + 2).toInt()
+                                        val sample24 = (b2 shl 16) or (b1 shl 8) or b0
+                                        acc += sample24 / 8388608f
+                                        idx += 3
+                                    }
+                                    mono[f] = acc / channels
+                                }
+                                out.add(mono)
+                                decodedUs += frames * 1_000_000L / max(1, sampleRate)
                             }
-                            out.add(mono)
-                            decodedUs += frames * 1_000_000L / max(1, sampleRate)
+                            22  -> {
+                                val ints = buf.asIntBuffer()
+                                val frames = ints.remaining() / max(1, channels)
+                                val mono = FloatArray(frames)
+                                for (f in 0 until frames) {
+                                    var acc = 0f
+                                    for (c in 0 until channels) acc += ints.get(f * channels + c) / 2147483648f
+                                    mono[f] = acc / channels
+                                }
+                                out.add(mono)
+                                decodedUs += frames * 1_000_000L / max(1, sampleRate)
+                            }
+                            else -> {
+                                val shorts = buf.asShortBuffer()
+                                val frames = shorts.remaining() / max(1, channels)
+                                val mono = FloatArray(frames)
+                                for (f in 0 until frames) {
+                                    var acc = 0f
+                                    for (c in 0 until channels) acc += shorts.get(f * channels + c) / 32768f
+                                    mono[f] = acc / channels
+                                }
+                                out.add(mono)
+                                decodedUs += frames * 1_000_000L / max(1, sampleRate)
+                            }
                         }
                     }
                     codec.releaseOutputBuffer(outIndex, false)
                 }
+                if (progressed) {
+                    idlePolls = 0
+                } else if (++idlePolls >= 200) {
+                    Log.w(TAG, "decodeMono stalled after $idlePolls idle polls (inputDone=$inputDone, decodedUs=$decodedUs)")
+                    break
+                }
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "Decode failed: ${e.message}")
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Log.w(TAG, "Decode failed (${t.javaClass.simpleName}): ${t.message}")
             return null
         } finally {
             try {
@@ -642,11 +1453,6 @@ object BeatAnalyzer {
         return MonoPcm(samples, sampleRate)
     }
 
-    /**
-     * How much body the track has, 0..1: two thirds loudness, one third pace (issue #66). Loud against quiet
-     * is the felt difference between a ballad and a banger; fast against slow, less so but not nothing. A
-     * track clipping at full scale reads 1.0, a -12 dB ambient drift reads around 0.25.
-     */
     fun bodyEnergy(samples: FloatArray, bpm: Float): Float? {
         if (samples.isEmpty() || bpm <= 0f) return null
         var sumSquares = 0.0
@@ -657,7 +1463,6 @@ object BeatAnalyzer {
         return (0.65f * loud + 0.35f * pace).coerceIn(0f, 1f)
     }
 
-    /** RMS energy per ENERGY_BLOCK_MS block. */
     fun energyEnvelope(samples: FloatArray, sampleRate: Int): FloatArray {
         val blockSize = (sampleRate * ENERGY_BLOCK_MS / 1000).coerceAtLeast(1)
         val numBlocks = samples.size / blockSize
@@ -674,17 +1479,130 @@ object BeatAnalyzer {
         return env
     }
 
+    fun detectSilenceSpans(
+        samples: FloatArray,
+        sampleRate: Int,
+        windowStartMs: Long,
+        blockMs: Int = 50,
+        rmsThreshold: Float = 0.005f,
+        minRunMs: Long = 150L,
+    ): List<LongRange> {
+        if (samples.isEmpty() || sampleRate <= 0) return emptyList()
+        val blockSize = (sampleRate * blockMs / 1000).coerceAtLeast(1)
+        val numBlocks = samples.size / blockSize
+        if (numBlocks == 0) return emptyList()
+        val minBlocks = ((minRunMs + blockMs - 1L) / blockMs).toInt().coerceAtLeast(1)
+        val spans = ArrayList<LongRange>()
+        var runStartMs = -1L
+        var runBlocks = 0
+        for (b in 0 until numBlocks) {
+            var sum = 0f
+            val offset = b * blockSize
+            for (i in 0 until blockSize) {
+                val s = samples[offset + i]
+                sum += s * s
+            }
+            val rms = sqrt(sum / blockSize)
+            val atMs = windowStartMs + b.toLong() * blockMs
+            if (rms < rmsThreshold) {
+                if (runStartMs < 0L) runStartMs = atMs
+                runBlocks++
+            } else {
+                if (runStartMs >= 0L && runBlocks >= minBlocks) {
+                    spans.add(runStartMs..atMs)
+                }
+                runStartMs = -1L
+                runBlocks = 0
+            }
+        }
+        if (runStartMs >= 0L && runBlocks >= minBlocks) {
+            spans.add(runStartMs..(windowStartMs + numBlocks.toLong() * blockMs))
+        }
+        return spans
+    }
+
+    private const val ENERGY_CURVE_STEP_MS = 250
+
+    private fun bodyReferenceRms(samples: FloatArray, sampleRate: Int): Float {
+        if (samples.isEmpty() || sampleRate <= 0) return 0.15f
+        val blockSize = (sampleRate * ENERGY_CURVE_STEP_MS / 1000).coerceAtLeast(1)
+        val numBlocks = samples.size / blockSize
+        if (numBlocks == 0) return 0.15f
+        val blocks = FloatArray(numBlocks)
+        for (b in 0 until numBlocks) {
+            var sum = 0f
+            val offset = b * blockSize
+            for (i in 0 until blockSize) {
+                val s = samples[offset + i]
+                sum += s * s
+            }
+            blocks[b] = sqrt(sum / blockSize)
+        }
+        return percentile(blocks, 0.75f).coerceAtLeast(0.02f)
+    }
+
+    fun computeEnergySegment(
+        samples: FloatArray,
+        sampleRate: Int,
+        windowStartMs: Long,
+        refRms: Float,
+    ): EnergySegment? {
+        if (samples.isEmpty() || sampleRate <= 0 || refRms <= 0f) return null
+        val blockSize = (sampleRate * ENERGY_CURVE_STEP_MS / 1000).coerceAtLeast(1)
+        val numBlocks = samples.size / blockSize
+        if (numBlocks < 2) return null
+        val values = FloatArray(numBlocks)
+        val invRef = 1f / refRms.coerceAtLeast(0.02f)
+        for (b in 0 until numBlocks) {
+            var sum = 0f
+            val offset = b * blockSize
+            for (i in 0 until blockSize) {
+                val s = samples[offset + i]
+                sum += s * s
+            }
+            values[b] = (sqrt(sum / blockSize) * invRef).coerceIn(0f, 1.5f)
+        }
+        return EnergySegment(startMs = windowStartMs, values = values)
+    }
+
+    fun energyLevelAt(segments: List<EnergySegment>, ms: Long): Float? {
+        if (segments.isEmpty()) return null
+        var sum = 0f
+        var count = 0
+        for (seg in segments) {
+            val idx = ((ms - seg.startMs) / ENERGY_CURVE_STEP_MS).toInt()
+            if (idx in seg.values.indices) {
+                sum += seg.values[idx]
+                count++
+            }
+        }
+        return if (count > 0) sum / count else null
+    }
+
+    private fun mergeSilenceSpans(raw: List<LongRange>): List<LongRange> {
+        if (raw.size <= 1) return raw
+        val sorted = raw.sortedBy { it.first }
+        val merged = ArrayList<LongRange>(sorted.size)
+        var cur = sorted[0]
+        for (i in 1 until sorted.size) {
+            val next = sorted[i]
+            if (next.first <= cur.last + 50L) {
+                cur = cur.first..maxOf(cur.last, next.last)
+            } else {
+                merged.add(cur)
+                cur = next
+            }
+        }
+        merged.add(cur)
+        return merged
+    }
+
     private fun percentile(values: FloatArray, p: Float): Float {
         if (values.isEmpty()) return 0f
         val sorted = values.sorted()
         return sorted[((sorted.size - 1) * p).roundToInt().coerceIn(0, sorted.size - 1)]
     }
 
-    /**
-     * First block where sustained musical/vocal activity begins, snapped *down* onto a 4-beat bar
-     * boundary so quiet vocal openings or soft intros are never skipped (#22). Returns null when
-     * the track starts early or has no genuine silent/sparse intro worth trimming.
-     */
     fun detectMixIn(env: FloatArray, phraseAnchorMs: Long, periodMs: Float): Long? {
         if (env.size < 8 || periodMs <= 0f) return null
         val ref = percentile(env, 0.75f)
@@ -692,9 +1610,10 @@ object BeatAnalyzer {
 
         val triggerLevel = maxOf(0.28f * ref, 0.015f)
         val sustainLevel = maxOf(0.22f * ref, 0.012f)
+        val maxSearchBlock = minOf(env.size - 4, (MAX_INTRO_SKIP_MS / ENERGY_BLOCK_MS).toInt())
 
         var candidateBlock = -1
-        for (i in 0 until env.size - 4) {
+        for (i in 0 until maxSearchBlock) {
             if (env[i] >= triggerLevel &&
                 env[i + 1] >= sustainLevel &&
                 env[i + 2] >= sustainLevel &&
@@ -709,19 +1628,15 @@ object BeatAnalyzer {
         val candidateMs = candidateBlock.toLong() * ENERGY_BLOCK_MS
         if (candidateMs < LyricsIntroGuard.MIN_USEFUL_INTRO_SKIP_MS || candidateMs > MAX_INTRO_SKIP_MS) return null
 
-        // Floor (never ceil) onto a 4-beat bar boundary so we enter on the bar *before* vocals/body.
         val barMs = BEATS_PER_BAR * periodMs.toDouble()
         val barIndex = kotlin.math.floor((candidateMs - phraseAnchorMs) / barMs).toLong()
         val dropInMs = (phraseAnchorMs + max(0L, barIndex) * barMs).roundToLong()
 
-        return dropInMs.takeIf { it >= LyricsIntroGuard.MIN_USEFUL_INTRO_SKIP_MS && it <= MAX_INTRO_SKIP_MS }
+        return dropInMs.takeIf {
+            it >= LyricsIntroGuard.MIN_USEFUL_INTRO_SKIP_MS && it <= MAX_INTRO_SKIP_MS
+        }
     }
 
-    /**
-     * Last moment the tail window is still at body loudness; everything after is outro.
-     * Quantized to a 16-beat phrase boundary when period is available.
-     * Null when the track stays loud to the end (no early mix-out warranted).
-     */
     fun detectMixOut(
         env: FloatArray,
         windowStartMs: Long,
@@ -734,16 +1649,23 @@ object BeatAnalyzer {
         if (ref <= 0f) return null
 
         var lastLoudBlock = -1
-        for (i in env.indices.reversed()) {
-            if (env[i] >= 0.5f * ref) {
+        for (i in (env.size - 1) downTo 1) {
+            if (env[i] >= 0.5f * ref && env[i - 1] >= 0.5f * ref) {
                 lastLoudBlock = i
                 break
+            }
+        }
+        if (lastLoudBlock < 0) {
+            for (i in env.indices.reversed()) {
+                if (env[i] >= 0.5f * ref) {
+                    lastLoudBlock = i
+                    break
+                }
             }
         }
         if (lastLoudBlock < 0) return null
 
         val rawMixOutMs = windowStartMs + (lastLoudBlock + 1).toLong() * ENERGY_BLOCK_MS
-        // Loud almost to the end: nothing to cut.
         if (durationMs - rawMixOutMs < 3_000) return null
 
         val mixOutMs = max(rawMixOutMs, durationMs - MAX_OUTRO_CUT_MS)
@@ -756,14 +1678,8 @@ object BeatAnalyzer {
         return mixOutMs
     }
 
-    /** Half-wave-rectified spectral flux per hop, log-compressed magnitudes. */
-    fun spectralFlux(samples: FloatArray): FloatArray =
-        multiBandFlux(samples, DEFAULT_ANALYSIS_RATE).full
-
-    /** Assumed rate when a caller only wants the sample-rate-independent full-band flux. */
     private const val DEFAULT_ANALYSIS_RATE = 44100
 
-    // Band edges in Hz: kick body (20–120 Hz, rumble below 20 excluded), snare body, snare crack / hats.
     private const val LOW_BAND_LO_HZ = 20f
     private const val LOW_BAND_HZ = 120f
     private const val MID_BAND_LO_HZ = 150f
@@ -771,13 +1687,6 @@ object BeatAnalyzer {
     private const val HIGH_BAND_LO_HZ = 2000f
     private const val HIGH_BAND_HI_HZ = 8000f
 
-    /**
-     * One STFT pass yielding the full-band onset envelope used for tempo estimation plus the
-     * three per-instrument bands [DownbeatTracker] needs to tell beat 1 from beats 2–4.
-     *
-     * Splitting by band is what makes downbeat classification possible at all: a summed
-     * envelope cannot distinguish a kick from a clap, and that distinction *is* the downbeat.
-     */
     fun multiBandFlux(samples: FloatArray, sampleRate: Int): DownbeatTracker.BandOnsets {
         val window = FloatArray(FFT_SIZE) { 0.5f - 0.5f * cos(2.0 * Math.PI * it / FFT_SIZE).toFloat() }
         val numFrames = max(0, (samples.size - FFT_SIZE) / HOP_SIZE)
@@ -786,8 +1695,8 @@ object BeatAnalyzer {
         val binHz = rate.toFloat() / FFT_SIZE
 
         fun binOf(hz: Float) = (hz / binHz).toInt().coerceIn(0, bins - 1)
-        val lowLo = binOf(LOW_BAND_LO_HZ)
-        val lowHi = binOf(LOW_BAND_HZ)
+        val lowLo = binOf(LOW_BAND_LO_HZ).coerceAtLeast(1)
+        val lowHi = binOf(LOW_BAND_HZ).coerceAtLeast(lowLo)
         val midLo = binOf(MID_BAND_LO_HZ)
         val midHi = binOf(MID_BAND_HI_HZ)
         val highLo = binOf(HIGH_BAND_LO_HZ)
@@ -828,7 +1737,6 @@ object BeatAnalyzer {
             high[frame] = highSum
         }
 
-        // Subtract local mean so autocorrelation sees onsets, not slow dynamics.
         val meanWindow = (0.5f * FFT_SIZE / HOP_SIZE * 8).roundToInt().coerceAtLeast(8)
         return DownbeatTracker.BandOnsets(
             low = detrend(low, meanWindow),
@@ -852,25 +1760,12 @@ object BeatAnalyzer {
         return out
     }
 
-    /**
-     * Relative plausibility of a tempo, peaking at [PREFERRED_BPM] and falling off by
-     * octave distance. Used to break ties between a period and its half or double.
-     */
     fun tempoPrior(bpm: Float): Float {
         if (bpm <= 0f) return 0f
         val octaves = (ln(bpm / PREFERRED_BPM) / ln(2f))
         return kotlin.math.exp(-0.5f * (octaves / TEMPO_PRIOR_OCTAVES) * (octaves / TEMPO_PRIOR_OCTAVES))
     }
 
-    /**
-     * Picks between a period and its half / double / third using autocorrelation support
-     * weighted by [tempoPrior], instead of blindly folding into a fixed BPM window.
-     *
-     * Blind folding is what turns a 160 BPM track with a halftime snare into an 80 BPM track:
-     * both periods correlate equally well, and only the prior separates them.
-     *
-     * @return the chosen period in frames.
-     */
     fun resolveTempoOctave(flux: FloatArray, frameRate: Float, periodFrames: Float): Float {
         if (periodFrames <= 0f || frameRate <= 0f || flux.isEmpty()) return periodFrames
 
@@ -886,37 +1781,43 @@ object BeatAnalyzer {
             return sum / energy
         }
 
-        // Octaves plus the 3/4 and 4/3 (dotted) relations: a shuffled 6/8 groove reads as
-        // 0.75×/1.33× of its tapped tempo, and blind octave folding calls those wrong every time.
-        val factors = floatArrayOf(0.25f, 1f / 3f, 0.5f, 2f / 3f, 0.75f, 1f, 4f / 3f, 1.5f, 2f, 3f, 4f)
+        val candidates = arrayOf(
+            0.25f to 0.90f,
+            (1f / 3f) to 0.52f,
+            0.5f to 1.00f,
+            (2f / 3f) to 0.52f,
+            0.75f to 0.55f,
+            1f to 1.00f,
+            (4f / 3f) to 0.55f,
+            1.5f to 0.52f,
+            2f to 1.00f,
+            3f to 0.52f,
+            4f to 0.90f,
+        )
         var bestPeriod = periodFrames
         var bestScore = Float.NEGATIVE_INFINITY
-        for (factor in factors) {
+        for ((factor, relationWeight) in candidates) {
             val candidate = periodFrames * factor
             val bpm = 60f * frameRate / candidate
-            if (bpm < MIN_CANONICAL_BPM || bpm >= MAX_CANONICAL_BPM) continue
-            val score = correlationAt(candidate) * tempoPrior(bpm)
+            val minAllowedBpm = if (factor == 1f) MIN_BPM else MIN_CANONICAL_BPM
+            if (bpm < minAllowedBpm || bpm > MAX_CANONICAL_BPM) continue
+            val score = correlationAt(candidate) * tempoPrior(bpm) * relationWeight
             if (score > bestScore) {
                 bestScore = score
                 bestPeriod = candidate
             }
         }
 
-        // Nothing landed inside the canonical range: fall back to plain octave folding.
         if (bestScore == Float.NEGATIVE_INFINITY) {
             var period = periodFrames
             var bpm = 60f * frameRate / period
-            while (bpm < MIN_CANONICAL_BPM) { bpm *= 2f; period /= 2f }
-            while (bpm >= MAX_CANONICAL_BPM) { bpm /= 2f; period *= 2f }
+            while (bpm < MIN_BPM) { bpm *= 2f; period /= 2f }
+            while (bpm > MAX_CANONICAL_BPM) { bpm /= 2f; period *= 2f }
             return period
         }
         return bestPeriod
     }
 
-    /**
-     * Autocorrelation over the beat-period lag range. Returns (periodInFrames, confidence),
-     * favoring candidates whose double period is also supported (down-weights half-period picks).
-     */
     fun estimateTempoPeriod(flux: FloatArray, frameRate: Float): Pair<Float, Float>? {
         val minLag = (frameRate * 60f / MAX_BPM).roundToInt()
         val maxLag = (frameRate * 60f / MIN_BPM).roundToInt()
@@ -939,9 +1840,12 @@ object BeatAnalyzer {
         for (lag in minLag..maxLag) {
             if (lag > minLag && lag < maxLag && (ac[lag] < ac[lag - 1] || ac[lag] < ac[lag + 1])) continue
             var score = ac[lag]
-            // Reward candidates whose 2x lag also correlates (true beat vs half-beat).
             val doubleLag = lag * 2
-            if (doubleLag <= maxLag) score += 0.5f * ac[doubleLag]
+            if (doubleLag <= maxLag) score += 0.50f * ac[doubleLag]
+            val tripleLag = lag * 3
+            if (tripleLag <= maxLag) score += 0.20f * ac[tripleLag]
+            val quadLag = lag * 4
+            if (quadLag <= maxLag) score += 0.35f * ac[quadLag]
             if (score > bestScore) {
                 bestScore = score
                 bestLag = lag
@@ -949,7 +1853,6 @@ object BeatAnalyzer {
         }
         if (bestLag < 0) return null
 
-        // Parabolic interpolation around the peak for sub-frame period accuracy.
         val refined = if (bestLag in minLag + 1 until maxLag) {
             val y0 = ac[bestLag - 1]
             val y1 = ac[bestLag]
@@ -958,31 +1861,22 @@ object BeatAnalyzer {
             if (denom != 0f) bestLag + 0.5f * (y0 - y2) / denom else bestLag.toFloat()
         } else bestLag.toFloat()
 
-        // Peak prominence over the median autocorrelation: flat (beatless) material
-        // scores near 0, a strong periodic pulse scores near 1.
         val sortedAc = ac.copyOfRange(minLag, maxLag + 1).sorted()
         val median = sortedAc[sortedAc.size / 2]
         val confidence = if (ac[bestLag] > 0f) ((ac[bestLag] - median) / ac[bestLag]).coerceIn(0f, 1f) else 0f
         return refined to confidence
     }
 
-    // Krumhansl-Schmuckler key profiles: relative pull of each scale degree on the tonic.
     private val MAJOR_PROFILE = floatArrayOf(6.35f, 2.23f, 3.48f, 2.33f, 4.38f, 4.09f, 2.52f, 5.19f, 2.39f, 3.66f, 2.29f, 2.88f)
     private val MINOR_PROFILE = floatArrayOf(6.33f, 2.68f, 3.52f, 5.38f, 2.60f, 3.53f, 2.54f, 4.75f, 3.98f, 2.69f, 3.34f, 3.17f)
 
-    // Target frequency resolution of the key chroma FFT (Hz per bin).
     private const val KEY_TARGET_BIN_HZ = 5f
     private const val KEY_MIN_FFT = 2048
     private const val KEY_MAX_FFT = 8192
 
-    // Below this the bins are wider than a semitone-and-a-half: pure smear, no pitch info.
     private const val KEY_MIN_HZ = 100f
     private const val KEY_MAX_HZ = 2000f
 
-    // FFT size for the chroma: the beat/flux FFT_SIZE (1024) gives ~43 Hz bins at 44.1 kHz,
-    // wider than a semitone below ~700 Hz, so every track collapsed onto the same few keys.
-    // Pick the largest power of two with bins of at least [KEY_TARGET_BIN_HZ], then shrink
-    // until the buffer holds enough frames. Returns 0 when the buffer is too short.
     private fun keyFftSize(sampleRate: Int, numSamples: Int): Int {
         var n = KEY_MIN_FFT
         while (n * 2 <= KEY_MAX_FFT && n * 2 <= sampleRate / KEY_TARGET_BIN_HZ) n *= 2
@@ -990,11 +1884,6 @@ object BeatAnalyzer {
         return if (numSamples < n * 4) 0 else n
     }
 
-    // Chroma vector (12-bin pitch-class energy) correlated against the Krumhansl-Schmuckler
-    // major/minor profiles across all 12 rotations (Pearson, so a flat chroma scores ~0
-    // instead of being decided by whichever profile has the larger sum). Returns
-    // (pitch class 0=C..11=B, isMinor), or null when there isn't enough tonal energy to call
-    // a key (e.g. mostly percussive).
     fun estimateKey(samples: FloatArray, sampleRate: Int): Pair<Int, Boolean>? {
         if (sampleRate <= 0) return null
         val n = keyFftSize(sampleRate, samples.size)
@@ -1008,12 +1897,10 @@ object BeatAnalyzer {
         val re = FloatArray(n)
         val im = FloatArray(n)
         val binHz = sampleRate.toFloat() / n
-        // Musically relevant range: skip sub-bass rumble and high-frequency noise.
         val minBin = (KEY_MIN_HZ / binHz).toInt().coerceAtLeast(1)
         val maxBin = (KEY_MAX_HZ / binHz).toInt().coerceAtMost(n / 2 - 1)
         if (maxBin <= minBin) return null
 
-        // bin -> pitch class, computed once (it does not depend on the frame).
         val pitchClassOfBin = IntArray(maxBin + 1)
         for (b in minBin..maxBin) {
             val midi = 69.0 + 12.0 * (ln(b * binHz / 440.0) / ln(2.0))
@@ -1028,13 +1915,12 @@ object BeatAnalyzer {
             }
             fft(re, im)
             for (b in minBin..maxBin) {
-                // Power, not magnitude: emphasises spectral peaks over broadband noise.
                 chroma[pitchClassOfBin[b]] += re[b] * re[b] + im[b] * im[b]
             }
         }
 
         val sum = chroma.sum()
-        if (!(sum > 0f) || sum.isInfinite()) return null // also rejects NaN
+        if (!(sum > 0f) || sum.isInfinite()) return null
         for (i in chroma.indices) chroma[i] /= sum
 
         var bestScore = Float.NEGATIVE_INFINITY
@@ -1050,12 +1936,10 @@ object BeatAnalyzer {
                 bestScore = minorScore; bestPitchClass = tonic; bestIsMinor = true
             }
         }
-        // No positive correlation = no tonal centre: say "unknown" rather than a random key.
         if (!(bestScore > 0f)) return null
         return bestPitchClass to bestIsMinor
     }
 
-    // Pearson correlation of the chroma, rotated so index 0 = [tonic], with [profile].
     private fun correlateChroma(chroma: FloatArray, profile: FloatArray, tonic: Int): Float {
         var meanX = 0f
         var meanP = 0f
@@ -1075,27 +1959,42 @@ object BeatAnalyzer {
         return if (dx <= 0f || dp <= 0f) 0f else num / sqrt(dx * dp)
     }
 
-    /** Comb filter: phase (in frames) maximizing summed flux at phase + k*period. */
     fun estimateBeatPhase(flux: FloatArray, periodFrames: Float): Float {
-        val period = periodFrames.roundToInt().coerceAtLeast(1)
-        var bestPhase = 0
+        if (flux.isEmpty()) return 0f
+        val period = periodFrames.coerceAtLeast(1f)
+        val n = flux.size
+        val step = 0.5f
+        val candidateCount = kotlin.math.ceil(period / step).toInt().coerceAtLeast(1)
+
+        fun sampleLinear(pos: Float): Float {
+            if (pos < 0f || pos >= n) return 0f
+            val i0 = pos.toInt()
+            val frac = pos - i0
+            val v0 = flux[i0]
+            val v1 = if (i0 + 1 < n) flux[i0 + 1] else v0
+            return v0 + (v1 - v0) * frac
+        }
+
+        var bestPhase = 0f
         var bestSum = -1f
-        for (phase in 0 until period) {
+        for (idx in 0 until candidateCount) {
+            val phase = (idx * step).coerceAtMost(period - 1e-4f)
             var sum = 0f
-            var i = phase
-            while (i < flux.size) {
-                sum += flux[i]
-                i += period
+            var pos = phase
+            var k = 0
+            while (pos < n) {
+                sum += sampleLinear(pos)
+                k += 1
+                pos = phase + k * period
             }
             if (sum > bestSum) {
                 bestSum = sum
                 bestPhase = phase
             }
         }
-        return bestPhase.toFloat()
+        return bestPhase
     }
 
-    /** In-place iterative radix-2 FFT. Arrays must be a power-of-two length. */
     fun fft(re: FloatArray, im: FloatArray) {
         val n = re.size
         var j = 0

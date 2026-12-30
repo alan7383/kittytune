@@ -1,9 +1,3 @@
-/**
- * Developed by Jason-Marshall Fastner, Germany <jasonfastner@protonmail.com>
- * Questions, feedback, or beat-matching debates? Feel free to reach out via email!
- * 
- * Note: Cats always land on their feet, and with this engine, your transitions will too.
- */
 package com.alananasss.kittytune.ui.player
 
 import android.content.Context
@@ -15,6 +9,7 @@ import com.alananasss.kittytune.data.local.BeatInfoEntity
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.local.gridTrust
 import com.alananasss.kittytune.data.local.trustedAnchorMs
+import com.alananasss.kittytune.data.local.trustedAnchorNear
 import com.alananasss.kittytune.domain.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,14 +24,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Main coordinator for the "DJ Flow / Non-Stop Mode" feature in Kittytune.
- *
- * Responsibilities:
- * - Reactive state container exposing [flowState] for UI components, animations, and overlays.
- * - Asynchronous queue analysis, caching, and harmonic scoring via [HarmonicMixer].
- * - Orchestration of seamless, beat-matched crossfades with dynamic progress updates.
- */
 class DjFlowController(
     private val context: Context,
     private val scope: CoroutineScope,
@@ -64,19 +51,9 @@ class DjFlowController(
     private val _flowState = MutableStateFlow(DjFlowState())
     val flowState: StateFlow<DjFlowState> = _flowState.asStateFlow()
 
-    /**
-     * The beat values that change on every position tick — the sweep inside the beat and the
-     * countdown to the next transition. They used to live in [DjFlowState], where a 25 Hz update
-     * recomposed every screen listening to the state for the sake of one pulse and one sub-bar.
-     * [flowState] now changes per beat; only the beat display collects [beatTick].
-     */
     private val _beatTick = MutableStateFlow(DjBeatTick())
     val beatTick: StateFlow<DjBeatTick> = _beatTick.asStateFlow()
 
-    /**
-     * Live within-beat offset for the crossfade plumbing, read one-shot when a transition actually
-     * starts. Volatile rather than in [flowState] for the same reason as [beatTick].
-     */
     @Volatile
     var livePhaseOffsetMs: Long = 0L
         private set
@@ -86,32 +63,22 @@ class DjFlowController(
     private var transitionJob: Job? = null
     private var infiniteFetchJob: Job? = null
 
-    private var currentTrack: Track? = null
+    @Volatile private var currentTrack: Track? = null
     private var trackInfoJob: Job? = null
-    private var trackInfoGeneration: Long = 0L
-    private var currentQueue: List<Track> = emptyList()
-    private var currentQueueIndex: Int = -1
+    @Volatile private var trackInfoGeneration: Long = 0L
+    @Volatile private var currentQueue: List<Track> = emptyList()
+    @Volatile private var currentQueueIndex: Int = -1
 
-    private var currentPositionMs: Long = 0L
-    private var currentDurationMs: Long = 0L
-    private var hasTriggeredForCurrentTrack: Boolean = false
-    private var hasPrebufferedForCurrentTrack: Boolean = false
+    @Volatile private var currentPositionMs: Long = 0L
+    @Volatile private var currentDurationMs: Long = 0L
+    @Volatile private var hasTriggeredForCurrentTrack: Boolean = false
+    @Volatile private var hasPrebufferedForCurrentTrack: Boolean = false
 
-    /**
-     * Set once the playhead has been seen *before* the planned trigger point.
-     *
-     * A transition drops the incoming track in mid-song, at its mix-in point, and the freshly
-     * planned trigger for that track can already lie behind that position. Without this the
-     * trigger fires again the instant the new track starts, and each firing starts another one:
-     * three transitions inside 0.7 s were observed, skipping tracks and stacking crossfades.
-     */
-    private var isTriggerArmed: Boolean = false
+    @Volatile private var isTriggerArmed: Boolean = false
 
-    /** Throttles the queue top-up check, which used to run on every position tick. */
-    private var lastReplenishCheckAt: Long = 0L
+    @Volatile private var lastReplenishCheckAt: Long = 0L
 
     init {
-        // Initialize from preferences if present
         prefs?.let { p ->
             val isActive = p.getDjFlowEnabled()
             val energyMode = EnergyMode.fromString(p.getDjFlowEnergyMode())
@@ -140,15 +107,17 @@ class DjFlowController(
             }
         }
 
-        // React immediately when any background beat analysis completes
         scope.launch {
             AutomixManager.onBeatAnalysisCompleted.collect { songId: String ->
-                val isCurrent = currentTrack?.id?.toString() == songId
-                val isInCandidates = currentQueue.drop(kotlin.math.max(0, currentQueueIndex + 1)).take(MAX_CANDIDATES_LOOKAHEAD).any { it.id.toString() == songId }
+                val trackSnapshot = currentTrack
+                val queueSnapshot = currentQueue
+                val indexSnapshot = currentQueueIndex
+                val isCurrent = trackSnapshot?.id?.toString() == songId
+                val isInCandidates = queueSnapshot.drop(kotlin.math.max(0, indexSnapshot + 1)).take(MAX_CANDIDATES_LOOKAHEAD).any { it.id.toString() == songId }
                 if (isCurrent || isInCandidates) {
                     beatCache.remove(songId)
-                    if (isCurrent && currentTrack != null) {
-                        val updatedInfo = getOrFetchBeatInfo(currentTrack!!)
+                    if (isCurrent && trackSnapshot != null) {
+                        val updatedInfo = getOrFetchBeatInfo(trackSnapshot)
                         if (updatedInfo != null && updatedInfo.bpm > 0f) {
                             val bpm = updatedInfo.bpm
                             val key = if (updatedInfo.keyPitchClass != null && updatedInfo.keyIsMinor != null) {
@@ -170,16 +139,11 @@ class DjFlowController(
         }
     }
 
-    /**
-     * Enables or disables DJ Flow mode.
-     */
     fun enableDjMode(enabled: Boolean) {
         _flowState.update { it.copy(isActive = enabled) }
         prefs?.setDjFlowEnabled(enabled)
         if (enabled) {
             currentTrack?.let { curr ->
-                // Deferred while a blend is in flight - the 2 s ticker analyzes it as soon as
-                // the decks are idle again.
                 if (!com.alananasss.kittytune.data.MusicManager.isTransitionRunning()) {
                     AutomixManager.maybeAnalyzeBeat(curr, BeatAnalysisPriority.IMMEDIATE)
                 }
@@ -263,7 +227,6 @@ class DjFlowController(
         }
     }
 
-    // --- Real-Time DJ Stem Isolator Controls ---
 
     fun setStemLevels(vocal: Float, drum: Float, bass: Float) {
         _flowState.update {
@@ -297,7 +260,6 @@ class DjFlowController(
         prefs?.setDjFlowAutoStemCut(enabled)
     }
 
-    // --- Infinite DJ Stream & Category Search ---
 
     fun setInfiniteStreamEnabled(enabled: Boolean) {
         _flowState.update { it.copy(isInfiniteStreamEnabled = enabled) }
@@ -342,7 +304,6 @@ class DjFlowController(
                     candidateTracks.addAll(valid)
                 }
 
-                // Filter out songs already in current queue
                 val existingIds = currentQueue.map { it.id }.toSet()
                 val freshCandidates = candidateTracks.filter { !existingIds.contains(it.id) }
                 val pool = if (freshCandidates.isNotEmpty()) freshCandidates else candidateTracks.shuffled()
@@ -401,9 +362,6 @@ class DjFlowController(
         }
     }
 
-    /**
-     * Called by [PlayerViewModel] whenever the playing track changes.
-     */
     fun onTrackChanged(track: Track?) {
         currentTrack = track
         hasTriggeredForCurrentTrack = false
@@ -430,9 +388,6 @@ class DjFlowController(
         trackInfoJob = scope.launch(Dispatchers.IO) {
             val info = getOrFetchBeatInfo(track)
             if ((info == null || info.bpm <= 0f) && !com.alananasss.kittytune.data.MusicManager.isTransitionRunning()) {
-                // A blend is in flight: decoding up to 40 s of audio right now would fight the
-                // two live decks for CPU (hissy/interrupted playback). The ticker retries the
-                // moment the transition is over.
                 AutomixManager.maybeAnalyzeBeat(track, BeatAnalysisPriority.IMMEDIATE)
             }
             val bpm = info?.bpm ?: AutomixManager.automixDebugInfo.value?.outBpm ?: 0f
@@ -455,16 +410,9 @@ class DjFlowController(
         }
     }
 
-    /**
-     * Called by [PlayerViewModel] whenever the playback queue is modified or reordered.
-     */
     fun onQueueUpdated(queue: List<Track>, currentIndex: Int) {
         currentQueue = queue
         currentQueueIndex = currentIndex
-        // Evaluating the queue populates the beat grids and queues lookahead analysis for up to
-        // 15 upcoming tracks. Both are pure DJ Flow work, so they must not run for users who never
-        // enabled the feature: MusicManager reads the grids ungated and would put every ordinary
-        // crossfade through the phase-lock path, and the analysis burst is pure battery cost.
         if (!_flowState.value.isActive) {
             clearDjPlanning()
             return
@@ -472,18 +420,13 @@ class DjFlowController(
         evaluateQueueAsync()
     }
 
-    /**
-     * Drops every piece of derived DJ planning state (candidate matches, planned transition and
-     * the beat grids). Called when the feature is switched off so nothing stale is left latched
-     * for a later transition to pick up.
-     */
     private fun clearDjPlanning() {
         evaluationJob?.cancel()
         _flowState.update {
             it.copy(
                 nextTrackMatch = null,
                 suggestedMatches = emptyList(),
-                plannedTriggerTimeMs = 0L,
+                plannedTriggerTimeMs = null,
                 incomingDropPointMs = null,
                 plannedTransitionDurationMs = 0L,
                 transitionPhase = TransitionPhase.IDLE,
@@ -498,17 +441,12 @@ class DjFlowController(
         }
     }
 
-    /**
-     * Called periodically during playback to track position, animate transition progress,
-     * calculate countdown, and autonomously trigger transitions at the exact beat.
-     */
     fun onPositionUpdated(positionMs: Long, durationMs: Long) {
         currentPositionMs = positionMs
         currentDurationMs = durationMs
 
         val state = _flowState.value
 
-        // 1. Seamless phrase repeat check
         if (state.isLoopActive && state.loopRangeMs != null) {
             val (startMs, endMs) = state.loopRangeMs
             if (positionMs >= endMs - 60L) {
@@ -516,7 +454,6 @@ class DjFlowController(
             }
         }
 
-        // 2. Real-time Takt & Beat calculations
         var barNumber = 1
         var beatInBar = 1
         var beatInPhrase = 1
@@ -529,9 +466,7 @@ class DjFlowController(
         if (normBpm > 0f) {
             val periodMs = 60_000.0 / normBpm
             val currInfo = currentTrack?.let { beatCache[it.id.toString()] }
-            // Counting from the classified phrase start, so beat 1 of the display is beat 1 of
-            // the music. Counting from the raw beat grid put "the One" on a random beat.
-            val phraseAnchor = currInfo?.trustedAnchorMs ?: 0L
+            val phraseAnchor = currInfo?.trustedAnchorNear(positionMs, durationMs) ?: 0L
             val elapsedSinceAnchor = positionMs - phraseAnchor
             val exactBeats = elapsedSinceAnchor / periodMs
             val totalBeats = kotlin.math.floor(exactBeats).toLong()
@@ -542,12 +477,9 @@ class DjFlowController(
             barInPhrase = Math.floorMod(Math.floorDiv(totalBeats, 4L), 4L).toInt() + 1
             isDownbeat = (beatInBar == 1)
             beatProgress = (exactBeats - totalBeats).toFloat().coerceIn(0f, 1f)
-            // Distance already travelled into the current beat: the incoming deck has to be
-            // nudged by exactly this much to land in phase instead of galloping.
             phaseOffsetMs = ((exactBeats - totalBeats) * periodMs).toLong().coerceIn(0L, periodMs.toLong())
         }
 
-        // 3. Transition countdown and autonomous trigger
         val triggerTime = state.plannedTriggerTimeMs
         var beatsLeft: Int? = null
         var barsLeft: Int? = null
@@ -560,21 +492,20 @@ class DjFlowController(
             beatsLeft = if (remainingMs > 0) kotlin.math.ceil(remainingMs / periodMs).toInt() else 0
             barsLeft = if (beatsLeft > 0) (beatsLeft + 3) / 4 else 0
 
-            if (state.isActive && beatsLeft in 1..64) {
-                AutomixManager.setMixBeatsLeft(beatsLeft)
-            } else if (beatsLeft == 0) {
-                AutomixManager.setMixBeatsLeft(null)
+            if (AutomixManager.currentAutomixPlan == null) {
+                if (state.isActive && beatsLeft in 1..64) {
+                    AutomixManager.setMixBeatsLeft(beatsLeft)
+                } else if (beatsLeft == 0) {
+                    AutomixManager.setMixBeatsLeft(null)
+                }
             }
 
-            // Arming requires having seen the playhead approach the trigger from before it.
-            // A trigger point already behind the playhead is a leftover from the previous
-            // track's plan, not something to act on.
             if (positionMs < triggerTime) isTriggerArmed = true
 
-            if (state.isActive && state.isAutonomousEnabled) {
+            val bitPerfectActive = com.alananasss.kittytune.audio.AudioRoutingMatrix.isBitPerfectActive()
+            if (state.isActive && state.isAutonomousEnabled && !bitPerfectActive) {
                 val topMatch = state.nextTrackMatch
                 if (topMatch != null && !hasTriggeredForCurrentTrack && isTriggerArmed) {
-                    // Prebuffer 8 seconds before trigger time
                     if (remainingMs in 1000L..8500L && !hasPrebufferedForCurrentTrack) {
                         hasPrebufferedForCurrentTrack = true
                         val incomingDrop = state.incomingDropPointMs ?: topMatch.mixInPointMs ?: 0L
@@ -582,10 +513,6 @@ class DjFlowController(
                         Log.d(TAG, "Autonomous DJ: Prebuffering top match ${topMatch.track.title} at ${incomingDrop}ms")
                     }
 
-                    // Trigger transition at exact phrase trigger time.
-                    // transitionPhase alone is not a sufficient guard here: the autonomous path
-                    // goes through onRequestAutonomousTransition, which never moves the phase off
-                    // IDLE, so a crossfade already in flight is only visible via MusicManager.
                     val crossfadeInFlight = com.alananasss.kittytune.data.MusicManager.isCrossfadingOut
                     if (positionMs >= triggerTime &&
                         state.transitionPhase == TransitionPhase.IDLE &&
@@ -595,7 +522,6 @@ class DjFlowController(
                         isTriggerArmed = false
                         Log.d(TAG, "Autonomous DJ: Auto-triggering transition to ${topMatch.track.title}")
 
-                        // Reorder if necessary to bring top match forward
                         if (state.isAutoReorderEnabled) {
                             val targetIndex = currentQueue.indexOfFirst { it.id == topMatch.track.id }
                             val nextSlot = currentQueueIndex + 1
@@ -613,10 +539,6 @@ class DjFlowController(
                         }
 
                         if (onRequestAutonomousTransition != null) {
-                            // The autonomous path used to leave transitionPhase at IDLE for the
-                            // whole transition, so any UI asking "is a mix running" was told no,
-                            // and the IDLE guard above guarded nothing. Drive it here too, and
-                            // let the crossfade's own progress clear it.
                             _flowState.update {
                                 it.copy(transitionPhase = TransitionPhase.CROSSFADING, transitionProgress = 0f)
                             }
@@ -636,8 +558,6 @@ class DjFlowController(
             }
         }
 
-        // Queue top-up is a network call behind a threshold check; it does not need to run
-        // 25 times a second.
         val nowMs = android.os.SystemClock.elapsedRealtime()
         if (nowMs - lastReplenishCheckAt > REPLENISH_CHECK_INTERVAL_MS) {
             lastReplenishCheckAt = nowMs
@@ -660,9 +580,6 @@ class DjFlowController(
         }
     }
 
-    /**
-     * Initiates a manual or automated transition to the next or specified track.
-     */
     fun triggerTransition(targetTrack: Track? = null, crossfadeDurationMs: Long = 4000L) {
         transitionJob?.cancel()
         val chosenTarget = targetTrack ?: _flowState.value.nextTrackMatch?.track
@@ -679,21 +596,19 @@ class DjFlowController(
 
         _flowState.update { it.copy(transitionPhase = TransitionPhase.PREPARING, transitionProgress = 0f) }
 
-        // Every crossfade should be traceable to what asked for it. Without this an extra
-        // transition in the log is unattributable, and "where did that come from" is exactly
-        // the question that matters when they start stacking.
         Log.d(TAG, "Transition requested (manual/skip) -> ${chosenTarget?.title}")
         onExecuteTransition?.invoke(chosenTarget, crossfadeDurationMs)
 
         transitionJob = scope.launch {
             _flowState.update { it.copy(transitionPhase = TransitionPhase.CROSSFADING) }
+            val safeDurationMs = crossfadeDurationMs.coerceAtLeast(1L)
             val startTime = System.currentTimeMillis()
             val totalSteps = 40
-            val stepDelay = crossfadeDurationMs / totalSteps
+            val stepDelay = (safeDurationMs / totalSteps).coerceAtLeast(16L)
 
             while (isActive) {
                 val elapsed = System.currentTimeMillis() - startTime
-                val progress = (elapsed.toFloat() / crossfadeDurationMs).coerceIn(0f, 1f)
+                val progress = (elapsed.toFloat() / safeDurationMs).coerceIn(0f, 1f)
                 _flowState.update { it.copy(transitionProgress = progress) }
 
                 if (progress >= 1f) break
@@ -717,13 +632,6 @@ class DjFlowController(
         }
     }
 
-    /**
-     * Holds [TransitionPhase.CROSSFADING] for the length of an autonomous fade and animates
-     * [DjFlowState.transitionProgress] alongside it.
-     *
-     * The audio engine owns the actual crossfade; this only mirrors it for the UI, which is why
-     * it is time-based rather than reading back from the player.
-     */
     private fun trackAutonomousTransition(durationMs: Long) {
         transitionJob?.cancel()
         transitionJob = scope.launch {
@@ -735,6 +643,14 @@ class DjFlowController(
                 if (progress >= 1f) break
                 delay(80)
             }
+            clearPhraseLoop()
+            if (_flowState.value.isAutoStemDropCutEnabled) {
+                com.alananasss.kittytune.data.MusicManager.setGlobalStemLevels(
+                    _flowState.value.vocalStemLevel,
+                    _flowState.value.drumStemLevel,
+                    _flowState.value.bassStemLevel,
+                )
+            }
             _flowState.update {
                 it.copy(transitionPhase = TransitionPhase.IDLE, transitionProgress = 0f)
             }
@@ -743,9 +659,6 @@ class DjFlowController(
 
     fun cancelTransition(clearPlanning: Boolean = false) {
         transitionJob?.cancel()
-        // The fade itself lives in MusicManager, which keeps running its own coroutine; without
-        // this the engine would only stop mirroring a transition the audio kept performing, and
-        // the skipped-past track would still fade in.
         com.alananasss.kittytune.data.MusicManager.cancelCrossfade()
         clearPhraseLoop()
         if (clearPlanning) {
@@ -760,10 +673,6 @@ class DjFlowController(
         }
     }
 
-    /**
-     * Evaluates up to 15 upcoming queue tracks in the background, matching tonality and tempo,
-     * and calculating exact cue-points.
-     */
     fun evaluateQueueAsync() {
         evaluationJob?.cancel()
         evaluationJob = scope.launch(Dispatchers.IO) {
@@ -773,18 +682,15 @@ class DjFlowController(
 
             if (queue.isEmpty() || currIdx !in queue.indices) return@launch
 
-            // Load current track info
             val currInfo = getOrFetchBeatInfo(curr)
             val currBpm = currInfo?.bpm ?: _flowState.value.currentBpm
             val currKey = if (currInfo?.keyPitchClass != null && currInfo.keyIsMinor != null) {
                 CamelotKey.fromPitchClass(currInfo.keyPitchClass, currInfo.keyIsMinor)
             } else _flowState.value.currentKey
 
-            // Candidate tracks: up to 15 upcoming songs in the queue
             val candidates = queue.subList(minOf(currIdx + 1, queue.size), queue.size)
                 .take(MAX_CANDIDATES_LOOKAHEAD)
 
-            // Batch-fetch any uncached candidate beat information from Room DB
             val uncachedIds = candidates.map { it.id.toString() }.filter { !beatCache.containsKey(it) }
             if (uncachedIds.isNotEmpty()) {
                 try {
@@ -803,8 +709,6 @@ class DjFlowController(
                 if (info != null && info.bpm > 0f) {
                     analyzedCount++
                 } else if (!com.alananasss.kittytune.data.MusicManager.isTransitionRunning()) {
-                    // Queue for background analysis - but never while a blend is running:
-                    // that decode burst right after a skip is what starved the audio threads.
                     AutomixManager.maybeAnalyzeBeat(track, BeatAnalysisPriority.LOOKAHEAD)
                 }
 
@@ -825,9 +729,13 @@ class DjFlowController(
                 )
             }.sortedByDescending { it.score }
 
-            val topMatch = evaluatedCandidates.firstOrNull()
+            val nextInQueueId = candidates.firstOrNull()?.id
+            val topMatch = if (_flowState.value.isAutoReorderEnabled) {
+                evaluatedCandidates.firstOrNull()
+            } else {
+                evaluatedCandidates.firstOrNull { it.track.id == nextInQueueId } ?: evaluatedCandidates.firstOrNull()
+            }
 
-            // Calculate exact cue-points: Mix-Out & Mix-In drop point
             val dur = if (currentDurationMs > 0) currentDurationMs else (curr.durationMs ?: curr.fullDuration ?: 0L)
             var plannedTrigger: Long? = null
             var incomingDrop: Long? = null
@@ -836,13 +744,10 @@ class DjFlowController(
             var outgoingGrid: com.alananasss.kittytune.audio.automix.BeatPhaseLock.Grid? = null
             var incomingGrid: com.alananasss.kittytune.audio.automix.BeatPhaseLock.Grid? = null
 
-            val normCurrBpm = HarmonicMixer.normalizeBpm(currBpm)
-            if (normCurrBpm > 0f && dur > 10_000L) {
-                val periodMs = 60_000.0 / normCurrBpm
+            val gridCurrBpm = if (currBpm > 0f) currBpm else HarmonicMixer.normalizeBpm(currBpm)
+            if (gridCurrBpm > 0f && dur > 10_000L) {
+                val periodMs = 60_000.0 / gridCurrBpm
                 val stylePhraseBeats = topMatch?.transitionStyle?.defaultPhraseBeats ?: 16
-                // How coarse the cue may be is the track's call, not a constant: a 16-beat
-                // claim on a downbeat the classifier only guessed lands the drop somewhere
-                // arbitrary while looking exactly as certain as a correct one.
                 val outTrust = currInfo?.gridTrust ?: com.alananasss.kittytune.data.local.GridTrust.PHRASE
                 val phraseBeats = outTrust.quantizeBeats
                 val phraseMs = periodMs * phraseBeats
@@ -850,38 +755,44 @@ class DjFlowController(
                 plannedDuration = transitionDuration
 
                 val rawMixOut = currInfo?.mixOutPointMs?.takeIf { it > 0L } ?: (dur - 16_000L)
-                val outAnchor = currInfo?.trustedAnchorMs ?: 0L
+                val outAnchor = currInfo?.trustedAnchorNear(rawMixOut, dur) ?: 0L
 
-                // Quantize Mix-Out to an exact 16-beat phrase boundary off the classified downbeat
-                val phraseCount = kotlin.math.max(1L, ((rawMixOut - outAnchor) / phraseMs).toLong())
-                val mixOutPhraseEndMs = (outAnchor + phraseCount * phraseMs).toLong()
+                val phraseCount = kotlin.math.floor((rawMixOut - outAnchor) / phraseMs).toLong()
+                val mixOutPhraseEndMs = (outAnchor + phraseCount * phraseMs).toLong().coerceAtLeast(transitionDuration + 2_000L)
 
-                // Trigger starts exactly transitionDuration before the phrase end, on Beat 1 of a bar
+                val latestLegalTrigger = (dur - transitionDuration - 500L).coerceAtLeast(2000L)
                 var triggerTime = mixOutPhraseEndMs - transitionDuration
-                if (triggerTime < 2000L) {
-                    triggerTime = 2000L
+                if (triggerTime > latestLegalTrigger) {
+                    val barMs = periodMs * 4.0
+                    val kMax = kotlin.math.floor((latestLegalTrigger - outAnchor) / barMs).toLong()
+                    val snappedMax = (outAnchor + kMax * barMs).toLong()
+                    triggerTime = if (snappedMax >= 2000L) snappedMax else latestLegalTrigger
                 }
-                plannedTrigger = triggerTime.coerceIn(2000L, kotlin.math.max(2000L, dur - 2000L))
+                plannedTrigger = triggerTime.coerceIn(2000L, latestLegalTrigger)
 
-                // Incoming track drop & start point calculation
                 val targetInfo = topMatch?.let { getOrFetchBeatInfo(it.track) }
                 if (targetInfo != null && targetInfo.bpm > 0f) {
-                    val normInBpm = HarmonicMixer.normalizeBpm(targetInfo.bpm)
-                    if (normInBpm > 0f) {
-                        plannedTempoRatio = (normCurrBpm / normInBpm).coerceIn(0.92f, 1.08f)
+                    val allowOctave = com.alananasss.kittytune.audio.automix.AutomixEngineConfig.isOctaveBpmMatchAllowed()
+                    val bestInBpm = if (allowOctave) {
+                        listOf(targetInfo.bpm, targetInfo.bpm * 2f, targetInfo.bpm * 0.5f)
+                            .minByOrNull { kotlin.math.abs(gridCurrBpm - it) } ?: targetInfo.bpm
+                    } else {
+                        targetInfo.bpm
                     }
-                    val inPeriodMs = 60_000.0 / normInBpm
-                    // The incoming track's own trust level, not the outgoing track's.
+                    if (bestInBpm > 0f) {
+                        val rawRatio = gridCurrBpm / bestInBpm
+                        val maxStretch = com.alananasss.kittytune.audio.automix.AutomixEngineConfig.effectiveMaxTempoStretch()
+                        val sonicTinyShift = !com.alananasss.kittytune.audio.automix.AutomixEngineConfig.useSignalsmithStretch() &&
+                            kotlin.math.abs(rawRatio - 1f) < 0.04f
+                        plannedTempoRatio = if (!sonicTinyShift && rawRatio in (1f - maxStretch)..(1f + maxStretch)) rawRatio else 1.0f
+                    }
+                    val inPeriodMs = 60_000.0 / targetInfo.bpm
                     val inPhraseMs = inPeriodMs * targetInfo.gridTrust.quantizeBeats
                     val inAnchor = targetInfo.trustedAnchorMs
                     val rawMixIn = targetInfo.mixInPointMs?.takeIf { it > 0L } ?: inAnchor
                     val inK = kotlin.math.max(0L, kotlin.math.ceil((rawMixIn - inAnchor) / inPhraseMs).toLong())
                     val phraseDropMs = (inAnchor + inK * inPhraseMs).toLong().coerceAtLeast(0L)
 
-                    // Track B has to reach its drop exactly when the fade ends, so it starts the
-                    // fade's length earlier. Backing off by whole beats of B's own grid - not by
-                    // the wall-clock duration, which is measured in A's tempo - is what keeps B
-                    // on its phrase boundary. After tempo matching both spans are the same time.
                     val backoffMs = (stylePhraseBeats * inPeriodMs).toLong()
                     val startPointMs = if (phraseDropMs >= backoffMs) {
                         phraseDropMs - backoffMs
@@ -891,12 +802,12 @@ class DjFlowController(
                     incomingDrop = startPointMs.coerceAtLeast(0L)
                     incomingGrid = com.alananasss.kittytune.audio.automix.BeatPhaseLock.Grid.of(
                         anchorMs = inAnchor,
-                        bpm = normInBpm,
+                        bpm = targetInfo.bpm,
                     )
                 }
                 outgoingGrid = com.alananasss.kittytune.audio.automix.BeatPhaseLock.Grid.of(
                     anchorMs = outAnchor,
-                    bpm = normCurrBpm,
+                    bpm = gridCurrBpm,
                 )
             }
 

@@ -27,6 +27,13 @@ class KeyHarmonyTest {
     }
 
     @Test
+    fun `two steps down is not a lift`() {
+        assertEquals(Fit.CLASH, KeyHarmony.between("7A", "5A"))
+        assertEquals(Fit.LIFT, KeyHarmony.between("11B", "1B"))
+        assertEquals(Fit.CLASH, KeyHarmony.between("1B", "11B"))
+    }
+
+    @Test
     fun `a key that could not be told is unknown, not a clash`() {
         assertEquals(Fit.UNKNOWN, KeyHarmony.between(null, "8A"))
         assertEquals(Fit.UNKNOWN, KeyHarmony.between("8A", "nonsense"))
