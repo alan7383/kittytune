@@ -1,21 +1,12 @@
 package com.alananasss.kittytune.ui.player.mix
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,21 +22,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CompareArrows
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Waves
@@ -62,21 +56,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -94,7 +90,6 @@ import com.alananasss.kittytune.audio.automix.LoopTransitionMode
 import com.alananasss.kittytune.audio.automix.MixPreset
 import com.alananasss.kittytune.audio.automix.TempoMatchMode
 import com.alananasss.kittytune.audio.automix.TransitionBars
-import com.alananasss.kittytune.audio.automix.TransitionConfig
 import com.alananasss.kittytune.audio.automix.TransitionPlan
 import com.alananasss.kittytune.audio.automix.TransitionPreset
 import com.alananasss.kittytune.audio.automix.VolumeCurveMode
@@ -111,8 +106,11 @@ import com.alananasss.kittytune.ui.common.hapticClickable
 import com.alananasss.kittytune.ui.common.rememberAppHaptics
 import com.alananasss.kittytune.utils.makeTimeString
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.util.Log
 
 private const val TAG = "EditTransition"
@@ -134,6 +132,9 @@ fun EditTransitionScreen(
 ) {
     val context = LocalContext.current
     val haptics = rememberAppHaptics()
+    val editorScope = rememberCoroutineScope()
+
+    var editingBpmIsTrackA by remember { mutableStateOf<Boolean?>(null) }
 
     var config by remember(trackA.id, trackB.id) { mutableStateOf(initialPlan.toConfig()) }
     val initialConfig = remember(trackA.id, trackB.id) { initialPlan.toConfig() }
@@ -142,8 +143,6 @@ fun EditTransitionScreen(
     var activeSection by remember { mutableStateOf(EditSection.NONE) }
     var showDiscardDialog by remember { mutableStateOf(false) }
 
-    // The customization button's mode: which control's curve is being hand-placed on the
-    // canvas right now. NONE = regular editing (waves drag, named curves show).
     var curveEditing by remember { mutableStateOf(EditSection.NONE) }
 
     var previewing by remember { mutableStateOf(false) }
@@ -153,25 +152,33 @@ fun EditTransitionScreen(
         .collectAsState(initial = null)
     val profileB by remember(trackB.id) { MixPlaylistAnalyzer.profileFlow(context, trackB) }
         .collectAsState(initial = null)
-    val bpmA = profileA?.bpm?.toFloat() ?: 0f
-    val bpmB = profileB?.bpm?.toFloat() ?: 0f
-    val keyA = profileA?.camelot
-    val keyB = profileB?.camelot
+    var beatInfoA by remember(trackA.id) { mutableStateOf<BeatInfoEntity?>(null) }
+    var beatInfoB by remember(trackB.id) { mutableStateOf<BeatInfoEntity?>(null) }
+    val bpmA = beatInfoA?.bpm?.takeIf { it > 0f } ?: (profileA?.bpm?.toFloat() ?: 0f)
+    val bpmB = beatInfoB?.bpm?.takeIf { it > 0f } ?: (profileB?.bpm?.toFloat() ?: 0f)
+    val keyA = profileA?.camelot ?: beatInfoA?.let {
+        com.alananasss.kittytune.audio.automix.AutomixManager.camelotCode(it.keyPitchClass, it.keyIsMinor)
+    }
+    val keyB = profileB?.camelot ?: beatInfoB?.let {
+        com.alananasss.kittytune.audio.automix.AutomixManager.camelotCode(it.keyPitchClass, it.keyIsMinor)
+    }
 
-    val resolvedConfig = remember(config, bpmA, bpmB, keyA, keyB) {
-        if (config.isAuto) config.toPlan().resolveAuto(bpmA, bpmB, keyA, keyB).toConfig()
+    val energyGap = remember(profileA, profileB) {
+        val eA = profileA?.energy
+        val eB = profileB?.energy
+        if (eA != null && eB != null) kotlin.math.abs(eA - eB) else null
+    }
+    val resolvedConfig = remember(config, bpmA, bpmB, keyA, keyB, energyGap) {
+        if (config.isAuto) config.toPlan().resolveAuto(bpmA, bpmB, keyA, keyB, energyGap).toConfig()
         else config
     }
 
-    // The real, full-length waveforms for the edit canvas - decoded once and
-    // cached in WaveformRepository - plus the beat grids of both tracks.
     var decodedA by remember(trackA.id) { mutableStateOf<FullTrackWaveformDecoder.DecodedWaveform?>(null) }
     var decodedB by remember(trackB.id) { mutableStateOf<FullTrackWaveformDecoder.DecodedWaveform?>(null) }
     var decodedProgressA by remember(trackA.id) { mutableFloatStateOf(0f) }
     var decodedProgressB by remember(trackB.id) { mutableFloatStateOf(0f) }
     var decodedFailedA by remember(trackA.id) { mutableStateOf(false) }
     var decodedFailedB by remember(trackB.id) { mutableStateOf(false) }
-    // Bumping this nonce re-runs both loads - tapping "Waveform unavailable" retries them.
     var waveRetryNonce by remember(trackA.id, trackB.id) { mutableStateOf(0) }
 
     LaunchedEffect(trackA.id, waveRetryNonce) {
@@ -180,8 +187,6 @@ fun EditTransitionScreen(
         WaveformRepository.getDecodedWaveform(context, trackA) { p -> decodedProgressA = p }
             ?.let { decodedA = it }
             ?: run {
-                // Reset the stale progress, or "Loading 67%" would sit next to the
-                // failure badge forever.
                 decodedProgressA = 0f
                 decodedFailedA = true
             }
@@ -197,26 +202,24 @@ fun EditTransitionScreen(
             }
     }
 
-    var beatInfoA by remember(trackA.id) { mutableStateOf<BeatInfoEntity?>(null) }
-    var beatInfoB by remember(trackB.id) { mutableStateOf<BeatInfoEntity?>(null) }
     LaunchedEffect(trackA.id) {
         val id = trackA.id.toString()
         beatInfoA = runCatching {
             AppDatabase.getDatabase(context).beatInfoDao().getBeatInfo(id)
         }.getOrNull()
-        if (beatInfoA?.bpm?.let { it > 0f } != true) {
-            try {
+        if (beatInfoA?.bpm?.let { it > 0f } != true || beatInfoA?.isCurrentAnalysis != true) {
+            runCatching {
                 com.alananasss.kittytune.audio.automix.AutomixManager.maybeAnalyzeBeat(
                     trackA,
                     com.alananasss.kittytune.audio.automix.BeatAnalysisPriority.IMMEDIATE,
                 )
-            } catch (_: Throwable) {}
-            com.alananasss.kittytune.audio.automix.AutomixManager.onBeatAnalysisCompleted.collect { done ->
-                if (done == id) {
-                    beatInfoA = runCatching {
-                        AppDatabase.getDatabase(context).beatInfoDao().getBeatInfo(id)
-                    }.getOrNull()
-                }
+            }
+        }
+        com.alananasss.kittytune.audio.automix.AutomixManager.onBeatAnalysisCompleted.collect { done ->
+            if (done == id) {
+                beatInfoA = runCatching {
+                    AppDatabase.getDatabase(context).beatInfoDao().getBeatInfo(id)
+                }.getOrNull()
             }
         }
     }
@@ -225,19 +228,19 @@ fun EditTransitionScreen(
         beatInfoB = runCatching {
             AppDatabase.getDatabase(context).beatInfoDao().getBeatInfo(id)
         }.getOrNull()
-        if (beatInfoB?.bpm?.let { it > 0f } != true) {
-            try {
+        if (beatInfoB?.bpm?.let { it > 0f } != true || beatInfoB?.isCurrentAnalysis != true) {
+            runCatching {
                 com.alananasss.kittytune.audio.automix.AutomixManager.maybeAnalyzeBeat(
                     trackB,
                     com.alananasss.kittytune.audio.automix.BeatAnalysisPriority.IMMEDIATE,
                 )
-            } catch (_: Throwable) {}
-            com.alananasss.kittytune.audio.automix.AutomixManager.onBeatAnalysisCompleted.collect { done ->
-                if (done == id) {
-                    beatInfoB = runCatching {
-                        AppDatabase.getDatabase(context).beatInfoDao().getBeatInfo(id)
-                    }.getOrNull()
-                }
+            }
+        }
+        com.alananasss.kittytune.audio.automix.AutomixManager.onBeatAnalysisCompleted.collect { done ->
+            if (done == id) {
+                beatInfoB = runCatching {
+                    AppDatabase.getDatabase(context).beatInfoDao().getBeatInfo(id)
+                }.getOrNull()
             }
         }
     }
@@ -245,7 +248,6 @@ fun EditTransitionScreen(
     val previewPlayer = remember(trackA.id, trackB.id) {
         TransitionPreviewPlayer(context, trackA, trackB)
     }
-    val previewState by previewPlayer.prepareState.collectAsState()
     DisposableEffect(trackA.id, trackB.id) {
         onDispose { previewPlayer.release() }
     }
@@ -261,59 +263,61 @@ fun EditTransitionScreen(
 
     val previewBpm = if (bpmA > 0f) bpmA else if (bpmB > 0f) bpmB else 120f
     val beatMs = 60_000f / previewBpm.coerceIn(60f, 200f)
-    val overlapMs = resolvedConfig.duration.beats * beatMs
+    val overlapMs = if (resolvedConfig.preset == MixPreset.NO_TRANSITION) 2000f
+        else resolvedConfig.duration.beats * beatMs
 
     LaunchedEffect(previewPlayer, bpmA, bpmB, resolvedConfig.tempoMatch) {
         previewPlayer.setTempoPair(bpmA, bpmB, resolvedConfig.tempoMatch)
     }
 
-    // The rehearsal loop. One press of Play now performs the whole bracket:
-    // a 3-second run-in on the outgoing (upper) track, the transition itself,
-    // then a 3-second run-out on the incoming (lower) track - then it wraps
-    // and plays again, exactly like a DJ cueing the seam over and over.
     LaunchedEffect(
         previewing,
-        resolvedConfig.preset, resolvedConfig.volumeCurve, resolvedConfig.eqMode, resolvedConfig.filterMode,
-        resolvedConfig.effectMode, resolvedConfig.loopMode, resolvedConfig.tempoMatch,
-        resolvedConfig.duration, previewBpm, resolvedConfig.zoneStartMs,
+        resolvedConfig.preset, resolvedConfig.tempoMatch,
+        resolvedConfig.duration, previewBpm,
     ) {
         if (!previewing) return@LaunchedEffect
-        previewPlayer.arm(resolvedConfig, overlapMs.toLong())
+        previewPlayer.arm(resolvedConfig, overlapMs.toLong(), previewBpm)
         previewPlayer.start()
-        // The lead-in the decks can actually honor (usually the full 3 s), read back from
-        // the player so this clock and the decks' seeks always share one number.
+        val provisionalLeadInMs = previewPlayer.effectiveLeadInMs().coerceAtLeast(0L)
+        previewProgress = -provisionalLeadInMs / overlapMs
+        val clockWaitStart = System.currentTimeMillis()
+        while (isActive && previewing && !previewPlayer.isAudioRunning &&
+            previewPlayer.prepareState.value != TransitionPreviewPlayer.PrepareState.NO_AUDIO &&
+            System.currentTimeMillis() - clockWaitStart < 8_000L
+        ) {
+            delay(50)
+        }
         val leadInMs = previewPlayer.effectiveLeadInMs().coerceAtLeast(0L).toDouble()
         val runOutMs = TransitionPreviewPlayer.PREVIEW_TAIL_OUT_MS.toDouble()
         val totalMs = leadInMs + overlapMs + runOutMs
-        var t = 0.0
-        val frameMs = 16.0
+        val maxProgress = ((overlapMs + runOutMs) / overlapMs).toFloat()
+        var runStartedAtMs = android.os.SystemClock.elapsedRealtime()
         while (isActive && previewing) {
-            t += frameMs
-            val zoneT = t - leadInMs
-            if (t >= totalMs) {
-                // Wrap: back to the run-in for another pass.
-                previewProgress = 0f
-                t = 0.0
-                previewPlayer.restartRun()
-                previewPlayer.updateFrame(-1f)
+            val deckProgress = previewPlayer.currentZoneProgress()
+            val t = (android.os.SystemClock.elapsedRealtime() - runStartedAtMs).toDouble()
+            val progress = deckProgress ?: ((t - leadInMs) / overlapMs).toFloat()
+            val shouldWrap = if (deckProgress != null) {
+                progress >= maxProgress
             } else {
-                val progress = (zoneT / overlapMs).toFloat()
-                // The playhead parks at the zone's edges while the run-in/run-out plays.
-                previewProgress = progress.coerceIn(0f, 1f)
+                t >= totalMs
+            }
+            if (shouldWrap) {
+                runStartedAtMs = android.os.SystemClock.elapsedRealtime()
+                previewPlayer.restartRun()
+                val wrapProgress = (-leadInMs / overlapMs).toFloat()
+                previewProgress = wrapProgress
+                previewPlayer.updateFrame(wrapProgress)
+            } else {
+                previewProgress = progress
                 previewPlayer.updateFrame(progress)
             }
-            // The encore - keep the outgoing deck inside its loop region, same as the engine.
-            previewPlayer.applyLoop()
-            // No beat haptics in this window: pressing play must stay vibration-free.
-            delay(frameMs.toLong())
+            delay(16L)
         }
     }
 
-    // Hand curves (and plain envelope switches) ride into the running decks without the
-    // re-arm above - dragging a point must never restart the audio mid-run.
     LaunchedEffect(
         resolvedConfig.volumeCurve, resolvedConfig.eqMode, resolvedConfig.filterMode,
-        resolvedConfig.effectMode,
+        resolvedConfig.effectMode, resolvedConfig.loopMode,
         resolvedConfig.customVolumeOut, resolvedConfig.customVolumeIn,
         resolvedConfig.customEqOut, resolvedConfig.customEqIn,
         resolvedConfig.customFilterOut, resolvedConfig.customFilterIn, resolvedConfig.customEffect,
@@ -321,8 +325,18 @@ fun EditTransitionScreen(
         previewPlayer.updateCurves(resolvedConfig)
     }
 
+    LaunchedEffect(resolvedConfig.zoneStartMs) {
+        previewPlayer.updateOutgoingAnchor(resolvedConfig.zoneStartMs)
+    }
+
     LaunchedEffect(resolvedConfig.userNudgeOffsetMs) {
         previewPlayer.updateIncomingOffset(resolvedConfig.userNudgeOffsetMs)
+    }
+
+    LaunchedEffect(beatInfoB) {
+        previewPlayer.setIncomingDefaultEntryMs(
+            beatInfoB?.mixInPointMs?.takeIf { it >= 0L } ?: 0L
+        )
     }
 
     val handleBack = {
@@ -341,7 +355,6 @@ fun EditTransitionScreen(
         TransitionOption(VolumeCurveMode.CUT_IN_FADE_OUT, stringResource(R.string.volume_option_cut_in_fade_out)),
         TransitionOption(VolumeCurveMode.FADE_IN_CUT_OUT, stringResource(R.string.volume_option_fade_in_cut_out)),
         TransitionOption(VolumeCurveMode.CENTER_CUT, stringResource(R.string.volume_option_center_cut)),
-        TransitionOption(VolumeCurveMode.CUT_IN_FADE_OUT, stringResource(R.string.volume_option_crossfade)),
         TransitionOption(VolumeCurveMode.FADE_IN_FAST_OUT, stringResource(R.string.volume_option_fade_in_fast_out)),
     )
     val eqOptions = listOf(
@@ -359,6 +372,7 @@ fun EditTransitionScreen(
         TransitionOption(FilterTransitionMode.LOW_PASS_IN, stringResource(R.string.filter_option_low_pass_in)),
         TransitionOption(FilterTransitionMode.HIGH_PASS_IN, stringResource(R.string.filter_option_high_pass_in)),
         TransitionOption(FilterTransitionMode.HPF_OUT_LPF_IN, stringResource(R.string.filter_option_hpf_out_lpf_in)),
+        TransitionOption(FilterTransitionMode.HPF_OUT_HPF_IN, stringResource(R.string.filter_option_hpf_out_hpf_in)),
         TransitionOption(FilterTransitionMode.RISE_SWEEP, stringResource(R.string.filter_option_rise_sweep)),
         TransitionOption(FilterTransitionMode.NONE, stringResource(R.string.filter_option_none)),
     )
@@ -386,7 +400,6 @@ fun EditTransitionScreen(
         TransitionOption(TempoMatchMode.ORIGINAL, stringResource(R.string.beatmatch_option_original)),
     )
 
-    val bpmDiff = kotlin.math.abs(bpmA - bpmB)
     val isBpmDivergent = (bpmA > 0f && bpmB > 0f) && !TransitionPreviewPlayer.calculateSpotifyBpmMatch(bpmA, bpmB).first
 
     Box(
@@ -400,17 +413,19 @@ fun EditTransitionScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
         ) {
-            // Top Bar
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
             ) {
                 Text(
                     text = stringResource(R.string.btn_cancel),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White.copy(alpha = 0.9f),
+                    maxLines = 1,
                     modifier = Modifier.hapticClickable(kind = HapticKind.LIGHT) { handleBack() }
                 )
                 Column(
@@ -419,9 +434,11 @@ fun EditTransitionScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.edit_transition_title),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(2.dp))
                     Surface(
@@ -432,9 +449,9 @@ fun EditTransitionScreen(
                         Text(
                             text = stringResource(R.string.edit_transition_beta),
                             style = MaterialTheme.typography.labelSmall,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp),
                         )
                     }
                 }
@@ -449,29 +466,29 @@ fun EditTransitionScreen(
                         containerColor = TransitionPlayheadColor,
                         contentColor = Color.Black,
                     ),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.edit_transition_save),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color.Black
+                        color = Color.Black,
+                        maxLines = 1,
                     )
                 }
             }
 
             Spacer(Modifier.height(12.dp))
 
-            // Outgoing Track Card
             TransitionTrackCardSpotify(
                 track = trackA,
                 bpm = bpmA.toInt(),
                 camelot = keyA,
                 showOrangeDot = isBpmDivergent,
+                onBpmClick = { editingBpmIsTrackA = true },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
 
-            // Waveform Editor
             Spacer(Modifier.height(8.dp))
             Box(
                 modifier = Modifier
@@ -498,8 +515,6 @@ fun EditTransitionScreen(
                     onAnchorChange = { ms -> config = config.copy(zoneStartMs = ms) },
                     onBOffsetChange = { ms -> config = config.copy(userNudgeOffsetMs = ms) },
                     onTogglePreview = {
-                        // No haptic here on purpose: the user asked for a silent play button -
-                        // the sound of the preview itself is the feedback.
                         previewing = !previewing
                         if (!previewing) {
                             previewPlayer.pauseAndReset()
@@ -510,17 +525,14 @@ fun EditTransitionScreen(
                     onRetryWaveB = { waveRetryNonce++ },
                     editSection = curveEditing,
                     onCurvePoints = { owner, points ->
-                        config = config.withCurvePoints(owner, points)
+                        val base = if (config.isAuto) resolvedConfig else config
+                        config = base.withCurvePoints(owner, points)
                     },
                     onDoneEditing = { curveEditing = EditSection.NONE },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
 
-            // Duration pills: 2 / 4 / 8 / 16 bars
-            // A direct row of pills, same look as the Auto/Custom/Fade/Rise ribbon.
-            // The old "4 bars ⌄" toggle hid the choices behind a tap and had no 16-bar
-            // option at all - now every length is one tap away.
             Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier
@@ -560,24 +572,18 @@ fun EditTransitionScreen(
                 }
             }
 
-            // Incoming Track Card
             Spacer(Modifier.height(8.dp))
             TransitionTrackCardSpotify(
                 track = trackB,
                 bpm = bpmB.toInt(),
                 camelot = keyB,
                 showOrangeDot = isBpmDivergent,
+                onBpmClick = { editingBpmIsTrackA = false },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
 
             Spacer(Modifier.height(16.dp))
 
-            // Bottom Controls Block
-            // The six control cards stay visible at all times; tapping one opens
-            // its options as a bottom-sheet popup - the same sheet for every
-            // control, titled and accented like the reference editor's Looping
-            // panel (drag handle, accent bar, option rows, green check).
-            // Row 1: 3 Cards (Volume, EQ, Filter)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -594,8 +600,6 @@ fun EditTransitionScreen(
                     accentColor = TransitionVolumeColor,
                     modifier = Modifier.weight(1f),
                     onClick = {
-                        // A card whose curve is being hand-placed exits the hand edit;
-                        // otherwise it opens its option sheet as usual.
                         if (curveEditing == EditSection.VOLUME) curveEditing = EditSection.NONE
                         else activeSection = EditSection.VOLUME
                     }
@@ -632,7 +636,6 @@ fun EditTransitionScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            // Row 2: 3 Cards (Effects, Looping, Beatmatch)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -671,8 +674,6 @@ fun EditTransitionScreen(
 
             Spacer(Modifier.height(14.dp))
 
-            // Row 3: Preset pills - the full ribbon: Auto keeps its sparkle icon,
-            // and Blend / Wave / Melt / Slam / No transition join Fade and Rise.
             val generalPresets = listOf(
                 MixPreset.AUTO,
                 MixPreset.BLEND,
@@ -681,6 +682,16 @@ fun EditTransitionScreen(
                 MixPreset.WAVE,
                 MixPreset.MELT,
                 MixPreset.SLAM,
+                MixPreset.DISSOLVE,
+                MixPreset.MUFFLE,
+                MixPreset.BRIDGE,
+                MixPreset.LOOP,
+                MixPreset.ECHO_OUT,
+                MixPreset.FILTER_SWEEP,
+                MixPreset.DUB_THROW,
+                MixPreset.REVERB_WASH,
+                MixPreset.VOCAL_HANDOFF,
+                MixPreset.TAPE_STOP,
                 MixPreset.NO_TRANSITION,
                 MixPreset.CUSTOM
             )
@@ -716,11 +727,183 @@ fun EditTransitionScreen(
                 }
             }
 
-            // Option sheets, one per open section
-            // Volume / EQ / Filter / Effects carry the customization button: its press -
-            // or the Custom row - seeds hand points from the current curve and switches
-            // the canvas into point editing. Looping and Beatmatch have no button: their
-            // shapes are regions and switches, not curves.
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFF232323),
+                    contentColor = Color.White,
+                    modifier = Modifier
+                        .weight(1f)
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
+                        .hapticClickable(kind = HapticKind.LIGHT) {
+                            val planToShare = (if (config.isAuto) resolvedConfig else config).toPlan()
+                            val shareCode = planToShare.toShareCode(outBpm = bpmA, inBpm = bpmB)
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("KittyTune Mix", shareCode))
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.edit_transition_config_copied),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                            tint = Color.White,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.edit_transition_copy_config),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFF232323),
+                    contentColor = Color.White,
+                    modifier = Modifier
+                        .weight(1f)
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
+                        .hapticClickable(kind = HapticKind.MEDIUM) {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            val clipText = clipboard?.primaryClip
+                                ?.takeIf { it.itemCount > 0 }
+                                ?.getItemAt(0)
+                                ?.coerceToText(context)
+                                ?.toString()
+                            val parsed = TransitionPlan.fromShareCode(clipText)
+                            if (parsed != null) {
+                                fun applyPastedTrackBpm(isTrackA: Boolean, newBpm: Float) {
+                                    val clampedBpm = newBpm.coerceIn(40f, 240f)
+                                    val targetTrack = if (isTrackA) trackA else trackB
+                                    val targetInfo = if (isTrackA) beatInfoA else beatInfoB
+                                    val songId = targetTrack.id.toString()
+                                    val newPeriodMs = (60_000.0 / clampedBpm).toLong().coerceAtLeast(1L)
+                                    val baseBeatOffset = (targetInfo?.firstBeatOffsetMs ?: 0L).coerceAtLeast(0L) % newPeriodMs
+                                    val barPeriodMs = newPeriodMs * 4L
+                                    val phrasePeriodMs = newPeriodMs * 16L
+                                    val baseDownbeat = (targetInfo?.downbeatOffsetMs?.takeIf { it > 0L } ?: baseBeatOffset) % barPeriodMs
+                                    val basePhrase = (targetInfo?.phraseOffsetMs?.takeIf { it > 0L } ?: baseDownbeat) % phrasePeriodMs
+                                    val updatedEntity = (targetInfo ?: BeatInfoEntity(
+                                        songId = songId,
+                                        bpm = clampedBpm,
+                                        firstBeatOffsetMs = baseBeatOffset,
+                                        confidence = 1f,
+                                    )).copy(
+                                        bpm = clampedBpm,
+                                        firstBeatOffsetMs = baseBeatOffset,
+                                        downbeatOffsetMs = baseDownbeat,
+                                        phraseOffsetMs = basePhrase,
+                                        confidence = maxOf(targetInfo?.confidence ?: 0f, 0.95f),
+                                        downbeatConfidence = maxOf(targetInfo?.downbeatConfidence ?: 0f, 0.65f),
+                                        phraseConfidence = maxOf(targetInfo?.phraseConfidence ?: 0f, 0.60f),
+                                        analysisVersion = BeatInfoEntity.CURRENT_ANALYSIS_VERSION,
+                                        analyzedAt = System.currentTimeMillis(),
+                                    )
+                                    if (isTrackA) beatInfoA = updatedEntity else beatInfoB = updatedEntity
+                                    editorScope.launch(Dispatchers.IO) {
+                                        runCatching {
+                                            AppDatabase.getDatabase(context).beatInfoDao().upsert(updatedEntity)
+                                        }
+                                        withContext(Dispatchers.Main) {
+                                            com.alananasss.kittytune.audio.automix.AutomixManager.notifyBeatInfoUpdated(songId)
+                                        }
+                                    }
+                                }
+                                if (parsed.outBpmOverride in 40f..240f) {
+                                    applyPastedTrackBpm(isTrackA = true, newBpm = parsed.outBpmOverride)
+                                }
+                                if (parsed.inBpmOverride in 40f..240f) {
+                                    applyPastedTrackBpm(isTrackA = false, newBpm = parsed.inBpmOverride)
+                                }
+
+                                val effectiveBpmForPaste = parsed.outBpmOverride.takeIf { it in 40f..240f }
+                                    ?: parsed.inBpmOverride.takeIf { it in 40f..240f }
+                                    ?: previewBpm
+                                val effectiveBeatMsForPaste = 60_000f / effectiveBpmForPaste.coerceIn(60f, 200f)
+
+                                val durA = decodedA?.durationMs?.takeIf { it > 0L } ?: trackA.actualDurationMs
+                                val durB = decodedB?.durationMs?.takeIf { it > 0L } ?: trackB.actualDurationMs
+                                val pastedWindowMs = if (parsed.preset == TransitionPreset.NONE) {
+                                    2_000L
+                                } else {
+                                    (parsed.bars.beats * effectiveBeatMsForPaste).toLong()
+                                }
+                                val safeZoneStart = if (parsed.zoneStartMs >= 0L && durA > 0L) {
+                                    parsed.zoneStartMs.coerceIn(0L, (durA - 1_500L).coerceAtLeast(0L))
+                                } else {
+                                    parsed.zoneStartMs
+                                }
+                                val safeOffset = if (parsed.offsetMs != -1L && durB > 0L) {
+                                    val minB = -(pastedWindowMs - 1_500L).coerceAtLeast(0L)
+                                    val maxB = (durB - 1_500L).coerceAtLeast(0L)
+                                    val clamped = parsed.offsetMs.coerceIn(minB, maxB)
+                                    if (clamped in -49L..-1L) 0L else clamped
+                                } else {
+                                    parsed.offsetMs
+                                }
+                                config = parsed.copy(
+                                    zoneStartMs = safeZoneStart,
+                                    offsetMs = safeOffset,
+                                ).toConfig()
+                                curveEditing = EditSection.NONE
+                                activeSection = EditSection.NONE
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.edit_transition_config_pasted),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.edit_transition_config_invalid),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        },
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentPaste,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                            tint = Color.White,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.edit_transition_paste_config),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
             when (activeSection) {
                 EditSection.VOLUME -> OptionPickerSheet(
                     title = stringResource(R.string.transition_section_volume),
@@ -730,13 +913,15 @@ fun EditTransitionScreen(
                     hint = stringResource(R.string.volume_spotify_hint),
                     onDismiss = { activeSection = EditSection.NONE },
                     onSelect = {
-                        config = config.withCurves(volume = it)
+                        val base = if (config.isAuto) resolvedConfig else config
+                        config = base.withCurves(volume = it)
                         curveEditing = EditSection.NONE
                     },
                     showCustomize = true,
                     customizeSelected = resolvedConfig.hasCustomVolume,
                     onCustomize = {
-                        config = config
+                        val base = if (config.isAuto) resolvedConfig else config
+                        config = base
                             .withCustomEditStarted(CurveOwner.VOLUME_OUT)
                             .withCustomEditStarted(CurveOwner.VOLUME_IN)
                         curveEditing = EditSection.VOLUME
@@ -752,13 +937,15 @@ fun EditTransitionScreen(
                     hint = stringResource(R.string.eq_spotify_hint),
                     onDismiss = { activeSection = EditSection.NONE },
                     onSelect = {
-                        config = config.withCurves(eq = it)
+                        val base = if (config.isAuto) resolvedConfig else config
+                        config = base.withCurves(eq = it)
                         curveEditing = EditSection.NONE
                     },
                     showCustomize = true,
                     customizeSelected = resolvedConfig.hasCustomEq,
                     onCustomize = {
-                        config = config
+                        val base = if (config.isAuto) resolvedConfig else config
+                        config = base
                             .withCustomEditStarted(CurveOwner.EQ_OUT)
                             .withCustomEditStarted(CurveOwner.EQ_IN)
                         curveEditing = EditSection.EQ
@@ -774,13 +961,15 @@ fun EditTransitionScreen(
                     hint = stringResource(R.string.filter_spotify_hint),
                     onDismiss = { activeSection = EditSection.NONE },
                     onSelect = {
-                        config = config.withCurves(filter = it)
+                        val base = if (config.isAuto) resolvedConfig else config
+                        config = base.withCurves(filter = it)
                         curveEditing = EditSection.NONE
                     },
                     showCustomize = true,
                     customizeSelected = resolvedConfig.hasCustomFilter,
                     onCustomize = {
-                        config = config
+                        val base = if (config.isAuto) resolvedConfig else config
+                        config = base
                             .withCustomEditStarted(CurveOwner.FILTER_OUT)
                             .withCustomEditStarted(CurveOwner.FILTER_IN)
                         curveEditing = EditSection.FILTER
@@ -796,15 +985,15 @@ fun EditTransitionScreen(
                     hint = stringResource(R.string.effect_spotify_hint),
                     onDismiss = { activeSection = EditSection.NONE },
                     onSelect = {
-                        // A hand-picked tail is a custom shape; turning it back off
-                        // keeps whatever preset the curves imply.
-                        config = config.withEffect(it)
+                        val base = if (config.isAuto) resolvedConfig else config
+                        config = base.withEffect(it)
                         curveEditing = EditSection.NONE
                     },
                     showCustomize = true,
                     customizeSelected = resolvedConfig.hasCustomCurve(CurveOwner.EFFECT),
                     onCustomize = {
-                        config = config.withCustomEditStarted(CurveOwner.EFFECT)
+                        val base = if (config.isAuto) resolvedConfig else config
+                        config = base.withCustomEditStarted(CurveOwner.EFFECT)
                         curveEditing = EditSection.EFFECTS
                         activeSection = EditSection.NONE
                     },
@@ -818,14 +1007,8 @@ fun EditTransitionScreen(
                     hint = stringResource(R.string.looping_spotify_hint),
                     onDismiss = { activeSection = EditSection.NONE },
                     onSelect = {
-                        config = config.copy(
-                            loopMode = it,
-                            preset = if (it != LoopTransitionMode.NONE && config.preset != MixPreset.CUSTOM) {
-                                MixPreset.CUSTOM
-                            } else {
-                                config.preset
-                            },
-                        )
+                        val base = if (config.isAuto) resolvedConfig else config
+                        config = base.withLoop(it)
                     }
                 )
 
@@ -837,8 +1020,6 @@ fun EditTransitionScreen(
                     hint = stringResource(R.string.beatmatch_spotify_hint),
                     onDismiss = { activeSection = EditSection.NONE },
                     onSelect = {
-                        // The beatmatch is orthogonal to the curve ribbon - it never
-                        // flips the preset, exactly like Spotify's separate screen.
                         config = config.copy(tempoMatch = it)
                     }
                 )
@@ -849,7 +1030,64 @@ fun EditTransitionScreen(
             Spacer(Modifier.height(32.dp))
         }
 
-        // Modal "Discard changes?" dialog
+        val editTargetIsA = editingBpmIsTrackA
+        if (editTargetIsA != null) {
+            val targetTrack = if (editTargetIsA) trackA else trackB
+            val targetInfo = if (editTargetIsA) beatInfoA else beatInfoB
+            val initialBpmInt = (if (editTargetIsA) bpmA else bpmB).toInt().takeIf { it in 40..240 } ?: 120
+            ManualBpmEditDialog(
+                trackTitle = targetTrack.title ?: stringResource(R.string.untitled_track),
+                initialBpm = initialBpmInt,
+                onDismiss = { editingBpmIsTrackA = null },
+                onReanalyze = {
+                    editingBpmIsTrackA = null
+                    if (editTargetIsA) beatInfoA = null else beatInfoB = null
+                    com.alananasss.kittytune.audio.automix.AutomixManager.reanalyzeBeat(targetTrack)
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.edit_bpm_reanalyzing),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+                onSaveBpm = { newBpm ->
+                    val clampedBpm = newBpm.coerceIn(40f, 240f)
+                    val songId = targetTrack.id.toString()
+                    val newPeriodMs = (60_000.0 / clampedBpm).toLong().coerceAtLeast(1L)
+                    val baseBeatOffset = (targetInfo?.firstBeatOffsetMs ?: 0L).coerceAtLeast(0L) % newPeriodMs
+                    val barPeriodMs = newPeriodMs * 4L
+                    val phrasePeriodMs = newPeriodMs * 16L
+                    val baseDownbeat = (targetInfo?.downbeatOffsetMs?.takeIf { it > 0L } ?: baseBeatOffset) % barPeriodMs
+                    val basePhrase = (targetInfo?.phraseOffsetMs?.takeIf { it > 0L } ?: baseDownbeat) % phrasePeriodMs
+                    val updatedEntity = (targetInfo ?: BeatInfoEntity(
+                        songId = songId,
+                        bpm = clampedBpm,
+                        firstBeatOffsetMs = baseBeatOffset,
+                        confidence = 1f,
+                    )).copy(
+                        bpm = clampedBpm,
+                        firstBeatOffsetMs = baseBeatOffset,
+                        downbeatOffsetMs = baseDownbeat,
+                        phraseOffsetMs = basePhrase,
+                        confidence = maxOf(targetInfo?.confidence ?: 0f, 0.95f),
+                        downbeatConfidence = maxOf(targetInfo?.downbeatConfidence ?: 0f, 0.65f),
+                        phraseConfidence = maxOf(targetInfo?.phraseConfidence ?: 0f, 0.60f),
+                        analysisVersion = BeatInfoEntity.CURRENT_ANALYSIS_VERSION,
+                        analyzedAt = System.currentTimeMillis(),
+                    )
+                    if (editTargetIsA) beatInfoA = updatedEntity else beatInfoB = updatedEntity
+                    editingBpmIsTrackA = null
+                    editorScope.launch(Dispatchers.IO) {
+                        runCatching {
+                            AppDatabase.getDatabase(context).beatInfoDao().upsert(updatedEntity)
+                        }
+                        withContext(Dispatchers.Main) {
+                            com.alananasss.kittytune.audio.automix.AutomixManager.notifyBeatInfoUpdated(songId)
+                        }
+                    }
+                },
+            )
+        }
+
         if (showDiscardDialog) {
             BasicAlertDialog(
                 onDismissRequest = { showDiscardDialog = false },
@@ -917,14 +1155,6 @@ fun EditTransitionScreen(
     }
 }
 
-// The options popup, one sheet for every control - modeled on the reference
-// editor's Looping panel: a dark sheet with a drag handle, the control's name
-// next to its accent bar, one row per option with the green check on the chosen
-// one. The controls whose shape is a curve (Volume, EQ, Filter, Effects) also
-// carry the customization pill on the title's right and a Custom row: pressing
-// either seeds hand points from the current curve and switches the canvas into
-// point editing. Looping and Beatmatch have no customize affordance - their
-// options are regions and switches, not curves.
 @Composable
 private fun <T> OptionPickerSheet(
     title: String,
@@ -944,9 +1174,6 @@ private fun <T> OptionPickerSheet(
     ) {
         Spacer(Modifier.height(2.dp))
 
-        // Title row: the accent bar, the control's name, and - for curve controls -
-        // the customization pill on the right, same placement as the reference
-        // editor's bottom bar.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -991,8 +1218,6 @@ private fun <T> OptionPickerSheet(
 
         Spacer(Modifier.height(4.dp))
 
-        // The Custom row, above every named option - the hand-placed curve. Present on
-        // the curve controls only; the green check marks it while points are placed.
         if (showCustomize) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1019,7 +1244,6 @@ private fun <T> OptionPickerSheet(
             }
         }
 
-        // One row per option; the chosen one wears the green check.
         options.forEach { opt ->
             val isOptSelected = opt.value == selected && !(showCustomize && customizeSelected)
             Row(
@@ -1129,6 +1353,7 @@ private fun TransitionTrackCardSpotify(
     bpm: Int,
     camelot: String?,
     showOrangeDot: Boolean = false,
+    onBpmClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -1164,22 +1389,42 @@ private fun TransitionTrackCardSpotify(
             )
         }
         Column(horizontalAlignment = Alignment.End) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (showOrangeDot) {
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = if (onBpmClick != null) Color.White.copy(alpha = 0.10f) else Color.Transparent,
+                modifier = if (onBpmClick != null) {
+                    Modifier.hapticClickable(kind = HapticKind.LIGHT) { onBpmClick() }
+                } else Modifier,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    if (showOrangeDot) {
+                        Text(
+                            text = "● ",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFFFF9800),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     Text(
-                        text = "● ",
+                        text = if (bpm > 0) stringResource(R.string.mix_badge_bpm_only, bpm)
+                        else stringResource(R.string.mix_bpm_unknown),
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFFFF9800),
-                        fontWeight = FontWeight.Bold
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontWeight = FontWeight.SemiBold
                     )
+                    if (onBpmClick != null) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.size(11.dp),
+                            tint = Color.White.copy(alpha = 0.55f),
+                        )
+                    }
                 }
-                Text(
-                    text = if (bpm > 0) stringResource(R.string.mix_badge_bpm_only, bpm)
-                    else stringResource(R.string.mix_bpm_unknown),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontWeight = FontWeight.SemiBold
-                )
             }
             Spacer(Modifier.height(3.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1190,6 +1435,200 @@ private fun TransitionTrackCardSpotify(
                         style = MaterialTheme.typography.labelMedium,
                         color = Color.White.copy(alpha = 0.65f),
                     )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ManualBpmEditDialog(
+    trackTitle: String,
+    initialBpm: Int,
+    onDismiss: () -> Unit,
+    onReanalyze: () -> Unit,
+    onSaveBpm: (Float) -> Unit,
+) {
+    var bpmText by remember(initialBpm) { mutableStateOf(initialBpm.toString()) }
+    val parsedBpm = bpmText.toFloatOrNull()
+    val valid = parsedBpm != null && parsedBpm in 40f..240f
+
+    fun setRounded(v: Float) {
+        val clamped = kotlin.math.round(v).toInt().coerceIn(40, 240)
+        bpmText = clamped.toString()
+    }
+
+    BasicAlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF1E1E1E),
+            contentColor = Color.White,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(R.string.edit_bpm_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = trackTitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.65f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(16.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF2B2B2B),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            1.dp,
+                            if (valid) TransitionPlayheadColor.copy(alpha = 0.6f) else Color(0xFFFF5252),
+                            RoundedCornerShape(14.dp),
+                        ),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        BasicTextField(
+                            value = bpmText,
+                            onValueChange = { raw ->
+                                val filtered = raw.filter { it.isDigit() || it == '.' }.take(5)
+                                bpmText = filtered
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            textStyle = MaterialTheme.typography.headlineMedium.copy(
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                            ),
+                            cursorBrush = SolidColor(TransitionPlayheadColor),
+                            modifier = Modifier.width(100.dp),
+                        )
+                        Text(
+                            text = "BPM",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White.copy(alpha = 0.6f),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    val quickActions = listOf(
+                        "÷2" to { setRounded((parsedBpm ?: initialBpm.toFloat()) / 2f) },
+                        "−1" to { setRounded((parsedBpm ?: initialBpm.toFloat()) - 1f) },
+                        "+1" to { setRounded((parsedBpm ?: initialBpm.toFloat()) + 1f) },
+                        "×2" to { setRounded((parsedBpm ?: initialBpm.toFloat()) * 2f) },
+                    )
+                    quickActions.forEach { (label, action) ->
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color(0xFF2E2E2E),
+                            contentColor = Color.White,
+                            modifier = Modifier
+                                .weight(1f)
+                                .hapticClickable(kind = HapticKind.LIGHT) { action() },
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color.White.copy(alpha = 0.08f),
+                    contentColor = Color.White,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .hapticClickable(kind = HapticKind.LIGHT) { onReanalyze() },
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(vertical = 9.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = Color.White.copy(alpha = 0.85f),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.edit_bpm_reanalyze),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.btn_cancel),
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Button(
+                        onClick = { parsedBpm?.let(onSaveBpm) },
+                        enabled = valid,
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = TransitionPlayheadColor,
+                            contentColor = Color.Black,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.edit_transition_save),
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Black,
+                        )
+                    }
                 }
             }
         }
@@ -1230,6 +1669,15 @@ fun transitionMixPresetIcon(preset: MixPreset): ImageVector = when (preset) {
     MixPreset.MELT -> Icons.Rounded.Album
     MixPreset.SLAM -> Icons.Rounded.FlashOn
     MixPreset.DISSOLVE -> Icons.Rounded.BlurOn
+    MixPreset.MUFFLE -> Icons.Rounded.Waves
+    MixPreset.BRIDGE -> Icons.Rounded.CompareArrows
+    MixPreset.LOOP -> Icons.Rounded.Refresh
+    MixPreset.ECHO_OUT -> Icons.Rounded.GraphicEq
+    MixPreset.FILTER_SWEEP -> Icons.Rounded.Tune
+    MixPreset.DUB_THROW -> Icons.Rounded.Album
+    MixPreset.REVERB_WASH -> Icons.Rounded.BlurOn
+    MixPreset.VOCAL_HANDOFF -> Icons.Rounded.Mic
+    MixPreset.TAPE_STOP -> Icons.Rounded.Album
     MixPreset.NO_TRANSITION -> Icons.Rounded.Album
     MixPreset.CUSTOM -> Icons.Rounded.Tune
 }
@@ -1250,6 +1698,15 @@ private fun transitionPresetTitleRes(preset: MixPreset): Int = when (preset) {
     MixPreset.MELT -> R.string.edit_transition_preset_melt
     MixPreset.SLAM -> R.string.edit_transition_preset_slam
     MixPreset.DISSOLVE -> R.string.edit_transition_preset_dissolve
+    MixPreset.MUFFLE -> R.string.edit_transition_preset_muffle
+    MixPreset.BRIDGE -> R.string.edit_transition_preset_bridge
+    MixPreset.LOOP -> R.string.edit_transition_preset_loop
+    MixPreset.ECHO_OUT -> R.string.edit_transition_preset_echo_out
+    MixPreset.FILTER_SWEEP -> R.string.edit_transition_preset_filter_sweep
+    MixPreset.DUB_THROW -> R.string.edit_transition_preset_dub_throw
+    MixPreset.REVERB_WASH -> R.string.edit_transition_preset_reverb_wash
+    MixPreset.VOCAL_HANDOFF -> R.string.edit_transition_preset_vocal_handoff
+    MixPreset.TAPE_STOP -> R.string.edit_transition_preset_tape_stop
     MixPreset.NO_TRANSITION -> R.string.edit_transition_preset_none
 }
 
@@ -1269,6 +1726,15 @@ private fun TransitionPreset.toMixPresetForConnector(): MixPreset = when (this) 
     TransitionPreset.MELT -> MixPreset.MELT
     TransitionPreset.SLAM -> MixPreset.SLAM
     TransitionPreset.DISSOLVE -> MixPreset.DISSOLVE
+    TransitionPreset.MUFFLE -> MixPreset.MUFFLE
+    TransitionPreset.BRIDGE -> MixPreset.BRIDGE
+    TransitionPreset.LOOP -> MixPreset.LOOP
+    TransitionPreset.ECHO_OUT -> MixPreset.ECHO_OUT
+    TransitionPreset.FILTER_SWEEP -> MixPreset.FILTER_SWEEP
+    TransitionPreset.DUB_THROW -> MixPreset.DUB_THROW
+    TransitionPreset.REVERB_WASH -> MixPreset.REVERB_WASH
+    TransitionPreset.VOCAL_HANDOFF -> MixPreset.VOCAL_HANDOFF
+    TransitionPreset.TAPE_STOP -> MixPreset.TAPE_STOP
     TransitionPreset.NONE -> MixPreset.NO_TRANSITION
     TransitionPreset.CUSTOM -> MixPreset.CUSTOM
 }

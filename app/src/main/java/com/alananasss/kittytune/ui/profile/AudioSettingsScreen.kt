@@ -42,10 +42,6 @@ import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.player.audio.EqualizerSheet
 import kotlin.math.roundToInt
 
-/**
- * The Audio category folder hub:
- * Playback, Sound & Output, Transitions & Mix, Sleep Timer, Haptic Feedback.
- */
 @Composable
 fun AudioSettingsScreen(
     navController: NavController,
@@ -59,10 +55,6 @@ fun AudioSettingsScreen(
     )
 }
 
-/**
- * Audio Playback subpage:
- * Autoplay, queue persistence, position saving, YouTube fallback, speed.
- */
 @Composable
 fun AudioPlaybackSettingsScreen(
     onBackClick: () -> Unit,
@@ -318,11 +310,6 @@ fun AudioPlaybackSettingsScreen(
     }
 }
 
-/**
- * Sound & Output subpage:
- * Equalizer, volume normalization, mono audio, DRM download,
- * USB DAC & bit-perfect audio, audio path diagnostics.
- */
 @Composable
 fun AudioQualitySettingsScreen(
     onBackClick: () -> Unit,
@@ -542,13 +529,18 @@ fun AudioQualitySettingsScreen(
                         val usbStatusText = when {
                             usbStatus.reason == "android_version" -> stringResource(R.string.usb_status_android_version)
                             usbStatus.reason == "track_format_mismatch" -> stringResource(R.string.usb_status_track_mismatch)
+                            usbStatus.bitPerfectActive && !usbStatus.trackVerified ->
+                                stringResource(R.string.usb_status_verifying) +
+                                    if (usbStatus.activeSampleRate > 0) " · ${usbStatus.activeSampleRate / 1000} kHz" else ""
+                            usbStatus.bitPerfectActive && !usbStatus.volumeForcedToMax ->
+                                stringResource(R.string.usb_status_active) +
+                                    (if (usbStatus.activeSampleRate > 0) " · ${usbStatus.activeSampleRate / 1000} kHz" else "") +
+                                    "\n" + stringResource(R.string.usb_status_volume_warning)
                             usbStatus.bitPerfectActive -> stringResource(R.string.usb_status_active) +
                                     if (usbStatus.activeSampleRate > 0) " · ${usbStatus.activeSampleRate / 1000} kHz" else ""
                             usbStatus.usbDacConnected -> stringResource(R.string.usb_status_unsupported)
                             else -> stringResource(R.string.usb_status_no_device)
                         }
-                        // Bit-perfect and automix cannot coexist (two decks cannot be summed
-                        // bit-exactly): say so instead of silently falling back to hard switches.
                         val usbSubtitle = if (automixConflictsWithBitPerfect) {
                             usbStatusText + "\n" + stringResource(R.string.usb_automix_conflict)
                         } else usbStatusText
@@ -561,7 +553,7 @@ fun AudioQualitySettingsScreen(
                             onSwitchChange = { on ->
                                 usbBitPerfect = on
                                 prefs.setUsbBitPerfect(on)
-                                com.alananasss.kittytune.audio.usb.UsbAudioManager.refresh()
+                                com.alananasss.kittytune.audio.usb.UsbAudioManager.onSettingsChanged()
                             },
                             highlightKey = "pref_usb_bit_perfect"
                         )
@@ -583,13 +575,12 @@ fun AudioQualitySettingsScreen(
                             onSwitchChange = { on ->
                                 dapExclusive = on
                                 prefs.setDapAaudioExclusive(on)
-                                com.alananasss.kittytune.audio.usb.UsbAudioManager.refresh()
+                                com.alananasss.kittytune.audio.usb.UsbAudioManager.onSettingsChanged()
                             },
                             highlightKey = "pref_dap_exclusive"
                         )
                     }
 
-                    // Audio path diagnostics - under the USB DAC / Bit-Perfect section.
                     AudioPathHeroCard(
                         playerViewModel = playerViewModel,
                         onOpen = hapticAction(HapticKind.UI) { showAudioPathSheet = true },
@@ -609,10 +600,6 @@ fun AudioQualitySettingsScreen(
     }
 }
 
-/**
- * Transitions & Mix subpage:
- * Crossfade and DJ Automix.
- */
 @Composable
 fun AudioTransitionsSettingsScreen(
     onBackClick: () -> Unit,
@@ -637,8 +624,15 @@ fun AudioTransitionsSettingsScreen(
     var automixStartOffsetMode by remember { mutableStateOf(prefs.getAutomixStartOffsetMode()) }
     var automixStartOffsetCustomSec by remember { mutableStateOf(prefs.getAutomixStartOffsetCustomSec()) }
     var automixIndicator by remember { mutableStateOf(prefs.getAutomixIndicatorEnabled()) }
+    var automixEngineMode by remember { mutableStateOf(prefs.getAutomixEngineMode()) }
+    val automixModelsState by com.alananasss.kittytune.audio.automix.AutomixModels.state.collectAsState()
+    val automixSelfTest by com.alananasss.kittytune.audio.automix.AutomixModels.selfTestStatus.collectAsState()
+    val onnxBeatDiag by com.alananasss.kittytune.audio.automix.OnnxBeatTracker.diagnosticFlow.collectAsState()
+    val onnxVocalDiag by com.alananasss.kittytune.audio.automix.OnnxVocalTracker.diagnosticFlow.collectAsState()
 
     var showAutomixOverlapDialog by remember { mutableStateOf(false) }
+    var showAutomixEngineDialog by remember { mutableStateOf(false) }
+    var showAutomixModelsDialog by remember { mutableStateOf(false) }
     var showAutomixStartOffsetDialog by remember { mutableStateOf(false) }
     var showCrossfadeDurationDialog by remember { mutableStateOf(false) }
 
@@ -671,6 +665,84 @@ fun AudioTransitionsSettingsScreen(
                 }
             }
         )
+    }
+
+    if (showAutomixEngineDialog) {
+        var tempEngine by remember { mutableStateOf(automixEngineMode) }
+        val engineOptions = listOf(
+            Triple(
+                PlayerPreferences.AUTOMIX_ENGINE_KOTLIN,
+                stringResource(R.string.automix_engine_mode_a_title),
+                stringResource(R.string.automix_engine_mode_a_desc),
+            ),
+            Triple(
+                PlayerPreferences.AUTOMIX_ENGINE_CPP_STRETCH,
+                stringResource(R.string.automix_engine_mode_b_title),
+                stringResource(R.string.automix_engine_mode_b_desc),
+            ),
+            Triple(
+                PlayerPreferences.AUTOMIX_ENGINE_AI_ONNX,
+                stringResource(R.string.automix_engine_mode_c_title),
+                stringResource(R.string.automix_engine_mode_c_desc),
+            ),
+        )
+        AlertDialog(
+            onDismissRequest = { showAutomixEngineDialog = false },
+            title = { Text(stringResource(R.string.automix_engine_mode_title)) },
+            text = {
+                Column {
+                    engineOptions.forEach { (mode, title, desc) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { tempEngine = mode }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = tempEngine == mode,
+                                onClick = { tempEngine = mode }
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(text = title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        automixEngineMode = tempEngine
+                        prefs.setAutomixEngineMode(tempEngine)
+                        com.alananasss.kittytune.audio.automix.AutomixManager.onAiModelsReady()
+                        showAutomixEngineDialog = false
+                        if (tempEngine == PlayerPreferences.AUTOMIX_ENGINE_AI_ONNX &&
+                            !com.alananasss.kittytune.audio.automix.AutomixModels.isReady
+                        ) {
+                            showAutomixModelsDialog = true
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.btn_ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAutomixEngineDialog = false }) {
+                    Text(stringResource(R.string.btn_cancel))
+                }
+            }
+        )
+    }
+
+    if (showAutomixModelsDialog) {
+        AutomixModelsManagerDialog(onDismiss = { showAutomixModelsDialog = false })
     }
 
     if (showAutomixOverlapDialog) {
@@ -859,7 +931,7 @@ fun AudioTransitionsSettingsScreen(
                             subtitle = stringResource(R.string.pref_crossfade_sub),
                             hasSwitch = true,
                             switchState = crossfadeEnabled,
-                            onSwitchChange = { 
+                            onSwitchChange = {
                                 crossfadeEnabled = it
                                 prefs.setCrossfadeEnabled(it)
                             },
@@ -949,8 +1021,6 @@ fun AudioTransitionsSettingsScreen(
                             onSwitchChange = {
                                 automixEnabled = it
                                 prefs.setAutomixEnabled(it)
-                                // Turning Mix on restores playlist order: pair transitions
-                                // only fire on the exact track sequence they were saved for.
                                 playerViewModel.onAutomixEnabledChanged(it)
                                 if (it) {
                                     crossfadeEnabled = true
@@ -969,6 +1039,50 @@ fun AudioTransitionsSettingsScreen(
                             exit = shrinkVertically() + fadeOut()
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                val engineModeLabel = when (automixEngineMode) {
+                                    PlayerPreferences.AUTOMIX_ENGINE_KOTLIN -> stringResource(R.string.automix_engine_mode_a_title)
+                                    PlayerPreferences.AUTOMIX_ENGINE_CPP_STRETCH -> stringResource(R.string.automix_engine_mode_b_title)
+                                    else -> stringResource(R.string.automix_engine_mode_c_title)
+                                }
+                                SettingsItem(
+                                    shape = RoundedCornerShape(4.dp),
+                                    title = stringResource(R.string.automix_engine_mode_title),
+                                    subtitle = engineModeLabel,
+                                    onClick = hapticAction(HapticKind.UI) { showAutomixEngineDialog = true }
+                                )
+                                if (automixEngineMode == PlayerPreferences.AUTOMIX_ENGINE_AI_ONNX) {
+                                    val modelSubtitle = when (val st = automixModelsState) {
+                                        is com.alananasss.kittytune.audio.automix.AutomixModels.State.Ready -> {
+                                            stringResource(R.string.automix_ai_models_ready) +
+                                                if (onnxBeatDiag != "idle" || onnxVocalDiag != "idle") "\nBeat: $onnxBeatDiag · Vocal: $onnxVocalDiag" else ""
+                                        }
+                                        is com.alananasss.kittytune.audio.automix.AutomixModels.State.Downloading ->
+                                            stringResource(R.string.automix_ai_models_downloading, (st.progress * 100f).roundToInt())
+                                        is com.alananasss.kittytune.audio.automix.AutomixModels.State.Failed -> {
+                                            val err = com.alananasss.kittytune.audio.automix.AutomixModels.lastError
+                                            stringResource(R.string.automix_ai_models_failed) +
+                                                if (!err.isNullOrBlank()) " ($err)" else ""
+                                        }
+                                        is com.alananasss.kittytune.audio.automix.AutomixModels.State.Missing ->
+                                            stringResource(R.string.automix_ai_models_missing)
+                                    }
+                                    SettingsItem(
+                                        shape = RoundedCornerShape(4.dp),
+                                        title = stringResource(R.string.automix_ai_models_title),
+                                        subtitle = modelSubtitle,
+                                        onClick = hapticAction(HapticKind.UI) {
+                                            showAutomixModelsDialog = true
+                                        }
+                                    )
+                                    SettingsItem(
+                                        shape = RoundedCornerShape(4.dp),
+                                        title = stringResource(R.string.automix_ai_selftest_title),
+                                        subtitle = automixSelfTest ?: stringResource(R.string.automix_ai_selftest_desc),
+                                        onClick = hapticAction(HapticKind.UI) {
+                                            com.alananasss.kittytune.audio.automix.AutomixModels.runSelfTest()
+                                        }
+                                    )
+                                }
                                 SettingsItem(
                                     shape = RoundedCornerShape(4.dp),
                                     title = stringResource(R.string.automix_overlap_mode),
@@ -990,6 +1104,7 @@ fun AudioTransitionsSettingsScreen(
                                     onSwitchChange = {
                                         automixTempoMatch = it
                                         prefs.setAutomixTempoMatchEnabled(it)
+                                        com.alananasss.kittytune.audio.automix.AutomixManager.clearPlan()
                                     }
                                 )
                                 SettingsItem(
@@ -1001,6 +1116,7 @@ fun AudioTransitionsSettingsScreen(
                                     onSwitchChange = {
                                         automixHarmonicMix = it
                                         prefs.setAutomixHarmonicMixEnabled(it)
+                                        com.alananasss.kittytune.audio.automix.AutomixManager.clearPlan()
                                     }
                                 )
                                 SettingsItem(
@@ -1012,6 +1128,7 @@ fun AudioTransitionsSettingsScreen(
                                     onSwitchChange = {
                                         automixDynamicMix = it
                                         prefs.setAutomixDynamicMixPointsEnabled(it)
+                                        com.alananasss.kittytune.audio.automix.AutomixManager.clearPlan()
                                     }
                                 )
                                 SettingsItem(
@@ -1023,6 +1140,19 @@ fun AudioTransitionsSettingsScreen(
                                     onSwitchChange = {
                                         automixBassDucking = it
                                         prefs.setAutomixBassDuckingEnabled(it)
+                                        com.alananasss.kittytune.audio.automix.AutomixManager.clearPlan()
+                                    }
+                                )
+                                AutomixProSettingsItems(automixEngineMode = automixEngineMode)
+                                SettingsItem(
+                                    shape = RoundedCornerShape(4.dp),
+                                    title = stringResource(R.string.pref_automix_indicator_title),
+                                    subtitle = stringResource(R.string.pref_automix_indicator_desc),
+                                    hasSwitch = true,
+                                    switchState = automixIndicator,
+                                    onSwitchChange = {
+                                        automixIndicator = it
+                                        prefs.setAutomixIndicatorEnabled(it)
                                     }
                                 )
                                 SettingsItem(
@@ -1032,13 +1162,13 @@ fun AudioTransitionsSettingsScreen(
                                         bottomStart = 24.dp,
                                         bottomEnd = 24.dp
                                     ),
-                                    title = stringResource(R.string.pref_automix_indicator_title),
-                                    subtitle = stringResource(R.string.pref_automix_indicator_desc),
+                                    title = stringResource(R.string.automix_debug_overlay_title),
+                                    subtitle = stringResource(R.string.automix_debug_overlay_desc),
                                     hasSwitch = true,
-                                    switchState = automixIndicator,
+                                    switchState = automixDebugOverlay,
                                     onSwitchChange = {
-                                        automixIndicator = it
-                                        prefs.setAutomixIndicatorEnabled(it)
+                                        automixDebugOverlay = it
+                                        prefs.setAutomixDebugOverlayEnabled(it)
                                     }
                                 )
                             }
@@ -1050,10 +1180,6 @@ fun AudioTransitionsSettingsScreen(
     }
 }
 
-/**
- * Sleep Timer subpage:
- * Fade out and duration.
- */
 @Composable
 fun AudioSleepTimerSettingsScreen(
     onBackClick: () -> Unit
@@ -1137,7 +1263,7 @@ fun AudioSleepTimerSettingsScreen(
                             subtitle = stringResource(R.string.sleep_timer_fade_subtitle, fadeDuration),
                             hasSwitch = true,
                             switchState = fadeEnabled,
-                            onSwitchChange = { 
+                            onSwitchChange = {
                                 fadeEnabled = it
                                 prefs.setSleepTimerFadeEnabled(it)
                             },

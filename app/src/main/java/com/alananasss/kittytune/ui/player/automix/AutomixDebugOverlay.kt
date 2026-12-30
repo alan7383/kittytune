@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.sp
 import com.alananasss.kittytune.audio.automix.AutomixManager
 import com.alananasss.kittytune.utils.makeTimeString
 
-/** Observe position inside this restart scope, not the surrounding player layout. */
 @Composable
 fun AutomixDebugOverlay(
     currentPosition: () -> Long,
@@ -34,6 +33,7 @@ fun AutomixDebugOverlay(
     modifier: Modifier = Modifier,
 ) {
     val debugInfo by AutomixManager.automixDebugInfo.collectAsState()
+    val heldTriggerMs by AutomixManager.heldTriggerTimeMs.collectAsState()
 
     val mono = MaterialTheme.typography.labelSmall.copy(
         fontSize = 9.sp,
@@ -51,10 +51,17 @@ fun AutomixDebugOverlay(
         val dbg = debugInfo
         if (dbg != null) {
             Text(
-                text = "AUTOMIX  ${dbg.status}",
+                text = "AUTOMIX  ${dbg.status}" + (dbg.engineTag?.let { "  [$it]" } ?: ""),
                 style = mono,
                 color = Color.White
             )
+            dbg.aiStatus?.let {
+                Text(
+                    text = "ai: $it",
+                    style = mono,
+                    color = Color(0xFF80CBC4)
+                )
+            }
             Text(
                 text = "out: ${dbg.outBpm?.let { "%.1f bpm".format(it) } ?: "—"}" +
                     (dbg.outConfidence?.let { "  conf %.2f".format(it) } ?: "") +
@@ -69,10 +76,37 @@ fun AutomixDebugOverlay(
                 style = mono,
                 color = Color.White.copy(alpha = 0.85f)
             )
-            if (dbg.triggerTimeMs != null) {
-                val remainingS = ((dbg.triggerTimeMs - currentPositionMs) / 1000).coerceAtLeast(0)
+            dbg.refusalDetail?.let {
                 Text(
-                    text = "mix @ ${makeTimeString(dbg.triggerTimeMs)} (in ${remainingS}s)" +
+                    text = "why: ${dbg.refusalCode} - $it",
+                    style = mono,
+                    color = Color(0xFFFFB74D)
+                )
+            }
+            dbg.gates?.let {
+                Text(
+                    text = "gates: $it",
+                    style = mono,
+                    color = Color.White.copy(alpha = 0.6f)
+                )
+            }
+            if (dbg.kickLockMs != null || dbg.bassSwapPct != null) {
+                val parts = buildList {
+                    dbg.kickLockMs?.let { add("kick lock %+.0f ms".format(it)) }
+                    dbg.bassSwapPct?.let { add("bass swap $it%") }
+                }.joinToString("  ·  ")
+                Text(
+                    text = parts,
+                    style = mono,
+                    color = Color.White.copy(alpha = 0.7f)
+                )
+            }
+            if (dbg.triggerTimeMs != null) {
+                val shownTrigger = heldTriggerMs ?: dbg.triggerTimeMs
+                val remainingS = ((shownTrigger - currentPositionMs) / 1000).coerceAtLeast(0)
+                Text(
+                    text = "mix @ ${makeTimeString(shownTrigger)} (in ${remainingS}s)" +
+                        (if (heldTriggerMs != null) "  [lyrics hold]" else "") +
                         (dbg.incomingStartMs?.let { "  from ${makeTimeString(it)}" } ?: "") +
                         (dbg.tempoRatio?.let { "  tempo ×%.3f".format(it) } ?: "") +
                         (dbg.pitchRatio?.takeIf { it != 1f }?.let { "  pitch ×%.3f".format(it) } ?: ""),

@@ -158,12 +158,6 @@ enum class TrackSortBy {
     RECENTLY_ADDED, FIRST_ADDED, TITLE_AZ, ARTIST_AZ
 }
 
-/**
- * What a Mix-mode row renders to the right of the track title: the analyzed tempo on the first
- * line, the Camelot badge (coloured by the wheel) plus the track's duration on the second.
- * [fit] is the harmonic fit against the currently playing track — kept for future colouring
- * of the whole card, not just the badge.
- */
 data class MixBadgeUi(
     val bpm: Int,
     val camelot: String?,
@@ -231,8 +225,6 @@ fun PlaylistDetailScreen(
     var playlistArtists by remember(playlistId) { mutableStateOf<List<com.alananasss.kittytune.data.spotify.SpotifyArtistRef>>(cachedSnapshot?.playlistArtists ?: emptyList()) }
     var isLoading by remember(playlistId) { mutableStateOf(cachedSnapshot == null) }
     var defaultIcon by remember { mutableStateOf<ImageVector?>(null) }
-    // True when this radio was already saved to the library, so its snapshot is
-    // shown instead of replacing it with a fresh (and potentially empty) fetch.
     var hasSavedRadio by remember(playlistId) { mutableStateOf(false) }
 
     val downloadProgress by DownloadManager.downloadProgress.collectAsState()
@@ -258,19 +250,6 @@ fun PlaylistDetailScreen(
         }
     }
 
-    /**
-     * Display and provider-agnostic key for this route.
-     *
-     * Kept byte-for-byte as it has always been computed, because [stableId] is
-     * derived from it and indexes the local download database. Normalizing it
-     * "properly" would change every hash and orphan playlists the user already
-     * downloaded, so it stays a frozen key rather than a source of truth.
-     *
-     * Spotify ids are NOT read from here. They go through [SpotifyRepository],
-     * which normalizes them in one place via SpotifyIds; passing a half-stripped
-     * string down here is what used to ship `spotify:playlist:playlist:<id>`
-     * upstream and render an empty playlist.
-     */
     val cleanIdStr = decodedPlaylistId
         .replace("spotify_playlist:", "")
         .replace("spotify_album:", "")
@@ -305,16 +284,6 @@ fun PlaylistDetailScreen(
             cleanIdStr.contains("discover/sets/") ||
             cleanIdStr.contains("your-playback")
 
-    /**
-     * Canonical id for external providers.
-     *
-     * Search/home build playlist ids with the provider-canonical hash
-     * (SpotifyModels, DeezerSearchRepository, ...), while this screen used to
-     * hash the cleaned route (`abs(cleanId.hashCode())`, or the raw numeric id
-     * for Deezer). Same Spotify playlist therefore had two ids depending on
-     * where it was liked from. External routes now use the canonical hash so
-     * one playlist is one library entry; SoundCloud keeps the historic logic.
-     */
     val suggestions = remember(currentIdLong) { PlaylistSuggestions(currentIdLong) }
     val stableId = remember(playlistId, cleanIdStr, currentIdLong, isSystemPlaylistRoute) {
         val lowerRoute = decodedPlaylistId.lowercase()
@@ -374,18 +343,10 @@ fun PlaylistDetailScreen(
         }
     }
 
-    /** Pre-fix id for migration: likes/rows stored under this must also count. */
     val legacyStableId = remember(playlistId, cleanIdStr, currentIdLong, isSystemPlaylistRoute) {
         com.alananasss.kittytune.data.local.ExternalPlaylists.legacyDetailStableId(cleanIdStr, currentIdLong, isSystemPlaylistRoute)
     }
 
-    /**
-     * The Spotify entity id for this route, or null when this is not a Spotify
-     * route. Read from [decodedPlaylistId] rather than [cleanIdStr]: the Spotify
-     * repositories normalize internally, so handing them the untouched route is
-     * what keeps a full URN intact. Callers that receive null are not Spotify
-     * routes and must not call into the repository.
-     */
     val spotifyRouteId = remember(decodedPlaylistId) {
         val isSpotifyRoute = decodedPlaylistId.startsWith("spotify", ignoreCase = true) ||
                 decodedPlaylistId.startsWith("station_spotify:", ignoreCase = true)
@@ -416,35 +377,12 @@ fun PlaylistDetailScreen(
 
     var playlistPermalinkUrl by remember { mutableStateOf<String?>(null) }
 
-    /**
-     * Where tapping the creator's name should go, or null when there is nothing
-     * resolvable to open.
-     *
-     * Only ever a real identifier. A playlist's creator name is a free-form
-     * string, not an identity: for a Spotify community playlist the header shows
-     * "By <owner name>" with `id == 0L`, no `urn` and no `permalink`. Routing on
-     * that name built `profile:Hiver`, and the profile screen resolved it by
-     * searching Spotify for an artist called "Hiver" — landing on an unrelated
-     * verified profile with its own listener count. A name is never an identity,
-     * so a name-only creator gets no link at all rather than a guessed one.
-     *
-     * Mirrors the desktop, which gates the same block on `id > 0` and renders
-     * plain text otherwise.
-     */
     val playlistCreatorNavId = remember(playlistUser) {
         com.alananasss.kittytune.domain.playlistCreatorNavId(playlistUser)
     }
 
     val isLikesScreen = playlistId == "likes" || playlistId.startsWith("liked_by:")
     val isSpotifyRadio = playlistId.startsWith("spotify_radio:") || playlistId.startsWith("station_spotify:")
-    /*
-     * A radio is saved under the route that knows how it was generated, not under
-     * the playlist it happened to resolve to. Spotify's "radio" is often an
-     * editorial playlist (or a synthetic one built from recommendations) and
-     * YouTube's is a mix URL; neither can be fetched back from just its id, which
-     * is why a liked radio used to open empty. Keeping the seed lets the library
-     * reopen the same radio and match the tracks saved with it.
-     */
     val radioRoutePermalink = remember(playlistId, spotifyRouteId) {
         when {
             playlistId.startsWith("yt_radio:") -> playlistId
@@ -456,17 +394,6 @@ fun PlaylistDetailScreen(
         }
     }
     val isSpecialSystemScreen = isLikesScreen || playlistId == "downloads" || playlistId == "local_files" || isSystemPlaylistRoute || isSpotifyRadio || playlistId.startsWith("yt_radio:") || playlistId.startsWith("tidal_radio:") || playlistId.startsWith("deezer_radio:") || playlistId.startsWith("qobuz_radio:") || playlistId.startsWith("station:") || playlistId.startsWith("station_artist:") || playlistId.startsWith("spotify:")
-    // Drag-and-drop is enabled for ANY playlist whose order the app can
-    // persist: user-created, downloaded, local
-    // (created in the app, id < 0), and anything saved to the library
-    // (playlistInDb != null — importing creates refs with addedAt).
-    //
-    // isSpecialSystemScreen used to cut off the ENTIRE "spotify:" prefix — together with
-    // imported spotify:playlist:… entries that do have refs in the database and whose
-    // order is persisted by stableId. For them, drag-and-drop silently did nothing:
-    // ReorderableItem simply was never built. Now imported playlists (playlists
-    // that are neither radio nor albums) are exempted from that cut-off. Radio, stations,
-    // albums, and system lists keep a fixed order.
     val isImportedReorderablePlaylist = playlistInDb != null &&
         (playlistId.startsWith("spotify:playlist:") || playlistId.startsWith("spotify_playlist:") ||
             playlistId.startsWith("deezer:playlist:") || playlistId.startsWith("tidal:playlist:") ||
@@ -478,10 +405,6 @@ fun PlaylistDetailScreen(
         (!isSpecialSystemScreen || isImportedReorderablePlaylist)
 
     val listState = rememberLazyListState()
-    // Manual reorder counter: tracksToDisplay / tracksFilteredByVibe are
-    // remember(...) lists, and mutating the SnapshotStateList does not change their keys.
-    // Without this tick, drag-and-drop in a sorted/filtered view moved the
-    // "raw" list while the screen kept showing a stale derived order.
     var reorderTick by remember { mutableStateOf(0) }
     val shareUrl = remember(playlistId, currentIdLong, playlistPermalinkUrl, playlistUser) {
         when {
@@ -595,7 +518,6 @@ fun PlaylistDetailScreen(
         }
     }
 
-    // The order each removed track was taken from, to put it back there if that is undone.
     val removedFrom = remember(playlistId) { HashMap<Long, List<Long>>() }
     LaunchedEffect(stableId, playlistId) {
         DownloadManager.trackPutBack.collect { back ->
@@ -736,30 +658,18 @@ fun PlaylistDetailScreen(
         mutableStateOf(if (playlistId == "downloads") DownloadsChoices.sort(context) else TrackSortBy.RECENTLY_ADDED)
     }
     var downloadsFilter by remember(playlistId) { mutableStateOf(DownloadsChoices.filter(context)) }
-    // Closed every time the page opens, like the vibes of the likes.
     var showDownloadsFilter by remember(playlistId) { mutableStateOf(false) }
     val chooseDownloadsFilter: (DownloadsFilter) -> Unit = { downloadsFilter = it; DownloadsChoices.save(context, it) }
 
-    // --- Playlist Mix (Spotify-Mix mode) ---------------------------------------------
-    // Mix Mode turns every row into an analyzed DJ card (tempo + Camelot badge + duration),
-    // renders a transition connector between every pair of rows, and exposes the smart-sort
-    // action. Tapping a connector opens the full-screen transition editor.
-    // One setting shared with the Automix sheet, instead of a state that reset on every visit (desktop tester's
-    // list, 70). The mixer belongs to the user's own created playlists only: likes, stations, radios, charts and
-    // other foreign lists never carry a mix.
     val mixModeSetting by com.alananasss.kittytune.data.mix.MixModePref.enabled.collectAsState()
     val isMixMode = isUserCreated && mixModeSetting
-    // The pair being edited; non-null renders the full-screen EditTransitionScreen on top.
     var transitionEditor by remember { mutableStateOf<Pair<Track, Track>?>(null) }
+    var transitionPlansRevision by remember(playlistId) { mutableStateOf(0) }
     LaunchedEffect(isMixMode) { if (!isMixMode) transitionEditor = null }
-    // The smart sort's order, as track ids. Kept separate from `tracks` so it survives
-    // re-fetches and composes with the existing search/sort pipeline instead of fighting it.
     var mixOrderedIds by remember(playlistId) { mutableStateOf<List<Long>?>(null) }
     LaunchedEffect(isMixMode) { if (!isMixMode) mixOrderedIds = null }
 
     val currentPlayingTrack = playerViewModel.uiCurrentTrack
-    // The reference the badges are coloured against: the key of the track playing right now.
-    // Cold flow per playing track; flowOf(null) keeps the pipeline honest when Mix is off.
     val mixReferenceProfile by remember(isMixMode, currentPlayingTrack?.id) {
         if (isMixMode && currentPlayingTrack != null) {
             com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer.profileFlow(context, currentPlayingTrack)
@@ -771,7 +681,6 @@ fun PlaylistDetailScreen(
 
     val vibes by com.alananasss.kittytune.data.VibesRepository.vibes.collectAsState()
     var selectedVibeId by remember(playlistId) { mutableStateOf<String?>(null) }
-    // Closed every time the page opens: the list comes first.
     var showVibes by remember(playlistId) { mutableStateOf(false) }
 
     LaunchedEffect(playlistId, likedTracksRepo.size, isGuest) {
@@ -791,7 +700,6 @@ fun PlaylistDetailScreen(
 
     val downloadedLikes = if (playlistId != "downloads") 0 else remember(likedTracksRepo, downloadedIds) { likedTracksRepo.count { it.id in downloadedIds } }
     val likesTitle = stringResource(R.string.lib_liked_tracks)
-    // A page of downloads shows playlists too, so what it keeps is worked out apart from the plain lists.
     val downloads by remember(playlistId, rawTracks, downloadedPlaylists, downloadedLikes, likesTitle) {
         derivedStateOf {
             if (playlistId != "downloads") NO_DOWNLOADS
@@ -820,8 +728,6 @@ fun PlaylistDetailScreen(
                 TrackSortBy.ARTIST_AZ -> filtered.sortedBy { it.user?.username?.lowercase() ?: "" }
             }
         }
-        // The smart mix order rides on top of the base pipeline: known ids first, in the
-        // planned order; anything that arrived after the sort keeps its relative order.
         val orderedIds = mixOrderedIds
         if (orderedIds == null) base
         else {
@@ -838,9 +744,14 @@ fun PlaylistDetailScreen(
             val source = tracksToDisplay.toList()
             if (source.size > 1) {
                 val profiles = com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer.profilesFor(context, source)
+                val beatInfos = com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer.beatInfosFor(context, source)
                 val ordered = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    com.alananasss.kittytune.data.mix.MixQueuePlanner.greedyMixOrder(source) { profiles[it.id] }
-                        .map { it.id }
+                    com.alananasss.kittytune.data.mix.MixQueuePlanner.bestMixOrder(
+                        source,
+                        { profiles[it.id] },
+                        { beatInfos[it.id] },
+                        null,
+                    ).map { it.id }
                 }
                 if (!latestMixMode || source != latestTracks) return@launch
                 mixOrderedIds = ordered
@@ -856,14 +767,6 @@ fun PlaylistDetailScreen(
             val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
             val toId = to.key as? Long ?: return@rememberReorderableLazyListState
 
-            // ── Why by the DISPLAYED order, not by tracks ──────────────────────
-            // The user drags a row through the list they SEE: that is tracksToDisplay
-            // (search, sorting, the vibe filter, and the smart mix overlay
-            // can all sit on top of tracks). Previously onMove reordered the "raw"
-            // tracks: with any active transformation the indices did not match,
-            // the move turned into a no-op and the row instantly snapped back —
-            // "drag-and-drop does not work". Now the new sequence is built from
-            // the visible layout and written back into every layer.
             val displayed = tracksToDisplay.toList()
             val displayFrom = displayed.indexOfFirst { it.id == fromId }
             val displayTo = displayed.indexOfFirst { it.id == toId }
@@ -872,18 +775,13 @@ fun PlaylistDetailScreen(
             }
 
             val newDisplayed = displayed.toMutableList().apply {
-                // The library's standard formula: to.index is the insertion index after removal.
                 add(displayTo, removeAt(displayFrom))
             }
 
-            // 1) The smart sort overlay lives on top — sync it first.
             if (mixOrderedIds != null) {
                 mixOrderedIds = newDisplayed.map { it.id }
             }
 
-            // 2) Write the visible order back into the "raw" list: the shown tracks
-            // go in the new order, while the hidden ones (filter/search) keep their relative
-            // order in the tail.
             val displayedIds = newDisplayed.map { it.id }.toHashSet()
             val tail = tracks.filter { it.id !in displayedIds }
             val byId = tracks.associateBy { it.id }
@@ -902,11 +800,6 @@ fun PlaylistDetailScreen(
     LaunchedEffect(isDragging) {
         if (wasDragging && !isDragging) {
             val newOrder = tracks.map { it.id }
-            // Refs are keyed by stableId — the same key that track
-            // add/remove uses. This used to be currentIdLong: for regular
-            // SoundCloud playlists the two matched, but for imported
-            // spotify/deezer/tidal/qobuz lists the stable id is a hash, so
-            // the order after drag-and-drop simply was not persisted.
             DownloadManager.reorderPlaylistTracks(stableId, newOrder)
             if (isUserCreated && !isDownloadedView && currentIdLong > 0) {
                 DownloadManager.syncPlaylistOrderOnline(currentIdLong, newOrder)
@@ -955,7 +848,6 @@ fun PlaylistDetailScreen(
     val refreshTrigger =
         if (playlistId == "downloads" || playlistId == "local_files" || currentIdLong < 0L || isDownloadedView) debouncedStorageTrigger else 0
 
-    // Bumped when parts are linked or unlinked, so the joined list is read again (issue #128).
     var linkRevision by remember { mutableStateOf(0) }
     LaunchedEffect(playlistId, refreshTrigger, linkRevision) {
         if (playlistId.startsWith("yt_radio:")) {
@@ -989,9 +881,6 @@ fun PlaylistDetailScreen(
             playlistId == "vk_likes" ||
             playlistId.startsWith("vk_playlist:") ||
             playlistId.startsWith("liked_by:")
-        // SoundCloud playlists always revalidate via lightweight POST /playlists/fetch (~60 ms)
-        // while showing the cached snapshot immediately, so newly added/removed/reordered tracks
-        // show up right away on reopen instead of waiting 5 minutes.
         val freshCache = if (isExternalOrLikedBy) {
             PlaylistDetailCache.get(playlistId)?.takeIf { PlaylistDetailCache.isFresh(it) }
         } else null
@@ -1007,7 +896,6 @@ fun PlaylistDetailScreen(
         val loadStartedAt = System.currentTimeMillis()
         val newTracks = mutableListOf<Track>()
         val newDownloadedPlaylists = mutableListOf<Playlist>()
-        // The whole track list SoundCloud holds for a playlist this account owns, when it was read in full.
         var ownedRemoteTrackIds: List<Long>? = null
         var ownedRemoteFetchedAt = 0L
         var soundCloudRevalidatedUnchanged = false
@@ -1132,10 +1020,6 @@ fun PlaylistDetailScreen(
                 else -> {
                     val isOffline = !com.alananasss.kittytune.utils.NetworkUtils.isInternetAvailable(context)
                     val isLocalUserPlaylist = currentIdLong < 0
-                    // A saved radio is a snapshot: never let a fresh remote fetch
-                    // replace (or fail to find) the tracks the user kept by liking it.
-                    // Older builds saved the remote URL instead of the seed route, so
-                    // recognise those rows too instead of leaving existing likes empty.
                     val savedRadio = if (stableId != 0L) db.getPlaylist(stableId)?.takeIf { local ->
                         radioRoutePermalink != null || local.permalinkUrl?.let { permalink ->
                             val lower = permalink.lowercase()
@@ -1147,10 +1031,6 @@ fun PlaylistDetailScreen(
                         } == true
                     } else null
                     val savedRadioTracks = if (savedRadio != null) db.getTracksForPlaylistSync(stableId) else emptyList()
-                    // A route-based radio whose snapshot is still empty (liked from a card
-                    // that had not loaded its tracks) should be fetched again instead of
-                    // rendering an empty screen. Legacy rows without a route keep resolving
-                    // locally so a numeric id is never mistaken for a SoundCloud playlist.
                     val forceLocal = isOffline || isDownloadedView || isLocalUserPlaylist ||
                         (savedRadio != null && (savedRadioTracks.isNotEmpty() || radioRoutePermalink == null))
                     val localPlaylist = if (stableId != 0L && forceLocal) savedRadio ?: db.getPlaylist(stableId) else null
@@ -1328,13 +1208,8 @@ fun PlaylistDetailScreen(
                                 newTracks.addAll(pl.tracks ?: emptyList())
                             }
                         } else if (isTidalRadio) {
-                            // TIDAL builds a radio around the seed itself: the seed, then
-                            // the tracks it considers close. The route keeps the seed id
-                            // so the same radio can be reopened from the library.
                             val radioTracks = com.alananasss.kittytune.data.tidal.TidalSearchRepository
                                 .getRadio(context, cleanIdStr)
-                            // TIDAL refuses to build a radio for some tracks; showing the
-                            // track itself beats an empty screen.
                             val radio = radioTracks.ifEmpty {
                                 listOfNotNull(
                                     com.alananasss.kittytune.data.tidal.TidalSearchRepository
@@ -1392,8 +1267,6 @@ fun PlaylistDetailScreen(
                                 newTracks.addAll(pl.tracks ?: emptyList())
                             }
                         } else if (isDeezerRadio) {
-                            // Deezer's own artist radio: a station around the artist,
-                            // not just their greatest hits.
                             val radioTracks = com.alananasss.kittytune.data.deezer.DeezerSearchRepository
                                 .getRadio(cleanIdStr)
                             if (radioTracks.isNotEmpty()) {
@@ -1415,8 +1288,6 @@ fun PlaylistDetailScreen(
                                 newTracks.addAll(radioTracks)
                             }
                         } else if (isQobuzRadio) {
-                            // A Qobuz station around the seed: the album it belongs
-                            // to, the artist, and the artists Qobuz lists as similar.
                             val radioTracks = com.alananasss.kittytune.data.qobuz.QobuzSearchRepository
                                 .getRadio(cleanIdStr)
                             if (radioTracks.isNotEmpty()) {
@@ -1835,8 +1706,6 @@ fun PlaylistDetailScreen(
                                 newTracks.addAll(rawTracks)
                             }
 
-                            // A long playlist's parts are the rest of it (issue #128): read them all and put
-                            // their tracks after the head's, in order, as SoundCloud holds them.
                             val partIds = com.alananasss.kittytune.data.PlaylistPartsStore.partsOf(stableId)
                             if (partIds.isNotEmpty() && stableId == currentIdLong) {
                                 val parts = kotlinx.coroutines.coroutineScope {
@@ -1844,7 +1713,6 @@ fun PlaylistDetailScreen(
                                         async {
                                             runCatching { api.getPlaylistMobile(id, forceRefresh = true) }
                                                 .onFailure { e ->
-                                                    // Deleted on the website: it is no longer part of anything.
                                                     if (e is retrofit2.HttpException && e.code() == 404) {
                                                         com.alananasss.kittytune.data.PlaylistPartsStore.removePart(stableId, id)
                                                     }
@@ -1860,8 +1728,6 @@ fun PlaylistDetailScreen(
                                 }.getOrDefault(emptyMap())
                                 val seen = newTracks.map { it.id }.toHashSet()
                                 newTracks.addAll(partTracks.map { fetched[it.id] ?: it }.filter { seen.add(it.id) })
-                                // The whole chain is SoundCloud's list now; read incompletely, nothing is reconciled.
-                                // A part gone for good (404) is unlinked above and does not hold the reconcile back.
                                 val stillLinked = com.alananasss.kittytune.data.PlaylistPartsStore.partsOf(stableId).toSet()
                                 val allRead = partIds.zip(parts).all { (id, p) ->
                                     id !in stillLinked || (p != null && com.alananasss.kittytune.data.PlaylistTrackEdits.isComplete(p.trackCount, p.tracks))
@@ -1876,9 +1742,6 @@ fun PlaylistDetailScreen(
         }
 
             if (stableId != 0L && playlistId != "likes" && playlistId != "downloads" && playlistId != "local_files" && !playlistId.startsWith("vk_playlist:")) {
-                // For a playlist this account owns, SoundCloud is the truth. A local ref it does not hold —
-                // a track past its 500, or one removed on another device — used to be added back here, so
-                // the phone showed 503 tracks where SoundCloud and the desktop had 500 (issue #171).
                 val droppedRefs = ownedRemoteTrackIds?.let { remoteIds ->
                     DownloadManager.reconcileOwnedPlaylistRefs(stableId, remoteIds, ownedRemoteFetchedAt)
                 }.orEmpty()
@@ -1894,13 +1757,6 @@ fun PlaylistDetailScreen(
                                 newTracks.add(lt)
                             }
                         }
-                        // Manual track order in someone else's (non-user-created) playlist lives only
-                        // in local refs (addedAt) — it must not be synced to the server.
-                        // Previously every fresh network request wiped the manual reorder
-                        // with the server order; now the user's order
-                        // is restored on top of the network list. For imported
-                        // spotify/deezer/tidal/qobuz playlists this also works:
-                        // the branch used to be cut off by the umbrella isSpecialSystemScreen.
                         if (!isUserCreated && !isDownloadedView &&
                             (!isSpecialSystemScreen || isImportedReorderablePlaylist) &&
                             newTracks.size > 1
@@ -2190,7 +2046,6 @@ fun PlaylistDetailScreen(
                     }
                 }
 
-                // Mix mode adds the harmonic smart sort on top of the plain orders.
                 if (isMixMode) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
@@ -2230,9 +2085,6 @@ fun PlaylistDetailScreen(
         Scaffold(containerColor = Color.Transparent) { innerPadding ->
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     if (playlistId == "likes") {
-                        // The colour of the liked songs, from the top of their page: the covers' colours mixed and
-                        // drawn toward the theme, drifting and shimmering while the likes are playing, fading out
-                        // when they are not (desktop PR #77, mobile UI — the flat gradient stood here before).
                         Box(modifier = Modifier.fillMaxWidth().height(500.dp).meltsIntoPage()) {
                             LikesAura(
                                 likes = rawTracks,
@@ -2386,8 +2238,6 @@ fun PlaylistDetailScreen(
                                             )
                                         }
                                     }
-                                    // An album sung mostly by one artist is credited to that artist, not the account
-                                    // that posted it: the tracks carry the real credit (desktop PR #77).
                                     val headerArtistName = remember(rawTracks.size, isAlbum, playlistUser) {
                                         if (isAlbum && playlistUser?.urn?.startsWith("spotify") != true) {
                                             albumCreditFor(rawTracks)
@@ -2484,16 +2334,10 @@ fun PlaylistDetailScreen(
                                         playlistId.startsWith("yt_radio:") -> stringResource(R.string.radio) + " • YouTube"
                                         isLoading && playlistId != "likes" -> "..."
                                         else -> {
-                                            // The page of downloads says what there is in all, whatever its filter leaves.
                                             val count = if (playlistId == "downloads") rawTracks.size else tracksToDisplay.size
                                             if (count == 0 && playlistSearchQuery.isNotEmpty()) {
                                                 stringResource(R.string.no_tracks_found_filter)
                                             } else {
-                                                // Order matters: the count and the TOTAL LISTEN
-                                            // TIME come first, the release date trails last —
-                                            // the date must never displace the duration. On
-                                            // albums the duration shows even when the general
-                                            // playlist-duration switch is off.
                                             val albumDurationText = if (isAlbum && durationText.isEmpty()) {
                                                 formatPlaylistTotalDuration(context.resources, tracksToDisplay.sumOf { it.actualDurationMs })
                                             } else durationText
@@ -2583,14 +2427,10 @@ fun PlaylistDetailScreen(
                                                                 title = playlistTitle,
                                                                 artworkUrl = playlistCover,
                                                                 calculatedArtworkUrl = null,
-                                                                // Everything in it, not what a search or a filter
-                                                                // leaves; unknown while loading.
                                                                 trackCount = rawTracks.size.takeIf { it > 0 },
                                                                 user = playlistUser ?: User(0, playlistUser?.username ?: "", null),
                                                                 tracks = rawTracks.toList(),
                                                                 isAlbum = isAlbum,
-                                                                // Save the route that can reopen this radio, not the
-                                                                // transient remote playlist it resolved to.
                                                                 permalinkUrl = savedPermalink ?: shareUrl,
                                                                 urn = playlistUrn
                                                             )
@@ -2655,7 +2495,6 @@ fun PlaylistDetailScreen(
                                                 savedIds = downloadedIds,
                                                 batch = downloadBatch,
                                                 isFullyDownloaded = isFullyDownloaded,
-                                                // Whole or in part: fetching some songs or stopping early leaves a list half saved.
                                                 canRemove = isFullyDownloaded || (tracksToDisplay.any { it.id in downloadedIds } &&
                                                     (playlistId == "likes" || playlistInDb?.isDownloaded == true)),
                                                 start = { chosen ->
@@ -2693,7 +2532,6 @@ fun PlaylistDetailScreen(
                                 if (playlistId == "downloads") {
                                     DownloadsInProgress(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp))
                                 } else {
-                                    // Kept while it folds away, when there is no batch to draw any more.
                                     var lastBatch by remember { mutableStateOf(downloadBatch) }
                                     if (downloadBatch != null) lastBatch = downloadBatch
                                     AnimatedVisibility(
@@ -2765,10 +2603,6 @@ fun PlaylistDetailScreen(
                                     if (rawTracks.isNotEmpty() || playlistId == "downloads") {
                                         item(key = "search_and_buttons") {
                                             if (tracksToDisplay.isNotEmpty()) {
-                                                // In Mix mode the playlist's play control transforms into the
-                                                // Pioneer-CDJ-style round button — the green disc with the double
-                                                // rim and the soft glow Spotify shows at the top of a mixed
-                                                // playlist. Out of Mix mode the row stays the plain Play/Shuffle pair.
                                                 AnimatedContent(
                                                     targetState = isMixMode,
                                                     transitionSpec = {
@@ -2849,7 +2683,15 @@ fun PlaylistDetailScreen(
                                                         }
                                                         FilledTonalButton(
                                                             onClick = {
-                                                                if (isThisContextActive && isThisShuffle) {
+                                                                if (mixOn) {
+                                                                    playerViewModel.playPlaylistAsDjSet(
+                                                                        tracks = tracksToDisplay,
+                                                                        context = playbackContext,
+                                                                        onOrderBuilt = { ordered ->
+                                                                            mixOrderedIds = ordered.map { it.id }
+                                                                        },
+                                                                    )
+                                                                } else if (isThisContextActive && isThisShuffle) {
                                                                     playerViewModel.togglePlayPause()
                                                                 } else {
                                                                     playerViewModel.playPlaylistShuffled(
@@ -2859,13 +2701,21 @@ fun PlaylistDetailScreen(
                                                                 }
                                                             },
                                                             colors = ButtonDefaults.filledTonalButtonColors(
-                                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                                                contentColor = MaterialTheme.colorScheme.onSurface
+                                                                containerColor = if (mixOn) MaterialTheme.colorScheme.secondaryContainer
+                                                                    else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                                contentColor = if (mixOn) MaterialTheme.colorScheme.onSecondaryContainer
+                                                                    else MaterialTheme.colorScheme.onSurface,
                                                             ),
                                                             shapes = ButtonDefaults.shapes(),
                                                             modifier = Modifier.weight(1f).height(50.dp)
                                                         ) {
-                                                            if (isThisContextActive && isThisShuffle) {
+                                                            if (mixOn) {
+                                                                Icon(
+                                                                    androidx.compose.ui.res.painterResource(R.drawable.ic_smart_mix),
+                                                                    contentDescription = null,
+                                                                    modifier = Modifier.size(20.dp),
+                                                                )
+                                                            } else if (isThisContextActive && isThisShuffle) {
                                                                 com.alananasss.kittytune.ui.common.PlayingBars(
                                                                     isPlaying = isThisPlaying,
                                                                     modifier = Modifier.size(18.dp),
@@ -2878,6 +2728,7 @@ fun PlaylistDetailScreen(
                                                             Text(
                                                                 stringResource(
                                                                     when {
+                                                                        mixOn -> R.string.automix_build_dj_set
                                                                         isThisPlaying && isThisShuffle -> R.string.btn_shuffling
                                                                         isThisContextActive && !isThisPlaying && isThisShuffle -> R.string.btn_resume
                                                                         else -> R.string.btn_shuffle
@@ -2995,7 +2846,6 @@ fun PlaylistDetailScreen(
                                             )
                                         }
                                     }
-                                    // Folded to four only on the plain page: a filter or a search shows all it finds.
                                     val foldsPlaylists = downloads.playlists.size > 4 && downloadsFilter == DownloadsFilter.ALL && playlistSearchQuery.isBlank()
                                     if (playlistId == "downloads" && downloads.playlists.isNotEmpty()) {
                                         item {
@@ -3072,10 +2922,6 @@ fun PlaylistDetailScreen(
                                             }
                                         }
 
-                                        // Mix mode badge: [124 BPM • 8A], coloured by the harmonic
-                                        // fit of the row's key against the track playing now. The
-                                        // per-row flow also warms the analysis cache the smart sort
-                                        // reads, so by the time it runs the profiles are mostly there.
                                         val mixProfile = if (isMixMode) {
                                             com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer
                                                 .profileFlow(context, track)
@@ -3170,9 +3016,6 @@ fun PlaylistDetailScreen(
                                                         horizontalPadding = 0.dp,
                                                         mixBadge = mixBadge,
                                                         swipePlayNextEnabled = false,
-                                                        // animateItem() is not needed here: ReorderableItem itself
-                                                        // animates the placement of non-dragged rows —
-                                                        // applying it twice conflicted with the drag offset.
                                                         modifier = Modifier
                                                             .fillMaxWidth()
                                                             .then(
@@ -3300,15 +3143,16 @@ fun PlaylistDetailScreen(
                                             }
                                         }
 
-                                        // The inline transition connector: the compact preset
-                                        // plate on the guide line between rows N and N+1.
-                                        // Tapping it opens the full-screen transition editor
-                                        // for exactly this pair, preloaded with its saved plan.
                                         if (isMixMode && index < tracksToDisplay.lastIndex) {
                                             val nextTrack = tracksToDisplay[index + 1]
+                                            val connectorPlan = remember(
+                                                playlistId, track.id, nextTrack.id, transitionPlansRevision,
+                                            ) {
+                                                TransitionStore.loadAny(context, playlistId, track.id, nextTrack.id)
+                                                    ?: TransitionPlan()
+                                            }
                                             MixTransitionConnector(
-                                                plan = TransitionStore.loadAny(context, playlistId, track.id, nextTrack.id)
-                                                    ?: TransitionPlan(),
+                                                plan = connectorPlan,
                                                 modifier = Modifier.animateItem(),
                                                 onClick = hapticAction(HapticKind.LIGHT) {
                                                     transitionEditor = track to nextTrack
@@ -3366,16 +3210,6 @@ fun PlaylistDetailScreen(
                                 }
                             },
                             actions = {
-                                // The Mix Mode toggle — Spotify's mixer-sliders icon, living
-                                // strictly left of the overflow button. On: Spotify green with
-                                // a badge dot; off: the bar's neutral white. Toggling shows or
-                                // hides the BPM/Camelot badges and the inline transition
-                                // connectors across the list.
-                                //
-                                // Gated to the user's OWN created playlists: likes, stations,
-                                // radios, charts and every other foreign list never see the
-                                // mixer — the transitions only make sense on a playlist the
-                                // user curates themselves.
                                 if (isUserCreated) {
                                     IconButton(
                                         onClick = hapticAction(HapticKind.MEDIUM) {
@@ -3394,8 +3228,6 @@ fun PlaylistDetailScreen(
                                                 tint = if (isMixMode) TransitionPlayheadColor else Color.White
                                             )
                                             if (isMixMode) {
-                                                // The active badge dot pinned to the icon's
-                                                // top-end, the Spotify-live-marker placement.
                                                 Box(
                                                     modifier = Modifier
                                                         .align(Alignment.TopEnd)
@@ -3472,7 +3304,6 @@ fun PlaylistDetailScreen(
                         scope.launch {
                             try {
                                 val onlinePlaylist = api.getPlaylistMobile(currentIdLong, forceRefresh = true)
-                                // A list read short would go back short and delete what it missed (issue #171).
                                 check(com.alananasss.kittytune.data.PlaylistTrackEdits.isComplete(onlinePlaylist.trackCount, onlinePlaylist.tracks)) {
                                     "incomplete track list for playlist $currentIdLong"
                                 }
@@ -3491,7 +3322,6 @@ fun PlaylistDetailScreen(
                                     throw Exception("SoundCloud playlist update failed (${response.code()}): ${errorBody ?: response.message()}")
                                 }
                                 playlistSharing = newSharing
-                                // Its parts follow, or a private playlist would keep the rest of its tracks public (issue #128).
                                 DownloadManager.syncPartsWithHead(currentIdLong)
                                 SoundCloudPlaylistRepository.invalidate(currentIdLong)
                                 PlaylistDetailCache.invalidate(playlistId)
@@ -3520,6 +3350,9 @@ fun PlaylistDetailScreen(
                         showPlaylistOptionsSheet = false
                         showTrackRemovalDialog = true
                     },
+                    isMixMode = isMixMode,
+                    playbackContext = playbackContext,
+                    onDjSetBuilt = { ordered -> mixOrderedIds = ordered.map { it.id } },
                     onDeleteClick = {
                         showPlaylistOptionsSheet = false
                         showDeleteDialog = true
@@ -3579,9 +3412,6 @@ fun PlaylistDetailScreen(
             }
         }
 
-        // The full-screen transition editor, one per tapped connector. Its Save stores the
-        // plan per pair (via TransitionStore, under EVERY route key the pair can be played
-        // from) and Cancel simply removes the overlay.
         transitionEditor?.let { (trackA, trackB) ->
             DisposableEffect(Unit) {
                 playerViewModel.isTransitionEditorActive = true
@@ -3604,6 +3434,8 @@ fun PlaylistDetailScreen(
                         toId = trackB.id,
                         plan = savedPlan,
                     )
+                    com.alananasss.kittytune.audio.automix.AutomixManager.clearPlan()
+                    transitionPlansRevision++
                     Toast.makeText(context, R.string.transition_saved, Toast.LENGTH_SHORT).show()
                 },
                 onDismiss = { transitionEditor = null },
@@ -3673,7 +3505,6 @@ fun PlaylistOptionsSheet(
     tracks: List<Track>,
     isLocal: Boolean,
     shareUrl: String,
-    /** Set for SoundCloud playlists: Share then offers the short link and "show it's me". */
     shareable: com.alananasss.kittytune.data.sharing.ShareLinks.Shareable? = null,
     playerViewModel: PlayerViewModel,
     isFullyDownloaded: Boolean,
@@ -3688,11 +3519,12 @@ fun PlaylistOptionsSheet(
     canRemoveTracks: Boolean = false,
     trackRemovalMethod: com.alananasss.kittytune.data.local.TrackRemovalMethod = com.alananasss.kittytune.data.local.TrackRemovalMethod.SWIPE_AND_MENU,
     onTrackRemovalClick: () -> Unit = {},
+    isMixMode: Boolean = false,
+    playbackContext: PlaybackContext? = null,
+    onDjSetBuilt: ((List<Track>) -> Unit)? = null,
     onDeleteClick: (() -> Unit)? = null,
     playlistAuthorName: String? = null,
-    /** Set for the account's own SoundCloud playlists: opens the playlists linked as its parts (issue #128). */
     onLinkedPlaylistsClick: (() -> Unit)? = null,
-    /** Set for someone else's playlist on SoundCloud, the only kind that can be reposted or reported. */
     repostableId: Long? = null,
 ) {
     val context = LocalContext.current
@@ -3701,7 +3533,6 @@ fun PlaylistOptionsSheet(
     val reposted = repostId != null && isPlaylistReposted(repostId)
     val links = androidx.compose.ui.platform.LocalUriHandler.current
     var showRemoveDownloadDialog by remember { mutableStateOf(false) }
-    // Read here too: the sheet opened from a playlist card is not told about the download.
     val downloadBatches by DownloadManager.batches.collectAsState()
     val downloadRunning = isDownloading || playlistId in downloadBatches
     val savedIds by DownloadManager.downloadedIds.collectAsState()
@@ -3777,19 +3608,29 @@ fun PlaylistOptionsSheet(
         }
         val primaryColor = MaterialTheme.colorScheme.primary
         val togetherCode by com.alananasss.kittytune.data.together.Together.active.collectAsState()
-        val items = remember(isLocal, playlistId, isYoutubeRadio, isUserOwned, playlistSharing, onDeleteClick, isAlbum, tracks, canRemoveTracks, trackRemovalMethod, primaryColor, togetherCode, repostId, reposted) {
+        val items = remember(isLocal, playlistId, isYoutubeRadio, isUserOwned, playlistSharing, onDeleteClick, isAlbum, tracks, canRemoveTracks, trackRemovalMethod, primaryColor, togetherCode, isMixMode, playbackContext, repostId, reposted) {
             mutableListOf(
                 DockOptionItem(
                     Icons.Rounded.PlayArrow,
                     context.getString(R.string.btn_play)
-                ) { playerViewModel.playPlaylist(tracks, 0); onDismiss() },
-                DockOptionItem(
-                    Icons.Default.Shuffle,
-                    context.getString(R.string.btn_shuffle)
-                ) { playerViewModel.playPlaylistShuffled(tracks); onDismiss() }
+                ) { playerViewModel.playPlaylist(tracks, 0, playbackContext); onDismiss() },
+                if (isMixMode) {
+                    DockOptionItem(
+                        Icons.Rounded.GraphicEq,
+                        context.getString(R.string.automix_build_dj_set),
+                        tint = primaryColor,
+                    ) {
+                        playerViewModel.playPlaylistAsDjSet(tracks, playbackContext, onDjSetBuilt)
+                        onDismiss()
+                    }
+                } else {
+                    DockOptionItem(
+                        Icons.Default.Shuffle,
+                        context.getString(R.string.btn_shuffle)
+                    ) { playerViewModel.playPlaylistShuffled(tracks, playbackContext); onDismiss() }
+                }
             ).apply {
                 if (!isYoutubeRadio) {
-                    // My Wave from this record or playlist: songs related to it first, then the usual wave.
                     if (tracks.isNotEmpty()) add(
                         DockOptionItem(
                             Icons.Rounded.Waves,
@@ -3819,7 +3660,6 @@ fun PlaylistOptionsSheet(
                             onDismiss()
                         })
                     }
-                    // The snake game is not offered on an album.
                     if (!isAlbum) add(
                         DockOptionItem(
                             Icons.Rounded.SportsEsports,
@@ -3842,8 +3682,6 @@ fun PlaylistOptionsSheet(
                             Icons.Rounded.Favorite,
                             context.getString(R.string.menu_like_all_songs)
                         ) {
-                            // Asks first: a record often ends with a silence, a voice note or a drone
-                            // that nobody means to like (desktop PR #77).
                             LikeAllPrompt.ask(tracks)
                             onDismiss()
                         })
@@ -4006,7 +3844,6 @@ fun PlaylistOptionsSheet(
                 }
             }
 
-            // Picking some songs or stopping early leaves a list half saved, which can be removed as well.
             if (!isFullyDownloaded && !downloadRunning && savedCount > 0 && !isYoutubeRadio &&
                 (playlistId == DownloadManager.LIKES_BATCH_ID || savedPlaylist?.isDownloaded == true)
             ) {
@@ -4100,9 +3937,7 @@ fun TrackListItem(
     showPlays: Boolean = false,
     showDuration: Boolean = false,
     horizontalPadding: Dp = 8.dp,
-    /** Drag gesture applied only to the reorder handle. */
     handleModifier: Modifier = Modifier,
-    /** Mix-mode badge ("124 BPM • 8A"), or null to hide it. Coloured by harmonic fit. */
     mixBadge: MixBadgeUi? = null,
     swipePlayNextEnabled: Boolean = true,
     onClick: () -> Unit,
@@ -4156,8 +3991,6 @@ fun TrackListItem(
             modifier = Modifier.fillMaxWidth().height(88.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Keep the track body and drag handle as siblings so a touch on the handle
-            // never reaches the body's long-press detector.
             Row(
                 modifier = Modifier
                     .weight(1f)
@@ -4323,8 +4156,6 @@ fun TrackListItem(
                         com.alananasss.kittytune.ui.common.SaleMark(track)
                     }
                 }
-                // Mix-mode metadata, to the right of the title: tempo on top, the Camelot wheel
-                // badge plus the track's duration underneath — the Spotify-Mix row layout.
                 if (mixBadge != null) {
                     Spacer(Modifier.width(8.dp))
                     MixTrackMetaColumn(badge = mixBadge)
@@ -4367,15 +4198,7 @@ fun TrackListItem(
     }
 }
 
-// ---------------------------------------------------------------------------
-// Playlist Mix UI pieces
-// ---------------------------------------------------------------------------
 
-/**
- * The Mix mode's play control: the Pioneer-CDJ-style round button — a green disc inside a
- * double rim with a soft glow, the look Spotify puts at the top of a mixed playlist in place
- * of the plain wide Play pill. Same action, deck-machine dress.
- */
 @Composable
 private fun MixCdjPlayButton(onClick: () -> Unit) {
     Box(
@@ -4384,7 +4207,6 @@ private fun MixCdjPlayButton(onClick: () -> Unit) {
             .hapticClickable(kind = HapticKind.UI, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        // The soft glow behind the rims.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -4401,21 +4223,18 @@ private fun MixCdjPlayButton(onClick: () -> Unit) {
                     )
                 },
         )
-        // Outer rim — thin, dimmer.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(CircleShape)
                 .border(1.dp, TransitionPlayheadColor.copy(alpha = 0.45f), CircleShape),
         )
-        // Middle rim — the CDJ's second ring.
         Box(
             modifier = Modifier
                 .size(52.dp)
                 .clip(CircleShape)
                 .border(1.5.dp, TransitionPlayheadColor.copy(alpha = 0.85f), CircleShape),
         )
-        // The platter: the green disc with the play arrow.
         Box(
             modifier = Modifier
                 .size(42.dp)
@@ -4433,11 +4252,6 @@ private fun MixCdjPlayButton(onClick: () -> Unit) {
     }
 }
 
-/**
- * The inline transition connector between rows N and N+1 in Mix mode: a 2dp `surfaceVariant`
- * guide line with a compact rounded plate on it — the preset's icon beside its name and a
- * chevron (`Auto ›`, `Blend ›`, `Custom ›`). Tapping opens the transition editor for the pair.
- */
 @Composable
 private fun MixTransitionConnector(
     plan: TransitionPlan,
@@ -4451,14 +4265,12 @@ private fun MixTransitionConnector(
             .padding(top = 2.dp, bottom = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // The guide line the two rows hang from.
         Box(
             modifier = Modifier
                 .width(2.dp)
                 .fillMaxHeight()
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
-        // The connector plate — an oval chip with a 12dp corner radius.
         val showIcon = plan.preset in CONNECTOR_ICON_PRESETS
         Surface(
             shape = RoundedCornerShape(12.dp),
@@ -4491,7 +4303,6 @@ private fun MixTransitionConnector(
     }
 }
 
-/** Presets that draw their icon on the connector plate: ✦ Auto, ⚡ Slam, sliders Custom, ↔ Blend. */
 private val CONNECTOR_ICON_PRESETS = setOf(
     TransitionPreset.AUTO,
     TransitionPreset.SLAM,
@@ -4499,10 +4310,6 @@ private val CONNECTOR_ICON_PRESETS = setOf(
     TransitionPreset.BLEND,
 )
 
-/**
- * The Mix-mode metadata column for a track row: tempo on the first line in the muted colour,
- * then the Camelot badge in its wheel colour beside the track's duration.
- */
 @Composable
 private fun MixTrackMetaColumn(
     badge: MixBadgeUi,
@@ -4701,7 +4508,6 @@ fun DownloadedPlaylistsScreen(
     }
 }
 
-/** Contextual search hint resource for [PlaylistDetailScreen] (#47): Liked Tracks uses its own label. */
 internal fun playlistSearchHintRes(playlistId: String): Int =
     when (playlistId) {
         "likes" -> R.string.search_liked_tracks_hint
@@ -4709,7 +4515,6 @@ internal fun playlistSearchHintRes(playlistId: String): Int =
         else -> R.string.search_playlist_hint
     }
 
-/** What the pages that are not the downloads see of them. */
 private val NO_DOWNLOADS = DownloadsView(emptyList(), emptyList(), false, DownloadsState.EMPTY, emptyMap())
 
 private fun com.alananasss.kittytune.data.local.DownloadedPlaylistSummary.asPlaylist() = Playlist(

@@ -13,6 +13,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,10 +72,8 @@ import com.alananasss.kittytune.ui.common.ExpressiveConnectedButtonGroup
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import kotlinx.coroutines.delay
 
-/** What Automix is doing, read from the manager. */
 private enum class AutomixPhase { OFF, WAITING, ANALYSING, READY, MIXING }
 
-/** Whether Automix is on, kept up to date with the setting. */
 @Composable
 private fun rememberAutomixEnabled(prefs: PlayerPreferences): Boolean {
     val context = LocalContext.current
@@ -89,10 +89,6 @@ private fun rememberAutomixEnabled(prefs: PlayerPreferences): Boolean {
     return on
 }
 
-/**
- * Automix on the player (desktop tester's list, 75). It replaces the developer HUD that sat over the player: a small
- * pill, there while Automix is on, that says what it is doing and opens [AutomixSheet].
- */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AutomixChip(viewModel: PlayerViewModel, contentColor: Color, modifier: Modifier = Modifier) {
@@ -101,15 +97,22 @@ fun AutomixChip(viewModel: PlayerViewModel, contentColor: Color, modifier: Modif
     val enabled = rememberAutomixEnabled(prefs)
     val isAutomixing by AutomixManager.isAutomixing.collectAsState()
     val beatsLeft by AutomixManager.mixBeatsLeft.collectAsState()
+    val liveBadge by AutomixManager.liveMixBadge.collectAsState()
     var open by remember { mutableStateOf(false) }
     if (open) AutomixSheet(viewModel, onDismiss = { open = false })
     if (!enabled) return
-    val mixing = isAutomixing || (beatsLeft ?: 0) > 0
+    val mixing = isAutomixing
     val spin by animatePlayingAngle(mixing)
+    val chipText = when {
+        mixing && !liveBadge.isNullOrBlank() -> liveBadge!!
+        mixing -> stringResource(R.string.automix_state_mixing)
+        beatsLeft != null && beatsLeft!! in 1..16 -> "${stringResource(R.string.automix)} · $beatsLeft"
+        else -> stringResource(R.string.automix)
+    }
     Row(
         modifier
             .clip(RoundedCornerShape(50))
-            .background(contentColor.copy(alpha = 0.12f))
+            .background(contentColor.copy(alpha = if (mixing) 0.20f else 0.12f))
             .clickable { open = true }
             .padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -119,15 +122,16 @@ fun AutomixChip(viewModel: PlayerViewModel, contentColor: Color, modifier: Modif
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            if (mixing) stringResource(R.string.automix_state_mixing) else stringResource(R.string.automix),
+            chipText,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-/** The Automix sheet: what it is doing, the two decks, the countdown, the transition style, Mix mode. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AutomixSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
@@ -136,7 +140,6 @@ fun AutomixSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     }
 }
 
-/** A quarter turn every two seconds while [running], easing to a stop where it is. */
 @Composable
 private fun animatePlayingAngle(running: Boolean): androidx.compose.runtime.State<Float> {
     val angle = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -150,10 +153,6 @@ private fun animatePlayingAngle(running: Boolean): androidx.compose.runtime.Stat
     return angle.asState()
 }
 
-/**
- * The Automix window: a large expressive shape that says what Automix is doing, the two decks, the countdown, the
- * transition style, and Mix mode on your own playlists.
- */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun AutomixWindowContent(viewModel: PlayerViewModel) {
@@ -164,6 +163,8 @@ internal fun AutomixWindowContent(viewModel: PlayerViewModel) {
     val dbg by AutomixManager.automixDebugInfo.collectAsState()
     val isAutomixing by AutomixManager.isAutomixing.collectAsState()
     val beatsLeft by AutomixManager.mixBeatsLeft.collectAsState()
+    val liveBadge by AutomixManager.liveMixBadge.collectAsState()
+    val deckCamelots by AutomixManager.deckCamelotCodes.collectAsState()
     val mixMode by MixModePref.enabled.collectAsState()
     val scheme = MaterialTheme.colorScheme
 
@@ -176,18 +177,19 @@ internal fun AutomixWindowContent(viewModel: PlayerViewModel) {
     }
     val info = dbg
     val trigger = info?.triggerTimeMs
-    val mixing = isAutomixing || (beatsLeft ?: 0) > 0
+    val mixing = isAutomixing
     val phase = when {
         !enabled -> AutomixPhase.OFF
         mixing -> AutomixPhase.MIXING
         trigger != null -> AutomixPhase.READY
-        info?.status?.startsWith("Analyzing", ignoreCase = true) == true -> AutomixPhase.ANALYSING
+        info?.status?.startsWith("Analyzing", ignoreCase = true) == true ||
+            info?.status?.contains("analysis pending", ignoreCase = true) == true -> AutomixPhase.ANALYSING
         else -> AutomixPhase.WAITING
     }
     val remainingS = trigger?.let { ((it - positionMs) / 1000).coerceAtLeast(0).toInt() }
     val statusText = when (phase) {
         AutomixPhase.OFF -> stringResource(R.string.automix_state_off)
-        AutomixPhase.MIXING -> stringResource(R.string.automix_state_mixing)
+        AutomixPhase.MIXING -> liveBadge ?: stringResource(R.string.automix_state_mixing)
         AutomixPhase.READY -> stringResource(R.string.automix_state_ready, remainingS ?: 0)
         AutomixPhase.ANALYSING -> stringResource(R.string.automix_state_analyzing)
         AutomixPhase.WAITING -> stringResource(R.string.automix_state_waiting)
@@ -213,8 +215,7 @@ internal fun AutomixWindowContent(viewModel: PlayerViewModel) {
     val spin by animatePlayingAngle(phase == AutomixPhase.MIXING || phase == AutomixPhase.ANALYSING)
 
     run {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            // The hero: a big shape that changes with the phase, the title, the switch.
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
                     val shape = when (phase) {
@@ -231,10 +232,9 @@ internal fun AutomixWindowContent(viewModel: PlayerViewModel) {
                             .clip(shape.toShape())
                             .background(heroColor),
                     )
-                    // The seconds left before the transition, the beats left during it, the mark otherwise.
                     val count = when (phase) {
-                        AutomixPhase.READY -> "${remainingS ?: 0}"
-                        AutomixPhase.MIXING -> (beatsLeft ?: 0).takeIf { it > 0 }?.toString()
+                        AutomixPhase.READY -> (beatsLeft ?: 0).takeIf { it > 0 }?.toString() ?: "${remainingS ?: 0}"
+                        AutomixPhase.MIXING -> null
                         else -> null
                     }
                     if (count != null) {
@@ -248,7 +248,6 @@ internal fun AutomixWindowContent(viewModel: PlayerViewModel) {
                     Text(stringResource(R.string.automix), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(statusText, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                // The app's own switch: a check when on, a cross when off.
                 com.alananasss.kittytune.ui.common.SettingsSwitch(
                     checked = enabled,
                     onCheckedChange = { if (com.alananasss.kittytune.data.together.Together.mayChangeAutomix()) prefs.setAutomixEnabled(it) },
@@ -258,14 +257,13 @@ internal fun AutomixWindowContent(viewModel: PlayerViewModel) {
             AnimatedVisibility(visible = enabled, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 Column {
                     Spacer(Modifier.height(20.dp))
-                    // The two decks, joined like a connected button group, the arrow on the seam.
                     Box(contentAlignment = Alignment.Center) {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             AutomixDeck(
                                 label = stringResource(R.string.automix_deck_now),
                                 title = viewModel.uiCurrentTrack?.title,
                                 bpm = info?.outBpm,
-                                camelot = null,
+                                camelot = deckCamelots.first,
                                 lit = phase != AutomixPhase.MIXING,
                                 shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 8.dp, bottomEnd = 8.dp),
                                 modifier = Modifier.weight(1f),
@@ -274,7 +272,7 @@ internal fun AutomixWindowContent(viewModel: PlayerViewModel) {
                                 label = stringResource(R.string.automix_deck_next),
                                 title = viewModel.queue.getOrNull(viewModel.currentQueueIndex + 1)?.title,
                                 bpm = info?.inBpm,
-                                camelot = null,
+                                camelot = deckCamelots.second,
                                 lit = phase == AutomixPhase.MIXING,
                                 shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 24.dp, bottomEnd = 24.dp),
                                 modifier = Modifier.weight(1f),
@@ -343,7 +341,6 @@ internal fun AutomixWindowContent(viewModel: PlayerViewModel) {
             }
 
             Spacer(Modifier.height(16.dp))
-            // Mix mode on your own playlists, on a tonal row of its own.
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -359,11 +356,387 @@ internal fun AutomixWindowContent(viewModel: PlayerViewModel) {
                 Spacer(Modifier.width(12.dp))
                 com.alananasss.kittytune.ui.common.SettingsSwitch(checked = mixMode, onCheckedChange = { MixModePref.set(it) })
             }
+
+            if (com.alananasss.kittytune.audio.automix.AutomixNative.available) {
+                Spacer(Modifier.height(10.dp))
+                var prerenderOn by remember {
+                    mutableStateOf(com.alananasss.kittytune.audio.automix.AutomixEngineConfig.isSeamPrerenderEnabled())
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(scheme.surfaceContainerHigh)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Пререндер стыка (C++)",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "Студийная оффлайн-растяжка и доводка битов без рывков",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    com.alananasss.kittytune.ui.common.SettingsSwitch(
+                        checked = prerenderOn,
+                        onCheckedChange = { next ->
+                            prerenderOn = next
+                            com.alananasss.kittytune.audio.automix.AutomixEngineConfig.setSeamPrerenderEnabled(next)
+                            com.alananasss.kittytune.audio.automix.AutomixManager.clearPlan()
+                        },
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                var stemMixOn by remember {
+                    mutableStateOf(com.alananasss.kittytune.audio.automix.AutomixEngineConfig.isStemMixEnabled())
+                }
+                val stemsModelState by com.alananasss.kittytune.audio.automix.AutomixModels
+                    .stateOf(com.alananasss.kittytune.audio.automix.AutomixModels.STEMS)
+                    .collectAsState()
+                val stemsReady = stemsModelState is com.alananasss.kittytune.audio.automix.AutomixModels.State.Ready ||
+                    com.alananasss.kittytune.audio.automix.AutomixModels.isStemsReady
+                val stemSubtitle = when {
+                    stemsReady -> "Акапелла или мелодия поверх бита + ритмичное эхо (для близких BPM)"
+                    stemsModelState is com.alananasss.kittytune.audio.automix.AutomixModels.State.Downloading -> {
+                        val pct = ((stemsModelState as com.alananasss.kittytune.audio.automix.AutomixModels.State.Downloading).progress * 100f).toInt()
+                        "Загрузка модели SCNet ($pct%)…"
+                    }
+                    else -> "Нажмите для загрузки модели SCNet (~12 МБ)"
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(scheme.surfaceContainerHigh)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Стем-сведение (SCNet)",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            stemSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    com.alananasss.kittytune.ui.common.SettingsSwitch(
+                        checked = stemMixOn,
+                        onCheckedChange = { next ->
+                            stemMixOn = next
+                            com.alananasss.kittytune.audio.automix.AutomixEngineConfig.setStemMixEnabled(next)
+                            com.alananasss.kittytune.audio.automix.AutomixManager.clearPlan()
+                            if (next && !com.alananasss.kittytune.audio.automix.AutomixModels.isStemsReady) {
+                                com.alananasss.kittytune.audio.automix.AutomixModels.download(
+                                    com.alananasss.kittytune.audio.automix.AutomixModels.STEMS,
+                                )
+                            }
+                        },
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                var harmonicPitchOn by remember {
+                    mutableStateOf(com.alananasss.kittytune.audio.automix.AutomixEngineConfig.isHarmonicPitchShiftEnabled())
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(scheme.surfaceContainerHigh)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Гармонический питч-шифт (±1 пт)",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "Подтягивает тональность входящего трека при конфликте ключей Camelot",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    com.alananasss.kittytune.ui.common.SettingsSwitch(
+                        checked = harmonicPitchOn,
+                        onCheckedChange = { next ->
+                            harmonicPitchOn = next
+                            com.alananasss.kittytune.audio.automix.AutomixEngineConfig.setHarmonicPitchShiftEnabled(next)
+                            com.alananasss.kittytune.audio.automix.AutomixManager.clearPlan()
+                        },
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                var chorusDropOn by remember {
+                    mutableStateOf(com.alananasss.kittytune.audio.automix.AutomixEngineConfig.isChorusDropModeEnabled())
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(scheme.surfaceContainerHigh)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "С припева в дроп (DJ-мэшап)",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "Выход с конца припева в дроп или карман вокала следующего трека",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    com.alananasss.kittytune.ui.common.SettingsSwitch(
+                        checked = chorusDropOn,
+                        onCheckedChange = { next ->
+                            chorusDropOn = next
+                            com.alananasss.kittytune.audio.automix.AutomixEngineConfig.setChorusDropModeEnabled(next)
+                            com.alananasss.kittytune.audio.automix.AutomixManager.clearPlan()
+                        },
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                var tempoRampOn by remember {
+                    mutableStateOf(com.alananasss.kittytune.audio.automix.AutomixEngineConfig.isTempoRampEnabled())
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(scheme.surfaceContainerHigh)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Адаптивный Tempo Ramp",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "Плавный разгон и возврат темпа в пределах лимита BPM (до ±12%)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    com.alananasss.kittytune.ui.common.SettingsSwitch(
+                        checked = tempoRampOn,
+                        onCheckedChange = { next ->
+                            tempoRampOn = next
+                            com.alananasss.kittytune.audio.automix.AutomixEngineConfig.setTempoRampEnabled(next)
+                            com.alananasss.kittytune.audio.automix.AutomixManager.clearPlan()
+                        },
+                    )
+                }
+            }
+
+            val upcomingCount = (viewModel.queue.size - viewModel.currentQueueIndex - 1).coerceAtLeast(0)
+            if (upcomingCount >= 2) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(scheme.primaryContainer)
+                        .clickable { viewModel.reorderUpcomingAsDjSet() }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Выстроить DJ-сет (BPM + Camelot)",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onPrimaryContainer,
+                        )
+                        Text(
+                            "Пересобрать $upcomingCount треков в очереди по темпу, тональности и энергии",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onPrimaryContainer.copy(alpha = 0.8f),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Icon(
+                        Icons.Rounded.GraphicEq,
+                        contentDescription = null,
+                        tint = scheme.onPrimaryContainer,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+
+            val stressState by com.alananasss.kittytune.audio.automix.AutomixStressRunner.status.collectAsState()
+            val stressOrder by com.alananasss.kittytune.audio.automix.AutomixStressRunner.orderMode.collectAsState()
+            var stressLogKb by remember(stressState.processed, stressState.isRunning) {
+                mutableLongStateOf(com.alananasss.kittytune.utils.AppLogManager.stressLogSizeBytes(context) / 1024L)
+            }
+            Spacer(Modifier.height(10.dp))
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(scheme.surfaceContainerHigh)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "Стресс-тест очереди (в фоне)",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    if (stressState.lastLine.isNotBlank()) stressState.lastLine
+                    else "Прогон стыков без лимита лога (файл: ${stressLogKb} КБ)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    com.alananasss.kittytune.audio.automix.AutomixStressRunner.OrderMode.entries.forEach { mode ->
+                        val selected = stressOrder == mode
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) scheme.primary else scheme.surfaceContainerHighest)
+                                .clickable(enabled = !stressState.isRunning) {
+                                    viewModel.setAutomixStressOrderMode(mode)
+                                }
+                                .padding(vertical = 7.dp, horizontal = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                mode.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val liveActive = stressState.mode == com.alananasss.kittytune.audio.automix.AutomixStressRunner.Mode.LIVE_JUMP
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (liveActive) scheme.errorContainer else scheme.secondaryContainer)
+                            .clickable {
+                                if (liveActive) viewModel.stopAutomixStressTest()
+                                else viewModel.startAutomixLiveStressTest()
+                            }
+                            .padding(vertical = 10.dp, horizontal = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            if (liveActive) "Стоп (живой)" else "Живой (~120/ч)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (liveActive) scheme.onErrorContainer else scheme.onSecondaryContainer,
+                            maxLines = 1,
+                        )
+                    }
+                    val batchActive = stressState.mode == com.alananasss.kittytune.audio.automix.AutomixStressRunner.Mode.BATCH_PLANS
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (batchActive) scheme.errorContainer else scheme.secondaryContainer)
+                            .clickable {
+                                if (batchActive) viewModel.stopAutomixStressTest()
+                                else viewModel.startAutomixBatchStressTest()
+                            }
+                            .padding(vertical = 10.dp, horizontal = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            if (batchActive) "Стоп (планы)" else "Быстрый (1к/ч)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (batchActive) scheme.onErrorContainer else scheme.onSecondaryContainer,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(scheme.primaryContainer)
+                            .clickable {
+                                com.alananasss.kittytune.utils.AppLogManager.shareStressLog(context)
+                            }
+                            .padding(vertical = 10.dp, horizontal = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "Скинуть полный лог (${stressLogKb} КБ)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onPrimaryContainer,
+                            maxLines = 1,
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(scheme.surfaceContainerHighest)
+                            .clickable {
+                                com.alananasss.kittytune.utils.AppLogManager.clearStressLog(context)
+                                stressLogKb = 0L
+                            }
+                            .padding(vertical = 10.dp, horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "Очистить",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
-/** One side of the transition: what it is, its tempo and its Camelot key in the wheel's colour. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AutomixDeck(
@@ -406,7 +779,6 @@ private fun AutomixDeck(
     }
 }
 
-/** The Camelot wheel's colours: one hue per hour, 1 to 12. */
 private fun camelotColor(code: String): Color {
     val hour = code.dropLast(1).toIntOrNull() ?: return Color(0xFF9E9E9E)
     return Color.hsv(((hour - 1) * 30f + 150f) % 360f, 0.45f, 0.95f)
