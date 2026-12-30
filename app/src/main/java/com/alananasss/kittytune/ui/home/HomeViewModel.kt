@@ -408,6 +408,7 @@ import kotlinx.coroutines.withContext
         }
 
         private var searchJob: Job? = null
+        private var categoriesJob: Job? = null
         val personalizedCategories = mutableStateListOf<SearchCategory>()
 
         // Both lists are pure functions of the locale, but each read used to pay a full
@@ -420,7 +421,8 @@ import kotlinx.coroutines.withContext
         private var dynamicVisualCategories: List<SearchCategory>? = null
 
         fun loadSearchLandingCategories() {
-            viewModelScope.launch {
+            if (categoriesJob?.isActive == true) return
+            categoriesJob = viewModelScope.launch {
                 try {
                     val app = getApplication<android.app.Application>()
                     val hasAuth = !tokenManager.getAccessToken().isNullOrEmpty() ||
@@ -863,6 +865,9 @@ import kotlinx.coroutines.withContext
             searchTrigger++
         }
         fun clearSearch() {
+            searchJob?.cancel()
+            warmStreamsJob?.cancel()
+            isSearchLoading = false
             suggester.reset()
             searchQuery = ""
             isSearching = false
@@ -1039,6 +1044,15 @@ import kotlinx.coroutines.withContext
             youtubeContinuation = null
         }
 
+        private fun hasCatalogResults(): Boolean = currentTrackResults().isNotEmpty() || when (activeSearchSource) {
+            SearchSource.SOUNDCLOUD -> searchResultsArtists.isNotEmpty() || searchResultsAlbums.isNotEmpty() || searchResultsPlaylists.isNotEmpty()
+            SearchSource.SPOTIFY -> searchResultsSpotifyArtists.isNotEmpty() || searchResultsSpotifyAlbums.isNotEmpty() || searchResultsSpotifyPlaylists.isNotEmpty()
+            SearchSource.DEEZER -> searchResultsDeezerArtists.isNotEmpty() || searchResultsDeezerAlbums.isNotEmpty() || searchResultsDeezerPlaylists.isNotEmpty()
+            SearchSource.TIDAL -> searchResultsTidalArtists.isNotEmpty() || searchResultsTidalAlbums.isNotEmpty() || searchResultsTidalPlaylists.isNotEmpty()
+            SearchSource.QOBUZ -> searchResultsQobuzArtists.isNotEmpty() || searchResultsQobuzAlbums.isNotEmpty() || searchResultsQobuzPlaylists.isNotEmpty()
+            SearchSource.YOUTUBE, SearchSource.VK -> false
+        }
+
         private suspend fun performSearch(query: String) {
             isSearchLoading = true; clearSearchResults()
             searchCorrectedQuery = null
@@ -1064,7 +1078,7 @@ import kotlinx.coroutines.withContext
                         SearchSource.TIDAL -> performTidalSearch(query)
                         SearchSource.QOBUZ -> performQobuzSearch(query)
                     }
-                    if (searchResultsTracks.isEmpty() && searchResultsArtists.isEmpty() && searchResultsAlbums.isEmpty() && searchResultsPlaylists.isEmpty()) {
+                    if (!hasCatalogResults()) {
                         performOfflineSearch(query)
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {

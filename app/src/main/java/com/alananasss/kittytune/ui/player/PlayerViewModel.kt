@@ -1406,9 +1406,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         if (trimWatchJob != null) return
         trimWatchJob = viewModelScope.launch {
             while (isActive) {
-                if (!isPlaying || trimJumpInProgress || currentTrim.isEmpty) {
-                    delay(500L)
-                    continue
+                if (!isPlaying || currentTrim.isEmpty) {
+                    snapshotFlow { isPlaying && !currentTrim.isEmpty }.first { it }
                 }
                 delay(TRIM_TICK_MS)
                 if (!isPlaying || trimJumpInProgress || currentTrim.isEmpty) continue
@@ -1811,6 +1810,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 }
             }
 
+            var advanced = false
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 if (repeatMode == RepeatMode.ONE) {
                     return
@@ -1827,7 +1827,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         } catch (_: Exception) {
                         }
                     }
-                    preloadNextTrack()
+                    advanced = true
                 }
             }
 
@@ -1891,6 +1891,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     source = source
                 )
             }
+            if (advanced) preloadNextTrack()
         }
     }
 
@@ -2220,9 +2221,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         viewModelScope.launch(Dispatchers.Default) {
             snapshotFlow {
                 val trackId = currentTrack?.id ?: 0L
-                val queueSize = queueState.size
                 val idx = currentQueueIndex
-                Triple(trackId, queueSize, idx)
+                val q = queueState
+                Triple(trackId, q.getOrNull(idx + 1)?.playbackKey() to q.getOrNull(idx + 2)?.playbackKey(), idx)
             }.collect { (_, _, idx) ->
                 if (AiDetectionManager.isModelReady(context)) {
                     val q = queueState
@@ -3369,12 +3370,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * the answer, and prefetches the next track so the lyrics are on screen the moment it starts rather than
      * ten seconds in.
      */
-    private fun loadLyrics(displayedTrack: Track?) {
+    private fun loadLyrics(displayedTrack: Track?, retryMiss: Boolean = false) {
         if (displayedTrack?.playbackKey() != uiCurrentTrack?.playbackKey()) return
         val track = displayedTrack?.let {
             if (isRemotePlayback && uiDuration > it.actualDurationMs) it.copy(fullDuration = uiDuration) else it
         }
         lyricsJob?.cancel()
+        lyricsPrefetchJob?.cancel()
         lyricsSync = com.alananasss.kittytune.data.LyricsSync.NONE
         MusicManager.lyricsOffsetMs = 0L
         showLyricsOffsetControls = false
@@ -3446,6 +3448,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     lyricsSelection = null
                     lyricsRevision++
                 }
+            }
+
+            // Debounce misses briefly. An offline lookup must not suppress retries for the full 12-hour TTL.
+            if (cached != null && !retryMiss && System.currentTimeMillis() - cached.savedAtMs in 0L..60_000L) {
+                withContext(Dispatchers.Main) {
+                    applyLyricsPayload(LyricsPayload(emptyList(), null, null), preloadOptions = false)
+                }
+                prefetchQueueLyrics()
+                return@launch
             }
 
             val payload = resolveLyrics(track, queries)
@@ -3629,6 +3640,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * round of searching.
      */
     private fun prefetchQueueLyrics() {
+        lyricsPrefetchJob?.cancel()
         val next = _queue.getOrNull(currentQueueIndex + 1) ?: return
         if (next.id == currentTrack?.id) return
         val preference = lyricsProvider.name
@@ -3640,7 +3652,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             return
         }
 
-        lyricsPrefetchJob?.cancel()
         lyricsPrefetchJob = viewModelScope.launch(Dispatchers.IO) {
             var found = cached?.let { LyricsPayload(it.lines, it.plain, it.provider, it.resultId, it.noLyrics) }
             val lines = if (cached != null) cached.lines else {
@@ -4009,7 +4020,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun reloadLyrics() {
-        uiCurrentTrack?.let { loadLyrics(it) }
+        uiCurrentTrack?.let { loadLyrics(it, retryMiss = true) }
     }
 
     // ─── Lyrics editor ─────────────────────────────────────────────────────────────────────────────
@@ -7912,6 +7923,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun toggleNormalization() {
         val n = !effectsState.isNormalizationEnabled; effectsState =
             effectsState.copy(isNormalizationEnabled = n); applyEffectsAndSave()
+        updateLoudnessPlan()
     }
 
     fun setNormalizationLevel(level: com.alananasss.kittytune.ui.player.NormalizationLevel) {
@@ -9467,7 +9479,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 }
 
                 sleepTimerRemainingMs = remaining
-                delay(PlayerPreferences.SLEEP_TIMER_FADE_UPDATE_INTERVAL_MS.milliseconds)
+                delay(sleepTimerTickMs(remaining, fadeDurationMs, PlayerPreferences.SLEEP_TIMER_FADE_UPDATE_INTERVAL_MS))
             }
         }
     }
@@ -10339,19 +10351,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         preloadNextTrack()
     }
 
-    /**
-     * Gives the player the queue's next track as its following item, for a gapless start.
-     *
-     * Resolving the stream takes a while, and queue edits made meanwhile ("play next" twice, then a drag)
-     * used to start one preload each. Whichever finished first was added, often a track that was no longer
-     * next, so the player went on to the wrong song: skipped, played twice, or heard under another title
-     * (issue #72). Only the latest preload may finish now, and only if its track is still the one due next.
-     */
-    private fun preloadNextTrack() {
-        // Nothing waits behind the song while its lyrics are being timed: it must stop at its end.
-        if (lyricsEditorHold) return
-        preloadJob?.cancel()
-        preloadJob = null
+    private fun updateLoudnessPlan() {
         // Measure loudness ahead: the track playing first, if it was never met (a drop later in it is
         // then known before it comes), then the coming tracks, so each starts at its gain. Whether or
         // not the next is preloaded below: crossfades need it as much as gapless switches do.
@@ -10375,8 +10375,26 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 com.alananasss.kittytune.audio.normalization.LoudnessPreAnalyzer.prepare(
                     context, listOfNotNull(_queue.getOrNull(currentQueueIndex)) + upcoming,
                 )
+                return
             }
         }
+        com.alananasss.kittytune.audio.normalization.LoudnessPreAnalyzer.prepare(context, emptyList())
+    }
+
+    /**
+     * Gives the player the queue's next track as its following item, for a gapless start.
+     *
+     * Resolving the stream takes a while, and queue edits made meanwhile ("play next" twice, then a drag)
+     * used to start one preload each. Whichever finished first was added, often a track that was no longer
+     * next, so the player went on to the wrong song: skipped, played twice, or heard under another title
+     * (issue #72). Only the latest preload may finish now, and only if its track is still the one due next.
+     */
+    private fun preloadNextTrack() {
+        // Nothing waits behind the song while its lyrics are being timed: it must stop at its end.
+        if (lyricsEditorHold) return
+        preloadJob?.cancel()
+        preloadJob = null
+        updateLoudnessPlan()
         if (playerPrefs.getCrossfadeEnabled()) return
 
         val targetIndex = upcomingQueueIndex() ?: return
@@ -10386,6 +10404,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
         preloadJob = viewModelScope.launch(Dispatchers.IO) {
             try {
+                val db = com.alananasss.kittytune.data.local.AppDatabase.getDatabase(context).downloadDao()
+                val localTrack = db.getTrack(nextTrack.id)?.takeIf { it.matchesPlayback(nextTrack) }
+                val savedAudio = localTrack?.let { com.alananasss.kittytune.data.DownloadHealth.playablePath(context, it) }
                 val nextNeedsHydration = nextTrack.user == null ||
                     nextTrack.user?.id == 0L ||
                     nextTrack.media == null ||
@@ -10394,7 +10415,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     ((nextTrack.isGoPlus || nextTrack.isSnipped) && nextTrack.fullDuration == null) ||
                     (nextTrack.durationMs != null && nextTrack.durationMs in 1..45000L && nextTrack.fullDuration == null)
 
-                if (nextTrack.isSoundCloudCatalogTrack && nextNeedsHydration) {
+                if (savedAudio == null && nextTrack.isSoundCloudCatalogTrack && nextNeedsHydration) {
                     try {
                         val fullTrackList = listOfNotNull(api.fetchTrackByIdMobile(nextTrack.id, nextTrack.secretToken))
                         if (fullTrackList.isNotEmpty()) {
@@ -10410,9 +10431,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 var resolvedUrl: String? = null
                 var offlineKeySetId: ByteArray? = null
 
-                val db = com.alananasss.kittytune.data.local.AppDatabase.getDatabase(context).downloadDao()
-                val localTrack = db.getTrack(nextTrack.id)?.takeIf { it.matchesPlayback(nextTrack) }
-                val savedAudio = localTrack?.let { com.alananasss.kittytune.data.DownloadHealth.playablePath(context, it) }
                 if (savedAudio != null) {
                     if (savedAudio.startsWith("exo_cache://")) {
                         val download = com.alananasss.kittytune.data.OfflineDrmLicenses.resolve(context, savedAudio)
