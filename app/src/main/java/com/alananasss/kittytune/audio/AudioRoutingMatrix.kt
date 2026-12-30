@@ -57,7 +57,6 @@ object AudioRoutingMatrix {
         com.alananasss.kittytune.ui.player.audio.EqualizerAudioProcessor::class.java to AudioStage.EQUALIZER,
         com.alananasss.kittytune.audio.automix.AutomixDuckAudioProcessor::class.java to AudioStage.AUTOMIX_DUCK,
         com.alananasss.kittytune.audio.automix.DjStemAudioProcessor::class.java to AudioStage.DJ_STEM,
-        com.alananasss.kittytune.audio.automix.MixSweepAudioProcessor::class.java to AudioStage.MIX_SWEEP,
         com.alananasss.kittytune.audio.automix.MixDspProcessor::class.java to AudioStage.MIX_SWEEP,
         com.alananasss.kittytune.audio.automix.SignalsmithStretchProcessor::class.java to AudioStage.MIX_SWEEP,
         com.alananasss.kittytune.audio.automix.TransitionSweepAudioProcessor::class.java to AudioStage.TRANSITION_SWEEP,
