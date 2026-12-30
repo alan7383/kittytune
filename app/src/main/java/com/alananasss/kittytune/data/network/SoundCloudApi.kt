@@ -361,13 +361,7 @@ interface SoundCloudApi {
     suspend fun repostTrack(
         @Path("trackId") trackId: Long,
         @Body body: Map<String, String> = emptyMap()
-    ): retrofit2.Response<Unit>
-
-    @PUT("me/track_reposts/{trackId}/caption")
-    suspend fun addRepostCaption(
-        @Path("trackId") trackId: Long,
-        @Body body: RepostCaptionRequest
-    ): retrofit2.Response<Unit>
+    ): retrofit2.Response<okhttp3.ResponseBody>
 
     @DELETE("https://api-mobile.soundcloud.com/reposts/tracks/soundcloud:tracks:{trackId}")
     suspend fun deleteRepost(@Path("trackId") trackId: Long): retrofit2.Response<Unit>

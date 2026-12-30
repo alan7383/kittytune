@@ -5435,4 +5435,9 @@
     <string name="track_swipe_default_badge">Default</string>
     <string name="offline_backup_title">Still here</string>
     <string name="offline_backup_sub">Played lately, no network needed</string>
+    <string name="menu_track_insights">Track insights</string>
+    <string name="repost_caption_title">Repost caption</string>
+    <string name="repost_caption_saved">Caption updated</string>
+    <string name="repost_caption_refused">SoundCloud refused the caption. Check that your email address is verified.</string>
+    <string name="repost_remove">Remove repost</string>
 </resources>

@@ -558,7 +558,7 @@ fun ProfileScreen(
                     ArtistRepostsScreen(
                         title = stringResource(R.string.profile_tab_reposts),
                         tracks = profileViewModel.repostedTracks.toList(),
-                        captions = profileViewModel.repostCaptions,
+                        captions = if (profileViewModel.isCurrentUser) profileViewModel.ownRepostCaptions() else profileViewModel.repostCaptions,
                         playerViewModel = playerViewModel,
                         onBack = { expandedSection = null },
                     )
@@ -1687,7 +1687,7 @@ fun ProfileSectionScreen(
             ArtistRepostsScreen(
                 title = stringResource(R.string.profile_tab_reposts),
                 tracks = profileViewModel.repostedTracks.toList(),
-                captions = profileViewModel.repostCaptions,
+                captions = if (profileViewModel.isCurrentUser) profileViewModel.ownRepostCaptions() else profileViewModel.repostCaptions,
                 playerViewModel = playerViewModel,
                 onBack = onBackClick,
             )

@@ -417,6 +417,7 @@ class PlayerPreferences(context: Context) {
             "go_album",
             "go_artist",
             "edit_track",
+            "track_insights",
             "track_radio",
             "share",
             "listen_together",

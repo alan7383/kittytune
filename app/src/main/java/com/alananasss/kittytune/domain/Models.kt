@@ -91,10 +91,6 @@ data class Comment(
     }
 }
 
-data class RepostCaptionRequest(
-    val caption: String
-)
-
 data class ActivitiesResponse(val collection: List<ActivityItem>, val next_href: String?)
 
 data class ActivityItem(

@@ -34,6 +34,7 @@ object MenuTiles {
         Tile("go_album", R.string.menu_go_album),
         Tile("go_artist", R.string.menu_go_artist),
         Tile("edit_track", R.string.menu_edit_track),
+        Tile("track_insights", R.string.menu_track_insights),
         Tile("track_radio", R.string.menu_track_radio),
         Tile("share", R.string.btn_share),
         Tile("share_card", R.string.share_card_title),
@@ -75,6 +76,21 @@ object MenuTiles {
             TRACK.filter { it.id != "dj_flow" || com.alananasss.kittytune.BuildConfig.DEBUG }
         }
 
+    /**
+     * [stored] with the tiles that did not exist yet when it was saved, each right after the one it follows in the
+     * built-in order instead of at the very end.
+     */
+    fun withNewTiles(menu: String, stored: List<String>): List<String> {
+        if (stored.isEmpty()) return stored
+        val full = stored.toMutableList()
+        var previous = -1
+        catalogue(menu).forEach { tile ->
+            if (tile.id !in full) full.add(previous + 1, tile.id)
+            previous = full.indexOf(tile.id)
+        }
+        return full
+    }
+
     fun <T> arrange(
         present: List<T>,
         order: List<String>,
@@ -106,6 +122,7 @@ object MenuTiles {
         "go_album" -> Icons.Rounded.Album
         "go_artist" -> Icons.Rounded.Person
         "edit_track" -> Icons.Rounded.Edit
+        "track_insights" -> Icons.Rounded.BarChart
         "track_radio" -> Icons.Rounded.Radio
         "share" -> Icons.Rounded.Share
         "send_message" -> Icons.AutoMirrored.Rounded.Send

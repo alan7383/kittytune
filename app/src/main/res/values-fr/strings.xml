@@ -5425,4 +5425,9 @@
     <string name="track_swipe_default_badge">Par défaut</string>
     <string name="offline_backup_title">Toujours disponibles</string>
     <string name="offline_backup_sub">Écoutés récemment, sans réseau</string>
+    <string name="menu_track_insights">Statistiques du titre</string>
+    <string name="repost_caption_title">Légende de la republication</string>
+    <string name="repost_caption_saved">Légende mise à jour</string>
+    <string name="repost_caption_refused">SoundCloud a refusé la légende. Vérifie que ton adresse e-mail est confirmée.</string>
+    <string name="repost_remove">Retirer la republication</string>
 </resources>

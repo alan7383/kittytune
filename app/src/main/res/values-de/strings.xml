@@ -5428,4 +5428,9 @@
     <string name="track_swipe_default_badge">Standard</string>
     <string name="offline_backup_title">Weiterhin verfügbar</string>
     <string name="offline_backup_sub">Zuletzt gehört, ohne Netz</string>
+    <string name="menu_track_insights">Titel-Statistiken</string>
+    <string name="repost_caption_title">Repost-Text</string>
+    <string name="repost_caption_saved">Text aktualisiert</string>
+    <string name="repost_caption_refused">SoundCloud hat den Text abgelehnt. Prüfe, ob deine E-Mail-Adresse bestätigt ist.</string>
+    <string name="repost_remove">Repost entfernen</string>
 </resources>

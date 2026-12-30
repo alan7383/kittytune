@@ -5414,4 +5414,9 @@
     <string name="track_swipe_default_badge">Mặc định</string>
     <string name="offline_backup_title">Vẫn nghe được</string>
     <string name="offline_backup_sub">Nghe gần đây, không cần mạng</string>
+    <string name="menu_track_insights">Thống kê bài hát</string>
+    <string name="repost_caption_title">Chú thích chia sẻ lại</string>
+    <string name="repost_caption_saved">Đã cập nhật chú thích</string>
+    <string name="repost_caption_refused">SoundCloud đã từ chối chú thích. Hãy kiểm tra xem địa chỉ email của bạn đã được xác minh chưa.</string>
+    <string name="repost_remove">Gỡ chia sẻ lại</string>
 </resources>

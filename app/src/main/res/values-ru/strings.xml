@@ -5473,4 +5473,9 @@
     <string name="track_swipe_default_badge">По умолчанию</string>
     <string name="offline_backup_title">Всё ещё доступно</string>
     <string name="offline_backup_sub">Недавнее, без сети</string>
+    <string name="menu_track_insights">Статистика трека</string>
+    <string name="repost_caption_title">Подпись к репосту</string>
+    <string name="repost_caption_saved">Подпись обновлена</string>
+    <string name="repost_caption_refused">SoundCloud отклонил подпись. Проверь, подтверждён ли твой адрес почты.</string>
+    <string name="repost_remove">Убрать репост</string>
 </resources>

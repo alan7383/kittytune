@@ -203,8 +203,7 @@ fun PlayerCustomizationScreen(
         if (stored.isEmpty()) {
             catalogue.map { it.id }
         } else {
-            stored.filter { id -> catalogue.any { it.id == id } } +
-                catalogue.map { it.id }.filter { it !in stored }
+            MenuTiles.withNewTiles(PlayerPreferences.MENU_TRACK, stored).filter { id -> catalogue.any { it.id == id } }
         }
     }
     val tileOrder = remember { mutableStateListOf<String>().apply { addAll(initialOrder) } }

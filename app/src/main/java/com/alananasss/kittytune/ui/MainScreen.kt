@@ -438,6 +438,7 @@ fun MainScreen(
                 destinationId.startsWith("profile/") -> navController.navigate(destinationId)
                 destinationId.startsWith("tag:") -> navController.navigate("tag/${android.net.Uri.encode(destinationId.removePrefix("tag:"))}")
                 destinationId.startsWith("track_detail:") -> navController.navigate("track_detail/${destinationId.removePrefix("track_detail:")}")
+                destinationId.startsWith("studio_insights/") -> navController.navigate(destinationId)
                 destinationId.startsWith("edit_track:") -> navController.navigate("edit_track/${destinationId.removePrefix("edit_track:")}")
                 destinationId.startsWith("playlist_detail/") -> navController.navigate(destinationId)
                 else -> navController.navigate("playlist_detail/$destinationId")

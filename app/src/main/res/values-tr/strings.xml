@@ -5412,4 +5412,9 @@
     <string name="track_swipe_default_badge">Varsayılan</string>
     <string name="offline_backup_title">Hâlâ kullanılabilir</string>
     <string name="offline_backup_sub">Son dinlenenler, internetsiz</string>
+    <string name="menu_track_insights">Parça istatistikleri</string>
+    <string name="repost_caption_title">Yeniden paylaşım açıklaması</string>
+    <string name="repost_caption_saved">Açıklama güncellendi</string>
+    <string name="repost_caption_refused">SoundCloud açıklamayı reddetti. E-posta adresinin doğrulandığından emin ol.</string>
+    <string name="repost_remove">Yeniden paylaşımı kaldır</string>
 </resources>
