@@ -17,9 +17,12 @@ import com.alananasss.kittytune.data.network.fetchTracksByIdsMobile
 import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
 import com.alananasss.kittytune.domain.Track
 import com.alananasss.kittytune.domain.User
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,12 +35,13 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         private set
 
     private var contextsRequested = false
+    private var contextsLoadJob: Job? = null
 
     fun selectTab(tab: HistoryTab) {
         selectedTab = tab
         if (tab == HistoryTab.CONTEXTS && !contextsRequested) {
             contextsRequested = true
-            viewModelScope.launch { loadContextsHistory() }
+            contextsLoadJob = viewModelScope.launch { loadContextsHistory() }
         }
     }
     var searchQuery by mutableStateOf("")
@@ -89,7 +93,11 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
             if (forceRefresh) isRefreshing = true
             try {
                 loadTracksHistory(forceRefresh)
-                if (forceRefresh && contextsRequested) loadContextsHistory(true)
+                if (forceRefresh && contextsRequested) {
+                    contextsLoadJob?.cancelAndJoin()
+                    contextsLoadJob = viewModelScope.launch { loadContextsHistory(true) }
+                    contextsLoadJob?.join()
+                }
             } finally {
                 isRefreshing = false
             }
@@ -246,10 +254,10 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         val nextUrl = tracksNextUrl
         if (isLoadingTracks || isLoadingMoreTracks || !canLoadMoreTracks || nextUrl == null || isGuest) return
         isLoadingMoreTracks = true
+        val seen = tracksHistory.mapTo(hashSetOf()) { it.track.id }
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val api = RetrofitClient.create(app)
-                val seen = tracksHistory.mapTo(hashSetOf()) { it.track.id }
                 val cursors = HistoryPageCursors()
                 var cursor: String = nextUrl
                 while (cursors.enter(cursor)) {
@@ -310,14 +318,14 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                         } catch (_: Exception) {
                         }
 
-                        val existingTrackIds = tracksHistory.map { it.track.id }.toSet()
-                        val newUnique =
-                            resultList.distinctBy { it.track.id }.filter { it.track.id !in existingTrackIds }
+                        withContext(Dispatchers.Main) {
+                            val existingTrackIds = tracksHistory.mapTo(hashSetOf()) { it.track.id }
+                            val newUnique =
+                                resultList.distinctBy { it.track.id }.filter { it.track.id !in existingTrackIds }
 
-                        if (newUnique.isEmpty()) {
-                            canLoadMoreTracks = false
-                        } else {
-                            withContext(Dispatchers.Main) {
+                            if (newUnique.isEmpty()) {
+                                canLoadMoreTracks = false
+                            } else {
                                 tracksHistory.addAll(newUnique)
                             }
                         }
@@ -467,6 +475,8 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
             } else {
                 canLoadMoreContexts = false
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("HistoryViewModel", "Error loading contexts history", e)
         } finally {
@@ -477,8 +487,8 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     fun loadMoreContexts() {
         val nextUrl = contextsNextUrl
         if (isLoadingContexts || isLoadingMoreContexts || !canLoadMoreContexts || nextUrl == null || isGuest) return
+        isLoadingMoreContexts = true
         viewModelScope.launch(Dispatchers.IO) {
-            isLoadingMoreContexts = true
             try {
                 val api = RetrofitClient.create(app)
                 val response = api.getRecentlyPlayedContextsNext(nextUrl)
@@ -500,13 +510,13 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                     }
                     val resolved = deferredList.awaitAll().filterNotNull()
 
-                    val existingContextIds = contextsHistory.map { it.id }.toSet()
-                    val newUnique = resolved.distinctBy { it.id }.filter { it.id !in existingContextIds }
+                    withContext(Dispatchers.Main) {
+                        val existingContextIds = contextsHistory.mapTo(hashSetOf()) { it.id }
+                        val newUnique = resolved.distinctBy { it.id }.filter { it.id !in existingContextIds }
 
-                    if (newUnique.isEmpty()) {
-                        canLoadMoreContexts = false
-                    } else {
-                        withContext(Dispatchers.Main) {
+                        if (newUnique.isEmpty()) {
+                            canLoadMoreContexts = false
+                        } else {
                             contextsHistory.addAll(newUnique)
                         }
                     }
