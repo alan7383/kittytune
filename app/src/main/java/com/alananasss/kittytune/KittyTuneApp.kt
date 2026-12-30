@@ -110,6 +110,10 @@ class KittyTuneApp : Application(), ImageLoaderFactory {
         }
         com.alananasss.kittytune.data.alarm.AlarmCenter.init(this)
         com.alananasss.kittytune.data.notifications.ReleaseCheckJob.arrange(this)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            ensurePlayerDependencies()
+            com.alananasss.kittytune.data.AutoDownloadLibrary.start()
+        }
         com.alananasss.kittytune.ui.widget.PetWidget.observeConnectIfPresent(this)
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             com.alananasss.kittytune.ui.common.LauncherShortcuts.publish(this@KittyTuneApp)

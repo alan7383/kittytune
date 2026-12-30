@@ -5417,4 +5417,23 @@
     <string name="repost_caption_saved">Açıklama güncellendi</string>
     <string name="repost_caption_refused">SoundCloud açıklamayı reddetti. E-posta adresinin doğrulandığından emin ol.</string>
     <string name="repost_remove">Yeniden paylaşımı kaldır</string>
+    <string name="auto_download_title">Otomatik indirmeler</string>
+    <string name="auto_download_likes">Beğenileri otomatik indir</string>
+    <string name="auto_download_likes_sub">Beğendiğin her şarkı indirilir, beğeniyi kaldırırsan silinir</string>
+    <string name="auto_download_playlist">İndirilmiş tut</string>
+    <string name="auto_download_playlists">İndirilmiş tutulan listeler</string>
+    <string name="auto_download_wifi">Yalnızca Wi-Fi</string>
+    <string name="auto_download_wifi_sub">Otomatik indirmeler Wi-Fi bekler. Kendi başlattıkların hemen başlar</string>
+    <string name="download_limit">Depolama sınırı</string>
+    <string name="download_limit_none">Sınır yok</string>
+    <string name="download_limit_used">%1$s / %2$s kullanılıyor</string>
+    <string name="download_limit_reached">İndirme depolama sınırına ulaşıldı</string>
+    <string name="auto_download_state_done">Her şey indirildi</string>
+    <string name="auto_download_state_checking">Listelerin kontrol ediliyor…</string>
+    <string name="auto_download_state_running">İndiriliyor, %d kaldı</string>
+    <string name="auto_download_state_wifi">Wi-Fi bekleniyor, %d kaldı</string>
+    <string name="auto_download_state_offline">Çevrimdışı, %d kaldı</string>
+    <string name="auto_download_state_full">Yer kalmadı, %d kaldı</string>
+    <string name="auto_download_state_stopped">Uygulama yeniden açılana kadar durduruldu</string>
+    <string name="auto_download_state_retrying">Bir sorun oluştu, yakında yeniden denenecek</string>
 </resources>

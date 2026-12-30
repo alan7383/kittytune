@@ -5478,4 +5478,23 @@
     <string name="repost_caption_saved">Подпись обновлена</string>
     <string name="repost_caption_refused">SoundCloud отклонил подпись. Проверь, подтверждён ли твой адрес почты.</string>
     <string name="repost_remove">Убрать репост</string>
+    <string name="auto_download_title">Автоматические загрузки</string>
+    <string name="auto_download_likes">Автоматически загружать лайки</string>
+    <string name="auto_download_likes_sub">Каждый трек с лайком загружается и удаляется, если убрать лайк</string>
+    <string name="auto_download_playlist">Держать загруженным</string>
+    <string name="auto_download_playlists">Плейлисты, которые остаются загруженными</string>
+    <string name="auto_download_wifi">Только по Wi-Fi</string>
+    <string name="auto_download_wifi_sub">Автоматические загрузки ждут Wi-Fi. Те, что ты запускаешь сам, начинаются сразу</string>
+    <string name="download_limit">Лимит хранилища</string>
+    <string name="download_limit_none">Без лимита</string>
+    <string name="download_limit_used">Занято %1$s из %2$s</string>
+    <string name="download_limit_reached">Достигнут лимит хранилища для загрузок</string>
+    <string name="auto_download_state_done">Всё загружено</string>
+    <string name="auto_download_state_checking">Проверка списков…</string>
+    <string name="auto_download_state_running">Загрузка, осталось %d</string>
+    <string name="auto_download_state_wifi">Ожидание Wi-Fi, осталось %d</string>
+    <string name="auto_download_state_offline">Нет сети, осталось %d</string>
+    <string name="auto_download_state_full">Нет места, осталось %d</string>
+    <string name="auto_download_state_stopped">Остановлено до следующего запуска приложения</string>
+    <string name="auto_download_state_retrying">Что-то пошло не так, скоро повторим</string>
 </resources>

@@ -5419,4 +5419,23 @@
     <string name="repost_caption_saved">Đã cập nhật chú thích</string>
     <string name="repost_caption_refused">SoundCloud đã từ chối chú thích. Hãy kiểm tra xem địa chỉ email của bạn đã được xác minh chưa.</string>
     <string name="repost_remove">Gỡ chia sẻ lại</string>
+    <string name="auto_download_title">Tải xuống tự động</string>
+    <string name="auto_download_likes">Tự động tải các bài đã thích</string>
+    <string name="auto_download_likes_sub">Mỗi bài bạn thích sẽ được tải xuống và bị xóa nếu bạn bỏ thích</string>
+    <string name="auto_download_playlist">Luôn tải xuống</string>
+    <string name="auto_download_playlists">Danh sách phát luôn tải xuống</string>
+    <string name="auto_download_wifi">Chỉ dùng Wi-Fi</string>
+    <string name="auto_download_wifi_sub">Tải xuống tự động sẽ chờ Wi-Fi. Những gì bạn tự tải sẽ bắt đầu ngay</string>
+    <string name="download_limit">Giới hạn dung lượng</string>
+    <string name="download_limit_none">Không giới hạn</string>
+    <string name="download_limit_used">Đã dùng %1$s trên %2$s</string>
+    <string name="download_limit_reached">Đã đạt giới hạn dung lượng tải xuống</string>
+    <string name="auto_download_state_done">Đã tải xuống tất cả</string>
+    <string name="auto_download_state_checking">Đang kiểm tra danh sách…</string>
+    <string name="auto_download_state_running">Đang tải xuống, còn %d</string>
+    <string name="auto_download_state_wifi">Đang chờ Wi-Fi, còn %d</string>
+    <string name="auto_download_state_offline">Ngoại tuyến, còn %d</string>
+    <string name="auto_download_state_full">Hết dung lượng, còn %d</string>
+    <string name="auto_download_state_stopped">Đã dừng cho đến lần mở ứng dụng tiếp theo</string>
+    <string name="auto_download_state_retrying">Đã xảy ra lỗi, sẽ thử lại sớm</string>
 </resources>

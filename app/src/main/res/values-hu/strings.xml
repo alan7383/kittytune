@@ -5424,4 +5424,23 @@
     <string name="repost_caption_saved">Felirat frissítve</string>
     <string name="repost_caption_refused">A SoundCloud elutasította a feliratot. Ellenőrizd, hogy az e-mail-címed meg van-e erősítve.</string>
     <string name="repost_remove">Újraközlés eltávolítása</string>
+    <string name="auto_download_title">Automatikus letöltések</string>
+    <string name="auto_download_likes">Kedvelések automatikus letöltése</string>
+    <string name="auto_download_likes_sub">Minden kedvelt dal letöltődik, és törlődik, ha visszavonod a kedvelést</string>
+    <string name="auto_download_playlist">Letöltve tartás</string>
+    <string name="auto_download_playlists">Letöltve tartott lejátszási listák</string>
+    <string name="auto_download_wifi">Csak Wi-Fi-n</string>
+    <string name="auto_download_wifi_sub">Az automatikus letöltések megvárják a Wi-Fit. Amit te indítasz, azonnal elindul</string>
+    <string name="download_limit">Tárhelykorlát</string>
+    <string name="download_limit_none">Nincs korlát</string>
+    <string name="download_limit_used">%1$s / %2$s használva</string>
+    <string name="download_limit_reached">Elérted a letöltések tárhelykorlátját</string>
+    <string name="auto_download_state_done">Minden le van töltve</string>
+    <string name="auto_download_state_checking">Listák ellenőrzése…</string>
+    <string name="auto_download_state_running">Letöltés, még %d van hátra</string>
+    <string name="auto_download_state_wifi">Várakozás Wi-Fire, még %d van hátra</string>
+    <string name="auto_download_state_offline">Offline, még %d van hátra</string>
+    <string name="auto_download_state_full">Nincs több hely, még %d van hátra</string>
+    <string name="auto_download_state_stopped">Leállítva az app következő indításáig</string>
+    <string name="auto_download_state_retrying">Hiba történt, hamarosan újrapróbáljuk</string>
 </resources>

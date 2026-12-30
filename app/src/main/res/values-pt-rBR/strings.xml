@@ -5426,4 +5426,23 @@
     <string name="repost_caption_saved">Legenda atualizada</string>
     <string name="repost_caption_refused">O SoundCloud recusou a legenda. Verifique se seu e-mail está confirmado.</string>
     <string name="repost_remove">Remover republicação</string>
+    <string name="auto_download_title">Downloads automáticos</string>
+    <string name="auto_download_likes">Baixar curtidas automaticamente</string>
+    <string name="auto_download_likes_sub">Cada faixa que você curte é baixada e removida se você descurtir</string>
+    <string name="auto_download_playlist">Manter baixada</string>
+    <string name="auto_download_playlists">Playlists mantidas baixadas</string>
+    <string name="auto_download_wifi">Somente Wi-Fi</string>
+    <string name="auto_download_wifi_sub">Downloads automáticos esperam o Wi-Fi. Os que você inicia começam na hora</string>
+    <string name="download_limit">Limite de armazenamento</string>
+    <string name="download_limit_none">Sem limite</string>
+    <string name="download_limit_used">%1$s usados de %2$s</string>
+    <string name="download_limit_reached">Seu limite de armazenamento de downloads foi atingido</string>
+    <string name="auto_download_state_done">Tudo foi baixado</string>
+    <string name="auto_download_state_checking">Verificando suas listas…</string>
+    <string name="auto_download_state_running">Baixando, faltam %d</string>
+    <string name="auto_download_state_wifi">Aguardando Wi-Fi, faltam %d</string>
+    <string name="auto_download_state_offline">Offline, faltam %d</string>
+    <string name="auto_download_state_full">Sem espaço, faltam %d</string>
+    <string name="auto_download_state_stopped">Parado até o app ser aberto de novo</string>
+    <string name="auto_download_state_retrying">Algo deu errado, tentaremos de novo em breve</string>
 </resources>

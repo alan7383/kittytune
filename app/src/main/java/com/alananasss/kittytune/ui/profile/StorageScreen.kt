@@ -178,6 +178,8 @@ fun StorageScreen(
                 )
             }
 
+            item { AutoDownloadSettings(viewModel::formatSize) }
+
             // DETAILS & CLEANUP (Éléments nettoyables / supprimables)
             item {
                 val appStorageTotal = if (viewModel.totalAppSize > 0L) {

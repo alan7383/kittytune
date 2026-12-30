@@ -1,5 +1,8 @@
 package com.alananasss.kittytune.ui.library
 
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -42,6 +45,9 @@ fun DownloadSplitButton(
     onRemove: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Whether the list is kept downloaded by itself; null for one that cannot be. */
+    auto: Boolean? = null,
+    onAutoChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val prefs = remember { PlayerPreferences(context) }
@@ -96,6 +102,7 @@ fun DownloadSplitButton(
             val choose = if (batch != null || isFullyDownloaded) null
             else DownloadOption(stringResource(R.string.download_menu_choose), Icons.Rounded.Checklist) { DownloadPrompt.ask(title, shown.toList(), start) }
             val rest = listOfNotNull(
+                auto?.let { on -> DownloadOption(stringResource(R.string.auto_download_playlist), Icons.Rounded.Autorenew, checked = on) { onAutoChange(!on) } },
                 DownloadOption(stringResource(R.string.download_menu_settings), Icons.Rounded.Settings, onClick = onOpenSettings),
                 if (batch == null) null
                 else DownloadOption(stringResource(R.string.playlist_menu_cancel_download), Icons.Rounded.Close, danger = true) { DownloadManager.cancelBatch(batch.id) },
@@ -118,7 +125,7 @@ fun DownloadSplitButton(
     }
 }
 
-private class DownloadOption(val text: String, val icon: ImageVector, val danger: Boolean = false, val onClick: () -> Unit)
+private class DownloadOption(val text: String, val icon: ImageVector, val danger: Boolean = false, val checked: Boolean? = null, val onClick: () -> Unit)
 
 /** The options that belong together share a rounded group, like in the comments' menu. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -126,12 +133,15 @@ private class DownloadOption(val text: String, val icon: ImageVector, val danger
 private fun OptionGroup(index: Int, groups: Int, options: List<DownloadOption>, onClose: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     DropdownMenuGroup(shapes = MenuDefaults.groupShape(index, groups), containerColor = colors.surfaceContainerHigh) {
+        val tick: @Composable () -> Unit = { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(20.dp)) }
         options.forEachIndexed { row, option ->
             DropdownMenuItem(
                 onClick = hapticAction(HapticKind.UI) { onClose(); option.onClick() },
                 text = { Text(option.text, style = MaterialTheme.typography.labelLarge) },
                 shape = MenuDefaults.itemShape(row, options.size).shape,
                 leadingIcon = { Icon(option.icon, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                modifier = if (option.checked == null) Modifier else Modifier.semantics { toggleableState = ToggleableState(option.checked) },
+                trailingContent = tick.takeIf { option.checked == true },
                 colors = MenuDefaults.itemColors(
                     textColor = if (option.danger) colors.error else colors.onSurface,
                     leadingIconColor = if (option.danger) colors.error else colors.primary,

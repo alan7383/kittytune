@@ -5430,4 +5430,23 @@
     <string name="repost_caption_saved">Légende mise à jour</string>
     <string name="repost_caption_refused">SoundCloud a refusé la légende. Vérifie que ton adresse e-mail est confirmée.</string>
     <string name="repost_remove">Retirer la republication</string>
+    <string name="auto_download_title">Téléchargements automatiques</string>
+    <string name="auto_download_likes">Télécharger les likes automatiquement</string>
+    <string name="auto_download_likes_sub">Chaque titre que tu aimes est téléchargé, puis retiré si tu enlèves le like</string>
+    <string name="auto_download_playlist">Garder téléchargée</string>
+    <string name="auto_download_playlists">Playlists gardées téléchargées</string>
+    <string name="auto_download_wifi">Wi-Fi seulement</string>
+    <string name="auto_download_wifi_sub">Les téléchargements automatiques attendent le Wi-Fi. Ceux que tu lances toi-même démarrent tout de suite</string>
+    <string name="download_limit">Limite de stockage</string>
+    <string name="download_limit_none">Aucune limite</string>
+    <string name="download_limit_used">%1$s utilisés sur %2$s</string>
+    <string name="download_limit_reached">Ta limite de stockage des téléchargements est atteinte</string>
+    <string name="auto_download_state_done">Tout est téléchargé</string>
+    <string name="auto_download_state_checking">Vérification de tes listes…</string>
+    <string name="auto_download_state_running">Téléchargement en cours, %d restants</string>
+    <string name="auto_download_state_wifi">En attente du Wi-Fi, %d restants</string>
+    <string name="auto_download_state_offline">Hors ligne, %d restants</string>
+    <string name="auto_download_state_full">Plus de place, %d restants</string>
+    <string name="auto_download_state_stopped">Arrêté jusqu’au prochain lancement de l’app</string>
+    <string name="auto_download_state_retrying">Un problème est survenu, nouvel essai bientôt</string>
 </resources>
