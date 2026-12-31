@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
@@ -111,6 +112,7 @@ object MusicManager {
 
     private var appContext: Context? = null
 
+    private const val START_BUFFER_MS = 200
     private const val CROSSFADE_REQUEST_TIMEOUT_MS = 5_000L
     private const val CROSSFADE_STALL_TIMEOUT_MS = 10_000L
     private const val DRIFT_CHECK_STEPS = 16
@@ -954,9 +956,26 @@ object MusicManager {
             .setOnAudioFocusChangeListener(audioFocusChangeListener)
             .build()
 
+        // Media3 waits for 1 s of a stream before the first sound. A few hundred ms are enough at audio
+        // bitrates; every other threshold keeps its default, so a weak connection rebuffers as before.
+        // Time comes before size: YouTube's muxed MP4 would otherwise wait for bytes of video.
+        // One per deck: Media3 refuses a LoadControl shared by players on different playback threads.
+        val newLoadControl = {
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMsForStreaming(
+                    DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+                    DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
+                    START_BUFFER_MS,
+                    DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
+                )
+                .setPrioritizeTimeOverSizeThresholdsForStreaming(true)
+                .build()
+        }
+
         exportDataSourceFactory = resolvingDataSourceFactory
         val createExoPlayer = { index: Int ->
             ExoPlayer.Builder(context.applicationContext)
+                .setLoadControl(newLoadControl())
                 .setMediaSourceFactory(
                     DefaultMediaSourceFactory(context)
                         .setDataSourceFactory(resolvingDataSourceFactory)
