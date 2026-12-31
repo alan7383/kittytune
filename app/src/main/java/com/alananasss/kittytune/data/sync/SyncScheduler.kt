@@ -181,7 +181,7 @@ object SyncScheduler {
         try {
             var succeeded = 0
             for (device in devices) {
-                when (val result = drain(device)) {
+                when (val result = drainOrBeCalled(device, reason)) {
                     is SyncClient.Result.Success -> {
                         succeeded++
                         _lastSyncAtMs.value = System.currentTimeMillis()
@@ -207,6 +207,27 @@ object SyncScheduler {
             _isSyncing.value = false
         }
     }
+
+    /** [syncAll]'s reason when the other device asked for it, because it cannot call this one itself. */
+    const val ASKED_BY_PEER = "asked by the other device"
+
+    /**
+     * [drain], and when nothing answers, asks the device over the live Connect link to call us instead: a firewall
+     * that refuses our call lets that device's own out. Never in answer to such a request, or two devices that
+     * cannot reach each other would keep asking.
+     */
+    private suspend fun drainOrBeCalled(device: KnownDevice, reason: String): SyncClient.Result {
+        val before = SyncPeers.find(device.deviceId)?.lastSyncedAtMs ?: 0L
+        val result = drain(device)
+        if (result !is SyncClient.Result.Failed || !result.unreachable || reason == ASKED_BY_PEER) return result
+        if (!ConnectManager.askToSync(device.deviceId)) return result
+        SyncClient.awaitCall(device.deviceId, before, CALLED_WITHIN_MS)?.let { return it }
+        // The link only looked live: ask again on the next one.
+        ConnectManager.askToSyncOnceLinked(device.deviceId)
+        return result
+    }
+
+    private const val CALLED_WITHIN_MS = 12_000L
 
     /**
      * Exchanges with one device until there is nothing left to exchange (issue #33).

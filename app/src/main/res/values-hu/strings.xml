@@ -2525,6 +2525,7 @@
     <string name="sync_events_held">%1$d esemény a naplóban.</string>
     <string name="sync_events_held_title">Szinkronizálási napló</string>
     <string name="sync_failed">Nem sikerült elérni: %1$s</string>
+    <string name="sync_error_unreachable">nincs válasz. Nyisd meg a KittyTune-t azon az eszközön, ugyanazon a Wi-Fi-n.</string>
     <string name="sync_forget_all">Összes eszköz elfelejtése</string>
     <string name="sync_forget_device">Elfelejtés</string>
     <string name="sync_intro">Eszközeid közvetlenül a helyi hálózaton osztják meg a hallgatási előzményeket. Nincs feltöltés, és fiókra sincs szükség.</string>

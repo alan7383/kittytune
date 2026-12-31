@@ -2550,6 +2550,7 @@
     <string name="sync_bad_code">Bu geçerli bir eşleme kodu değil.</string>
     <string name="sync_unauthorized">Diğer cihaz kodu reddetti. O cihazda eşleme ekranını aç ve güncel kodla tekrar dene.</string>
     <string name="sync_failed">Ulaşılamadı: %1$s</string>
+    <string name="sync_error_unreachable">yanıt yok. O cihazda, aynı Wi-Fi ağında KittyTune\'u aç.</string>
     <string name="sync_events_held">Günlükte %1$d olay var.</string>
     <string name="sync_scan_aim">Kamerayı diğer cihazdaki koda doğrult</string>
     <string name="sync_scan_found">Kod bulundu, eşleniyor…</string>

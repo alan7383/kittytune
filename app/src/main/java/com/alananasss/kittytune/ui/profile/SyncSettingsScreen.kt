@@ -154,6 +154,7 @@ fun SyncDevicesScreen(onBackClick: () -> Unit) {
     val unauthorized = stringResource(R.string.sync_unauthorized)
     val badCode = stringResource(R.string.sync_bad_code)
     val allDoneTemplate = stringResource(R.string.sync_all_done)
+    val unreachable = stringResource(R.string.sync_error_unreachable)
 
     fun pair(code: String) {
         val peer = SyncService.parsePairingCode(code)
@@ -217,9 +218,9 @@ fun SyncDevicesScreen(onBackClick: () -> Unit) {
                         isSyncing = isSyncing,
                         onSyncNow = {
                             scope.launch {
-                                SyncScheduler.syncAll("button")
+                                val reached = SyncScheduler.syncAll("button")
                                 devices = SyncPeers.all()
-                                status = allDoneTemplate
+                                status = if (reached > 0) allDoneTemplate else String.format(failedTemplate, unreachable)
                             }
                         },
                     )

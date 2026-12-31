@@ -27,6 +27,12 @@ object RemoteQueueArtwork {
     private val fetching = Mutex()
     private var version by mutableIntStateOf(0)
 
+    /**
+     * Creates this object, and the state in it, ahead of the first remote queue. Created by [fill] while a screen
+     * was already being composed, that state was too new for the composition to read, which ended it with an error.
+     */
+    fun prepare() = Unit
+
     private var cachedSource: List<Track>? = null
     private var cachedVersion = -1
     private var cachedResult: List<Track> = emptyList()

@@ -2391,6 +2391,7 @@
     <string name="sync_bad_code">Ce n\'est pas un code d\'appairage.</string>
     <string name="sync_unauthorized">L\'autre appareil a refusé le code. Ouvre son écran d\'appairage et réessaie avec le code actuel.</string>
     <string name="sync_failed">Impossible de le joindre : %1$s</string>
+    <string name="sync_error_unreachable">pas de réponse. Ouvre KittyTune sur cet appareil, sur le même Wi-Fi.</string>
     <string name="sync_events_held">%1$d événements dans le journal.</string>
     <string name="sync_scan_aim">Vise le code affiché sur l\'autre appareil</string>
     <string name="sync_scan_found">Code trouvé, appairage…</string>

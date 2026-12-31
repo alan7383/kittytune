@@ -2374,6 +2374,7 @@
     <string name="sync_bad_code">Đây không phải là mã ghép nối hợp lệ.</string>
     <string name="sync_unauthorized">Thiết bị kia đã từ chối mã. Hãy mở màn hình ghép nối trên thiết bị đó rồi thử lại với mã hiện tại.</string>
     <string name="sync_failed">Không thể tiếp cận thiết bị: %1$s</string>
+    <string name="sync_error_unreachable">không có phản hồi. Hãy mở KittyTune trên thiết bị đó, cùng mạng Wi-Fi.</string>
     <string name="sync_events_held">%1$d sự kiện trong nhật ký.</string>
     <string name="sync_scan_aim">Hướng camera vào mã trên thiết bị kia</string>
     <string name="sync_scan_found">Đã tìm thấy mã, đang ghép nối…</string>

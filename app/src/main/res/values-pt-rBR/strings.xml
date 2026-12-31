@@ -2557,6 +2557,7 @@
     <string name="sync_bad_code">Código de pareamento inválido.</string>
     <string name="sync_unauthorized">O outro dispositivo recusou o código. Abra a tela de pareamento nele e tente novamente com o código atual.</string>
     <string name="sync_failed">Não foi possível conectar: %1$s</string>
+    <string name="sync_error_unreachable">sem resposta. Abra o KittyTune nesse dispositivo, no mesmo Wi-Fi.</string>
     <string name="sync_events_held">%1$d eventos no registro.</string>
     <string name="sync_scan_aim">Aponte a câmera para o código no outro dispositivo</string>
     <string name="sync_scan_found">Código encontrado, pareando…</string>

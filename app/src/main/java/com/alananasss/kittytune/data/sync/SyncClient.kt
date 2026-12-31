@@ -2,7 +2,13 @@ package com.alananasss.kittytune.data.sync
 
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -49,12 +55,15 @@ object SyncClient {
             val received: Int,
             val sent: Int,
             val receivedPageSize: Int = received,
+            /** Done by the other device calling us, so how much moved is not known here. */
+            val calledBack: Boolean = false,
         ) : Result
 
         /** Reached, and it refused us: the secret is wrong, or it was regenerated on that device. */
         data object Unauthorized : Result
 
-        data class Failed(val reason: String) : Result
+        /** @param unreachable nothing answered at all, as opposed to an answer that was an error. */
+        data class Failed(val reason: String, val unreachable: Boolean = false) : Result
     }
 
     suspend fun pair(peer: PairingPayload): Result {
@@ -63,7 +72,7 @@ object SyncClient {
         try {
             // The first exchange needs our callback to give the other device our pairing details.
             SyncService.startForPairing()
-            val result = exchange(peer)
+            val result = exchangeOrBeCalled(peer)
             if (result is Result.Success) {
                 SyncService.isListenerEnabled = true
                 SyncScheduler.start()
@@ -84,6 +93,44 @@ object SyncClient {
      * @return what happened, never a thrown exception: this runs from a button and every failure
      *   here is a normal outcome of two devices being on different networks.
      */
+    /**
+     * Calls [peer], and at the same time waits to be called by it (see [SyncCallback]): its firewall may refuse
+     * our call and let its own out. Whichever happens first is the pairing.
+     */
+    private suspend fun exchangeOrBeCalled(peer: PairingPayload): Result = coroutineScope {
+        val before = SyncPeers.find(peer.deviceId)?.lastSyncedAtMs ?: 0L
+        SyncCallback.waitFor(peer)
+        try {
+            // Outside this scope: a call stuck on a firewall cannot be interrupted, and must not hold the result.
+            val direct = CoroutineScope(Dispatchers.IO).async { exchange(peer) }
+            val called = async { awaitCall(peer.deviceId, before, CALL_BACK_WAIT_MS) }
+            val first = select<Result?> {
+                direct.onAwait { it.takeUnless { result -> result is Result.Failed && result.unreachable } }
+                called.onAwait { it }
+            }
+            val result = first ?: called.await() ?: direct.await()
+            direct.cancel(); called.cancel()
+            result
+        } finally {
+            SyncCallback.stopWaiting(peer.deviceId)
+        }
+    }
+
+    /** Waits for [deviceId] to have called us since [before], its last exchange until now. */
+    internal suspend fun awaitCall(deviceId: String, before: Long, timeoutMs: Long): Result.Success? =
+        withTimeoutOrNull(timeoutMs) {
+            while (true) {
+                val peer = SyncPeers.find(deviceId)
+                if (peer != null && peer.lastSyncedAtMs > before) {
+                    return@withTimeoutOrNull Result.Success(peer.label, 0, 0, calledBack = true)
+                }
+                delay(200)
+            }
+            @Suppress("UNREACHABLE_CODE") null
+        }
+
+    private const val CALL_BACK_WAIT_MS = 15_000L
+
     suspend fun exchange(rawPeer: PairingPayload): Result = withContext(Dispatchers.IO) {
         if (SyncLog.sessionPaused) return@withContext Result.Failed("Pair this account again to resume synchronization")
         val peer = rawPeer.normalized()
@@ -122,10 +169,10 @@ object SyncClient {
         // If direct attempts failed, try discovering the device on the local network via UDP
         if (peer.deviceId.isNotBlank()) {
             val found = runCatching {
-                SyncDiscovery.locate(peer.deviceId, timeoutMs = 1_500)
+                SyncDiscovery.locate(peer.deviceId)
                     .firstOrNull { it.deviceId == peer.deviceId }
             }.getOrNull()
-            if (found != null && found.host !in candidateHosts) {
+            if (found != null) {
                 when (val res = tryExchange(peer, found.host, found.port, outgoing)) {
                     is Result.Success, Result.Unauthorized -> return@withContext res
                     is Result.Failed -> lastFailure = res
@@ -133,7 +180,7 @@ object SyncClient {
             }
         }
 
-        lastFailure ?: Result.Failed(describe(java.net.ConnectException("No answer from ${peer.host}:${peer.port}"), peer))
+        lastFailure ?: Result.Failed(describe(java.net.ConnectException("No answer from ${peer.host}:${peer.port}"), peer), unreachable = true)
     }
 
     private suspend fun tryExchange(
@@ -145,6 +192,9 @@ object SyncClient {
         val request = Request.Builder()
             .url("http://$targetHost:$targetPort/sync")
             .header(SyncService.PAIRING_HEADER, "Bearer ${peer.secret}")
+            // Never kept open: a device that changed address in between left a dead connection behind, and the
+            // next exchange waited out the whole read timeout on it before trying again.
+            .header("Connection", "close")
             .post(gson.toJson(outgoing).toByteArray().toRequestBody(jsonType))
             .build()
 
@@ -195,7 +245,7 @@ object SyncClient {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (t: Throwable) {
-            Result.Failed(describe(t, peer.copy(host = targetHost, port = targetPort)))
+            Result.Failed(describe(t, peer.copy(host = targetHost, port = targetPort)), unreachable = t is IOException)
         }
     }
 
@@ -209,29 +259,13 @@ object SyncClient {
      * A refused secret is not retried: that is the device saying no, not a wrong address (issue #33).
      */
     suspend fun exchangeWith(device: KnownDevice): Result {
-        val secret = device.secret
-        if (secret.isBlank()) return Result.Failed("not dialable")
-
-        if (device.host.isNotBlank()) {
-            val direct = exchange(device.toPairing() ?: return Result.Failed("not dialable"))
-            if (direct !is Result.Failed) return direct
-        }
-
-        val found = SyncDiscovery.locate(device.deviceId)
-            .firstOrNull { it.deviceId == device.deviceId }
-            ?: return Result.Failed("not on this network")
-
-        return exchange(
-            PairingPayload(
-                host = found.host,
-                port = found.port,
-                secret = secret,
-                deviceId = found.deviceId,
-                deviceName = found.deviceName.ifBlank { device.deviceName },
-                platform = found.platform,
-            )
-        )
+        // [exchange] looks for the device by id when its saved address does not answer.
+        val result = exchange(device.toPairing() ?: return Result.Failed("not dialable"))
+        return if (result is Result.Failed && result.unreachable) result.copy(reason = UNREACHABLE) else result
     }
+
+    /** Reason of a [Result.Failed] for a paired device that is nowhere on the network; screens word it. */
+    const val UNREACHABLE = "unreachable"
 
     /**
      * Turns a connection failure into something worth reading.

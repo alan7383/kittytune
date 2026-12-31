@@ -2458,6 +2458,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 userPlaylists.addAll(sorted)
             }
         }
+        com.alananasss.kittytune.data.sync.RemoteQueueArtwork.prepare()
         ConnectManager.configure(::connectSnapshot, ::handleConnectCommand)
         observeConnectPlayer()
         restoreSession()
