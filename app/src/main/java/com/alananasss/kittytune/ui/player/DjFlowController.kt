@@ -429,7 +429,10 @@ class DjFlowController(
         val generation = ++trackInfoGeneration
         trackInfoJob = scope.launch(Dispatchers.IO) {
             val info = getOrFetchBeatInfo(track)
-            if ((info == null || info.bpm <= 0f) && !com.alananasss.kittytune.data.MusicManager.isTransitionRunning()) {
+            // Only DJ Flow and the music haptics read the grid. Ungated, every never-heard song
+            // started a second decoder and stream lookup next to the one being loaded.
+            val gridWanted = _flowState.value.isActive || prefs?.getHapticsEnabled() == true
+            if (gridWanted && (info == null || info.bpm <= 0f) && !com.alananasss.kittytune.data.MusicManager.isTransitionRunning()) {
                 // A blend is in flight: decoding up to 40 s of audio right now would fight the
                 // two live decks for CPU (hissy/interrupted playback). The ticker retries the
                 // moment the transition is over.
