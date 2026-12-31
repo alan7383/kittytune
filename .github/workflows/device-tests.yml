@@ -10,13 +10,23 @@ on:
         description: Version to test, such as an earlier tag to compare with (empty for the chosen branch)
         required: false
         default: ''
+      without:
+        description: A test file to leave out, when an earlier version has one that does not compile
+        required: false
+        default: ''
+      apks_from:
+        description: Id of an earlier run whose APKs to test again, without building
+        required: false
+        default: ''
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
     name: Unit tests and test APKs
+    if: ${{ !inputs.apks_from }}
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     env:
@@ -36,6 +46,11 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$SDKMANAGER" --licenses <<< "$(printf 'y\n%.0s' {1..100})"
           "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+      - name: Leave out a test file
+        if: ${{ inputs.without }}
+        env:
+          WITHOUT: ${{ inputs.without }}
+        run: rm -- "$WITHOUT"
       - name: Build the APKs and run the unit tests
         run: |
           chmod +x gradlew
@@ -73,6 +88,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: test-apks
+          run-id: ${{ inputs.apks_from || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -91,6 +108,8 @@ jobs:
             adb install -t androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w -e numShards 3 -e shardIndex ${{ matrix.shard }} com.alananasss.kittytune.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt
             adb logcat -d > logcat.txt
+            adb logcat -d -b crash | tail -n 150
+            grep -E 'TestRunner: (started|failed)|Process com.alananasss.kittytune .*died|lowmemorykiller.*kittytune' logcat.txt | tail -n 40
             grep -q '^OK (' instrumentation.txt
       - uses: actions/upload-artifact@v4
         if: always()
