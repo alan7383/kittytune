@@ -6133,10 +6133,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         currentStreamSource = trackToPlay.source
         MusicManager.isLoadingTrack = true
 
+        var reusedPreload = false
         if (!isCrossfade) {
             MusicManager.cancelCrossfade()
             cancelTrackTransition()
-            try {
+            if (startAtPositionMs == null && !isTrailerActive) reusedPreload = skipToPreloaded(trackToPlay, autoPlay)
+            if (!reusedPreload) try {
                 MusicManager.player.pause()
                 MusicManager.player.stop()
                 val title = trackToPlay.title ?: getString(R.string.untitled_track)
@@ -6279,7 +6281,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 isPreview = isTrailerActive
             )
 
-            playRobustly(index, autoPlay = autoPlay, startPosition = startPos, isCrossfade = isCrossfade, trackOverride = finalTrack)
+            if (reusedPreload) {
+                MusicManager.applyEffects(effectsState)
+                MusicManager.player.currentMediaItem?.let { updateArtworkLater(it, finalTrack.fullResArtwork) }
+                preloadNextTrack()
+            } else {
+                playRobustly(index, autoPlay = autoPlay, startPosition = startPos, isCrossfade = isCrossfade, trackOverride = finalTrack)
+            }
 
             prefetchWaveformsForQueue(index)
 
@@ -6293,6 +6301,31 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 HistoryRepository.addToHistory(finalTrack)
             }
         }
+    }
+
+    /**
+     * "Next" on the track the player already holds, resolved and buffering for the gapless start:
+     * jumping to it starts at once, where loading it again costs a second.
+     */
+    private fun skipToPreloaded(track: Track, autoPlay: Boolean): Boolean {
+        val player = MusicManager.player
+        val next = player.currentMediaItemIndex + 1
+        if (player.playbackState == Player.STATE_IDLE || next >= player.mediaItemCount) return false
+        val item = player.getMediaItemAt(next)
+        // A soundtune:// URI is a placeholder that still has to be resolved. The tag cannot tell:
+        // it carries the SoundCloud rendition on the streams that have one.
+        val uri = item.localConfiguration?.uri ?: return false
+        if (item.mediaId != track.id.toString() || uri.scheme == "soundtune") return false
+
+        // Cleared first: the notification reads the events below, and shows buffering while it is set.
+        MusicManager.isLoadingTrack = false
+        player.seekTo(next, 0L)
+        player.removeMediaItems(0, next)
+        player.playWhenReady = autoPlay
+        isLoading = false
+        isPlaying = autoPlay
+        if (autoPlay) startProgressUpdate()
+        return true
     }
 
     /**
