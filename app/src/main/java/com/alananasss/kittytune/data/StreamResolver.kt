@@ -935,12 +935,11 @@
                     streamInfoResponse = streamClient.newCall(buildStreamInfoRequest(urlWithParams, token)).execute()
 
                     if (!streamInfoResponse.isSuccessful && streamInfoResponse.code !in 300..399 && isAuthFailure(streamInfoResponse.code)) {
-                        Log.w(TAG, "Track ${track.id} — auth failure (${streamInfoResponse.code}), refreshing token...")
-                        val refreshedToken = SessionManager.awaitFreshAccessToken(
-                            context = context,
-                            staleToken = token,
-                            force = true
-                        )
+                        Log.w(TAG, "Track ${track.id} — refused (${streamInfoResponse.code})")
+                        // A 403 is about this track, not about the session.
+                        val refreshedToken = if (streamInfoResponse.code == 401) {
+                            SessionManager.awaitFreshAccessToken(context = context, staleToken = token, force = true)
+                        } else token
 
                         if (!refreshedToken.isNullOrEmpty() && refreshedToken != token) {
                             streamInfoResponse.close()
@@ -1126,7 +1125,7 @@
 
             val oauthToken = kotlinx.coroutines.runBlocking { SessionManager.awaitFreshAccessToken(context) }
             var (code, token) = request(oauthToken)
-            if (token == null && isAuthFailure(code)) {
+            if (token == null && code == 401) {
                 val refreshed = kotlinx.coroutines.runBlocking {
                     SessionManager.awaitFreshAccessToken(context, staleToken = oauthToken, force = true)
                 }

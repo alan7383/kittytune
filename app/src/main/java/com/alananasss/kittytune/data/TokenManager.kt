@@ -52,7 +52,9 @@ class TokenManager(private val context: Context) {
             putLong(KEY_LAST_VALIDATED_AT, now)
             putLong(KEY_TOKEN_EXPIRES_AT, expiresAt)
             putBoolean(KEY_IS_GUEST_MODE, false)
-        }.apply()
+            // Written before going on: the previous refresh token is already spent, so losing this one
+            // to a killed process would end the session.
+        }.commit()
         if (wasGuestOrSignedOut) {
             com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
             com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
