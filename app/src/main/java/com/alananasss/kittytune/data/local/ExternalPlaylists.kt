@@ -97,7 +97,8 @@ object ExternalPlaylists {
         return lower.startsWith("spotify:") ||
             lower.startsWith("deezer:") ||
             lower.startsWith("tidal:") ||
-            lower.startsWith("qobuz:")
+            lower.startsWith("qobuz:") ||
+            lower.startsWith("youtube:")
     }
 
     fun isExternalProvider(permalinkUrl: String?, urn: String?): Boolean {
@@ -112,6 +113,7 @@ object ExternalPlaylists {
             lower.startsWith("deezer:") ||
             lower.startsWith("tidal:") ||
             lower.startsWith("qobuz:") ||
+            lower.startsWith("youtube:") ||
             lower.startsWith("vk_playlist:") ||
             lower == "vk_likes"
     }

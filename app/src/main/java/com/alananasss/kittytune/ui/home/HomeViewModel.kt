@@ -240,6 +240,9 @@ import kotlinx.coroutines.withContext
         val searchResultsAlbums = mutableStateListOf<Playlist>()
         val searchResultsPlaylists = mutableStateListOf<Playlist>()
         val searchResultsYoutube = mutableStateListOf<Track>()
+        val searchResultsYoutubeAlbums = mutableStateListOf<Playlist>()
+        val searchResultsYoutubePlaylists = mutableStateListOf<Playlist>()
+        val searchResultsYoutubeArtists = mutableStateListOf<User>()
         val searchResultsSpotify = mutableStateListOf<Track>()
         val searchResultsSpotifyAlbums = mutableStateListOf<com.alananasss.kittytune.data.spotify.SpotifyAlbum>()
         val searchResultsSpotifyPlaylists = mutableStateListOf<com.alananasss.kittytune.data.spotify.SpotifyPlaylist>()
@@ -935,7 +938,6 @@ import kotlinx.coroutines.withContext
         private fun trackSectionVisible(): Boolean =
             activeFilter == SearchFilter.ALL ||
                 activeFilter == SearchFilter.TRACKS ||
-                activeSearchSource == SearchSource.YOUTUBE ||
                 activeSearchSource == SearchSource.VK
 
         /**
@@ -1032,6 +1034,7 @@ import kotlinx.coroutines.withContext
             searchPageJob = null
             isSearchLoadingMore = false
             searchResultsTracks.clear(); searchResultsArtists.clear(); searchResultsAlbums.clear(); searchResultsPlaylists.clear(); searchResultsYoutube.clear()
+            searchResultsYoutubeAlbums.clear(); searchResultsYoutubePlaylists.clear(); searchResultsYoutubeArtists.clear()
             searchResultsSpotify.clear(); searchResultsSpotifyAlbums.clear(); searchResultsSpotifyPlaylists.clear(); searchResultsSpotifyArtists.clear(); searchResultsSpotifyTopUris.clear()
             searchResultsVk.clear()
             searchResultsDeezerTracks.clear(); searchResultsDeezerAlbums.clear(); searchResultsDeezerPlaylists.clear(); searchResultsDeezerArtists.clear()
@@ -1050,7 +1053,8 @@ import kotlinx.coroutines.withContext
             SearchSource.DEEZER -> searchResultsDeezerArtists.isNotEmpty() || searchResultsDeezerAlbums.isNotEmpty() || searchResultsDeezerPlaylists.isNotEmpty()
             SearchSource.TIDAL -> searchResultsTidalArtists.isNotEmpty() || searchResultsTidalAlbums.isNotEmpty() || searchResultsTidalPlaylists.isNotEmpty()
             SearchSource.QOBUZ -> searchResultsQobuzArtists.isNotEmpty() || searchResultsQobuzAlbums.isNotEmpty() || searchResultsQobuzPlaylists.isNotEmpty()
-            SearchSource.YOUTUBE, SearchSource.VK -> false
+            SearchSource.YOUTUBE -> searchResultsYoutubeArtists.isNotEmpty() || searchResultsYoutubeAlbums.isNotEmpty() || searchResultsYoutubePlaylists.isNotEmpty()
+            SearchSource.VK -> false
         }
 
         private suspend fun performSearch(query: String) {
@@ -1516,7 +1520,15 @@ import kotlinx.coroutines.withContext
 
         private var youtubeContinuation: String? = null
 
-        private suspend fun performYoutubeSearch(query: String) {
+        private suspend fun performYoutubeSearch(query: String) = coroutineScope {
+            launch {
+                val found = com.alananasss.kittytune.data.youtube.YoutubeSearchRepository.searchCatalog(query)
+                withContext(Dispatchers.Main) {
+                    searchResultsYoutubeArtists.clear(); searchResultsYoutubeArtists.addAll(found.artists)
+                    searchResultsYoutubeAlbums.clear(); searchResultsYoutubeAlbums.addAll(found.albums)
+                    searchResultsYoutubePlaylists.clear(); searchResultsYoutubePlaylists.addAll(found.playlists)
+                }
+            }
             withContext(Dispatchers.IO) {
                 try {
                     val hideVideos = playerPrefs.getHideVideoSongs()

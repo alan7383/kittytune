@@ -527,6 +527,7 @@ fun HomeScreen(
                                     AnimatedVisibility(
                                         visible = homeViewModel.activeSearchSource in listOf(
                                             SearchSource.SOUNDCLOUD,
+                                            SearchSource.YOUTUBE,
                                             SearchSource.SPOTIFY,
                                             SearchSource.DEEZER,
                                             SearchSource.TIDAL,
@@ -541,13 +542,12 @@ fun HomeScreen(
                                             onFilterSelected = homeViewModel::onFilterChanged
                                         )
                                     }
-                                    if (homeViewModel.activeSearchSource == SearchSource.YOUTUBE || homeViewModel.activeSearchSource == SearchSource.VK) {
+                                    if (homeViewModel.activeSearchSource == SearchSource.VK) {
                                         Spacer(Modifier.weight(1f))
                                     }
                                     if (homeViewModel.verifiedFilterEnabled &&
                                         (homeViewModel.activeFilter == SearchFilter.ALL ||
                                             homeViewModel.activeFilter == SearchFilter.TRACKS ||
-                                            homeViewModel.activeSearchSource == SearchSource.YOUTUBE ||
                                             homeViewModel.activeSearchSource == SearchSource.VK)
                                     ) {
                                         Spacer(Modifier.width(8.dp))
@@ -2929,51 +2929,21 @@ fun SearchResultsList(
     var selectedPlaylistForMenu by remember { mutableStateOf<Playlist?>(null) }
     when (homeViewModel.activeSearchSource) {
         SearchSource.YOUTUBE -> {
-            val listState = rememberLazyListState()
-            val shouldLoadMore = remember {
-                derivedStateOf {
-                    val totalItems = listState.layoutInfo.totalItemsCount
-                    val lastVisibleItem = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                    totalItems > 0 && lastVisibleItem >= totalItems - 5
-                }
-            }
-            LaunchedEffect(shouldLoadMore.value) {
-                if (shouldLoadMore.value && !homeViewModel.isSearchLoadingMore) {
-                    homeViewModel.loadMoreSearchResults()
-                }
-            }
-            if (homeViewModel.searchResultsYoutube.isEmpty()) Box(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    stringResource(if (homeViewModel.youtubeSearchFailed) R.string.search_youtube_refused else R.string.no_results),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            else LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(bottom = 180.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                val isScrolling = listState.isScrollInProgress
-                itemsIndexed(homeViewModel.searchResultsYoutube) { index, track ->
-                    StaggeredItem(index, key = homeViewModel.searchQuery, isScrolling = isScrolling) {
-                        val isDownloaded = downloadedIds.contains(track.id)
-                        TrackListItem(
-                            track = track,
-                            isVerifiedMatch = homeViewModel.isVerifiedMatch(track),
-                            currentlyPlayingTrack = playerViewModel.uiCurrentTrack,
-                            index = index,
-                            isDownloading = false,
-                            isDownloaded = isDownloaded,
-                            downloadProgress = 0,
-                            onClick = { playerViewModel.playPlaylist(listOf(track), 0) },
-                            onOptionClick = { playerViewModel.showTrackOptions(track) })
-                    }
-                }
-            }
+            ProviderSearchResults(
+                tracks = homeViewModel.searchResultsYoutube,
+                artists = homeViewModel.searchResultsYoutubeArtists,
+                albums = homeViewModel.searchResultsYoutubeAlbums,
+                playlists = homeViewModel.searchResultsYoutubePlaylists,
+                homeViewModel = homeViewModel,
+                playerViewModel = playerViewModel,
+                downloadedIds = downloadedIds,
+                activeFilter = activeFilter,
+                onNavigate = onNavigate,
+                onPlaylistOptionClick = { selectedPlaylistForMenu = it },
+                emptyText = stringResource(if (homeViewModel.youtubeSearchFailed) R.string.search_youtube_refused else R.string.no_results),
+                playsAlone = true,
+                onLoadMore = homeViewModel::loadMoreSearchResults
+            )
         }
 
         SearchSource.VK -> {
@@ -4166,11 +4136,24 @@ fun ProviderSearchResults(
     downloadedIds: Set<Long>,
     activeFilter: SearchFilter,
     onNavigate: (String) -> Unit,
-    onPlaylistOptionClick: (Playlist) -> Unit
+    onPlaylistOptionClick: (Playlist) -> Unit,
+    emptyText: String = stringResource(R.string.no_results),
+    playsAlone: Boolean = false,
+    onLoadMore: (() -> Unit)? = null
 ) {
     val listState = rememberLazyListState()
     val isScrolling = listState.isScrollInProgress
     var globalIndex = 0
+
+    if (onLoadMore != null && activeFilter == SearchFilter.TRACKS) {
+        val atEnd by remember {
+            derivedStateOf {
+                val total = listState.layoutInfo.totalItemsCount
+                total > 0 && (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= total - 5
+            }
+        }
+        LaunchedEffect(atEnd) { if (atEnd) onLoadMore() }
+    }
 
     val tracksSnapshot = tracks.toList()
     val artistsSnapshot = artists.toList()
@@ -4209,10 +4192,10 @@ fun ProviderSearchResults(
 
     if (!hasTracks && !hasArtists && !hasAlbums && !hasPlaylists) {
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(stringResource(R.string.no_results), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
     } else {
         val isArtistSearch = activeFilter == SearchFilter.ALL && providerTopResult is TopResult.Artist
@@ -4407,7 +4390,8 @@ fun ProviderSearchResults(
                                 downloadProgress = 0,
                                 onClick = {
                                     homeViewModel.noteOpenedTrack(track)
-                                    playerViewModel.playPlaylist(tracksToDisplay, index)
+                                    if (playsAlone) playerViewModel.playPlaylist(listOf(track), 0)
+                                    else playerViewModel.playPlaylist(tracksToDisplay, index)
                                 },
                                 onOptionClick = { playerViewModel.showTrackOptions(track) }
                             )
@@ -5201,7 +5185,7 @@ private fun SearchResultsShimmer(
     source: SearchSource,
     modifier: Modifier = Modifier,
 ) {
-    val tracksOnly = source == SearchSource.YOUTUBE || source == SearchSource.VK
+    val tracksOnly = source == SearchSource.VK
     val effectiveFilter = if (tracksOnly) SearchFilter.TRACKS else filter
     ShimmerHost(modifier = modifier) {
         when (effectiveFilter) {
