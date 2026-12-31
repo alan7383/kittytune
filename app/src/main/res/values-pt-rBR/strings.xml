@@ -3441,6 +3441,7 @@
     <string name="category_genre_electro">Eletrônica</string>
     <string name="category_genre_soul">Soul</string>
     <string name="slot_connect">Conectar</string>
+    <string name="slot_download">Baixar</string>
     <string name="deezer_proxy_url">Proxy do Deezer</string>
     <string name="pref_home_my_wave_desc">Mostre o cartão MyWave na tela inicial</string>
     <string name="pref_home_charts_desc">Mostre o cartão de paradas na tela inicial</string>
@@ -5448,5 +5449,4 @@
     <string name="auto_download_state_full">Sem espaço, faltam %d</string>
     <string name="auto_download_state_stopped">Parado até o app ser aberto de novo</string>
     <string name="auto_download_state_retrying">Algo deu errado, tentaremos de novo em breve</string>
-    <string name="slot_download">Baixar</string>
 </resources>

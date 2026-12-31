@@ -3146,6 +3146,7 @@
     <string name="search_showing_results_for">Találatok erre: „%1$s”</string>
     <string name="search_top_result">Legjobb találat</string>
     <string name="slot_connect">Csatlakozás</string>
+    <string name="slot_download">Letöltés</string>
     <string name="sync_playback_sub">Folytassa a legutóbbi számot és sort egy másik eszközön</string>
     <string name="sync_playback_title">Lejátszási sor és pozíció</string>
     <string name="time_hours">%1$d óra</string>
@@ -5446,5 +5447,4 @@
     <string name="auto_download_state_full">Nincs több hely, még %d van hátra</string>
     <string name="auto_download_state_stopped">Leállítva az app következő indításáig</string>
     <string name="auto_download_state_retrying">Hiba történt, hamarosan újrapróbáljuk</string>
-    <string name="slot_download">Letöltés</string>
 </resources>

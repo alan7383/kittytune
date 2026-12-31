@@ -3453,6 +3453,7 @@
 <string name="category_genre_electro">Electronic</string>
 <string name="category_genre_soul">Soul</string>
 <string name="slot_connect">Connect</string>
+<string name="slot_download">Download</string>
 <string name="deezer_proxy_url">Deezer proxy</string>
 <string name="pref_home_my_wave_desc">Show MyWave card on the home screen</string>
 <string name="pref_home_charts_desc">Show charts card on the home screen</string>
@@ -5462,5 +5463,4 @@
     <string name="auto_download_state_full">No room left, %d to go</string>
     <string name="auto_download_state_stopped">Stopped until the app starts again</string>
     <string name="auto_download_state_retrying">Something went wrong, trying again soon</string>
-    <string name="slot_download">Download</string>
 </resources>

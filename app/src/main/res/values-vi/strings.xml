@@ -3149,6 +3149,7 @@
     <string name="search_showing_results_for">Hiển thị kết quả cho “%1$s”</string>
     <string name="search_top_result">Kết quả hàng đầu</string>
     <string name="slot_connect">Kết nối</string>
+    <string name="slot_download">Tải xuống</string>
     <string name="sync_playback_sub">Tiếp tục bài hát và hàng đợi mới nhất khi mở thiết bị khác</string>
     <string name="sync_playback_title">Hàng đợi và vị trí phát lại</string>
     <string name="time_hours">%1$d giờ</string>
@@ -5441,5 +5442,4 @@
     <string name="auto_download_state_full">Hết dung lượng, còn %d</string>
     <string name="auto_download_state_stopped">Đã dừng cho đến lần mở ứng dụng tiếp theo</string>
     <string name="auto_download_state_retrying">Đã xảy ra lỗi, sẽ thử lại sớm</string>
-    <string name="slot_download">Tải xuống</string>
 </resources>
