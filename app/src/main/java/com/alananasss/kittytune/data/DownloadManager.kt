@@ -914,6 +914,51 @@ object DownloadManager {
         return finalId
     }
 
+    /**
+     * Puts [trackIds], what a copy could not hold past SoundCloud's 500 songs, in parts of it (issue #128). They are made
+     * straight away rather than appended: a copy with songs SoundCloud has since withdrawn reads back short, and nothing
+     * is ever appended to a list read short (issue #171).
+     *
+     * @param always the original is in parts too, so its copy is, whatever the setting says of new ones.
+     */
+    internal suspend fun addPartsToCopy(copyId: Long, title: String, isPublic: Boolean, trackIds: List<Long>, always: Boolean) {
+        if (trackIds.isEmpty()) return
+        if (!always && !com.alananasss.kittytune.data.local.PlayerPreferences(context).getPlaylistOverflowPartsEnabled()) {
+            _playlistEditEvents.tryEmit(PlaylistEditEvent.Full(copyId, trackIds.size))
+            return
+        }
+        val head = Playlist(
+            id = copyId, title = title, artworkUrl = null, calculatedArtworkUrl = null, trackCount = null, user = null,
+            sharing = if (isPublic) "public" else "private",
+        )
+        // Not in the caller's scope: leaving the page must not stop halfway.
+        scope.async {
+            try {
+                trackIds.chunked(PlaylistTrackEdits.MAX_TRACKS).forEachIndexed { i, chunk -> createPart(head, i + 2, chunk) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.e("DownloadManager", "could not make the parts of copy $copyId", e)
+                _playlistEditEvents.tryEmit(PlaylistEditEvent.SyncFailed(copyId))
+            }
+            _libraryUpdated.tryEmit(Unit)
+        }.await()
+    }
+
+    /** A playlist SoundCloud just made as a copy ([PlaylistCopy]), in the library like one created here. */
+    internal suspend fun keepCopiedPlaylist(id: Long, title: String, artworkUrl: String, trackCount: Int) {
+        database.downloadDao().insertPlaylist(
+            LocalPlaylist(
+                id = id,
+                title = title,
+                artist = context.getString(R.string.me_artist),
+                artworkUrl = artworkUrl,
+                trackCount = trackCount,
+                isUserCreated = true,
+            )
+        )
+        _libraryUpdated.emit(Unit)
+    }
+
     internal suspend fun updateStubTrackIfNeeded(dao: com.alananasss.kittytune.data.local.DownloadDao, existingTrack: LocalTrack, track: Track): LocalTrack {
         var updated: LocalTrack = existingTrack
         var needsUpdate = false

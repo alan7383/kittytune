@@ -5502,4 +5502,14 @@
     <string name="auto_download_state_full">Нет места, осталось %d</string>
     <string name="auto_download_state_stopped">Остановлено до следующего запуска приложения</string>
     <string name="auto_download_state_retrying">Что-то пошло не так, скоро повторим</string>
+    <string name="liked_by_you">Вам нравится</string>
+    <string name="liked_by_you_empty">Вам больше не нравится ни один из треков.</string>
+    <string name="playlist_copy">Копировать плейлист</string>
+    <string name="playlist_copy_name">Копия: %1$s</string>
+    <string name="playlist_copy_action">Копировать</string>
+    <string name="playlist_copy_public">Сделать открытым</string>
+    <string name="playlist_copy_public_desc">Видно всем на SoundCloud</string>
+    <string name="playlist_copied">%1$s добавлен в медиатеку</string>
+    <string name="playlist_copy_failed">Не удалось скопировать плейлист. Попробуйте позже.</string>
+    <string name="playlist_copy_offline">Проверьте подключение к интернету.</string>
 </resources>

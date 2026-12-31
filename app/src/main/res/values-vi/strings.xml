@@ -5443,4 +5443,14 @@
     <string name="auto_download_state_full">Hết dung lượng, còn %d</string>
     <string name="auto_download_state_stopped">Đã dừng cho đến lần mở ứng dụng tiếp theo</string>
     <string name="auto_download_state_retrying">Đã xảy ra lỗi, sẽ thử lại sớm</string>
+    <string name="liked_by_you">Bạn đã thích</string>
+    <string name="liked_by_you_empty">Bạn không còn thích bài nào của nghệ sĩ này.</string>
+    <string name="playlist_copy">Sao chép playlist</string>
+    <string name="playlist_copy_name">Bản sao của %1$s</string>
+    <string name="playlist_copy_action">Sao chép</string>
+    <string name="playlist_copy_public">Đặt công khai</string>
+    <string name="playlist_copy_public_desc">Mọi người trên SoundCloud đều thấy</string>
+    <string name="playlist_copied">Đã thêm %1$s vào thư viện</string>
+    <string name="playlist_copy_failed">Không thể sao chép playlist. Hãy thử lại sau.</string>
+    <string name="playlist_copy_offline">Hãy kiểm tra kết nối Internet.</string>
 </resources>

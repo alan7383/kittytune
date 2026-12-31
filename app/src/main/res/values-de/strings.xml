@@ -5457,4 +5457,14 @@
     <string name="auto_download_state_full">Kein Platz mehr, noch %d</string>
     <string name="auto_download_state_stopped">Gestoppt bis zum nächsten Start der App</string>
     <string name="auto_download_state_retrying">Etwas ging schief, neuer Versuch folgt</string>
+    <string name="liked_by_you">Von dir geliked</string>
+    <string name="liked_by_you_empty">Du hast keinen Song mehr davon geliked.</string>
+    <string name="playlist_copy">Playlist kopieren</string>
+    <string name="playlist_copy_name">Kopie von %1$s</string>
+    <string name="playlist_copy_action">Kopieren</string>
+    <string name="playlist_copy_public">Öffentlich machen</string>
+    <string name="playlist_copy_public_desc">Für alle auf SoundCloud sichtbar</string>
+    <string name="playlist_copied">%1$s zu deiner Bibliothek hinzugefügt</string>
+    <string name="playlist_copy_failed">Playlist konnte nicht kopiert werden. Versuch es später noch einmal.</string>
+    <string name="playlist_copy_offline">Prüfe deine Internetverbindung.</string>
 </resources>

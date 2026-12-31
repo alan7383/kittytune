@@ -3553,6 +3553,17 @@ fun PlaylistDetailScreen(
                         showPlaylistOptionsSheet = false
                         showLinkedPlaylists = true
                     },
+                    onCopyClick = if (isYoutubeRadio) null else CopyPlaylistPrompt.action(
+                        route = decodedPlaylistId,
+                        id = currentIdLong,
+                        mine = isUserCreated,
+                        album = isAlbum,
+                        urn = playlistUrn,
+                        local = isLocalPlaylist,
+                        title = playlistTitle,
+                        songs = rawTracks,
+                        close = { showPlaylistOptionsSheet = false },
+                    ),
                 )
             }
         }
@@ -3717,6 +3728,8 @@ fun PlaylistOptionsSheet(
     playlistAuthorName: String? = null,
     /** Set for the account's own SoundCloud playlists: opens the playlists linked as its parts (issue #128). */
     onLinkedPlaylistsClick: (() -> Unit)? = null,
+    /** Set on a playlist's own page: makes a copy of it ([com.alananasss.kittytune.data.PlaylistCopy]). */
+    onCopyClick: (() -> Unit)? = null,
     /** Set for someone else's playlist on SoundCloud, the only kind that can be reposted or reported. */
     repostableId: Long? = null,
 ) {
@@ -3802,7 +3815,7 @@ fun PlaylistOptionsSheet(
         }
         val primaryColor = MaterialTheme.colorScheme.primary
         val togetherCode by com.alananasss.kittytune.data.together.Together.active.collectAsState()
-        val items = remember(isLocal, playlistId, isYoutubeRadio, isUserOwned, playlistSharing, onDeleteClick, isAlbum, tracks, canRemoveTracks, trackRemovalMethod, primaryColor, togetherCode, repostId, reposted) {
+        val items = remember(isLocal, playlistId, isYoutubeRadio, isUserOwned, playlistSharing, onDeleteClick, isAlbum, tracks, canRemoveTracks, trackRemovalMethod, primaryColor, togetherCode, repostId, reposted, onCopyClick != null) {
             mutableListOf(
                 DockOptionItem(
                     Icons.Rounded.PlayArrow,
@@ -3932,6 +3945,9 @@ fun PlaylistOptionsSheet(
                             onClick = { onLinkedPlaylistsClick() }
                         )
                     )
+                }
+                if (onCopyClick != null) {
+                    add(DockOptionItem(Icons.Rounded.ContentCopy, context.getString(R.string.playlist_copy)) { onCopyClick() })
                 }
                 if (canRemoveTracks) {
                     add(

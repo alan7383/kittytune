@@ -5464,4 +5464,14 @@
     <string name="auto_download_state_full">No room left, %d to go</string>
     <string name="auto_download_state_stopped">Stopped until the app starts again</string>
     <string name="auto_download_state_retrying">Something went wrong, trying again soon</string>
+    <string name="liked_by_you">Liked by you</string>
+    <string name="liked_by_you_empty">You no longer like any of their songs.</string>
+    <string name="playlist_copy">Copy playlist</string>
+    <string name="playlist_copy_name">Copy of %1$s</string>
+    <string name="playlist_copy_action">Copy</string>
+    <string name="playlist_copy_public">Make public</string>
+    <string name="playlist_copy_public_desc">Visible to everyone on SoundCloud</string>
+    <string name="playlist_copied">%1$s added to your library</string>
+    <string name="playlist_copy_failed">Couldn\'t copy the playlist. Try again later.</string>
+    <string name="playlist_copy_offline">Check that you are connected to the internet.</string>
 </resources>

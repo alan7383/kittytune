@@ -5441,4 +5441,14 @@
     <string name="auto_download_state_full">Yer kalmadı, %d kaldı</string>
     <string name="auto_download_state_stopped">Uygulama yeniden açılana kadar durduruldu</string>
     <string name="auto_download_state_retrying">Bir sorun oluştu, yakında yeniden denenecek</string>
+    <string name="liked_by_you">Beğendiklerin</string>
+    <string name="liked_by_you_empty">Artık hiçbir şarkısını beğenmiyorsun.</string>
+    <string name="playlist_copy">Çalma listesini kopyala</string>
+    <string name="playlist_copy_name">%1$s kopyası</string>
+    <string name="playlist_copy_action">Kopyala</string>
+    <string name="playlist_copy_public">Herkese açık yap</string>
+    <string name="playlist_copy_public_desc">SoundCloud\'da herkes görebilir</string>
+    <string name="playlist_copied">%1$s kitaplığına eklendi</string>
+    <string name="playlist_copy_failed">Çalma listesi kopyalanamadı. Daha sonra tekrar dene.</string>
+    <string name="playlist_copy_offline">İnternet bağlantını kontrol et.</string>
 </resources>
