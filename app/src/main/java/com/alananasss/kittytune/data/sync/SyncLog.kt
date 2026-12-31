@@ -62,8 +62,12 @@ object SyncLog {
     private val sessionFile by lazy { SyncSessionFile(File(file.parentFile, file.name + ".session")) }
     val sessionPaused: Boolean get() = pauseRequested || (sessionFile.read()?.paused ?: prefs.getBoolean("session_paused", false))
 
+    /** Whether [endAccountSession] ran to its end since the app started, and so has nothing left to finish. */
+    private var sessionEnded = false
+
     @Synchronized fun endAccountSession() {
         pauseRequested = true
+        sessionEnded = false
         SyncLikes.discardPendingLikes()
         SyncScheduler.stop()
         SyncService.stop()
@@ -89,12 +93,21 @@ object SyncLog {
         check(editor.commit()) { "Cannot rotate sync session" }
         sessionFile.write(SyncSessionState(nextDeviceId, true))
         loaded = true
+        sessionEnded = true
+    }
+
+    /**
+     * Finishes an interrupted logout before a pairing code is shown. Doing it once the other device calls would
+     * close the connection it waits on, and replace the secret and the device id its code was made of.
+     */
+    @Synchronized fun prepareForPairing() {
+        if (sessionPaused && !sessionEnded) endAccountSession()
     }
 
     @Synchronized fun beginPairedSession() {
         if (!sessionPaused) return
         // Retry an interrupted logout before allowing explicit pairing to send anything.
-        endAccountSession()
+        prepareForPairing()
         check(prefs.edit().putBoolean("session_paused", false).commit()) { "Cannot resume sync" }
         sessionFile.write(SyncSessionState(deviceId, false))
         pauseRequested = false

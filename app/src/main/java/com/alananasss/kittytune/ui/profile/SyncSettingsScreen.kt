@@ -85,6 +85,7 @@ import com.alananasss.kittytune.ui.common.hapticClickable
 import com.alananasss.kittytune.ui.common.QrCodeGenerator
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.sync.KnownDevice
+import com.alananasss.kittytune.data.sync.NetLog
 import com.alananasss.kittytune.data.sync.SyncClient
 import com.alananasss.kittytune.data.sync.SyncDiscovery
 import com.alananasss.kittytune.data.sync.SyncLikes
@@ -98,7 +99,9 @@ import com.alananasss.kittytune.ui.common.SettingsGroupTitle
 import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.common.SettingsScaffold
 import com.alananasss.kittytune.ui.common.getSettingsShape
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /**
@@ -388,6 +391,9 @@ private fun MyCodeSheet(onDismiss: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            runCatching { SyncLog.prepareForPairing() }.onFailure { NetLog.w("sync", "Cannot prepare pairing", it) }
+        }
         if (!SyncService.startForPairing()) {
             listenerFailed = true
             return@LaunchedEffect
