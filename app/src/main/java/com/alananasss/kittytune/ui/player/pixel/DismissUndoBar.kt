@@ -19,7 +19,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
+import com.alananasss.kittytune.ui.icons.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -119,7 +119,7 @@ fun DismissUndoBar(
                         .weight(1f, fill = false),
                     text = text,
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = GoogleSansRounded
+                        fontFamily = if (com.alananasss.kittytune.ui.theme.LocalPixelTheme.current) com.alananasss.kittytune.ui.theme.PixelFontFamily else GoogleSansRounded
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = maxLines,

@@ -5462,4 +5462,6 @@
     <string name="auto_download_state_full">No room left, %d to go</string>
     <string name="auto_download_state_stopped">Stopped until the app starts again</string>
     <string name="auto_download_state_retrying">Something went wrong, trying again soon</string>
+    <string name="pref_pixel_theme_title">Pixel theme</string>
+    <string name="pref_pixel_theme_sub">Pixel font, icons and stepped corners. Your colours stay the same</string>
 </resources>

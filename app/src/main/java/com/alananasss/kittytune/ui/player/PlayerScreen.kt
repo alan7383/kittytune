@@ -145,7 +145,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Icon
+import com.alananasss.kittytune.ui.icons.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -877,7 +877,13 @@ fun PlayerScreen(
 ) {
     val context = LocalContext.current
     val prefs = remember { PlayerPreferences(context) }
-    val playerDesign by prefs.getPlayerDesignFlow().collectAsState(initial = prefs.getPlayerDesign())
+    val chosenPlayerDesign by prefs.getPlayerDesignFlow().collectAsState(initial = prefs.getPlayerDesign())
+    // Pixel theme always shows the pixel player, regardless of the design picked in Settings.
+    val playerDesign = if (com.alananasss.kittytune.ui.theme.LocalPixelTheme.current) {
+        com.alananasss.kittytune.data.local.PlayerDesign.PIXEL_PLAYER
+    } else {
+        chosenPlayerDesign
+    }
 
     // The DJ panel is attached here, at the one point where every layout is dispatched from,
     // rather than inside the four player screens. None of them has to know the feature exists,

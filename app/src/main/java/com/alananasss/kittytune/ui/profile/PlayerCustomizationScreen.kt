@@ -110,6 +110,8 @@ fun PlayerCustomizationScreen(
     val windowInfo = rememberWindowSizeInfo()
 
     var currentDesign by remember { mutableStateOf(prefs.getPlayerDesign()) }
+    // Pixel theme always shows the pixel player (see PlayerScreen), so its buttons are the ones to edit.
+    val slotDesign = if (com.alananasss.kittytune.ui.theme.LocalPixelTheme.current) PlayerDesign.PIXEL_PLAYER else currentDesign
     var modernProgressMode by remember {
         mutableStateOf(
             if (prefs.getPlayerProgressMode() == PlayerProgressMode.SOUNDCLOUD) {
@@ -147,7 +149,7 @@ fun PlayerCustomizationScreen(
     var freeSupport by remember { mutableStateOf(prefs.getFreeSupportEmoji()) }
     var parallax by remember { mutableStateOf(prefs.getSoundCloudParallaxEnabled()) }
 
-    val slotCount = when (currentDesign) {
+    val slotCount = when (slotDesign) {
         PlayerDesign.SOUNDCLOUD -> 5
         // Apple Music: four slots in storage (0 = left queue, 1 = right
         // lyrics, 2/3 = the two middle capsule buttons), but only the middle 2/3
@@ -161,8 +163,8 @@ fun PlayerCustomizationScreen(
         PlayerDesign.IPAD -> 0
         else -> 4
     }
-    var slots by remember(currentDesign) {
-        mutableStateOf(List(slotCount) { i -> prefs.getSlotForDesign(currentDesign, i) })
+    var slots by remember(slotDesign) {
+        mutableStateOf(List(slotCount) { i -> prefs.getSlotForDesign(slotDesign, i) })
     }
 
     var selectedSlotToEdit by remember { mutableIntStateOf(-1) }
@@ -1126,7 +1128,7 @@ fun PlayerCustomizationScreen(
                 // (slots 2/3) are visible in settings. Queue (left) and lyrics
                 // (right) are fixed as in Apple Music and hidden from
                 // settings — "only 2 buttons can be changed", as requested.
-                val isAppleDesign = currentDesign == PlayerDesign.APPLE_MUSIC
+                val isAppleDesign = slotDesign == PlayerDesign.APPLE_MUSIC
                 // On-screen player button order → storage indices.
                 val visualOrder = if (isAppleDesign) {
                     listOf(2, 3)
@@ -1166,8 +1168,8 @@ fun PlayerCustomizationScreen(
                             subtitle = barDesc,
                             icon = Icons.Rounded.RestartAlt,
                             onClick = hapticAction(HapticKind.UI) {
-                                prefs.resetDesignCustomization(currentDesign)
-                                slots = List(slotCount) { i -> prefs.getSlotForDesign(currentDesign, i) }
+                                prefs.resetDesignCustomization(slotDesign)
+                                slots = List(slotCount) { i -> prefs.getSlotForDesign(slotDesign, i) }
                                 sliderStyle = prefs.getPlayerSliderStyle()
                                 onUpdated()
                             }
@@ -1361,7 +1363,7 @@ fun PlayerCustomizationScreen(
         }
         // Button number in the dialog = its position in the settings list (for the Apple
         // design, the storage order differs from the visual one: middle = 2/3).
-        val visualOrder = if (currentDesign == PlayerDesign.APPLE_MUSIC) {
+        val visualOrder = if (slotDesign == PlayerDesign.APPLE_MUSIC) {
             listOf(2, 3)
         } else {
             (0 until slotCount).toList()
@@ -1395,8 +1397,8 @@ fun PlayerCustomizationScreen(
                             trailingText = if (isSelected) stringResource(R.string.player_slot_active) else null,
                             onClick = hapticAction(HapticKind.UI) {
                                 if (selectedSlotToEdit in slots.indices) {
-                                    prefs.setSlotForDesign(currentDesign, selectedSlotToEdit, slotOption)
-                                    slots = List(slotCount) { i -> prefs.getSlotForDesign(currentDesign, i) }
+                                    prefs.setSlotForDesign(slotDesign, selectedSlotToEdit, slotOption)
+                                    slots = List(slotCount) { i -> prefs.getSlotForDesign(slotDesign, i) }
                                     onUpdated()
                                 }
                                 selectedSlotToEdit = -1

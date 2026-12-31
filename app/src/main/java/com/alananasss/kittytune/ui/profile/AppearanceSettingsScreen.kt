@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import com.alananasss.kittytune.ui.icons.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +41,7 @@ fun AppearanceSettingsScreen(
     val context = LocalContext.current
     val prefs = remember { PlayerPreferences(context) }
     var customFontEnabled by remember { mutableStateOf(prefs.getCustomFontEnabled()) }
+    var pixelTheme by remember { mutableStateOf(prefs.getPixelTheme()) }
     var appIcon by remember { mutableStateOf(prefs.getAppIconId()) }
     var showFontConfigDialog by remember { mutableStateOf(false) }
 
@@ -161,6 +163,7 @@ fun AppearanceSettingsScreen(
         keyToIndex = mapOf(
             "pref_font_custom" to 0,
             "pref_font_variations" to 0,
+            "pref_pixel_theme" to 0,
             "pref_app_icon" to 0,
         )
     )
@@ -203,6 +206,18 @@ fun AppearanceSettingsScreen(
                                 icon = Icons.Rounded.Tune,
                                 onClick = hapticAction(HapticKind.UI) { showFontConfigDialog = true },
                                 highlightKey = "pref_font_variations"
+                            )
+                        }
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.pref_pixel_theme_title),
+                                subtitle = stringResource(R.string.pref_pixel_theme_sub),
+                                icon = Icons.Rounded.GridOn,
+                                hasSwitch = true,
+                                switchState = pixelTheme,
+                                onSwitchChange = { pixelTheme = it; prefs.setPixelTheme(it) },
+                                highlightKey = "pref_pixel_theme"
                             )
                         }
                         add { shape ->

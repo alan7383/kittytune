@@ -84,6 +84,7 @@ import com.zionhuang.innertube.models.YouTubeLocale
         private var keyColorState by mutableIntStateOf(0)
         private var colorStyleState by mutableStateOf("Expressive")
         private var colorSpecState by mutableStateOf("SPEC_2025")
+        private var pixelThemeState by mutableStateOf(false)
         private var paletteState by mutableStateOf<String?>(null)
         private var darkSlotsState by mutableStateOf<com.alananasss.kittytune.data.theme.SlotColors>(emptyMap())
         private var lightSlotsState by mutableStateOf<com.alananasss.kittytune.data.theme.SlotColors>(emptyMap())
@@ -244,6 +245,7 @@ import com.zionhuang.innertube.models.YouTubeLocale
                     keyColor = activeKeyColor,
                     colorStyle = colorStyleState,
                     colorSpec = colorSpecState,
+                    pixelTheme = pixelThemeState,
                     palette = paletteState,
                     darkSlots = darkSlotsState,
                     lightSlots = lightSlotsState,
@@ -504,6 +506,7 @@ import com.zionhuang.innertube.models.YouTubeLocale
             keyColorState = preferences.getKeyColor()
             colorStyleState = preferences.getColorStyle()
             colorSpecState = preferences.getColorSpec()
+            pixelThemeState = preferences.getPixelTheme()
             paletteState = preferences.getThemePalette()
             darkSlotsState = com.alananasss.kittytune.data.theme.ThemeColors.decode(preferences.getThemeColors(isDark = true))
             lightSlotsState = com.alananasss.kittytune.data.theme.ThemeColors.decode(preferences.getThemeColors(isDark = false))

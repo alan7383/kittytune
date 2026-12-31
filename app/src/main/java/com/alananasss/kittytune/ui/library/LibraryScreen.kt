@@ -70,6 +70,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material3.*
+import com.alananasss.kittytune.ui.icons.Icon
 import com.alananasss.kittytune.ui.common.KittyOutlinedTextField
 import com.alananasss.kittytune.ui.common.RegisterLandscapeScrollable
 import com.alananasss.kittytune.ui.common.rememberWindowSizeInfo

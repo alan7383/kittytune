@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import com.alananasss.kittytune.ui.icons.Icon
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
@@ -511,6 +512,11 @@ fun HomeScreen(
                             .moveCaretWithArrowKeys(searchFieldState, isSearchFieldFocused)
                             .padding(horizontal = searchBarPadding)
                             .padding(bottom = 8.dp),
+                        shape = if (com.alananasss.kittytune.ui.theme.LocalPixelTheme.current) {
+                            com.alananasss.kittytune.ui.theme.PixelCapsuleShape()
+                        } else {
+                            SearchBarDefaults.inputFieldShape
+                        },
                         colors = SearchBarDefaults.colors(
                             containerColor = searchContainerColor,
                             dividerColor = Color.Transparent

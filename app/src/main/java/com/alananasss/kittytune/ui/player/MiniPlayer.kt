@@ -20,7 +20,7 @@ import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material3.Icon
+import com.alananasss.kittytune.ui.icons.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -253,11 +253,20 @@ fun ClassicMiniPlayerContent(
 
             if (showSkip) {
                 IconButton(onClick = { viewModel.requestSkipNext() }) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = stringResource(R.string.menu_play_next),
-                        tint = titleColor
-                    )
+                    if (com.alananasss.kittytune.ui.theme.LocalPixelTheme.current) {
+                        com.alananasss.kittytune.ui.theme.PixelSkipIcon(
+                            forward = true,
+                            contentDescription = stringResource(R.string.menu_play_next),
+                            tint = titleColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipNext,
+                            contentDescription = stringResource(R.string.menu_play_next),
+                            tint = titleColor
+                        )
+                    }
                 }
             }
         }
