@@ -329,9 +329,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun prefetchWaveformsForQueue(centerIndex: Int) {
         queueWaveforms?.cancel()
         queueWaveforms = viewModelScope.launch(Dispatchers.IO) {
-            val start = (centerIndex - 2).coerceAtLeast(0)
-            val end = (centerIndex + 5).coerceAtMost(_queue.size - 1)
-            for (i in start..end) {
+            val count = DataSaver.budget(context).waveforms
+            for (i in centerIndex until centerIndex + count) {
                 if (!isActive) return@launch
                 _queue.getOrNull(i)?.let { t ->
                     com.alananasss.kittytune.data.WaveformRepository.prefetchWaveform(context, t, api)
@@ -2236,9 +2235,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         val next1 = q.getOrNull(idx + 1)
                         val next2 = q.getOrNull(idx + 2)
                         val candidates = listOfNotNull(next1, next2)
-                        if (candidates.isNotEmpty()) {
-                            AiDetectionManager.preAnalyzeQueue(context, candidates)
-                        }
+                        AiDetectionManager.preAnalyzeQueue(context, candidates)
+                    } else {
+                        AiDetectionManager.preAnalyzeQueue(context, emptyList())
                     }
                 }
             }
@@ -3381,6 +3380,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val track = displayedTrack?.let {
             if (isRemotePlayback && uiDuration > it.actualDurationMs) it.copy(fullDuration = uiDuration) else it
         }
+        lyricOptionsJob?.cancel()
         lyricsJob?.cancel()
         lyricsPrefetchJob?.cancel()
         lyricsSync = com.alananasss.kittytune.data.LyricsSync.NONE
@@ -3539,7 +3539,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val tr = uiCurrentTrack
         if (tr != null) {
             refineLyricVoices(tr)
-            if (preloadOptions) searchLyricsInBackground(tr, manualSearchQuery)
+            if (preloadOptions && !payload.noLyrics &&
+                LyricsMatcher.syncTier(payload.lines, payload.plain) < LyricsMatcher.SYNC_TIER_WORD &&
+                DataSaver.budget(context) == com.alananasss.kittytune.data.NetworkBudget.STANDARD
+            ) searchLyricsInBackground(tr, manualSearchQuery)
         }
     }
 
@@ -3647,6 +3650,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      */
     private fun prefetchQueueLyrics() {
         lyricsPrefetchJob?.cancel()
+        if (DataSaver.budget(context) != com.alananasss.kittytune.data.NetworkBudget.STANDARD) return
         val next = _queue.getOrNull(currentQueueIndex + 1) ?: return
         if (next.id == currentTrack?.id) return
         val preference = lyricsProvider.name
@@ -4304,11 +4308,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * Runs the search-by-hand for [track] in the background once its lyrics are settled, so the manual search
      * opens on results already there instead of starting from nothing.
      */
+    private var lyricOptionsJob: Job? = null
+
     private fun searchLyricsInBackground(track: Track, query: String) {
-        viewModelScope.launch {
-            lyricsJob?.join()
+        lyricOptionsJob?.cancel()
+        val source = lyricsJob
+        lyricOptionsJob = viewModelScope.launch {
+            source?.join()
             delay(600L)
-            if (uiCurrentTrack?.id != track.id) return@launch
+            if (source !== lyricsJob || uiCurrentTrack?.playbackKey() != track.playbackKey() ||
+                isSearchingLyrics || hasManualLyricsSelection ||
+                DataSaver.budget(context) != com.alananasss.kittytune.data.NetworkBudget.STANDARD
+            ) return@launch
             if (lyricSearchTrackId == track.id &&
                 (isManualSearchLoading || unifiedLyricSearchResults.isNotEmpty())) return@launch
             startManualLyricsSearch(query, ManualLyricsSearch.ALL) { target -> upgradeToSyncedLyrics(track, target) }
@@ -6117,6 +6128,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         playJob = null
         trackInitJob?.cancel()
         trackInitJob = null
+        prebufferJob?.cancel()
+        queueWaveforms?.cancel()
+        lyricOptionsJob?.cancel()
+        lyricsPrefetchJob?.cancel()
         queueChunkingJob?.cancel()
         queueChunkingJob = null
         // A preload still resolving belongs to the track being left; it would land after this one.
@@ -9926,10 +9941,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
     }
 
+    private var pendingPlan: com.alananasss.kittytune.audio.automix.AutomixPlan? = null
+    private var pendingPrebuffer: PlaybackTrackKey? = null
     private var prebufferJob: Job? = null
 
     private fun triggerPrebuffer(nextTrack: Track, plan: com.alananasss.kittytune.audio.automix.AutomixPlan?) {
         if (MusicManager.isPrebuffered(nextTrack)) return
+        val key = nextTrack.playbackKey()
+        if (pendingPrebuffer == key && pendingPlan === plan && prebufferJob?.isActive == true) return
+        pendingPrebuffer = key
+        pendingPlan = plan
         prebufferJob?.cancel()
         prebufferJob = viewModelScope.launch(Dispatchers.IO) {
             try {

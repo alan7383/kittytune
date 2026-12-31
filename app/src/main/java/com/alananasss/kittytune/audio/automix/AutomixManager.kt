@@ -160,6 +160,17 @@ object AutomixManager {
         cancelled.forEach { it.cancel() }
     }
 
+    fun retainLookahead(ids: Set<String>) {
+        val stale = synchronized(beatAnalysisJobs) {
+            val removed = beatAnalysisJobs.filter { (id, handle) ->
+                handle.priority == BeatAnalysisPriority.LOOKAHEAD && id !in ids
+            }
+            removed.keys.forEach(beatAnalysisJobs::remove)
+            removed.values.map { it.job }
+        }
+        stale.forEach { it.cancel() }
+    }
+
     fun cancelImmediateBeatAnalyses(keepSongId: String) {
         val cancelled = synchronized(beatAnalysisJobs) {
             val stale = beatAnalysisJobs.filter { (id, handle) ->
@@ -227,8 +238,9 @@ object AutomixManager {
         // YouTube NewPipe fallback takes ~5-6s to search/resolve + stream fetch time.
         // IMMEDIATE gets a generous budget; LOOKAHEAD also needs enough for NewPipe.
         val timeoutMs = if (priority == BeatAnalysisPriority.IMMEDIATE) 45_000L else 30_000L
+        val job = kotlin.coroutines.coroutineContext[Job]
         fun timedOutOrCancelled(): Boolean =
-            android.os.SystemClock.elapsedRealtime() - startedAt > timeoutMs
+            job?.isActive == false || android.os.SystemClock.elapsedRealtime() - startedAt > timeoutMs
 
         var result: BeatAnalyzer.Result? = null
         var dataComplete = false
@@ -276,6 +288,7 @@ object AutomixManager {
 
         // 2. If not local, resolve a stream URL for analysis.
         if (result == null && !timedOutOrCancelled()) {
+            if (priority == BeatAnalysisPriority.LOOKAHEAD && com.alananasss.kittytune.data.DataSaver.isActive(context)) return
             var stream: com.alananasss.kittytune.data.ResolvedStream? = null
             try {
                 stream = StreamResolver.resolveStreamForBeatAnalysis(context, track)
@@ -283,9 +296,12 @@ object AutomixManager {
                 Log.w(TAG, "Failed resolving stream for analysis of $songId: ${e.message}")
             }
 
+            if (timedOutOrCancelled()) return
             if (stream != null) {
                 Log.d(TAG, "Analyzing stream for $songId: ${stream.url} (drm=${stream.isDrmProtected})")
-                val fetched = if (stream.isDrmProtected || stream.url.contains(".m3u8") || stream.url.contains("cenc")) {
+                val fetched = if (stream.isDrmProtected || stream.url.contains(".m3u8") || stream.url.contains("cenc") ||
+                    trackDurationMs !in 1L..60_000L || com.alananasss.kittytune.data.DataSaver.isActive(context)
+                ) {
                     BeatAnalyzer.analyzeDrmStream(
                         context = context,
                         streamUrl = stream.url,
@@ -319,6 +335,7 @@ object AutomixManager {
                     ?: "failed (complete=$dataComplete)")
         )
 
+        if (job?.isActive == false) return
         if (result == null) {
             synchronized(failedSongIds) { failedSongIds[songId] = android.os.SystemClock.elapsedRealtime() }
             return

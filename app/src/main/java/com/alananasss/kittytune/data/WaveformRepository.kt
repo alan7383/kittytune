@@ -70,6 +70,14 @@ object WaveformRepository {
         context: Context,
         track: Track,
         onProgress: ((Float) -> Unit)? = null,
+    ): FullTrackWaveformDecoder.DecodedWaveform? =
+        loadDecoded(context, track, onProgress, checkCloud = true)
+
+    private suspend fun loadDecoded(
+        context: Context,
+        track: Track,
+        onProgress: ((Float) -> Unit)?,
+        checkCloud: Boolean,
     ): FullTrackWaveformDecoder.DecodedWaveform? {
         val trackId = track.id
         if (trackId <= 0L) return null
@@ -90,7 +98,7 @@ object WaveformRepository {
         }
 
         // SoundCloud waveform JSON - real peaks, just coarse. Good enough for the editor.
-        val cloud = runCatching { soundCloudSamples(context, track, null) }.getOrNull()
+        val cloud = if (checkCloud) soundCloudSamples(context, track, null) else null
         if (cloud != null && cloud.isNotEmpty()) {
             val durationMs = track.actualDurationMs.takeIf { it > 0L } ?: track.durationMs ?: 0L
             if (durationMs > 0L) {
@@ -121,11 +129,7 @@ object WaveformRepository {
 
         // Real audio decode fallback (YouTube & other non-SoundCloud sources).
         val decoded = runCatching {
-            getDecodedWaveform(
-                context,
-                track,
-                onProgress = null,
-            )
+            loadDecoded(context, track, onProgress = null, checkCloud = false)
         }.getOrNull() ?: return null
         val overview = downsampleMax(decoded.peaks, 2000)
         if (overview.isEmpty()) return null
@@ -188,12 +192,12 @@ object WaveformRepository {
             inFlightDecodes.run(track.id) {
                 decodedCache.get(track.id)?.let { return@run it }
                 try {
-                    // Up to three passes, each with a freshly resolved stream: the stream URL
+                    // At most one retry on unmetered connections, each with a freshly resolved stream: the stream URL
                     // can expire between resolve and decode, and a mobile read can stall
                     // mid-song - both used to surface as "waveform unavailable" in the editor.
                     var best: FullTrackWaveformDecoder.DecodedWaveform? = null
                     var attempts = 0
-                    while (attempts < 3 && coroutineContext.isActive) {
+                    while (attempts < DataSaver.budget(context).waveformAttempts && coroutineContext.isActive) {
                         attempts++
                         if (attempts > 1) kotlinx.coroutines.delay(1_500L)
 
@@ -214,12 +218,9 @@ object WaveformRepository {
                             onProgress = onProgress,
                         ) ?: continue // hard failure - a fresh URL usually heals the next pass
 
-                        if (decoded.complete) {
-                            best = decoded
-                            break
-                        }
-                        // A partial pass is still worth showing if nothing better arrives.
-                        if (best == null || decoded.durationMs > best.durationMs) best = decoded
+                        // A partial pass is useful for display. Do not fetch it again automatically.
+                        best = decoded
+                        break
                     }
 
                     // Only a complete pass may become THE waveform of the track: caching a partial
@@ -265,8 +266,13 @@ object WaveformRepository {
                 if (url.isNullOrBlank()) return@withContext null
 
                 val request = Request.Builder().url(url).build()
-                val responseBody =
-                    httpClient.newCall(request).execute().use { it.body?.string() } ?: return@withContext null
+                val responseBody = kotlinx.coroutines.suspendCancellableCoroutine<String?> { continuation ->
+                    val call = httpClient.newCall(request)
+                    continuation.invokeOnCancellation { call.cancel() }
+                    continuation.resumeWith(runCatching {
+                        call.execute().use { if (it.isSuccessful) it.body?.string() else null }
+                    })
+                } ?: return@withContext null
 
                 val json = JSONObject(responseBody)
                 val height = json.optDouble("height", 140.0)
@@ -284,6 +290,8 @@ object WaveformRepository {
                 saveSamplesToDisk(diskFile, samples)
 
                 samples
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error fetching waveform for ${track.id}: ${e.message}")
                 null

@@ -255,6 +255,7 @@
          * matching KittyTuneDesktop's stream resolution (`aac_160k` HLS / progressive first).
          */
         suspend fun resolveStreamForAiAnalysis(context: Context, track: Track): ResolvedStream? {
+        if (DataSaver.isActive(context)) return null
             return withContext(Dispatchers.IO) {
                 if (isYoutubeTrack(track)) {
                     return@withContext resolveFromYoutubeDirect(context, track)?.let { ResolvedStream(it, source = track.source ?: "youtube") }
