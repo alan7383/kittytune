@@ -320,8 +320,10 @@ private fun QueueToolbar(
     val queue = viewModel.uiQueueState
     val current = viewModel.uiCurrentQueueIndex
     val clip = viewModel.uiClipWindow
-    val leftMs = remember(queue, current, viewModel.duration, viewModel.currentPosition / 10_000L, clip) {
-        val upcoming = queue.drop(current + 1).sumOf { viewModel.clipLengthOf(it) ?: it.actualDurationMs }
+    // Without autoplay's songs, which would keep the queue from ever getting shorter.
+    val pickedEnd = viewModel.rememberAutoplayStart() ?: queue.size
+    val leftMs = remember(queue, current, viewModel.duration, viewModel.currentPosition / 10_000L, clip, pickedEnd) {
+        val upcoming = queue.take(pickedEnd).drop(current + 1).sumOf { viewModel.clipLengthOf(it) ?: it.actualDurationMs }
         val songEnd = clip?.endMs ?: viewModel.duration
         upcoming + (songEnd - viewModel.currentPosition).coerceAtLeast(0L)
     }
@@ -435,8 +437,10 @@ private fun QueueListView(
     var pastExpandedByUser by remember { mutableStateOf(false) }
     val isPastExpanded = pastExpandedByUser || !canTogglePast
 
-    val listItems = remember(queue, currentIndex, isPastExpanded, keepPlayedTracksVisible) {
-        queueListItems(queue, currentIndex, isPastExpanded, keepPlayedTracksVisible)
+    val autoplayFrom = viewModel.rememberAutoplayStart()
+
+    val listItems = remember(queue, currentIndex, isPastExpanded, keepPlayedTracksVisible, autoplayFrom) {
+        queueListItems(queue, currentIndex, isPastExpanded, keepPlayedTracksVisible, autoplayFrom)
     }
 
     val reorderableState = rememberReorderableLazyListState(
@@ -479,6 +483,7 @@ private fun QueueListView(
                 when (item) {
                     is QueueListItem.PastHeader -> "queue_header_past"
                     is QueueListItem.UpNextHeader -> "queue_header_up_next"
+                    is QueueListItem.AutoplayHeader -> "queue_header_autoplay"
                     is QueueListItem.TrackItem -> keys[item.queueIndex]
                 }
             }
@@ -499,6 +504,7 @@ private fun QueueListView(
                         count = item.count
                     )
                 }
+                is QueueListItem.AutoplayHeader -> AutoplayHeader(viewModel, item.hasSongs)
                 is QueueListItem.TrackItem -> {
                     val index = item.queueIndex
                     val isCurrent = index == currentIndex

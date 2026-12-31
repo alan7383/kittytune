@@ -6627,6 +6627,30 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     private val autoplayAddedIds by lazy { LinkedHashSet(playerPrefs.getAutoplayAddedIds()) }
     private var autoplayAheadJob: Job? = null
 
+    /** Autoplay as the queue shows it: whether it is on, what it added, and whether it is looking for more. */
+    var autoplayEnabled by mutableStateOf(playerPrefs.getAutoplayEnabled())
+        private set
+    var autoplaySongIds by mutableStateOf(playerPrefs.getAutoplayAddedIds())
+        private set
+    var isAutoplaySearching by mutableStateOf(false)
+        private set
+
+    /**
+     * Whether autoplay has a say in this queue. Another device's queue does not tell what was added to it, a repeated
+     * queue never ends, and a mix or a listening party goes on by itself.
+     */
+    val showsAutoplaySection: Boolean
+        get() = !isRemotePlayback && repeatMode != RepeatMode.ALL && !isYourMixActive && !isMyWaveActive &&
+            com.alananasss.kittytune.data.together.Together.active.value == null
+
+    /** The setting can be changed on screens that do not go through the player. */
+    fun refreshAutoplaySetting() { autoplayEnabled = playerPrefs.getAutoplayEnabled() }
+
+    private fun autoplayAddedChanged() {
+        playerPrefs.setAutoplayAddedIds(autoplayAddedIds)
+        autoplaySongIds = autoplayAddedIds.toSet()
+    }
+
     /** The station the playing song comes from when autoplay added it: it is no part of the playlist before it. */
     private fun autoplayContext(): PlaybackContext? {
         val playing = currentTrack?.takeUnless { isRemotePlayback || isYourMixActive || isMyWaveActive } ?: return null
@@ -6635,14 +6659,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     private fun noteAutoplayAdded(tracks: List<Track>) {
-        if (autoplayAddedIds.addAll(tracks.map { it.id })) playerPrefs.setAutoplayAddedIds(autoplayAddedIds)
+        if (autoplayAddedIds.addAll(tracks.map { it.id })) autoplayAddedChanged()
     }
 
     /** [tracks] were picked by the listener, or with null the whole queue is a new one. */
     private fun notePicked(tracks: List<Track>?) {
         val changed = if (tracks == null) autoplayAddedIds.isNotEmpty().also { autoplayAddedIds.clear() }
         else autoplayAddedIds.removeAll(tracks.mapTo(HashSet()) { it.id })
-        if (changed) playerPrefs.setAutoplayAddedIds(autoplayAddedIds)
+        if (changed) autoplayAddedChanged()
     }
 
     private suspend fun autoplaySongs(): List<Track> = AutoplayStation.fetch(
@@ -6661,14 +6685,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * are only continued once they end.
      */
     private fun keepAutoplayAhead() {
-        autoplayAheadJob?.cancel()
+        stopAutoplaySearch()
         if (!playerPrefs.getAutoplayEnabled() || !playerPrefs.getAutoplayAheadEnabled() || repeatMode == RepeatMode.ALL) return
-        if (isYourMixActive || com.alananasss.kittytune.data.together.Together.active.value != null) return
+        if (isYourMixActive || isMyWaveActive || com.alananasss.kittytune.data.together.Together.active.value != null) return
         if (_queue.size - currentQueueIndex - 1 >= AutoplayStation.AHEAD) return
         val lastPicked = _queue.lastOrNull { it.id !in autoplayAddedIds } ?: _queue.lastOrNull()
         if (RadioEligibility.radioKind(lastPicked) != RadioEligibility.Kind.SOUND_CLOUD) return
         val playing = _queue.getOrNull(currentQueueIndex)?.id
-        autoplayAheadJob = viewModelScope.launch {
+        isAutoplaySearching = true
+        val search = viewModelScope.launch {
             // Someone skipping through the queue asks for nothing until they settle on a song.
             delay(AUTOPLAY_AHEAD_DELAY_MS)
             val known = _queue.mapTo(HashSet()) { it.id }
@@ -6686,11 +6711,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             refreshPreloadedNext()
             saveStateAsync(saveQueue = true)
         }
+        autoplayAheadJob = search
+        search.invokeOnCompletion { viewModelScope.launch { if (autoplayAheadJob === search) isAutoplaySearching = false } }
+    }
+
+    private fun stopAutoplaySearch() {
+        autoplayAheadJob?.cancel()
+        autoplayAheadJob = null
+        isAutoplaySearching = false
     }
 
     /** Takes out the songs autoplay put after the one playing. */
     private fun dropAutoplayAhead(): Boolean {
-        autoplayAheadJob?.cancel()
+        stopAutoplaySearch()
         val upcoming = _queue.drop(currentQueueIndex + 1).filter { it.id in autoplayAddedIds }.mapTo(HashSet()) { it.id }
         if (upcoming.isEmpty()) return false
         val kept = _queue.filterIndexed { i, track -> i <= currentQueueIndex || track.id !in upcoming }
@@ -6698,7 +6731,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         _queue.clear(); _queue.addAll(kept)
         _originalQueue.removeAll { it.id in upcoming && it.id !in heard }
         autoplayAddedIds -= upcoming - heard
-        playerPrefs.setAutoplayAddedIds(autoplayAddedIds)
+        autoplayAddedChanged()
         updateQueueState()
         refreshPreloadedNext()
         saveStateAsync(saveQueue = true)
@@ -6712,6 +6745,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun setAutoplay(enabled: Boolean) {
         playerPrefs.setAutoplayEnabled(enabled)
+        autoplayEnabled = enabled
         if (enabled) keepAutoplayAhead() else dropAutoplayAhead()
     }
 
@@ -7089,6 +7123,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun moveQueueItem(from: Int, to: Int) {
         if (routeRemote("move", from.toLong(), to.toLong())) return
         if (from == to || from !in _queue.indices || to !in _queue.indices) return
+        // A suggestion put among the picked songs is one of them from then on.
+        val picked = AutoplayStation.endOfPicked(_queue, currentQueueIndex, autoplayAddedIds)
+        if (from >= picked && to < picked) notePicked(listOf(_queue[from]))
 
         if (from < queueState.size && to < queueState.size) {
             val mut = queueState.toMutableList()

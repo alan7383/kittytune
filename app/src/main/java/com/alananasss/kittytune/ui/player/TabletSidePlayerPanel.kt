@@ -991,11 +991,22 @@ private fun TabletQueueList(
     val currentIndex = viewModel.uiCurrentQueueIndex
     val currentTrack = viewModel.uiCurrentTrack
 
+    val autoplayFrom = viewModel.rememberAutoplayStart()
+    // The queue's positions, and null where autoplay's heading goes.
+    val rows = remember(queue, autoplayFrom) {
+        queue.indices.toMutableList<Int?>().apply { if (autoplayFrom != null) add(autoplayFrom, null) }
+    }
+
     val reorderableState = rememberReorderableLazyListState(
         lazyListState = listState,
         onMove = { from, to ->
-            viewModel.moveQueueItem(from.index, to.index)
-            view.performAppHaptic(HapticFeedbackConstants.SEGMENT_FREQUENT_TICK)
+            // By key: autoplay's heading sits between the rows.
+            val fromIndex = keys.indexOf(from.key)
+            val toIndex = keys.indexOf(to.key)
+            if (fromIndex >= 0 && toIndex >= 0) {
+                viewModel.moveQueueItem(fromIndex, toIndex)
+                view.performAppHaptic(HapticFeedbackConstants.SEGMENT_FREQUENT_TICK)
+            }
         }
     )
 
@@ -1100,10 +1111,15 @@ private fun TabletQueueList(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(bottom = 32.dp)
             ) {
-                itemsIndexed(
-                    items = queue,
-                    key = { index, _ -> keys[index] }
-                ) { index, trackItem ->
+                items(
+                    items = rows,
+                    key = { index -> if (index == null) "queue_header_autoplay" else keys[index] }
+                ) { index ->
+                    if (index == null) {
+                        AutoplayHeader(viewModel, hasSongs = autoplayFrom != queue.size)
+                        return@items
+                    }
+                    val trackItem = queue[index]
                     ReorderableItem(
                         state = reorderableState,
                         key = keys[index],

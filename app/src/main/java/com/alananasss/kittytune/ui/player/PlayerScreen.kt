@@ -13487,6 +13487,7 @@ fun PlayerQueueSideContent(viewModel: PlayerViewModel) {
     val queueState = viewModel.uiQueueState
     val currentTrack = viewModel.uiCurrentTrack
     val listState = rememberLazyListState()
+    val autoplayFrom = viewModel.rememberAutoplayStart()
 
     LaunchedEffect(currentTrack) {
         if (currentTrack != null && queueState.isNotEmpty()) {
@@ -13503,6 +13504,7 @@ fun PlayerQueueSideContent(viewModel: PlayerViewModel) {
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         itemsIndexed(queueState, key = { index, item -> "${item.id}_$index" }) { index, track ->
+            if (index == autoplayFrom) AutoplayHeader(viewModel, hasSongs = true, Modifier.padding(bottom = 4.dp))
             val isCurrent = track.id == currentTrack?.id
             Surface(
                 onClick = hapticAction(HapticKind.UI) { viewModel.skipToQueueItem(index) },
@@ -13551,6 +13553,9 @@ fun PlayerQueueSideContent(viewModel: PlayerViewModel) {
                     }
                 }
             }
+        }
+        if (autoplayFrom == queueState.size && queueState.isNotEmpty()) {
+            item(key = "queue_header_autoplay") { AutoplayHeader(viewModel, hasSongs = false) }
         }
     }
 }
