@@ -34,7 +34,7 @@ class AudioRoutingMatrixTest {
         AudioRoutingMatrix.BIT_PERFECT_INVARIANTS.forEach {
             assertFalse("$it must be unrouted in Bit-Perfect", AudioRoutingMatrix.isRouted(it))
         }
-        assertEquals(8, AudioRoutingMatrix.BIT_PERFECT_INVARIANTS.size)
+        assertEquals(AudioStage.entries.size, AudioRoutingMatrix.BIT_PERFECT_INVARIANTS.size)
     }
 
     @Test fun `matrix is total - every mode has a row`() {

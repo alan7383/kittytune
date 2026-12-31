@@ -11,8 +11,10 @@ import androidx.annotation.RequiresApi
 class UsbBitPerfectController(context: Context) {
 
     data class MixerSelection(
-        val mixer: Any, // android.media.AudioMixerAttributes on API 34+
-        val containerUpgrade: Boolean
+        val mixer: Any,
+        val containerUpgrade: Boolean,
+        val lossy: Boolean = false,
+        val monoToStereo: Boolean = false,
     )
 
     private val audioManager =
@@ -23,6 +25,7 @@ class UsbBitPerfectController(context: Context) {
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
         .build()
 
+    @Volatile
     private var appliedDevice: AudioDeviceInfo? = null
 
     fun findUsbDac(): AudioDeviceInfo? {
@@ -33,7 +36,7 @@ class UsbBitPerfectController(context: Context) {
                     it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
                     it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY
                 )
-        }.minByOrNull { it.id } // same pick as UsbAudioManager.findUsbDac()
+        }.minByOrNull { it.id }
     }
 
     fun selectBitPerfectMixer(
@@ -76,6 +79,45 @@ class UsbBitPerfectController(context: Context) {
         return Api34Impl.getAppliedFormat()
     }
 
+    fun isMediaRoutedTo(dac: AudioDeviceInfo): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        return Api33Impl.isMediaRoutedTo(audioManager, mediaAudioAttributes, dac)
+    }
+
+    fun isCallActive(): Boolean {
+        val mode = try {
+            audioManager.mode
+        } catch (_: Exception) {
+            return false
+        }
+        return mode == AudioManager.MODE_RINGTONE ||
+            mode == AudioManager.MODE_IN_CALL ||
+            mode == AudioManager.MODE_IN_COMMUNICATION ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mode == AudioManager.MODE_CALL_SCREENING)
+    }
+
+    fun isVolumeFixed(): Boolean = try {
+        audioManager.isVolumeFixed
+    } catch (_: Exception) {
+        false
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private object Api33Impl {
+        fun isMediaRoutedTo(am: AudioManager, attr: AudioAttributes, dac: AudioDeviceInfo): Boolean {
+            val routed = try {
+                am.getAudioDevicesForAttributes(attr)
+            } catch (_: Exception) {
+                return true
+            }
+            if (routed.isEmpty()) return true
+            return routed.any { dev ->
+                dev.id == dac.id ||
+                    (dev.type == dac.type && (dev.address == dac.address || dev.address.isNullOrEmpty()))
+            }
+        }
+    }
+
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private object Api34Impl {
         @Volatile
@@ -97,24 +139,40 @@ class UsbBitPerfectController(context: Context) {
             }
             if (supportedMixers.isEmpty()) return null
 
-            // 1. Exact match
-            supportedMixers.firstOrNull { attr ->
+            var monoToStereo = false
+            var matchingRateAndCh = supportedMixers.filter { attr ->
                 val fmt = attr.format
-                fmt.sampleRate == sampleRate &&
-                    fmt.channelMask == channelMask &&
-                    fmt.encoding == sourceEncoding
-            }?.let {
-                return MixerSelection(it, containerUpgrade = false)
+                fmt.sampleRate == sampleRate && fmt.channelMask == channelMask
+            }
+            if (matchingRateAndCh.isEmpty() && channelMask == AudioFormat.CHANNEL_OUT_MONO) {
+                matchingRateAndCh = supportedMixers.filter { attr ->
+                    val fmt = attr.format
+                    fmt.sampleRate == sampleRate && fmt.channelMask == AudioFormat.CHANNEL_OUT_STEREO
+                }
+                monoToStereo = matchingRateAndCh.isNotEmpty()
+            }
+            if (matchingRateAndCh.isEmpty()) return null
+
+            matchingRateAndCh.firstOrNull { it.format.encoding == sourceEncoding }?.let {
+                return MixerSelection(it, containerUpgrade = false, monoToStereo = monoToStereo)
             }
 
-            // 2. Lossless container upgrade (16 -> 24/32, 24 -> 32)
-            supportedMixers.firstOrNull { attr ->
-                val fmt = attr.format
-                fmt.sampleRate == sampleRate &&
-                    fmt.channelMask == channelMask &&
-                    PcmContainerConverter.isLosslessUpgrade(sourceEncoding, fmt.encoding)
-            }?.let {
-                return MixerSelection(it, containerUpgrade = true)
+            matchingRateAndCh
+                .filter { PcmContainerConverter.isLosslessUpgrade(sourceEncoding, it.format.encoding) }
+                .minByOrNull { PcmContainerConverter.bitDepth(it.format.encoding) }
+                ?.let {
+                    return MixerSelection(it, containerUpgrade = true, monoToStereo = monoToStereo)
+                }
+
+            if (sourceEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
+                val floatTarget = matchingRateAndCh.firstOrNull {
+                    it.format.encoding == AudioFormat.ENCODING_PCM_32BIT
+                } ?: matchingRateAndCh.firstOrNull {
+                    it.format.encoding == AudioFormat.ENCODING_PCM_24BIT_PACKED
+                }
+                if (floatTarget != null) {
+                    return MixerSelection(floatTarget, containerUpgrade = true, lossy = true, monoToStereo = monoToStereo)
+                }
             }
 
             return null
@@ -141,6 +199,8 @@ class UsbBitPerfectController(context: Context) {
             }
             if (verified) {
                 lastAppliedMixer = mixerAttr
+            } else {
+                clearMixer(am, attr, dac)
             }
             return verified
         }

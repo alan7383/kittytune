@@ -79,6 +79,7 @@ data class AudioPathSnapshot(
     val outputName: String?,
     val bitPerfect: Boolean,
     val containerUpgrade: Boolean,
+    val floatQuantized: Boolean = false,
     val busRateHz: Int,
     val busDepthLabel: String?,
     val status: AudioPathStatus
@@ -174,6 +175,7 @@ private fun buildAudioPathSnapshot(
         outputName = output.name,
         bitPerfect = output.bitPerfect,
         containerUpgrade = output.containerUpgrade,
+        floatQuantized = output.floatQuantized,
         busRateHz = busRate,
         busDepthLabel = output.busDepthLabel,
         status = status
@@ -185,6 +187,7 @@ private class OutputInfo(
     val name: String?,
     val bitPerfect: Boolean,
     val containerUpgrade: Boolean,
+    val floatQuantized: Boolean = false,
     val busRateHz: Int,
     val busDepthLabel: String?
 )
@@ -206,6 +209,7 @@ private fun resolveOutputInfo(context: Context, usb: UsbAudioStatus): OutputInfo
                     ?: dac?.productName?.toString()?.takeIf { it.isNotBlank() },
                 bitPerfect = true,
                 containerUpgrade = usb.reason == "active_container_upgrade",
+                floatQuantized = usb.reason == "active_float_quantized",
                 busRateHz = usb.activeSampleRate,
                 busDepthLabel = usb.encodingLabel?.takeIf { it.isNotBlank() }
             )
@@ -213,7 +217,6 @@ private fun resolveOutputInfo(context: Context, usb: UsbAudioStatus): OutputInfo
         var rate = 0
         var depth: String? = null
 
-        // Crash guard: getSupportedMixerAttributes is only available on API 34+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && dac != null && am != null) {
             val mixerFmt = Api34DiagnosticHelper.getDefaultMixerFormat(am, dac)
             if (mixerFmt != null) {
@@ -569,10 +572,10 @@ private fun dspChips(snapshot: AudioPathSnapshot): List<DiagChipData> {
         snapshot.bitPerfectBypassesDsp -> stringResource(R.string.diag_eq_active_bp)
         else -> stringResource(R.string.diag_eq_active, snapshot.eqBands)
     }
-    val normValue = if (snapshot.normalizeEnabled) {
-        stringResource(R.string.diag_norm_on, snapshot.normalizeTargetLufs ?: "−14 LUFS")
-    } else {
-        stringResource(R.string.diag_norm_off)
+    val normValue = when {
+        !snapshot.normalizeEnabled -> stringResource(R.string.diag_norm_off)
+        snapshot.bitPerfectBypassesDsp -> stringResource(R.string.diag_eq_off)
+        else -> stringResource(R.string.diag_norm_on, snapshot.normalizeTargetLufs ?: "−14 LUFS")
     }
     return listOf(
         DiagChipData(
@@ -592,7 +595,11 @@ private fun dspChips(snapshot: AudioPathSnapshot): List<DiagChipData> {
         DiagChipData(
             label = stringResource(R.string.diag_normalizer),
             value = normValue,
-            tone = if (snapshot.normalizeEnabled) ChipTone.GOOD else ChipTone.NEUTRAL
+            tone = when {
+                !snapshot.normalizeEnabled -> ChipTone.NEUTRAL
+                snapshot.bitPerfectBypassesDsp -> ChipTone.WARN
+                else -> ChipTone.GOOD
+            }
         )
     )
 }
@@ -623,7 +630,7 @@ private fun outputChips(snapshot: AudioPathSnapshot): List<DiagChipData> {
         DiagChipData(
             label = stringResource(R.string.diag_bus_format),
             value = busValue,
-            tone = ChipTone.NEUTRAL
+            tone = if (snapshot.floatQuantized) ChipTone.WARN else ChipTone.NEUTRAL
         )
     )
     if (snapshot.containerUpgrade) {

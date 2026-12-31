@@ -18,27 +18,18 @@ static float linearToDb(float linear) {
     return 20.0f * log10f(linear);
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// ─── LOOKAHEAD PEAK LIMITER ───────────────────────────────────────────────────
-// ═══════════════════════════════════════════════════════════════════════════════
-//
-// The audio is delayed by the lookahead, and the gain each frame needs is known that long before the
-// frame comes out. A sliding minimum over the lookahead window gives the deepest reduction coming up,
-// and the gain glides to it before the peak arrives — so a peak is caught on its first sample, with
-// no overshoot and no click, and released smoothly afterwards. Stereo-linked: one gain for all
-// channels, so the image does not wander.
 
-static const float kLimiterThreshold = 0.8912509f;   // -1 dBFS
+static const float kLimiterThreshold = 0.8912509f;
 static const float kLimiterLookaheadMs = 5.0f;
 static const float kLimiterReleaseMs = 150.0f;
 
 typedef struct {
     int channels;
-    int lookahead;            // frames
-    float* delay;             // lookahead * channels, ring
+    int lookahead;
+    float* delay;
     int pos;
-    float* minValues;         // sliding-minimum deque (values), ring of lookahead + 1
-    long long* minIndex;      // sliding-minimum deque (frame indices)
+    float* minValues;
+    long long* minIndex;
     int dqHead;
     int dqSize;
     int dqCap;
@@ -59,7 +50,6 @@ static int limiterInit(Limiter* l, int channels, int sampleRate) {
     l->minIndex = (long long*)calloc((size_t)l->dqCap, sizeof(long long));
     if (!l->delay || !l->minValues || !l->minIndex) return 0;
     l->gain = 1.0f;
-    // Reach the target within the lookahead: e^-5 of the error is left when the peak comes out.
     l->attackCoeff = 1.0f - expf(-5.0f / (float)l->lookahead);
     l->releaseCoeff = 1.0f - expf(-1.0f / (sampleRate * kLimiterReleaseMs / 1000.0f));
     return 1;
@@ -82,10 +72,6 @@ static void limiterReset(Limiter* l) {
     l->gain = 1.0f;
 }
 
-/**
- * Processes one interleaved frame in place. With [active] false the limiter only delays, so turning
- * it on or off never shifts the audio in time.
- */
 static inline void limiterProcessFrame(Limiter* l, float* frame, int active) {
     const int ch = l->channels;
     float peak = 0.0f;
@@ -95,7 +81,6 @@ static inline void limiterProcessFrame(Limiter* l, float* frame, int active) {
     }
     float required = (active && peak > kLimiterThreshold) ? kLimiterThreshold / peak : 1.0f;
 
-    // Sliding minimum of the required gain over the next [lookahead] frames.
     while (l->dqSize > 0) {
         int back = l->dqHead + l->dqSize - 1;
         if (back >= l->dqCap) back -= l->dqCap;
@@ -121,7 +106,6 @@ static inline void limiterProcessFrame(Limiter* l, float* frame, int active) {
         slotFrame[c] = frame[c];
         float out = delayed * l->gain;
         if (active) {
-            // The glide leaves a sliver of the overshoot; never let it through.
             if (out > kLimiterThreshold) out = kLimiterThreshold;
             if (out < -kLimiterThreshold) out = -kLimiterThreshold;
         }
@@ -165,15 +149,6 @@ static bool delayOnly(Limiter* l, const float* input, short* output, int frames)
 
 extern "C" {
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// ─── TRACK NORMALIZER ─────────────────────────────────────────────────────────
-// ═══════════════════════════════════════════════════════════════════════════════
-//
-// First in the effect chain. It measures the track as decoded (EBU R128 momentary, short-term and
-// gated integrated loudness, plus the sample peak), applies the gain the Kotlin side decided for this
-// stretch of audio as a per-sample ramp, and keeps the result out of clipping with its own limiter.
-// The decisions — which gain, how fast to move — live in TrackNormalizerProcessor, where they are
-// easier to read and tune; this is only the arithmetic.
 
 typedef struct {
     int channels;
@@ -235,7 +210,6 @@ Java_com_alananasss_kittytune_audio_normalization_TrackNormalizerProcessor_nativ
     normalizerFree((TrackNormalizerState*)(intptr_t)handle);
 }
 
-/** A new track begins: its measurement starts from nothing. */
 JNIEXPORT void JNICALL
 Java_com_alananasss_kittytune_audio_normalization_TrackNormalizerProcessor_nativeResetMeter(
     JNIEnv* env, jclass clazz, jlong handle) {
@@ -247,7 +221,6 @@ Java_com_alananasss_kittytune_audio_normalization_TrackNormalizerProcessor_nativ
     s->peakLinear = 0.0f;
 }
 
-/** A seek or a new item: the audio in the lookahead belongs to before it, so it is dropped. */
 JNIEXPORT void JNICALL
 Java_com_alananasss_kittytune_audio_normalization_TrackNormalizerProcessor_nativeFlush(
     JNIEnv* env, jclass clazz, jlong handle) {
@@ -287,15 +260,14 @@ Java_com_alananasss_kittytune_audio_normalization_TrackNormalizerProcessor_nativ
     const float step = (endGain - startGain) / (float)numFrames;
     float g = startGain;
     for (int frame = 0; frame < numFrames; frame++) {
-        g += step;
         float* fr = f + (size_t)frame * ch;
         for (int c = 0; c < ch; c++) fr[c] *= g;
+        g += step;
         limiterProcessFrame(&s->limiter, fr, limit ? 1 : 0);
         for (int c = 0; c < ch; c++) out[(size_t)frame * ch + c] = toShort(fr[c]);
     }
 }
 
-/** momentary, short-term, integrated (LUFS, NaN when not yet known), peak dBFS, measured seconds. */
 JNIEXPORT void JNICALL
 Java_com_alananasss_kittytune_audio_normalization_TrackNormalizerProcessor_nativeGetStats(
     JNIEnv* env, jclass clazz, jlong handle, jfloatArray outStats) {
@@ -312,12 +284,6 @@ Java_com_alananasss_kittytune_audio_normalization_TrackNormalizerProcessor_nativ
     env->SetFloatArrayRegion(outStats, 0, 5, stats);
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// ─── SAFETY LIMITER (end of the chain) ────────────────────────────────────────
-// ═══════════════════════════════════════════════════════════════════════════════
-//
-// Last in the chain, after the EQ and the effects, which can push a normalized track back over full
-// scale. Only a limiter: the level was already set at the start of the chain.
 
 typedef struct {
     int channels;
@@ -380,9 +346,6 @@ Java_com_alananasss_kittytune_audio_normalization_SafetyLimiterProcessor_nativeP
     }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// ─── OFFLINE ANALYZER (downloads scanner, upcoming-track pre-analysis) ────────
-// ═══════════════════════════════════════════════════════════════════════════════
 
 typedef struct {
     ebur128_state* ebur128;
@@ -456,36 +419,28 @@ Java_com_alananasss_kittytune_data_AudioScannerManager_nativeGetAnalyzedTruePeak
     return (jfloat)(20.0 * log10(maxTp));
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// ─── PRO DUAL-BRANCH 90° HILBERT / ALLPASS STEREO VOCAL REMOVER ─────────────
-// ═══════════════════════════════════════════════════════════════════════════════
 
 typedef struct {
     int sampleRate;
     float suppressionLevel;
 
-    // 4th-order Linkwitz-Riley Low-Pass (130 Hz)
     float lp_b0, lp_b1, lp_b2, lp_a1, lp_a2;
     float lp_x1_l1, lp_x2_l1, lp_y1_l1, lp_y2_l1;
     float lp_x1_l2, lp_x2_l2, lp_y1_l2, lp_y2_l2;
     float lp_x1_r1, lp_x2_r1, lp_y1_r1, lp_y2_r1;
     float lp_x1_r2, lp_x2_r2, lp_y1_r2, lp_y2_r2;
 
-    // 4th-order Linkwitz-Riley High-Pass (10500 Hz)
     float hp_b0, hp_b1, hp_b2, hp_a1, hp_a2;
     float hp_x1_l1, hp_x2_l1, hp_y1_l1, hp_y2_l1;
     float hp_x1_l2, hp_x2_l2, hp_y1_l2, hp_y2_l2;
     float hp_x1_r1, hp_x2_r1, hp_y1_r1, hp_y2_r1;
     float hp_x1_r2, hp_x2_r2, hp_y1_r2, hp_y2_r2;
 
-    // Dome 90° Phase Splitter All-Pass Coefficients
-    // Branch A (Left): 150 Hz, 1250 Hz, 9800 Hz
     float ap_a1, ap_a3, ap_a5;
     float ap_x_a1, ap_y_a1;
     float ap_x_a3, ap_y_a3;
     float ap_x_a5, ap_y_a5;
 
-    // Branch B (Right): 430 Hz, 3500 Hz
     float ap_a2, ap_a4;
     float ap_x_b2, ap_y_b2;
     float ap_x_b4, ap_y_b4;
@@ -500,7 +455,6 @@ static void initProVocalFilters(ProVocalRemoverState* s, int sr) {
     s->sampleRate = sr;
     double fs = (double)sr;
 
-    // Low-Pass at 130 Hz (Q = 0.7071)
     double omegaL = 2.0 * M_PI * 130.0 / fs;
     double sinL = sin(omegaL);
     double cosL = cos(omegaL);
@@ -513,7 +467,6 @@ static void initProVocalFilters(ProVocalRemoverState* s, int sr) {
     s->lp_a1 = (float)((-2.0 * cosL) / a0_L);
     s->lp_a2 = (float)((1.0 - alphaL) / a0_L);
 
-    // High-Pass at 10500 Hz (Q = 0.7071)
     double omegaH = 2.0 * M_PI * 10500.0 / fs;
     double sinH = sin(omegaH);
     double cosH = cos(omegaH);
@@ -526,7 +479,6 @@ static void initProVocalFilters(ProVocalRemoverState* s, int sr) {
     s->hp_a1 = (float)((-2.0 * cosH) / a0_H);
     s->hp_a2 = (float)((1.0 - alphaH) / a0_H);
 
-    // 90° Hilbert All-Pass Network
     s->ap_a1 = calcAllpassAlpha(150.0, fs);
     s->ap_a3 = calcAllpassAlpha(1250.0, fs);
     s->ap_a5 = calcAllpassAlpha(9800.0, fs);
@@ -580,13 +532,12 @@ Java_com_alananasss_kittytune_ui_player_audio_VocalRemoverAudioProcessor_nativeP
     if (!in || !out) return;
 
     float sup = s->suppressionLevel;
-    float makeupGain = 1.0f + 1.0f * sup; // x2.0 (+6dB) makeup to restore 100% full instrumental amplitude
+    float makeupGain = 1.0f + 1.0f * sup;
 
     for (int i = 0; i < numFrames; i++) {
         float inL = (float)in[i * 2];
         float inR = (float)in[i * 2 + 1];
 
-        // 1. Cascaded 4th-order Low-Pass (Left & Right)
         float lp1_l = s->lp_b0 * inL + s->lp_b1 * s->lp_x1_l1 + s->lp_b2 * s->lp_x2_l1 - s->lp_a1 * s->lp_y1_l1 - s->lp_a2 * s->lp_y2_l1;
         s->lp_x2_l1 = s->lp_x1_l1; s->lp_x1_l1 = inL; s->lp_y2_l1 = s->lp_y1_l1; s->lp_y1_l1 = lp1_l;
 
@@ -599,7 +550,6 @@ Java_com_alananasss_kittytune_ui_player_audio_VocalRemoverAudioProcessor_nativeP
         float lowR = s->lp_b0 * lp1_r + s->lp_b1 * s->lp_x1_r2 + s->lp_b2 * s->lp_x2_r2 - s->lp_a1 * s->lp_y1_r2 - s->lp_a2 * s->lp_y2_r2;
         s->lp_x2_r2 = s->lp_x1_r2; s->lp_x1_r2 = lp1_r; s->lp_y2_r2 = s->lp_y1_r2; s->lp_y1_r2 = lowR;
 
-        // 2. Cascaded 4th-order High-Pass (Left & Right)
         float hp1_l = s->hp_b0 * inL + s->hp_b1 * s->hp_x1_l1 + s->hp_b2 * s->hp_x2_l1 - s->hp_a1 * s->hp_y1_l1 - s->hp_a2 * s->hp_y2_l1;
         s->hp_x2_l1 = s->hp_x1_l1; s->hp_x1_l1 = inL; s->hp_y2_l1 = s->hp_y1_l1; s->hp_y1_l1 = hp1_l;
 
@@ -612,14 +562,11 @@ Java_com_alananasss_kittytune_ui_player_audio_VocalRemoverAudioProcessor_nativeP
         float highR = s->hp_b0 * hp1_r + s->hp_b1 * s->hp_x1_r2 + s->hp_b2 * s->hp_x2_r2 - s->hp_a1 * s->hp_y1_r2 - s->hp_a2 * s->hp_y2_r2;
         s->hp_x2_r2 = s->hp_x1_r2; s->hp_x1_r2 = hp1_r; s->hp_y2_r2 = s->hp_y1_r2; s->hp_y1_r2 = highR;
 
-        // 3. Mid Band (130 Hz - 10.5 kHz)
         float midL = inL - lowL - highL;
         float midR = inR - lowR - highR;
 
-        // 4. Differential Side Signal (where Vocal is strictly 0)
         float side = 0.5f * (midL - midR);
 
-        // 5. Branch A All-Pass Cascade (Left Channel 0° reference)
         float y_a1 = s->ap_a1 * (side - s->ap_y_a1) + s->ap_x_a1;
         s->ap_x_a1 = side; s->ap_y_a1 = y_a1;
 
@@ -629,14 +576,12 @@ Java_com_alananasss_kittytune_ui_player_audio_VocalRemoverAudioProcessor_nativeP
         float sideA = s->ap_a5 * (y_a3 - s->ap_y_a5) + s->ap_x_a5;
         s->ap_x_a5 = y_a3; s->ap_y_a5 = sideA;
 
-        // 6. Branch B All-Pass Cascade (Right Channel +90° orthogonal)
         float y_b2 = s->ap_a2 * (side - s->ap_y_b2) + s->ap_x_b2;
         s->ap_x_b2 = side; s->ap_y_b2 = y_b2;
 
         float sideB = s->ap_a4 * (y_b2 - s->ap_y_b4) + s->ap_x_b4;
         s->ap_x_b4 = y_b2; s->ap_y_b4 = sideB;
 
-        // 7. Blend and Recombine (Full Bass + Orthogonal High-Fidelity Instrumental + Crystal Air)
         float finalMidL = midL * (1.0f - sup) + (sideA * makeupGain) * sup;
         float finalMidR = midR * (1.0f - sup) + (sideB * makeupGain) * sup;
 
@@ -648,5 +593,5 @@ Java_com_alananasss_kittytune_ui_player_audio_VocalRemoverAudioProcessor_nativeP
     }
 }
 
-} // extern "C"
+}
 
