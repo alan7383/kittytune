@@ -5462,4 +5462,5 @@
     <string name="auto_download_state_full">No room left, %d to go</string>
     <string name="auto_download_state_stopped">Stopped until the app starts again</string>
     <string name="auto_download_state_retrying">Something went wrong, trying again soon</string>
+    <string name="lang_italian">Italiano</string>
 </resources>

@@ -309,6 +309,7 @@ enum class AppLanguage(val code: String) {
     HUNGARIAN("hu"),
     RUSSIAN("ru"),
     VIETNAMESE("vi"),
+    ITALIAN("it"),
     TURKISH("tr"),
     BRAZILIAN_PORTUGUESE("pt-BR")
 }
