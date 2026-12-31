@@ -80,4 +80,4 @@ Found something broken? [Open an issue](https://github.com/alan7383/kittytune/is
 
 Reactions use Twemoji artwork by Twitter, Inc. and the Twemoji contributors. [Twemoji](https://github.com/jdecked/twemoji) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-KittyTune is [GPL-3.0](LICENSE). The font has its own [SIL Open Font License 1.1](wear-common/src/main/assets/OFL-KittyTuneFlex.txt).
+KittyTune is [GPL-3.0](LICENSE). The font has its own [SIL Open Font License 1.1](wear-common/src/main/assets/OFL-KittyTuneFlex.txt). The pixel theme uses [Pixelify Sans](app/src/main/assets/OFL-PixelifySans.txt) (OFL 1.1) and [pixelarticons](app/src/main/assets/NOTICE-pixelarticons) (MIT).

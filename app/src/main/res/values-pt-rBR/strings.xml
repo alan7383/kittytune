@@ -844,6 +844,8 @@
     <string name="lang_brazilian_portuguese">Português (Brasil)</string>
     <string name="pref_font_custom_title">Google Sans Flex</string>
     <string name="pref_font_custom_subtitle">Use uma fonte variável personalizada</string>
+    <string name="pref_pixel_theme_title">Tema pixel</string>
+    <string name="pref_pixel_theme_sub">Fonte, ícones e cantos em pixels. Suas cores continuam as mesmas</string>
     <string name="pref_font_variations_title">Variações da fonte</string>
     <string name="pref_font_variations_subtitle">Ajuste a espessura, a largura e o arredondamento…</string>
     <string name="dialog_font_settings_title">Configurações da fonte</string>

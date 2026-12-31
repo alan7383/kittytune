@@ -799,6 +799,7 @@ class PlayerPreferences(context: Context) {
         const val KEY_PLAYLIST_OVERFLOW_PARTS = "experimental_playlist_overflow_parts"
         const val KEY_FULL_PLAYER_SOURCE_INDICATOR_ENABLED = "full_player_source_indicator_enabled"
         const val KEY_TRACK_SOURCE_BADGE_STYLE = "track_source_badge_style"
+        private const val KEY_PIXEL_THEME = "pixel_theme_enabled"
 
         // ── Ported feature keys ──
         // Use a new key so choices saved before this reset fall back to FADE.
@@ -2282,6 +2283,8 @@ class PlayerPreferences(context: Context) {
     fun setThemeMode(mode: AppThemeMode) = prefs.edit { putString(KEY_THEME_MODE, mode.name) }
     fun getPureBlack(): Boolean = prefs.getBoolean(KEY_PURE_BLACK, false)
     fun setPureBlack(enabled: Boolean) = prefs.edit { putBoolean(KEY_PURE_BLACK, enabled) }
+    fun getPixelTheme(): Boolean = prefs.getBoolean(KEY_PIXEL_THEME, false)
+    fun setPixelTheme(enabled: Boolean) = prefs.edit { putBoolean(KEY_PIXEL_THEME, enabled) }
     fun getPlayerStyle(): PlayerBackgroundStyle {
         val n = prefs.getString(KEY_PLAYER_STYLE, PlayerBackgroundStyle.APPLE_MUSIC.name); return try {
             PlayerBackgroundStyle.valueOf(n!!)

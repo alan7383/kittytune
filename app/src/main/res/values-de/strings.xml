@@ -812,6 +812,8 @@
     <string name="lang_brazilian_portuguese">Português (Brasil)</string>
     <string name="pref_font_custom_title">Google Sans Flex</string>
     <string name="pref_font_custom_subtitle">Eigene variable Schriftart verwenden</string>
+    <string name="pref_pixel_theme_title">Pixel-Design</string>
+    <string name="pref_pixel_theme_sub">Pixelschrift, Pixelsymbole und gestufte Ecken. Deine Farben bleiben gleich</string>
     <string name="pref_font_variations_title">Schriftvarianten</string>
     <string name="pref_font_variations_subtitle">Stärke, Breite, Rundung anpassen…</string>
     <string name="dialog_font_settings_title">Schrifteinstellungen</string>

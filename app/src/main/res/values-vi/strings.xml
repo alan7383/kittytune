@@ -794,6 +794,8 @@
     <string name="lang_brazilian_portuguese">Português (Brasil)</string>
     <string name="pref_font_custom_title">Google Sans Flex</string>
     <string name="pref_font_custom_subtitle">Sử dụng phông chữ biến đổi tùy chỉnh</string>
+    <string name="pref_pixel_theme_title">Giao diện pixel</string>
+    <string name="pref_pixel_theme_sub">Phông chữ, biểu tượng và góc bậc thang kiểu pixel. Màu của bạn giữ nguyên</string>
     <string name="pref_font_variations_title">Biến thể phông chữ</string>
     <string name="pref_font_variations_subtitle">Điều chỉnh độ dày, độ rộng, độ tròn…</string>
     <string name="dialog_font_settings_title">Cài đặt phông chữ</string>
