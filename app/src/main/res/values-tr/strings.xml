@@ -3355,6 +3355,7 @@
     <string name="category_genre_electro">Elektronik</string>
     <string name="category_genre_soul">Soul</string>
     <string name="slot_connect">Bağlan</string>
+    <string name="slot_download">İndir</string>
     <string name="deezer_proxy_url">Deezer proxy sunucusu</string>
     <string name="pref_home_my_wave_desc">Ana ekranda MyWave kartını göster</string>
     <string name="pref_home_charts_desc">Ana ekranda listeler kartını göster</string>

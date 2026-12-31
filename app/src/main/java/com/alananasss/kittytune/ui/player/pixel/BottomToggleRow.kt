@@ -13,6 +13,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.automirrored.rounded.Comment
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Bedtime
@@ -61,6 +63,7 @@ fun BottomToggleRow(
     isSleepTimerActive: Boolean = false,
     isHapticsActive: Boolean = false,
     isConnectActive: Boolean = false,
+    isDownloadActive: Boolean = false,
     onShuffleToggle: () -> Unit,
     onRepeatToggle: () -> Unit,
     onFavoriteToggle: () -> Unit,
@@ -74,6 +77,7 @@ fun BottomToggleRow(
     onHapticsToggle: () -> Unit = {},
     onConnectClick: () -> Unit = {},
     onMoreClick: () -> Unit = {},
+    onDownloadClick: () -> Unit = {},
     onDevicesClick: () -> Unit = {},
     activeColorMain: Color = MaterialTheme.colorScheme.primary,
     activeColorSecondary: Color = MaterialTheme.colorScheme.secondary,
@@ -315,6 +319,20 @@ fun BottomToggleRow(
                             onClick = onConnectClick,
                             iconVector = if (isConnectActive) Icons.Rounded.CastConnected else Icons.Rounded.Devices,
                             contentDesc = "Connect"
+                        )
+                    }
+                    PlayerActionButtonSlot.DOWNLOAD -> {
+                        ToggleSegmentButton(
+                            modifier = commonModifier,
+                            active = isDownloadActive,
+                            activeColor = activeBg,
+                            activeCornerRadius = rowCorners,
+                            activeContentColor = activeContent,
+                            inactiveColor = inactiveColor,
+                            inactiveContentColor = inactiveContentColor,
+                            onClick = onDownloadClick,
+                            iconVector = if (isDownloadActive) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
+                            contentDesc = "Download"
                         )
                     }
                     PlayerActionButtonSlot.MORE -> {

@@ -3231,6 +3231,7 @@
     <string name="search_showing_results_for">Результаты по запросу «%1$s»</string>
     <string name="search_top_result">Лучший результат</string>
     <string name="slot_connect">Подключить</string>
+    <string name="slot_download">Скачать</string>
     <string name="time_hours">%1$d ч</string>
     <string name="time_hours_minutes">%1$d ч %2$02d мин</string>
     <string name="time_minutes">%1$d мин</string>

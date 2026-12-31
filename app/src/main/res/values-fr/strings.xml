@@ -3322,6 +3322,7 @@
     <string name="category_genre_electro">Electro</string>
     <string name="category_genre_soul">Soul</string>
     <string name="slot_connect">Connecter</string>
+    <string name="slot_download">Télécharger</string>
     <string name="deezer_proxy_url">Proxy Deezer</string>
     <string name="pref_home_my_wave_desc">Afficher la carte MyWave sur l\'écran d\'accueil</string>
     <string name="pref_home_charts_desc">Afficher la carte des classements sur l\'écran d\'accueil</string>

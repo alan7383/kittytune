@@ -1989,6 +1989,7 @@ private fun getSlotIcon(slot: PlayerActionButtonSlot): ImageVector = when (slot)
     PlayerActionButtonSlot.SLEEP_TIMER -> Icons.Rounded.Bedtime
     PlayerActionButtonSlot.HAPTICS -> Icons.Rounded.Vibration
     PlayerActionButtonSlot.CONNECT -> Icons.Rounded.Devices
+    PlayerActionButtonSlot.DOWNLOAD -> Icons.Rounded.Download
     PlayerActionButtonSlot.MORE -> Icons.Rounded.MoreVert
     PlayerActionButtonSlot.DEVICES -> Icons.Rounded.Devices
     PlayerActionButtonSlot.NONE -> Icons.Rounded.Block

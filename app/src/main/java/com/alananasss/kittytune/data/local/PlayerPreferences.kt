@@ -274,6 +274,7 @@ enum class PlayerActionButtonSlot(@StringRes val titleRes: Int) {
     SLEEP_TIMER(R.string.slot_sleep_timer),
     HAPTICS(R.string.slot_haptics),
     CONNECT(R.string.slot_connect),
+    DOWNLOAD(R.string.slot_download),
     MORE(R.string.slot_more),
     @Deprecated("Use CONNECT instead")
     DEVICES(R.string.slot_connect),
