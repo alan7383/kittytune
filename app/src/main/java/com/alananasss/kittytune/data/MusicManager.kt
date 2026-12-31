@@ -788,6 +788,11 @@ object MusicManager {
                 }
                 chain.proceed(builder.build())
             }
+            .addInterceptor(
+                com.alananasss.kittytune.data.network.GooglevideoRangeInterceptor(
+                    com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient()
+                )
+            )
             .build()
 
         val httpDataSourceFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(okHttpClient)
