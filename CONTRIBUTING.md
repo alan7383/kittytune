@@ -31,7 +31,6 @@ KittyTune is organized into a few modules:
 - `:innertube`: YouTube search and stream fallback
 - `:shazamkit`: song recognition via Shazam
 - `:lrclib` & `:kugou`: synchronized and plain lyrics
-- `:kizzy`: Discord Rich Presence
 
 ---
 

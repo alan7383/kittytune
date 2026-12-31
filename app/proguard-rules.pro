@@ -33,7 +33,6 @@
 -dontwarn jdk.dynalink.**
 
 # Subprojects / Modules
--keep class com.my.kizzy.** { *; }
 -keep class com.alananasss.lrclib.** { *; }
 -keep class com.alananasss.shazamkit.** { *; }
 -keep class com.zionhuang.innertube.** { *; }
