@@ -76,6 +76,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     var uploadedTracks by mutableStateOf<List<Track>>(emptyList(), referentialEqualityPolicy())
         private set
     private val uploadsState = LibraryUploadsState()
+    private val gson = com.google.gson.Gson()
     private val uploadsCache = LibraryUploadsCache.get(application)
     private val rebuildRequests = Channel<LibraryBuildRequest>(Channel.CONFLATED)
     private var currentBuild: LibraryBuildRequest? = null
@@ -332,6 +333,23 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 isCurrent = { it.sameInputs(uploadsRequest()) },
                 compute = { request -> request.select() },
                 publish = { displayedUploads = it })
+        }
+
+        // Last session's playlists are shown until loadOnlineData has the current ones.
+        viewModelScope.launch {
+            val cached = withContext(Dispatchers.IO) {
+                try {
+                    val type = object : com.google.gson.reflect.TypeToken<List<CachedOnlineItem>>() {}.type
+                    prefs.getString(ONLINE_CACHE_KEY, null)?.let { gson.fromJson<List<CachedOnlineItem>>(it, type) }
+                } catch (e: Exception) {
+                    Log.w("LibraryVM", "ignoring unreadable online cache", e)
+                    null
+                }
+            }.orEmpty()
+            if (cached.isNotEmpty() && onlineItemsCache.isEmpty()) {
+                onlineItemsCache = cached.map { LibraryItem.PlaylistItem(it.playlist, it.timestamp) }
+                rebuildAllItems()
+            }
         }
 
         viewModelScope.launch {
@@ -924,13 +942,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     val (likedResponse, likesComplete) = likedPlaylistsDeferred.await()
                     val (postsResponse, postsComplete) = myPostsDeferred.await()
                     val createdResponse = postsResponse.created.map { it.playlist }
-                    // Never replace a complete offline cache with a failed or partial response.
-                    uploadedTracksDeferred.await()?.let { uploadedResponse ->
-                        withContext(Dispatchers.Main) {
-                            uploadsState.replace(uploadedResponse)
-                            publishUploads()
-                        }
-                    }
 
                     // Resolve local cover overrides from one Room snapshot, not one query per card.
                     val localPlaylistsById = try {
@@ -1056,6 +1067,31 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         }
                     }
 
+                    // Playlists are on screen as soon as they arrive; uploads and likes (many pages) keep loading below.
+                    withContext(Dispatchers.Main) {
+                        onlineItemsCache = newOnlineItems
+                        rebuildAllItems()
+                        isLoading = false
+                    }
+                    // Never replace a complete cache with a partial answer.
+                    if (likesComplete && postsComplete) launch(Dispatchers.IO) {
+                        try {
+                            val toCache = newOnlineItems.filterIsInstance<LibraryItem.PlaylistItem>()
+                                .map { CachedOnlineItem(it.playlist.copy(tracks = null, trackCount = it.playlist.trackCount ?: it.playlist.tracks?.size), it.timestamp) }
+                            prefs.edit().putString(ONLINE_CACHE_KEY, gson.toJson(toCache)).apply()
+                        } catch (e: Exception) {
+                            Log.w("LibraryVM", "could not cache online library", e)
+                        }
+                    }
+
+                    // Never replace a complete offline cache with a failed or partial response.
+                    uploadedTracksDeferred.await()?.let { uploadedResponse ->
+                        withContext(Dispatchers.Main) {
+                            uploadsState.replace(uploadedResponse)
+                            publishUploads()
+                        }
+                    }
+
                     runLibraryHydration(
                         acquire = {
                             onlineItemsCache = newOnlineItems
@@ -1149,3 +1185,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 }
 
+private const val ONLINE_CACHE_KEY = "cached_online_library"
+
+private data class CachedOnlineItem(val playlist: Playlist, val timestamp: Long)
