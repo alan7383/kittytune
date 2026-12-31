@@ -2782,7 +2782,8 @@ object DownloadManager {
             val hydratedTracks = hydrateTracksIfNeeded(tracks)
             val dao = database.downloadDao()
             val alreadyLocal = dao.memberIds(playlistId).toHashSet()
-            insertPlaylistMembers(dao, playlistId, hydratedTracks)
+            // One millisecond apart: the list is read back in the order of these times.
+            insertPlaylistMembers(dao, playlistId, hydratedTracks, baseTime = System.currentTimeMillis())
 
             var playlist = dao.getPlaylist(playlistId)
             val finalTrackCount = dao.memberCount(playlistId)
