@@ -26,7 +26,19 @@ import android.app.Application
         var playlistCover by mutableStateOf<String?>(null)
         var playlistUser by mutableStateOf<User?>(null)
 
-        private var videoId: String? = null
+        // radio continuation: next page of the same mix (never a title search)
+        private var nextEndpoint: WatchEndpoint? = null
+        private var continuation: String? = null
+
+        private fun SongItem.toTrack() = Track(
+            id = kotlin.math.abs(id.hashCode().toLong()),
+            title = title,
+            user = User(0L, artists.joinToString(", ") { it.name }.ifEmpty { "YouTube Music" }, null),
+            artworkUrl = thumbnail,
+            durationMs = (duration ?: 0) * 1000L,
+            permalinkUrl = "https://youtube.com/watch?v=$id",
+            source = "youtube"
+        )
 
         fun loadInitial(youtubeUrl: String) {
             if (tracks.isNotEmpty()) return
@@ -36,26 +48,15 @@ import android.app.Application
                     try {
                         val link = YouTubeLink.parse(youtubeUrl) ?: error("Invalid YouTube link")
                         val cleanId = link.videoId
-                        videoId = cleanId
 
-                        val items = if (cleanId != null) {
-                            YouTube.next(WatchEndpoint(videoId = cleanId)).getOrThrow().items
+                        val newTracks = if (cleanId != null) {
+                            val result = YouTube.next(WatchEndpoint(videoId = cleanId, playlistId = "RDAMVM$cleanId")).getOrThrow()
+                            nextEndpoint = result.endpoint
+                            continuation = result.continuation
+                            result.items
                         } else {
-                            val page = YouTube.playlist(requireNotNull(link.playlistId)).getOrThrow()
-                            page.songs
-                        }
-
-                        val newTracks = items.filterIsInstance<SongItem>().map { item ->
-                            Track(
-                                id = kotlin.math.abs(item.id.hashCode().toLong()),
-                                title = item.title,
-                                user = User(0L, item.artists.firstOrNull()?.name ?: "YouTube", null),
-                                artworkUrl = item.thumbnail,
-                                durationMs = (item.duration ?: 0) * 1000L,
-                                permalinkUrl = "https://youtube.com/watch?v=${item.id}",
-                                source = "youtube"
-                            )
-                        }
+                            YouTube.playlist(requireNotNull(link.playlistId)).getOrThrow().songs
+                        }.map { it.toTrack() }
 
                         withContext(Dispatchers.Main) {
                             val firstArtist = newTracks.firstOrNull()?.user?.username
@@ -76,26 +77,16 @@ import android.app.Application
         }
 
         fun loadMore() {
-            if (isLoadingMore) return
+            val endpoint = nextEndpoint
+            val token = continuation
+            if (isLoadingMore || endpoint == null || token == null) return
             viewModelScope.launch {
                 isLoadingMore = true
                 withContext(Dispatchers.IO) {
                     try {
-                        val query = tracks.randomOrNull()?.title ?: "music"
-                        val result = YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).getOrNull()
-
-                        val newTracks = result?.items?.filterIsInstance<SongItem>()?.map { item ->
-                            val displayArtist = item.artists.joinToString(", ") { it.name }.ifEmpty { "YouTube Music" }
-                            Track(
-                                id = kotlin.math.abs(item.id.hashCode().toLong()),
-                                title = item.title,
-                                user = User(0L, displayArtist, null),
-                                artworkUrl = item.thumbnail,
-                                durationMs = (item.duration ?: 0) * 1000L,
-                                permalinkUrl = "https://youtube.com/watch?v=${item.id}",
-                                source = "youtube"
-                            )
-                        } ?: emptyList()
+                        val result = YouTube.next(endpoint, token).getOrNull()
+                        continuation = result?.continuation
+                        val newTracks = result?.items?.map { it.toTrack() } ?: emptyList()
 
                         withContext(Dispatchers.Main) {
                             val existingIds = tracks.map { it.id }.toSet()
