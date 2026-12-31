@@ -3835,7 +3835,18 @@ fun SearchResultsList(
                                 } else if (addToQueue) {
                                     playerViewModel.addToQueue(tracks)
                                 } else {
-                                    playerViewModel.playPlaylist(tracks, 0)
+                                    playerViewModel.playPlaylist(
+                                        tracks,
+                                        0,
+                                        PlaybackContext(
+                                            context.getString(R.string.context_playlist, playlist.title.orEmpty()),
+                                            // A provider playlist opens again by its urn, a SoundCloud one by its id.
+                                            playlist.urn?.takeUnless { it.startsWith("soundcloud:") } ?: playlist.id.toString(),
+                                            playlist.artworkUrl,
+                                            artistName = playlist.user?.username,
+                                            isVerified = playlist.user?.verified == true
+                                        )
+                                    )
                                 }
                             }
                         }

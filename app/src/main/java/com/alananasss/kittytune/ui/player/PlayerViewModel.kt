@@ -6286,12 +6286,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             // The host's song changed: the shared playlist wants to know at once, not at the next tick.
             com.alananasss.kittytune.data.together.Together.onHostPlaybackChanged()
 
-            if (addToHistory && currentContext?.navigationId?.startsWith("station:") != true && currentContext?.navigationId?.startsWith(
-                    "yt_radio:"
-                ) != true && !playerPrefs.getPauseListenHistory()
-            ) {
-                HistoryRepository.addToHistory(finalTrack)
-            }
+            if (addToHistory && !playerPrefs.getPauseListenHistory()) HistoryRepository.addToHistory(finalTrack)
         }
     }
 
@@ -6502,10 +6497,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
 
         if (nextIndex < _queue.size) {
-            playTrackAtIndex(nextIndex, addToHistory = false, isCrossfade = blend, autoPlay = true)
+            playTrackAtIndex(nextIndex, addToHistory = true, isCrossfade = blend, autoPlay = true)
         } else {
             if (repeatMode == RepeatMode.ALL) {
-                playTrackAtIndex(0, addToHistory = false, isCrossfade = blend, autoPlay = true)
+                playTrackAtIndex(0, addToHistory = true, isCrossfade = blend, autoPlay = true)
             } else {
                 if (interruptedMix) cancelTrackTransition()
                 val radioKind = RadioEligibility.radioKind(currentTrack)
@@ -6515,7 +6510,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         if (newNextIndex < _queue.size) {
                             playTrackAtIndex(
                                 newNextIndex,
-                                addToHistory = false,
+                                addToHistory = true,
                                 isCrossfade = blend,
                                 autoPlay = true
                             )
@@ -6986,9 +6981,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val blend = isCrossfade && !(manual && isMixPendingOrPlaying())
         val prevIndex = currentQueueIndex - 1
         if (prevIndex >= 0) {
-            playTrackAtIndex(prevIndex, addToHistory = false, isCrossfade = blend, autoPlay = true)
+            playTrackAtIndex(prevIndex, addToHistory = true, isCrossfade = blend, autoPlay = true)
         } else {
-            playTrackAtIndex(0, addToHistory = false, isCrossfade = blend, autoPlay = true)
+            playTrackAtIndex(0, addToHistory = true, isCrossfade = blend, autoPlay = true)
         }
     }
 
