@@ -7,6 +7,13 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import com.alananasss.kittytune.audio.AudioRoutingMatrix
 import com.alananasss.kittytune.audio.automix.SignalsmithStretchProcessor
 
+// Audio processor chain with true Bit-Perfect support.
+//
+// When Bit-Perfect mode is active (AudioRoutingMatrix.isBitPerfectActive() == true),
+// the built-in SilenceSkippingAudioProcessor and SonicAudioProcessor, as well as the
+// user's DSP processors, are fully removed from the signal path. ONLY [tail]
+// (BitPerfectContainerAudioProcessor) is handed to the sink. This prevents
+// 24/32-bit Hi-Res FLAC/WAV files from being silently down-converted to 16 bits.
 @UnstableApi
 class BitPerfectAudioProcessorChain(
     userProcessors: Array<AudioProcessor>,
