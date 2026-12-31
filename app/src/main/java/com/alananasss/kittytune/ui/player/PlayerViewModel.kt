@@ -9090,6 +9090,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         )
     }
 
+    /** Player "Download" button: starts the download, or cancels it while it is still running. */
+    fun toggleDownload(track: Track) {
+        if (track.id < 0 && track.source != "youtube") return // local file, already on the device
+        if (DownloadManager.isTrackDownloading(track.id)) DownloadManager.cancelDownload(track.id) else downloadTrack(track)
+    }
+
     internal fun emitUiEvent(msg: String) {
         viewModelScope.launch { _uiEvent.emit(msg) }
     }

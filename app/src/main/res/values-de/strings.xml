@@ -5455,4 +5455,5 @@
     <string name="auto_download_state_full">Kein Platz mehr, noch %d</string>
     <string name="auto_download_state_stopped">Gestoppt bis zum nächsten Start der App</string>
     <string name="auto_download_state_retrying">Etwas ging schief, neuer Versuch folgt</string>
+    <string name="slot_download">Herunterladen</string>
 </resources>

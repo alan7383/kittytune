@@ -5448,4 +5448,5 @@
     <string name="auto_download_state_full">Sem espaço, faltam %d</string>
     <string name="auto_download_state_stopped">Parado até o app ser aberto de novo</string>
     <string name="auto_download_state_retrying">Algo deu errado, tentaremos de novo em breve</string>
+    <string name="slot_download">Baixar</string>
 </resources>

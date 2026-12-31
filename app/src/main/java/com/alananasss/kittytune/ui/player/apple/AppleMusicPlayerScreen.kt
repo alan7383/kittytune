@@ -49,6 +49,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.automirrored.rounded.Comment
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Description
@@ -1650,8 +1652,9 @@ private fun AppleCapsuleHalf(
     onEffectsClick: () -> Unit,
     isLyricsActive: Boolean
 ) {
-    val isActive = appleSlotIsActive(slot, viewModel, isLyricsActive)
-    val iconVector = appleSlotIcon(slot, viewModel) ?: return
+    val isDownloadActive = com.alananasss.kittytune.ui.player.rememberTrackDownloadActive(track.id)
+    val isActive = appleSlotIsActive(slot, viewModel, isLyricsActive, isDownloadActive)
+    val iconVector = appleSlotIcon(slot, viewModel, isDownloadActive) ?: return
     Box(
         modifier = Modifier
             .width(58.dp)
@@ -1698,8 +1701,9 @@ private fun AppleGlassActionButton(
 ) {
     if (slot == PlayerActionButtonSlot.NONE) return
 
-    val isActive = appleSlotIsActive(slot, viewModel, isLyricsActive)
-    val iconVector = appleSlotIcon(slot, viewModel) ?: return
+    val isDownloadActive = com.alananasss.kittytune.ui.player.rememberTrackDownloadActive(track.id)
+    val isActive = appleSlotIsActive(slot, viewModel, isLyricsActive, isDownloadActive)
+    val iconVector = appleSlotIcon(slot, viewModel, isDownloadActive) ?: return
 
     Box(
         modifier = Modifier
@@ -1732,7 +1736,8 @@ private fun AppleGlassActionButton(
 /** Icon for an Apple-design bottom-row button action. */
 private fun appleSlotIcon(
     slot: PlayerActionButtonSlot,
-    viewModel: PlayerViewModel
+    viewModel: PlayerViewModel,
+    isDownloadActive: Boolean
 ): ImageVector? = when (slot) {
     PlayerActionButtonSlot.LIKE -> if (viewModel.uiIsLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder
     PlayerActionButtonSlot.COMMENTS -> Icons.AutoMirrored.Rounded.Comment
@@ -1746,6 +1751,7 @@ private fun appleSlotIcon(
     PlayerActionButtonSlot.SLEEP_TIMER -> Icons.Rounded.Timer
     PlayerActionButtonSlot.HAPTICS -> Icons.Rounded.Vibration
     PlayerActionButtonSlot.CONNECT, PlayerActionButtonSlot.DEVICES -> Icons.Rounded.Speaker
+    PlayerActionButtonSlot.DOWNLOAD -> if (isDownloadActive) Icons.Rounded.DownloadDone else Icons.Rounded.Download
     PlayerActionButtonSlot.MORE -> Icons.Rounded.MoreVert
     PlayerActionButtonSlot.NONE -> null
 }
@@ -1754,7 +1760,8 @@ private fun appleSlotIcon(
 private fun appleSlotIsActive(
     slot: PlayerActionButtonSlot,
     viewModel: PlayerViewModel,
-    isLyricsActive: Boolean
+    isLyricsActive: Boolean,
+    isDownloadActive: Boolean
 ): Boolean = when (slot) {
     PlayerActionButtonSlot.LIKE -> viewModel.uiIsLiked
     PlayerActionButtonSlot.SHUFFLE -> viewModel.uiShuffleEnabled
@@ -1764,6 +1771,7 @@ private fun appleSlotIsActive(
     PlayerActionButtonSlot.LYRICS -> isLyricsActive
     PlayerActionButtonSlot.CONNECT, PlayerActionButtonSlot.DEVICES ->
         com.alananasss.kittytune.data.sync.ConnectManager.selectedDevice.value != null
+    PlayerActionButtonSlot.DOWNLOAD -> isDownloadActive
     else -> false
 }
 
@@ -1795,6 +1803,7 @@ private fun appleSlotAction(
         PlayerActionButtonSlot.SLEEP_TIMER -> viewModel.showSleepTimerDialog = true
         PlayerActionButtonSlot.HAPTICS -> viewModel.toggleHaptics()
         PlayerActionButtonSlot.CONNECT, PlayerActionButtonSlot.DEVICES -> viewModel.showConnectSheet = true
+        PlayerActionButtonSlot.DOWNLOAD -> viewModel.toggleDownload(track)
         PlayerActionButtonSlot.MORE -> viewModel.showTrackOptions(track, fromPlayer = true)
         PlayerActionButtonSlot.NONE -> {}
     }

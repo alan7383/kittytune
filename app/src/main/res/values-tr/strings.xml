@@ -5439,4 +5439,5 @@
     <string name="auto_download_state_full">Yer kalmadı, %d kaldı</string>
     <string name="auto_download_state_stopped">Uygulama yeniden açılana kadar durduruldu</string>
     <string name="auto_download_state_retrying">Bir sorun oluştu, yakında yeniden denenecek</string>
+    <string name="slot_download">İndir</string>
 </resources>
