@@ -844,6 +844,8 @@
 <string name="lang_brazilian_portuguese">Português (Brasil)</string>
 <string name="pref_font_custom_title">Google Sans Flex</string>
 <string name="pref_font_custom_subtitle">Use custom variable font</string>
+<string name="pref_pixel_theme_title">Pixel theme</string>
+<string name="pref_pixel_theme_sub">Pixel font, icons and stepped corners. Your colours stay the same</string>
 <string name="pref_font_variations_title">Font Variations</string>
 <string name="pref_font_variations_subtitle">Adjust weight, width, roundness…</string>
 <string name="dialog_font_settings_title">Font Settings</string>
@@ -5462,6 +5464,4 @@
     <string name="auto_download_state_full">No room left, %d to go</string>
     <string name="auto_download_state_stopped">Stopped until the app starts again</string>
     <string name="auto_download_state_retrying">Something went wrong, trying again soon</string>
-    <string name="pref_pixel_theme_title">Pixel theme</string>
-    <string name="pref_pixel_theme_sub">Pixel font, icons and stepped corners. Your colours stay the same</string>
 </resources>
