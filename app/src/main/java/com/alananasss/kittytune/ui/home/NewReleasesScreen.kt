@@ -242,7 +242,8 @@
                                 items(viewModel.playlists, key = { it.id }) { playlist ->
                                     NewReleasePlaylistCard(
                                         playlist = playlist,
-                                        onClick = { onPlaylistClick(playlist.id) }
+                                        onClick = { onPlaylistClick(playlist.id) },
+                                        onOptions = { playerViewModel.showPlaylistOptions(playlist) }
                                     )
                                 }
                             }
@@ -411,14 +412,24 @@
     @Composable
     fun NewReleasePlaylistCard(
         playlist: Playlist,
-        onClick: () -> Unit
+        onClick: () -> Unit,
+        onOptions: () -> Unit
     ) {
         val isTablet = com.alananasss.kittytune.ui.common.rememberWindowSizeInfo().isTablet
+        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
         Card(
-            onClick = hapticAction(HapticKind.MEDIUM, onClick),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            modifier = Modifier.width(if (isTablet) 172.dp else 152.dp)
+            modifier = Modifier
+                .width(if (isTablet) 172.dp else 152.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .combinedClickable(
+                    onClick = hapticAction(HapticKind.MEDIUM, onClick),
+                    onLongClick = {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        onOptions()
+                    },
+                )
         ) {
             Column {
                 AsyncImage(

@@ -826,6 +826,8 @@
     <string name="pref_audio_subtitle">Equalizer, Wiedergabe, Übergänge und Haptik</string>
     <string name="pref_autoplay">Autoplay</string>
     <string name="pref_autoplay_sub">Ähnliche Titel abspielen, wenn die Warteschlange endet</string>
+    <string name="pref_autoplay_ahead">Ähnliche Titel im Voraus</string>
+    <string name="pref_autoplay_ahead_sub">Etwa 10 ähnliche Titel nach deiner Warteschlange bereithalten</string>
     <string name="pref_stop_on_task_clear">Musik beim Schließen der App stoppen</string>
     <string name="pref_persist_queue">Warteschlange speichern</string>
     <string name="pref_persist_queue_sub">Wiedergabe nach Neustart fortsetzen</string>
@@ -2393,6 +2395,7 @@
     <string name="sync_bad_code">Das ist kein Kopplungscode.</string>
     <string name="sync_unauthorized">Das andere Gerät hat den Code abgelehnt. Öffne dort die Kopplungsansicht und versuche es mit dem aktuellen Code erneut.</string>
     <string name="sync_failed">Konnte nicht erreicht werden: %1$s</string>
+    <string name="sync_error_unreachable">keine Antwort. Öffne KittyTune auf dem Gerät, im selben WLAN.</string>
     <string name="sync_events_held">%1$d Ereignisse im Protokoll.</string>
     <string name="sync_scan_aim">Richte die Kamera auf den Code auf dem anderen Gerät</string>
     <string name="sync_scan_found">Code gefunden, wird gekoppelt…</string>
@@ -5433,4 +5436,23 @@
     <string name="repost_caption_saved">Text aktualisiert</string>
     <string name="repost_caption_refused">SoundCloud hat den Text abgelehnt. Prüfe, ob deine E-Mail-Adresse bestätigt ist.</string>
     <string name="repost_remove">Repost entfernen</string>
+    <string name="auto_download_title">Automatische Downloads</string>
+    <string name="auto_download_likes">Likes automatisch herunterladen</string>
+    <string name="auto_download_likes_sub">Jeder Song, den du likest, wird heruntergeladen und wieder entfernt, wenn du den Like zurücknimmst</string>
+    <string name="auto_download_playlist">Heruntergeladen halten</string>
+    <string name="auto_download_playlists">Heruntergeladen gehaltene Playlists</string>
+    <string name="auto_download_wifi">Nur über WLAN</string>
+    <string name="auto_download_wifi_sub">Automatische Downloads warten auf WLAN. Was du selbst herunterlädst, startet sofort</string>
+    <string name="download_limit">Speicherlimit</string>
+    <string name="download_limit_none">Kein Limit</string>
+    <string name="download_limit_used">%1$s von %2$s belegt</string>
+    <string name="download_limit_reached">Dein Speicherlimit für Downloads ist erreicht</string>
+    <string name="auto_download_state_done">Alles ist heruntergeladen</string>
+    <string name="auto_download_state_checking">Deine Listen werden geprüft…</string>
+    <string name="auto_download_state_running">Wird heruntergeladen, noch %d</string>
+    <string name="auto_download_state_wifi">Wartet auf WLAN, noch %d</string>
+    <string name="auto_download_state_offline">Offline, noch %d</string>
+    <string name="auto_download_state_full">Kein Platz mehr, noch %d</string>
+    <string name="auto_download_state_stopped">Gestoppt bis zum nächsten Start der App</string>
+    <string name="auto_download_state_retrying">Etwas ging schief, neuer Versuch folgt</string>
 </resources>

@@ -154,7 +154,12 @@ class TrackNormalizerProcessor : BaseAudioProcessor() {
         }
 
         val seconds = frames.toFloat() / inputAudioFormat.sampleRate
-        nativeGetStats(handle, stats)
+        // Keep measuring across toggles, but a full scan cannot be improved by a
+        // live checkpoint. While bypassed there is no gain decision to make.
+        val normalize = enabled
+        val readLevels = normalize || known?.source != LoudnessStore.Source.FULL ||
+            com.alananasss.kittytune.BuildConfig.DEBUG
+        if (readLevels) nativeGetStats(handle, stats)
         // A track met for the first time is measured in the background as soon as it starts; pick the
         // figure up the moment it is filed, so a drop later in the track is already accounted for.
         if (known == null) {
@@ -167,20 +172,20 @@ class TrackNormalizerProcessor : BaseAudioProcessor() {
             }
         }
         val startGainDb = appliedGainDb
-        appliedGainDb = nextGainDb(seconds)
+        appliedGainDb = if (normalize) nextGainDb(seconds) else approach(appliedGainDb, 0f, seconds, OFF_TAU_S)
         atTrackStart = false
 
         nativeProcess(
             handle, inputBuffer, output, frames, inputBuffer.position(),
             /* measure = */ true,
             dbToLinear(startGainDb), dbToLinear(appliedGainDb),
-            /* limit = */ enabled,
+            /* limit = */ normalize,
         )
         inputBuffer.position(inputBuffer.limit())
         output.position(frames * frameSize)
         output.flip()
 
-        maybeStoreMeasurement()
+        if (readLevels) maybeStoreMeasurement()
 
         logSeconds += seconds
         if (com.alananasss.kittytune.BuildConfig.DEBUG && logSeconds >= 2f) {
@@ -196,9 +201,15 @@ class TrackNormalizerProcessor : BaseAudioProcessor() {
 
     private var logSeconds = 0f
 
+    private fun heardLevel(integrated: Float, shortTerm: Float, momentary: Float): Float {
+        var level = if (integrated.isFinite()) integrated else Float.NEGATIVE_INFINITY
+        if (shortTerm.isFinite()) level = max(level, shortTerm - 1f)
+        if (momentary.isFinite()) level = max(level, momentary - 4f)
+        return level
+    }
+
     /** The gain for the stretch of audio about to be processed, moved from the last one. */
     private fun nextGainDb(seconds: Float): Float {
-        if (!enabled) return approach(appliedGainDb, 0f, seconds, OFF_TAU_S)
 
         val momentary = stats[0]
         val shortTerm = stats[1]
@@ -211,8 +222,8 @@ class TrackNormalizerProcessor : BaseAudioProcessor() {
             var gain = gainFor(entry.lufs, entry.peakDb)
             // Safety net: something heard far louder than the figure on file says (a figure taken
             // from a quiet intro, say) is followed down at once, as if the track were unknown.
-            val heard = listOf(integrated, shortTerm - 1f, momentary - 4f).filter { it.isFinite() }.maxOrNull()
-            if (heard != null) {
+            val heard = heardLevel(integrated, shortTerm, momentary)
+            if (heard.isFinite()) {
                 val heardGain = gainFor(heard, max(peakDb, entry.peakDb))
                 if (heardGain < gain - 2f) {
                     val tau = if (heardGain < appliedGainDb - FAR_FALL_DB) FAST_FALL_TAU_S else FALL_TAU_S
@@ -239,8 +250,8 @@ class TrackNormalizerProcessor : BaseAudioProcessor() {
         // last instant, with more margin) decides how far down to go — the drop is tamed in well under
         // a second instead of the average's ten.
         val prior = priorGainDb()
-        val loudness = listOf(integrated, shortTerm - 1f, momentary - 4f).filter { it.isFinite() }.maxOrNull()
-            ?: return approach(appliedGainDb, prior, seconds, RISE_TAU_S)
+        val loudness = heardLevel(integrated, shortTerm, momentary)
+        if (!loudness.isFinite()) return approach(appliedGainDb, prior, seconds, RISE_TAU_S)
         val target = gainFor(loudness, peakDb)
         if (target < appliedGainDb - FAR_FALL_DB) return approach(appliedGainDb, target, seconds, FAST_FALL_TAU_S)
         if (target < appliedGainDb) return approach(appliedGainDb, target, seconds, FALL_TAU_S)

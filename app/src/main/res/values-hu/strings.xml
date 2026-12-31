@@ -642,6 +642,8 @@
     <string name="pref_audio_subtitle">Hangszínszabályzó, lejátszás, átmenetek és haptika</string>
     <string name="pref_autoplay">Automatikus lejátszás</string>
     <string name="pref_autoplay_sub">Hasonló számok a lista végén</string>
+    <string name="pref_autoplay_ahead">Hasonló számok előre</string>
+    <string name="pref_autoplay_ahead_sub">Körülbelül 10 hasonló szám készenlétben a lista után</string>
     <string name="pref_stop_on_task_clear">Zene leállítása bezáráskor</string>
     <string name="pref_persist_queue">Queue mentése</string>
     <string name="pref_persist_queue_sub">Lejátszás visszaállítása újraindításkor</string>
@@ -2523,6 +2525,7 @@
     <string name="sync_events_held">%1$d esemény a naplóban.</string>
     <string name="sync_events_held_title">Szinkronizálási napló</string>
     <string name="sync_failed">Nem sikerült elérni: %1$s</string>
+    <string name="sync_error_unreachable">nincs válasz. Nyisd meg a KittyTune-t azon az eszközön, ugyanazon a Wi-Fi-n.</string>
     <string name="sync_forget_all">Összes eszköz elfelejtése</string>
     <string name="sync_forget_device">Elfelejtés</string>
     <string name="sync_intro">Eszközeid közvetlenül a helyi hálózaton osztják meg a hallgatási előzményeket. Nincs feltöltés, és fiókra sincs szükség.</string>
@@ -5424,4 +5427,23 @@
     <string name="repost_caption_saved">Felirat frissítve</string>
     <string name="repost_caption_refused">A SoundCloud elutasította a feliratot. Ellenőrizd, hogy az e-mail-címed meg van-e erősítve.</string>
     <string name="repost_remove">Újraközlés eltávolítása</string>
+    <string name="auto_download_title">Automatikus letöltések</string>
+    <string name="auto_download_likes">Kedvelések automatikus letöltése</string>
+    <string name="auto_download_likes_sub">Minden kedvelt dal letöltődik, és törlődik, ha visszavonod a kedvelést</string>
+    <string name="auto_download_playlist">Letöltve tartás</string>
+    <string name="auto_download_playlists">Letöltve tartott lejátszási listák</string>
+    <string name="auto_download_wifi">Csak Wi-Fi-n</string>
+    <string name="auto_download_wifi_sub">Az automatikus letöltések megvárják a Wi-Fit. Amit te indítasz, azonnal elindul</string>
+    <string name="download_limit">Tárhelykorlát</string>
+    <string name="download_limit_none">Nincs korlát</string>
+    <string name="download_limit_used">%1$s / %2$s használva</string>
+    <string name="download_limit_reached">Elérted a letöltések tárhelykorlátját</string>
+    <string name="auto_download_state_done">Minden le van töltve</string>
+    <string name="auto_download_state_checking">Listák ellenőrzése…</string>
+    <string name="auto_download_state_running">Letöltés, még %d van hátra</string>
+    <string name="auto_download_state_wifi">Várakozás Wi-Fire, még %d van hátra</string>
+    <string name="auto_download_state_offline">Offline, még %d van hátra</string>
+    <string name="auto_download_state_full">Nincs több hely, még %d van hátra</string>
+    <string name="auto_download_state_stopped">Leállítva az app következő indításáig</string>
+    <string name="auto_download_state_retrying">Hiba történt, hamarosan újrapróbáljuk</string>
 </resources>

@@ -808,6 +808,8 @@
     <string name="pref_audio_subtitle">Bộ cân bằng, phát lại, chuyển tiếp và phản hồi xúc giác</string>
     <string name="pref_autoplay">Tự động phát</string>
     <string name="pref_autoplay_sub">Phát các bài hát tương tự khi hết danh sách chờ</string>
+    <string name="pref_autoplay_ahead">Chuẩn bị trước bài tương tự</string>
+    <string name="pref_autoplay_ahead_sub">Luôn sẵn khoảng 10 bài tương tự sau danh sách chờ</string>
     <string name="pref_stop_on_task_clear">Dừng nhạc khi đóng ứng dụng</string>
     <string name="pref_persist_queue">Lưu danh sách chờ</string>
     <string name="pref_persist_queue_sub">Khôi phục danh sách phát sau khi khởi động lại</string>
@@ -2372,6 +2374,7 @@
     <string name="sync_bad_code">Đây không phải là mã ghép nối hợp lệ.</string>
     <string name="sync_unauthorized">Thiết bị kia đã từ chối mã. Hãy mở màn hình ghép nối trên thiết bị đó rồi thử lại với mã hiện tại.</string>
     <string name="sync_failed">Không thể tiếp cận thiết bị: %1$s</string>
+    <string name="sync_error_unreachable">không có phản hồi. Hãy mở KittyTune trên thiết bị đó, cùng mạng Wi-Fi.</string>
     <string name="sync_events_held">%1$d sự kiện trong nhật ký.</string>
     <string name="sync_scan_aim">Hướng camera vào mã trên thiết bị kia</string>
     <string name="sync_scan_found">Đã tìm thấy mã, đang ghép nối…</string>
@@ -5419,4 +5422,23 @@
     <string name="repost_caption_saved">Đã cập nhật chú thích</string>
     <string name="repost_caption_refused">SoundCloud đã từ chối chú thích. Hãy kiểm tra xem địa chỉ email của bạn đã được xác minh chưa.</string>
     <string name="repost_remove">Gỡ chia sẻ lại</string>
+    <string name="auto_download_title">Tải xuống tự động</string>
+    <string name="auto_download_likes">Tự động tải các bài đã thích</string>
+    <string name="auto_download_likes_sub">Mỗi bài bạn thích sẽ được tải xuống và bị xóa nếu bạn bỏ thích</string>
+    <string name="auto_download_playlist">Luôn tải xuống</string>
+    <string name="auto_download_playlists">Danh sách phát luôn tải xuống</string>
+    <string name="auto_download_wifi">Chỉ dùng Wi-Fi</string>
+    <string name="auto_download_wifi_sub">Tải xuống tự động sẽ chờ Wi-Fi. Những gì bạn tự tải sẽ bắt đầu ngay</string>
+    <string name="download_limit">Giới hạn dung lượng</string>
+    <string name="download_limit_none">Không giới hạn</string>
+    <string name="download_limit_used">Đã dùng %1$s trên %2$s</string>
+    <string name="download_limit_reached">Đã đạt giới hạn dung lượng tải xuống</string>
+    <string name="auto_download_state_done">Đã tải xuống tất cả</string>
+    <string name="auto_download_state_checking">Đang kiểm tra danh sách…</string>
+    <string name="auto_download_state_running">Đang tải xuống, còn %d</string>
+    <string name="auto_download_state_wifi">Đang chờ Wi-Fi, còn %d</string>
+    <string name="auto_download_state_offline">Ngoại tuyến, còn %d</string>
+    <string name="auto_download_state_full">Hết dung lượng, còn %d</string>
+    <string name="auto_download_state_stopped">Đã dừng cho đến lần mở ứng dụng tiếp theo</string>
+    <string name="auto_download_state_retrying">Đã xảy ra lỗi, sẽ thử lại sớm</string>
 </resources>

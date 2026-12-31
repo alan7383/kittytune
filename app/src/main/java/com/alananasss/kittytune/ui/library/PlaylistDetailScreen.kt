@@ -107,7 +107,9 @@ import com.alananasss.kittytune.ui.common.viewableCover
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.ui.theme.meltsIntoPage
 import com.alananasss.kittytune.ui.theme.solidBackground
+import com.alananasss.kittytune.data.AutoDownloadLibrary
 import com.alananasss.kittytune.data.DownloadManager
+import com.alananasss.kittytune.data.LocalPlaylistCopy
 import com.alananasss.kittytune.data.LikeRepository
 import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.local.AppDatabase
@@ -135,6 +137,7 @@ import com.alananasss.kittytune.data.SocialProofRepository
 import com.alananasss.kittytune.ui.player.PlaybackContext
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -187,9 +190,9 @@ fun PlaylistDetailScreen(
     val view = LocalView.current
     val density = LocalDensity.current
     val prefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences(context) }
-    val showTotalDuration by prefs.getShowPlaylistTotalDurationFlow().collectAsState(initial = prefs.getShowPlaylistTotalDuration())
-    val trackRemovalMethod by prefs.getTrackRemovalMethodFlow().collectAsState(initial = prefs.getTrackRemovalMethod())
-    val trackSwipeAction by prefs.getTrackSwipeActionFlow().collectAsState(initial = prefs.getTrackSwipeAction())
+    val showTotalDuration by remember(prefs) { prefs.getShowPlaylistTotalDurationFlow() }.collectAsState(initial = prefs.getShowPlaylistTotalDuration())
+    val trackRemovalMethod by remember(prefs) { prefs.getTrackRemovalMethodFlow() }.collectAsState(initial = prefs.getTrackRemovalMethod())
+    val trackSwipeAction by remember(prefs) { prefs.getTrackSwipeActionFlow() }.collectAsState(initial = prefs.getTrackSwipeAction())
     val isSwipeRemovalEnabled = trackRemovalMethod.isSwipeEnabled && trackSwipeAction == TrackSwipeAction.REMOVE
     val isTrackRemovalAllowed = trackRemovalMethod.isRemovalAllowed
     val storageTrigger by DownloadManager.storageTrigger.collectAsState()
@@ -397,13 +400,20 @@ fun PlaylistDetailScreen(
         }
     }
 
-    val playlistInDbCanonical by DownloadManager.isPlaylistInLibraryFlow(stableId).collectAsState(initial = null)
-    val playlistInDbLegacy by DownloadManager.isPlaylistInLibraryFlow(legacyStableId).collectAsState(initial = null)
-    val playlistInDb = playlistInDbCanonical ?: playlistInDbLegacy
+    val playlistInDbCanonical by remember(stableId) {
+        DownloadManager.isPlaylistInLibraryFlow(stableId)
+    }.collectAsState(initial = null)
+    val playlistInDb = playlistInDbCanonical ?: if (legacyStableId != stableId) {
+        remember(legacyStableId) {
+            DownloadManager.isPlaylistInLibraryFlow(legacyStableId)
+        }.collectAsState(initial = null).value
+    } else null
 
     val effectiveBatchId = if (playlistId == "likes") DownloadManager.LIKES_BATCH_ID else stableId
 
     val downloadBatch = downloadBatches[effectiveBatchId]
+    val autoLikes by AutoDownloadLibrary.likesOn.collectAsState(initial = AutoDownloadLibrary.isLikesOn())
+    val autoPlaylists by AutoDownloadLibrary.playlists.collectAsState(initial = emptyMap())
     val isPlaylistDownloading = downloadBatch != null
 
     var isUserCreated by remember { mutableStateOf(false) }
@@ -415,6 +425,8 @@ fun PlaylistDetailScreen(
     var showTrackRemovalDialog by remember { mutableStateOf(false) }
 
     var playlistPermalinkUrl by remember { mutableStateOf<String?>(null) }
+    val isAlbumOrPlaylist = if (stableId < 0) playlistInDb?.isUserCreated == true && !isYoutubeRadio
+    else stableId != 0L && stableId == currentIdLong && LocalPlaylistCopy.isOnSoundCloud(stableId, playlistPermalinkUrl, playlistUrn) && playlistUrn?.contains("system-playlists") != true
 
     /**
      * Where tapping the creator's name should go, or null when there is nothing
@@ -1882,7 +1894,9 @@ fun PlaylistDetailScreen(
                 val droppedRefs = ownedRemoteTrackIds?.let { remoteIds ->
                     DownloadManager.reconcileOwnedPlaylistRefs(stableId, remoteIds, ownedRemoteFetchedAt)
                 }.orEmpty()
-                val localDbTracks = db.getTracksForPlaylistSync(stableId).filter { it.id !in droppedRefs }
+                val localDbTracks = db.getTracksForPlaylistSync(stableId).filter {
+                    it.id !in droppedRefs && (!isDownloadedView || it.localAudioPath.isNotEmpty())
+                }
                 if (localDbTracks.isNotEmpty()) {
                     val localMappedTracks = localDbTracks.map { local -> local.toTrack() }
                     if (newTracks.isEmpty()) {
@@ -2679,6 +2693,17 @@ fun PlaylistDetailScreen(
                                                 },
                                                 onRemove = { showRemoveDownloadDialog = true },
                                                 onOpenSettings = { onNavigate("storage") },
+                                                auto = when {
+                                                    playlistId == "likes" -> autoLikes
+                                                    // Radios and other services' lists change by themselves, or cannot be read again.
+                                                    isAlbumOrPlaylist -> stableId in autoPlaylists
+                                                    else -> null
+                                                },
+                                                onAutoChange = { on ->
+                                                    if (playlistId == "likes") AutoDownloadLibrary.setLikes(on)
+                                                    else if (on) AutoDownloadLibrary.keepPlaylist(Playlist(stableId, playlistTitle, playlistCover, null, tracks.size, playlistUser, null, permalinkUrl = playlistPermalinkUrl, urn = playlistUrn, isAlbum = isAlbum))
+                                                    else AutoDownloadLibrary.setPlaylist(stableId, on = false)
+                                                },
                                             )
                                         }
                                     }
@@ -3077,9 +3102,9 @@ fun PlaylistDetailScreen(
                                         // per-row flow also warms the analysis cache the smart sort
                                         // reads, so by the time it runs the profiles are mostly there.
                                         val mixProfile = if (isMixMode) {
-                                            com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer
-                                                .profileFlow(context, track)
-                                                .collectAsState(initial = null).value
+                                            remember(context, track) {
+                                                com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer.profileFlow(context, track)
+                                            }.collectAsState(initial = null).value
                                         } else null
                                         val mixBadge = mixProfile?.let { profile ->
                                             MixBadgeUi(
@@ -4125,8 +4150,11 @@ fun TrackListItem(
         if (showLikeIndicator) likedTrackIds.contains(track.id) else false
     }
 
-    val socialLikersMap by SocialProofRepository.socialLikersMap.collectAsState()
-    val socialLikers = socialLikersMap[track.id]
+    val socialLikers = key(track.id) {
+        remember(track.id) {
+            SocialProofRepository.socialLikersMap.map { it[track.id] }.distinctUntilChanged()
+        }.collectAsState(initial = SocialProofRepository.getLikersForTrack(track.id)).value
+    }
 
     LaunchedEffect(track.id) {
         if (track.id > 0 && track.source != "youtube") {

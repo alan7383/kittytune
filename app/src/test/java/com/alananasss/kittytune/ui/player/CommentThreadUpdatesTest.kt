@@ -1,12 +1,15 @@
 package com.alananasss.kittytune.ui.player
 
+import androidx.compose.runtime.mutableStateOf
 import com.alananasss.kittytune.domain.Comment
+import com.alananasss.kittytune.domain.User
 import com.google.gson.JsonParser
 import org.junit.Assert.*
 import org.junit.Test
 
 class CommentThreadUpdatesTest {
-    private fun row(id: Long, time: Long = id, text: String = "") = Comment(id, text, "", time, null)
+    private fun row(id: Long, time: Long = id, text: String = "", username: String? = null) =
+        Comment(id, text, "", time, username?.let { User(id = id + 1000L, username = it, avatarUrl = null) })
 
     @Test fun pageAndAcknowledgementShareOneKey() {
         val rows = mutableListOf(row(1))
@@ -48,5 +51,58 @@ class CommentThreadUpdatesTest {
         assertFalse(accepted("""{"data":{"removeInteraction":false}}""", false))
         assertTrue(accepted("""{"data":{"removeInteraction":true}}""", false))
         assertTrue(accepted("""{"data":{"upsertInteraction":{"interactionTypeUrn":"like"}}}""", true))
+    }
+
+    @Test fun topLevelPostIgnoresOpenReplyAndReplyKeepsParent() {
+        val child = row(2, 400, username = "bob")
+        val root = row(1, 200, username = "alice").copy(replies = listOf(child))
+        val composer = SheetCommentComposer()
+        composer.text = "top"
+        composer.start(child)
+        assertEquals("@bob ", composer.text)
+        composer.text = "answer"
+        fun request(reply: Comment?) = composerRequest(7, null, "text", null, 7, 900, reply, listOf(root))
+        assertNull(request(null).parentId)
+        assertEquals(900L, request(null).timestamp)
+        assertEquals(1L, request(composer.reply).parentId)
+        assertEquals(400L, request(composer.reply).timestamp)
+        composer.sent(null)
+        assertEquals("answer", composer.text)
+        assertEquals(2L, composer.reply?.id)
+    }
+
+    @Test fun likesPreserveReplyDraftsAndCancellingRestoresTopLevel() {
+        val original = row(3, username = "carol")
+        val topLevelState = mutableStateOf("")
+        val composer = SheetCommentComposer(topLevelState)
+        composer.text = "unrelated draft"
+        composer.start(original)
+        composer.text = "  reply in progress  "
+        composer.start(original.copy(isLiked = true, likesCount = 1))
+        assertEquals("  reply in progress  ", composer.text)
+        composer.cancel()
+        assertNull(composer.reply)
+        assertEquals("unrelated draft", composer.text)
+
+        val reopened = SheetCommentComposer(topLevelState)
+        assertEquals("unrelated draft", reopened.text)
+    }
+
+    @Test fun successfulReplyDoesNotEraseTopLevelDraft() {
+        val composer = SheetCommentComposer()
+        composer.text = "keep"
+        composer.start(row(1, username = "alice"))
+        composer.text = "sent"
+        composer.sent(composer.reply)
+        assertNull(composer.reply)
+        assertEquals("keep", composer.text)
+    }
+
+    @Test fun replyRequiresMatchingTrackAndUsableUsername() {
+        assertTrue(isReplyAllowed(commentPageTrackId = 7L, targetTrackId = 10L, reply = null))
+        assertFalse(isReplyAllowed(commentPageTrackId = 7L, targetTrackId = 10L, reply = row(1, username = "alice")))
+        assertFalse(isReplyAllowed(commentPageTrackId = 7L, targetTrackId = 7L, reply = row(1, username = null)))
+        assertFalse(isReplyAllowed(commentPageTrackId = 7L, targetTrackId = 7L, reply = row(1, username = "   ")))
+        assertTrue(isReplyAllowed(commentPageTrackId = 7L, targetTrackId = 7L, reply = row(1, username = "alice")))
     }
 }

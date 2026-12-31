@@ -1613,6 +1613,7 @@ fun ProfileSectionScreen(
             AllReleasesScreen(
                 title = stringResource(R.string.home_from_your_artists),
                 releases = rememberArtistReleases(profileViewModel),
+                onOptions = playerViewModel::showArtistReleaseOptions,
                 onBack = onBackClick,
                 onOpen = { release -> playerViewModel.openArtistRelease(release, artistPlaybackContext, onNavigate) },
                 isLoading = profileViewModel.isLoading,

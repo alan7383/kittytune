@@ -830,6 +830,8 @@
     <string name="pref_audio_subtitle">Égaliseur, lecture, transitions et haptique</string>
     <string name="pref_autoplay">Lecture automatique</string>
     <string name="pref_autoplay_sub">Jouer des titres similaires à la fin de la file</string>
+    <string name="pref_autoplay_ahead">Titres similaires d’avance</string>
+    <string name="pref_autoplay_ahead_sub">Garder environ 10 titres similaires prêts après ta file</string>
     <string name="pref_stop_on_task_clear">Arrêter la musique à la fermeture</string>
     <string name="pref_persist_queue">Sauvegarder la file d\'attente</string>
     <string name="pref_persist_queue_sub">Restaurer la lecture après redémarrage</string>
@@ -2389,6 +2391,7 @@
     <string name="sync_bad_code">Ce n\'est pas un code d\'appairage.</string>
     <string name="sync_unauthorized">L\'autre appareil a refusé le code. Ouvre son écran d\'appairage et réessaie avec le code actuel.</string>
     <string name="sync_failed">Impossible de le joindre : %1$s</string>
+    <string name="sync_error_unreachable">pas de réponse. Ouvre KittyTune sur cet appareil, sur le même Wi-Fi.</string>
     <string name="sync_events_held">%1$d événements dans le journal.</string>
     <string name="sync_scan_aim">Vise le code affiché sur l\'autre appareil</string>
     <string name="sync_scan_found">Code trouvé, appairage…</string>
@@ -5430,4 +5433,23 @@
     <string name="repost_caption_saved">Légende mise à jour</string>
     <string name="repost_caption_refused">SoundCloud a refusé la légende. Vérifie que ton adresse e-mail est confirmée.</string>
     <string name="repost_remove">Retirer la republication</string>
+    <string name="auto_download_title">Téléchargements automatiques</string>
+    <string name="auto_download_likes">Télécharger les likes automatiquement</string>
+    <string name="auto_download_likes_sub">Chaque titre que tu aimes est téléchargé, puis retiré si tu enlèves le like</string>
+    <string name="auto_download_playlist">Garder téléchargée</string>
+    <string name="auto_download_playlists">Playlists gardées téléchargées</string>
+    <string name="auto_download_wifi">Wi-Fi seulement</string>
+    <string name="auto_download_wifi_sub">Les téléchargements automatiques attendent le Wi-Fi. Ceux que tu lances toi-même démarrent tout de suite</string>
+    <string name="download_limit">Limite de stockage</string>
+    <string name="download_limit_none">Aucune limite</string>
+    <string name="download_limit_used">%1$s utilisés sur %2$s</string>
+    <string name="download_limit_reached">Ta limite de stockage des téléchargements est atteinte</string>
+    <string name="auto_download_state_done">Tout est téléchargé</string>
+    <string name="auto_download_state_checking">Vérification de tes listes…</string>
+    <string name="auto_download_state_running">Téléchargement en cours, %d restants</string>
+    <string name="auto_download_state_wifi">En attente du Wi-Fi, %d restants</string>
+    <string name="auto_download_state_offline">Hors ligne, %d restants</string>
+    <string name="auto_download_state_full">Plus de place, %d restants</string>
+    <string name="auto_download_state_stopped">Arrêté jusqu’au prochain lancement de l’app</string>
+    <string name="auto_download_state_retrying">Un problème est survenu, nouvel essai bientôt</string>
 </resources>

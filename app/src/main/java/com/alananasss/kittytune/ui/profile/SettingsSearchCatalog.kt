@@ -64,6 +64,7 @@ internal fun rememberSettingsSearchCatalog(
         var crossfade = prefs.getCrossfadeEnabled()
         var automix = prefs.getAutomixEnabled()
         var autoplay = prefs.getAutoplayEnabled()
+        var autoplayAhead = prefs.getAutoplayAheadEnabled()
         var stopOnTaskClear = prefs.getStopOnTaskClear()
         var persistentQueue = prefs.getPersistentQueueEnabled()
         var savePosition = prefs.getSavePositionEnabled()
@@ -1042,6 +1043,24 @@ internal fun rememberSettingsSearchCatalog(
                 onSwitchChange = {
                     autoplay = it
                     prefs.setAutoplayEnabled(it)
+                    onPreferenceChange()
+                }
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.pref_autoplay_ahead,
+                subtitleRes = R.string.pref_autoplay_ahead_sub,
+                categoryName = catSound,
+                icon = Icons.Rounded.PlayArrow,
+                route = "audio_playback_settings",
+                highlightKey = "pref_autoplay_ahead",
+                keywordsRes = R.string.keywords_autoplay,
+                hasSwitch = true,
+                switchState = autoplayAhead,
+                onSwitchChange = {
+                    autoplayAhead = it
+                    prefs.setAutoplayAheadEnabled(it)
                     onPreferenceChange()
                 }
             ),

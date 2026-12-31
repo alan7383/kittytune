@@ -858,6 +858,8 @@
 <string name="pref_audio_subtitle">Equalizer, playback, transitions and haptics</string>
 <string name="pref_autoplay">Autoplay</string>
 <string name="pref_autoplay_sub">Play similar tracks when queue ends</string>
+<string name="pref_autoplay_ahead">Similar tracks ahead</string>
+<string name="pref_autoplay_ahead_sub">Keep about 10 similar tracks ready after your queue</string>
 <string name="pref_stop_on_task_clear">Stop music on app close</string>
 <string name="pref_persist_queue">Save Queue</string>
 <string name="pref_persist_queue_sub">Restore playback after restart</string>
@@ -2548,6 +2550,7 @@
 <string name="sync_bad_code">That is not a pairing code.</string>
 <string name="sync_unauthorized">The other device refused the code. Open its pairing screen and try again with the current code.</string>
 <string name="sync_failed">Could not reach it: %1$s</string>
+<string name="sync_error_unreachable">no answer. Open KittyTune on that device, on the same Wi-Fi.</string>
 <string name="sync_events_held">%1$d events in the log.</string>
 <string name="sync_scan_aim">Point at the code on the other device</string>
 <string name="sync_scan_found">Code found, pairing…</string>
@@ -5440,4 +5443,23 @@
     <string name="repost_caption_saved">Caption updated</string>
     <string name="repost_caption_refused">SoundCloud refused the caption. Check that your email address is verified.</string>
     <string name="repost_remove">Remove repost</string>
+    <string name="auto_download_title">Automatic downloads</string>
+    <string name="auto_download_likes">Download likes automatically</string>
+    <string name="auto_download_likes_sub">Every song you like is downloaded, and removed again if you unlike it</string>
+    <string name="auto_download_playlist">Keep downloaded</string>
+    <string name="auto_download_playlists">Playlists kept downloaded</string>
+    <string name="auto_download_wifi">Wi-Fi only</string>
+    <string name="auto_download_wifi_sub">Automatic downloads wait for Wi-Fi. What you download yourself starts right away</string>
+    <string name="download_limit">Storage limit</string>
+    <string name="download_limit_none">No limit</string>
+    <string name="download_limit_used">%1$s used of %2$s</string>
+    <string name="download_limit_reached">Your download storage limit is reached</string>
+    <string name="auto_download_state_done">Everything is downloaded</string>
+    <string name="auto_download_state_checking">Checking your lists…</string>
+    <string name="auto_download_state_running">Downloading, %d to go</string>
+    <string name="auto_download_state_wifi">Waiting for Wi-Fi, %d to go</string>
+    <string name="auto_download_state_offline">Offline, %d to go</string>
+    <string name="auto_download_state_full">No room left, %d to go</string>
+    <string name="auto_download_state_stopped">Stopped until the app starts again</string>
+    <string name="auto_download_state_retrying">Something went wrong, trying again soon</string>
 </resources>

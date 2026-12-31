@@ -24,7 +24,7 @@ object SocialProofRepository {
     private val pendingBatchIds = ConcurrentHashMap.newKeySet<Long>()
     private var batchJob: Job? = null
 
-    private var myUrn: String? = null
+    @Volatile private var myUrn: String? = null
 
     private fun getApi(): SoundCloudApi {
         if (api == null) {
@@ -46,18 +46,22 @@ object SocialProofRepository {
         }
     }
 
+    @Synchronized
     fun clear() {
         myUrn = null
         _socialLikersMap.value = emptyMap()
         requestedTrackIds.clear()
         pendingBatchIds.clear()
-        batchJob?.cancel()
+        val oldJob = batchJob
+        batchJob = null
+        oldJob?.cancel()
     }
 
     fun getLikersForTrack(trackId: Long): List<User>? {
         return _socialLikersMap.value[trackId]
     }
 
+    @Synchronized
     fun putLikersForTrack(trackId: Long, users: List<User>) {
         if (trackId <= 0) return
         requestedTrackIds.add(trackId)
@@ -72,40 +76,48 @@ object SocialProofRepository {
         requestSocialProof(listOf(trackId))
     }
 
+    @Synchronized
     fun requestSocialProof(trackIds: List<Long>) {
-        val newIds = trackIds.filter { it > 0 && !requestedTrackIds.contains(it) }
-        if (newIds.isEmpty()) return
-
-        newIds.forEach {
-            requestedTrackIds.add(it)
-            pendingBatchIds.add(it)
+        for (id in trackIds) {
+            if (id > 0 && requestedTrackIds.add(id)) pendingBatchIds.add(id)
         }
-
         scheduleBatchFetch()
     }
 
+    // One owner drains the queue. Arrivals during HTTP must not cancel an in-flight batch.
     private fun scheduleBatchFetch() {
-        synchronized(this) {
-            batchJob?.cancel()
-            batchJob = scope.launch {
-                delay(60)
-                processBatch()
+        if (batchJob != null || pendingBatchIds.isEmpty()) return
+        val owner = scope.launch(start = CoroutineStart.LAZY) {
+            delay(60)
+            while (isActive) {
+                val ids = synchronized(this@SocialProofRepository) {
+                    if (batchJob !== coroutineContext[Job]) return@launch
+                    pendingBatchIds.take(50).also { pendingBatchIds.removeAll(it.toSet()) }
+                }
+                if (ids.isEmpty()) return@launch
+                processBatch(ids)
             }
         }
+        batchJob = owner
+        owner.invokeOnCompletion {
+            synchronized(this) {
+                if (batchJob === owner) {
+                    batchJob = null
+                    scheduleBatchFetch()
+                }
+            }
+        }
+        owner.start()
     }
 
-    private suspend fun processBatch() {
-        val idsToFetch = pendingBatchIds.toList().take(50)
-        if (idsToFetch.isEmpty()) return
-
-        idsToFetch.forEach { pendingBatchIds.remove(it) }
-
+    private suspend fun processBatch(idsToFetch: List<Long>) {
+        val owner = currentCoroutineContext()[Job]
         try {
             val activeApi = try {
                 getApi()
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to get API instance", e)
-                idsToFetch.forEach { requestedTrackIds.remove(it) }
+                synchronized(this) { if (batchJob === owner) requestedTrackIds.removeAll(idsToFetch.toSet()) }
                 return
             }
 
@@ -115,7 +127,10 @@ object SocialProofRepository {
                 } catch (e: Exception) {
                     0L
                 }
-                myUrn = if (myId > 0) "soundcloud:users:$myId" else ""
+                synchronized(this) {
+                    if (batchJob !== owner) return
+                    myUrn = if (myId > 0) "soundcloud:users:$myId" else ""
+                }
             }
 
             val query = """
@@ -125,26 +140,9 @@ object SocialProofRepository {
                        relatedLikers {
                          users {
                            urn
-                           permalink
                            username
                            avatarUrl
-                           firstName
-                           lastName
-                           city
-                           country
-                           countryCode
-                           tracksCount
-                           playlistCount
-                           followersCount
-                           followingsCount
                            verified
-                           isPro
-                           description
-                           userAvatarUrlTemplate
-                           visualUrlTemplate
-                           stationUrns
-                           createdAt
-                           badges
                          }
                        }
                     }
@@ -161,7 +159,7 @@ object SocialProofRepository {
             )
 
             val response: RelatedLikersResponse = activeApi.getRelatedLikersGraphQL(request)
-            val currentMap = _socialLikersMap.value.toMutableMap()
+            val currentMap = mutableMapOf<Long, List<User>>()
 
             val allTracksList = response.data?.allTracks
             if (allTracksList != null) {
@@ -185,20 +183,22 @@ object SocialProofRepository {
                         }
 
                     currentMap[trackId] = users
-                    Log.d(TAG, "Track $trackId has ${users.size} related likers: ${users.map { it.username }}")
                 }
             } else {
                 Log.w(TAG, "No allTracks returned for batch $idsToFetch. Errors: ${response.errors}")
             }
 
-            _socialLikersMap.value = currentMap
+            synchronized(this) {
+                if (batchJob !== owner) return
+                if (currentMap.isNotEmpty()) _socialLikersMap.value = _socialLikersMap.value + currentMap
+                for (id in idsToFetch) if (id !in currentMap) requestedTrackIds.remove(id)
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Error fetching social proof batch $idsToFetch", e)
-            idsToFetch.forEach { requestedTrackIds.remove(it) }
+            synchronized(this) { if (batchJob === owner) requestedTrackIds.removeAll(idsToFetch.toSet()) }
         }
 
-        if (pendingBatchIds.isNotEmpty()) {
-            scheduleBatchFetch()
-        }
     }
 }

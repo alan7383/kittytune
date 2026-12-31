@@ -2,6 +2,14 @@ package com.alananasss.kittytune.ui.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.ComponentName
+import android.graphics.drawable.BitmapDrawable
+import coil.imageLoader
+import coil.request.ImageRequest
+import coil.request.SuccessResult
+import coil.size.Precision
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import android.graphics.Bitmap
 import android.os.Build
 import android.widget.RemoteViews
@@ -153,6 +161,49 @@ class MusicWidget : GlanceAppWidget() {
             return fresh
         }
 
+        private var artworkJob: Job? = null
+        private var artworkKey: Pair<Long, String>? = null
+
+        // The player notification uses separate artwork. Only home-screen widgets
+        // consume the JPEG, so check for a receiver before touching Coil or disk.
+        internal fun ensureArtwork(context: Context, track: Track) {
+            val app = context.applicationContext
+            widgetUpdateScope.launch {
+                val url = track.fullResArtwork
+                val key = track.id to url
+                if (artworkKey == key && artworkJob?.isActive == true) return@launch
+                artworkJob?.cancel()
+                artworkKey = key
+                if (url.isBlank() || url.contains("picsum.photos")) return@launch
+                artworkJob = widgetUpdateScope.launch load@{
+                    val stored = try {
+                        withContext(Dispatchers.IO) {
+                            val manager = AppWidgetManager.getInstance(app)
+                            if (manager.getAppWidgetIds(ComponentName(app, MusicWidgetReceiver::class.java)).isEmpty() &&
+                                manager.getAppWidgetIds(ComponentName(app, MiniMusicWidgetReceiver::class.java)).isEmpty()
+                            ) return@withContext false
+                            if (PlayerArtworkCache.pathOrNull(app, track.id) != null) return@withContext false
+                            val request = ImageRequest.Builder(app).data(url).size(800, 800)
+                                .precision(Precision.INEXACT).allowHardware(false).build()
+                            val drawable = (app.imageLoader.execute(request) as? SuccessResult)?.drawable
+                            val bitmap = (drawable as? BitmapDrawable)?.bitmap ?: return@withContext false
+                            PlayerArtworkCache.store(app, track.id, bitmap)
+                            PlayerArtworkCache.pathOrNull(app, track.id) != null
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("MusicWidget", "Could not cache player cover", e)
+                        return@load
+                    }
+                    if (stored && MusicManager.currentTrack?.id == track.id) {
+                        lastUpdateSignature = null
+                        update(app)
+                    }
+                }
+            }
+        }
+
         fun update(context: Context, force: Boolean = false) {
             widgetUpdateScope.launch {
                 val track = MusicManager.currentTrack
@@ -170,29 +221,33 @@ class MusicWidget : GlanceAppWidget() {
                 val mainIds = manager.getGlanceIds(MusicWidget::class.java)
                 val miniIds = manager.getGlanceIds(MiniMusicWidget::class.java)
 
+                if (mainIds.isEmpty() && miniIds.isEmpty()) return@launch
+                if (force && track != null) ensureArtwork(context, track)
                 val signature = "${track?.id}|$isPlaying|$isLiked|${mainIds.size}|${miniIds.size}"
                 if (!force && signature == lastUpdateSignature && System.currentTimeMillis() - lastUpdateAt < 10_000L) return@launch
                 lastUpdateSignature = signature
                 lastUpdateAt = System.currentTimeMillis()
 
-                val effects = getEffectsCached(context)
-                val defaults = withContext(Dispatchers.IO) { loadDefaults(context) }
+                if (mainIds.isNotEmpty()) {
+                    val effects = getEffectsCached(context)
+                    val defaults = withContext(Dispatchers.IO) { loadDefaults(context) }
 
-                val mainWidget = MusicWidget()
-                mainIds.forEach { glanceId ->
-                    updateAppWidgetState(context, glanceId) { prefs ->
-                        updateCommonState(context, prefs, track, isPlaying, isLiked)
-                        if (!prefs.contains(KEY_SHOW_BASS)) {
-                            applyDefaultsToPrefs(prefs, defaults)
+                    val mainWidget = MusicWidget()
+                    mainIds.forEach { glanceId ->
+                        updateAppWidgetState(context, glanceId) { prefs ->
+                            updateCommonState(context, prefs, track, isPlaying, isLiked)
+                            if (!prefs.contains(KEY_SHOW_BASS)) {
+                                applyDefaultsToPrefs(prefs, defaults)
+                            }
+                            prefs[KEY_CURRENT_SPEED] = effects.speed.toString()
+                            prefs[KEY_BASS_ACTIVE] = effects.isBassBoostEnabled
+                            prefs[KEY_8D_ACTIVE] = effects.is8DEnabled
+                            prefs[KEY_MUFFLED_ACTIVE] = effects.isMuffledEnabled
+                            prefs[KEY_REVERB_ACTIVE] = effects.isReverbEnabled
+                            prefs[KEY_PITCH_ACTIVE] = effects.isPitchEnabled
                         }
-                        prefs[KEY_CURRENT_SPEED] = effects.speed.toString()
-                        prefs[KEY_BASS_ACTIVE] = effects.isBassBoostEnabled
-                        prefs[KEY_8D_ACTIVE] = effects.is8DEnabled
-                        prefs[KEY_MUFFLED_ACTIVE] = effects.isMuffledEnabled
-                        prefs[KEY_REVERB_ACTIVE] = effects.isReverbEnabled
-                        prefs[KEY_PITCH_ACTIVE] = effects.isPitchEnabled
+                        mainWidget.update(context, glanceId)
                     }
-                    mainWidget.update(context, glanceId)
                 }
 
                 val miniWidget = MiniMusicWidget()
