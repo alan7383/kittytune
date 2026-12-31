@@ -955,19 +955,19 @@ object MusicManager {
             .setOnAudioFocusChangeListener(audioFocusChangeListener)
             .build()
 
-        // Media3 waits for 2.5 s of media before the first sound. A few hundred ms are enough at audio
-        // bitrates; the other thresholds stay at their defaults, so a weak connection rebuffers as before.
+        // Media3 waits for 1 s of a stream before the first sound. A few hundred ms are enough at audio
+        // bitrates; every other threshold keeps its default, so a weak connection rebuffers as before.
         // Time comes before size: YouTube's muxed MP4 would otherwise wait for bytes of video.
         // One per deck: Media3 refuses a LoadControl shared by players on different playback threads.
         val newLoadControl = {
             DefaultLoadControl.Builder()
-                .setBufferDurationsMs(
+                .setBufferDurationsMsForStreaming(
                     DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
                     DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
                     START_BUFFER_MS,
                     DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
                 )
-                .setPrioritizeTimeOverSizeThresholds(true)
+                .setPrioritizeTimeOverSizeThresholdsForStreaming(true)
                 .build()
         }
 
