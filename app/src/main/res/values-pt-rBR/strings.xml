@@ -211,6 +211,7 @@
     <string name="lib_albums">Álbuns</string>
     <string name="lib_stations">Estações</string>
     <string name="lib_liked_tracks">Faixas curtidas</string>
+    <string name="sc_likes_playlist_title">Curtidas do SoundCloud</string>
     <string name="lib_liked_subtitle_local">Local • Neste dispositivo</string>
     <string name="lib_liked_subtitle_syncing">Sincronizando…</string>
     <string name="lib_downloads">Downloads</string>

@@ -210,6 +210,7 @@
     <string name="lib_albums">Album</string>
     <string name="lib_stations">Trạm phát</string>
     <string name="lib_liked_tracks">Bài hát đã thích</string>
+    <string name="sc_likes_playlist_title">Lượt thích SoundCloud</string>
     <string name="lib_liked_subtitle_local">Cục bộ • Trên thiết bị này</string>
     <string name="lib_liked_subtitle_syncing">Đang đồng bộ…</string>
     <string name="lib_downloads">Đã tải xuống</string>

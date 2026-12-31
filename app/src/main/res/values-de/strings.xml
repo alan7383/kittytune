@@ -210,6 +210,7 @@
     <string name="lib_albums">Alben</string>
     <string name="lib_stations">Sender</string>
     <string name="lib_liked_tracks">Gelikte Titel</string>
+    <string name="sc_likes_playlist_title">SoundCloud-Likes</string>
     <string name="lib_liked_subtitle_local">Lokal • Auf diesem Gerät</string>
     <string name="lib_liked_subtitle_syncing">Synchronisieren…</string>
     <string name="lib_downloads">Downloads</string>

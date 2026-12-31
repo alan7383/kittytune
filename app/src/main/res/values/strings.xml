@@ -211,6 +211,7 @@
 <string name="lib_albums">Albums</string>
 <string name="lib_stations">Stations</string>
 <string name="lib_liked_tracks">Liked Tracks</string>
+<string name="sc_likes_playlist_title">SoundCloud Likes</string>
 <string name="lib_liked_subtitle_local">Local • On this device</string>
 <string name="lib_liked_subtitle_syncing">Syncing&#8230;</string>
 <string name="lib_downloads">Downloads</string>

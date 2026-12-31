@@ -154,6 +154,7 @@ import com.zionhuang.innertube.models.YouTubeLocale
 
         private fun completeStartup(savedInstanceState: Bundle?) {
             AchievementManager.resetSessionAchievements()
+            com.alananasss.kittytune.data.SoundCloudLikesPlaylist.start(applicationContext, lifecycleScope)
 
             preferences = PlayerPreferences(applicationContext)
             sharedPrefs = applicationContext.getSharedPreferences("player_state", MODE_PRIVATE)

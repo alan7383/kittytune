@@ -210,6 +210,7 @@
     <string name="lib_albums">Альбомы</string>
     <string name="lib_stations">Станции</string>
     <string name="lib_liked_tracks">Любимые треки</string>
+    <string name="sc_likes_playlist_title">Лайки SoundCloud</string>
     <string name="lib_liked_subtitle_local">Локальные • На этом устройстве</string>
     <string name="lib_liked_subtitle_syncing">Синхронизация…</string>
     <string name="lib_downloads">Загрузки</string>

@@ -202,6 +202,7 @@
     <string name="lib_albums">Albumok</string>
     <string name="lib_stations">Állomások</string>
     <string name="lib_liked_tracks">Kedvelt zenék</string>
+    <string name="sc_likes_playlist_title">SoundCloud-kedvelések</string>
     <string name="lib_liked_subtitle_local">Helyi • Ezen az eszközön</string>
     <string name="lib_liked_subtitle_syncing">Szinkron…</string>
     <string name="lib_downloads">Letöltések</string>
