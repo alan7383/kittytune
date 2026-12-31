@@ -46,11 +46,7 @@ object AudioRoutingMatrix {
     )
 
     // Stages the Audiophile mode must NEVER route; locked by unit test 
-    val BIT_PERFECT_INVARIANTS: Set<AudioStage> = setOf(
-        AudioStage.EQUALIZER, AudioStage.SAFETY_LIMITER, AudioStage.NORMALIZER,
-        AudioStage.AUTOMIX_DUCK, AudioStage.DJ_STEM, AudioStage.MIX_SWEEP,
-        AudioStage.TRANSITION_SWEEP, AudioStage.TRANSITION_EFFECTS,
-    )
+    val BIT_PERFECT_INVARIANTS: Set<AudioStage> = AudioStage.entries.toSet()
 
     fun currentMode(): AudioMode = modeProvider()
 
@@ -73,9 +69,11 @@ object AudioRoutingMatrix {
         com.alananasss.kittytune.ui.player.audio.EqualizerAudioProcessor::class.java to AudioStage.EQUALIZER,
         com.alananasss.kittytune.audio.automix.AutomixDuckAudioProcessor::class.java to AudioStage.AUTOMIX_DUCK,
         com.alananasss.kittytune.audio.automix.DjStemAudioProcessor::class.java to AudioStage.DJ_STEM,
-        com.alananasss.kittytune.audio.automix.MixSweepAudioProcessor::class.java to AudioStage.MIX_SWEEP,
+        com.alananasss.kittytune.audio.automix.SignalsmithStretchProcessor::class.java to AudioStage.MIX_SWEEP,
         com.alananasss.kittytune.audio.automix.TransitionSweepAudioProcessor::class.java to AudioStage.TRANSITION_SWEEP,
+        com.alananasss.kittytune.audio.automix.BeatLoopAudioProcessor::class.java to AudioStage.TRANSITION_EFFECTS,
         com.alananasss.kittytune.audio.automix.TransitionEffectsAudioProcessor::class.java to AudioStage.TRANSITION_EFFECTS,
+        com.alananasss.kittytune.ui.player.audio.PlayerEffectsAudioProcessor::class.java to AudioStage.PLAYER_FX,
         com.alananasss.kittytune.audio.silence.SilenceDetectorAudioProcessor::class.java to AudioStage.SILENCE_SKIP,
         com.alananasss.kittytune.audio.ai.AiDetectionAudioProcessor::class.java to AudioStage.AI_DETECTION,
         com.alananasss.kittytune.audio.haptics.HapticAudioProcessor::class.java to AudioStage.HAPTICS,

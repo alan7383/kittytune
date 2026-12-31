@@ -3,6 +3,7 @@ project("kittytune_audio_dsp")
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_library(ebur128 STATIC
     ebur128/ebur128.c
@@ -60,3 +61,15 @@ target_compile_definitions(byedpi PRIVATE ANDROID_APP)
 target_link_options(byedpi PRIVATE "-Wl,-z,max-page-size=16384")
 target_link_libraries(byedpi PRIVATE android log)
 
+add_library(kittytune_automix SHARED
+    automix/analyzer/resampler.cpp
+    automix/analyzer/mel_spectrogram.cpp
+    automix/automix_jni.cpp
+)
+target_include_directories(kittytune_automix PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/automix
+    ${CMAKE_CURRENT_SOURCE_DIR}/automix/third_party
+)
+target_compile_options(kittytune_automix PRIVATE -O3 -fvisibility=hidden -Wno-unused-parameter)
+target_link_options(kittytune_automix PRIVATE "-Wl,-z,max-page-size=16384")
+target_link_libraries(kittytune_automix PRIVATE log)

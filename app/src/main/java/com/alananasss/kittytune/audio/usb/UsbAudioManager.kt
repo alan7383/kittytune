@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
@@ -13,6 +14,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import kotlinx.coroutines.CoroutineScope
@@ -45,16 +47,24 @@ object UsbAudioManager {
 
     private const val TAG = "UsbAudioManager"
 
+    @Volatile
+    private var initialized: Boolean = false
+
     private var appContext: Context? = null
     private var audioManager: AudioManager? = null
     private var prefs: PlayerPreferences? = null
 
     private var lastSampleRate: Int = 0
     private var lastChannelCount: Int = 2
+    @Volatile
     private var lastEncoding: Int = AudioFormat.ENCODING_PCM_16BIT
 
     @Volatile
     var containerUpgradeTarget: Int = 0
+        private set
+
+    @Volatile
+    var channelUpgradeToStereo: Boolean = false
         private set
 
     private var reconfigureAttempts: Int = 0
@@ -70,6 +80,24 @@ object UsbAudioManager {
 
     @Volatile
     private var mismatchLatched: Boolean = false
+
+    @Volatile
+    private var suppressAutoReconfigure: Boolean = false
+
+    @Volatile
+    private var lastRoutedBitPerfect: Boolean = false
+
+    @Volatile
+    private var lastRoutedFloatOutput: Boolean = false
+
+    @Volatile
+    private var lastRoutedContainerTarget: Int = 0
+
+    @Volatile
+    private var lastRoutedChannelUpgrade: Boolean = false
+
+    @Volatile
+    private var lastPreferredDeviceId: Int = -1
 
     var onReconfigureRequested: (() -> Unit)? = null
     var onPreferredDeviceChanged: ((AudioDeviceInfo?) -> Unit)? = null
@@ -97,9 +125,34 @@ object UsbAudioManager {
     @Volatile
     private var bypassEffectsCache: Boolean = false
 
+    fun preferredAudioDeviceForPlayback(): AudioDeviceInfo? =
+        if (bypassEffectsCache) findUsbDac() else null
+
     private fun publishStatus(s: UsbAudioStatus) {
-        bypassEffectsCache = s.bitPerfectActive && prefs?.getUsbBitPerfect() == true
+        val nowBitPerfect = s.bitPerfectActive && prefs?.getUsbBitPerfect() == true
+        bypassEffectsCache = nowBitPerfect
+        val floatOutput = wantsFloatOutput
+        val curContainer = if (nowBitPerfect) containerUpgradeTarget else 0
+        val curChannelUp = nowBitPerfect && channelUpgradeToStereo
+        val modeChanged = nowBitPerfect != lastRoutedBitPerfect ||
+            floatOutput != lastRoutedFloatOutput ||
+            curContainer != lastRoutedContainerTarget ||
+            curChannelUp != lastRoutedChannelUpgrade
+        lastRoutedBitPerfect = nowBitPerfect
+        lastRoutedFloatOutput = floatOutput
+        lastRoutedContainerTarget = curContainer
+        lastRoutedChannelUpgrade = curChannelUp
         _status.value = s
+
+        val desiredPref = if (nowBitPerfect) findUsbDac() else null
+        val desiredId = desiredPref?.id ?: -1
+        if (desiredId != lastPreferredDeviceId) {
+            lastPreferredDeviceId = desiredId
+            onPreferredDeviceChanged?.invoke(desiredPref)
+        }
+        if (modeChanged && !suppressAutoReconfigure) {
+            onReconfigureRequested?.invoke()
+        }
     }
 
     private val derivedScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -112,7 +165,12 @@ object UsbAudioManager {
 
     val automixConflictsWithBitPerfect: StateFlow<Boolean> =
         status
-            .map { s -> s.bitPerfectActive && prefs?.getAutomixEnabled() == true }
+            .map { s ->
+                s.bitPerfectActive && (
+                    prefs?.getAutomixEnabled() == true ||
+                        com.alananasss.kittytune.data.mix.MixModePref.enabled.value
+                    )
+            }
             .distinctUntilChanged()
             .stateIn(derivedScope, SharingStarted.Eagerly, false)
 
@@ -130,13 +188,20 @@ object UsbAudioManager {
     val shouldBypassPcmEffects: Boolean
         get() = bypassEffectsCache
 
+    val wantsFloatOutput: Boolean
+        get() = bypassEffectsCache && lastEncoding != AudioFormat.ENCODING_PCM_16BIT
+
     private val emergencyDisconnectReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val action = intent?.action ?: return
             when (action) {
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
-                    Log.w(TAG, "USB device detached: $action")
-                    handleDeviceDetached()
+                    if (findUsbDac() == null) {
+                        Log.w(TAG, "USB DAC detached: $action")
+                        handleDeviceDetached()
+                    } else {
+                        Log.i(TAG, "Non-DAC USB device detached, USB DAC still present: ignored")
+                    }
                 }
                 // BECOMING_NOISY fires for ANY wired-headphone unplug. Only treat it as a DAC
                 // loss when the DAC is really gone; otherwise the user pulled some other
@@ -156,16 +221,25 @@ object UsbAudioManager {
 
     private val deviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
-            if (addedDevices?.any { isUsbAudioDevice(it) } == true) {
+            val devices = addedDevices ?: return
+            if (devices.any { isUsbAudioDevice(it) }) {
                 resetMismatchState()
-                onPreferredDeviceChanged?.invoke(findUsbDac())
+                refresh()
+            } else if (devices.any { it.isSink } && findUsbDac() != null) {
                 refresh()
             }
         }
 
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
-            if (removedDevices?.any { isUsbAudioDevice(it) } == true) {
-                handleDeviceDetached()
+            val devices = removedDevices ?: return
+            if (devices.any { isUsbAudioDevice(it) }) {
+                if (findUsbDac() == null) {
+                    handleDeviceDetached()
+                } else {
+                    refresh()
+                }
+            } else if (devices.any { it.isSink } && findUsbDac() != null) {
+                refresh()
             }
         }
     }
@@ -189,10 +263,16 @@ object UsbAudioManager {
     }
 
     fun init(context: Context, preferences: PlayerPreferences) {
-        appContext = context.applicationContext
-        audioManager = appContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        mixerController = UsbBitPerfectController(context)
         prefs = preferences
+        if (initialized) {
+            refresh()
+            return
+        }
+        initialized = true
+        val appCtx = context.applicationContext
+        appContext = appCtx
+        audioManager = appCtx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        mixerController = UsbBitPerfectController(appCtx)
         recoverVolumeAfterAbnormalExit()
 
         audioManager?.registerAudioDeviceCallback(deviceCallback, null)
@@ -201,12 +281,38 @@ object UsbAudioManager {
             addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         }
-        context.registerReceiver(emergencyDisconnectReceiver, filter)
+        ContextCompat.registerReceiver(
+            appCtx,
+            emergencyDisconnectReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Api31Impl.registerModeListener(appCtx, audioManager) {
+                refresh()
+            }
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            Api34Impl.registerMixerListener(appContext!!, audioManager) {
+            Api34Impl.registerMixerListener(appCtx, audioManager) {
                 clearApplied()
-                refresh()
+                if (isCallActive()) {
+                    restoreMediaVolume()
+                    val dac = findUsbDac()
+                    publishStatus(
+                        UsbAudioStatus(
+                            usbDacConnected = dac != null,
+                            usbAttached = dac != null || hasUsbAudioInterface(),
+                            deviceName = dac?.productName?.toString(),
+                            bitPerfectActive = false,
+                            reason = "call_active",
+                            failureReason = "call_active",
+                        )
+                    )
+                } else {
+                    refresh()
+                }
             }
         }
         refresh()
@@ -242,6 +348,25 @@ object UsbAudioManager {
             .filter { isUsbAudioDevice(it) }
             .minByOrNull { it.id }
     }
+
+    fun hasUsbAudioInterface(): Boolean {
+        val ctx = appContext ?: return false
+        return try {
+            val usbMgr = ctx.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return false
+            usbMgr.deviceList.values.any { device ->
+                (0 until device.interfaceCount).any { idx ->
+                    val intf = device.getInterface(idx)
+                    intf.interfaceClass == UsbConstants.USB_CLASS_AUDIO && intf.interfaceSubclass == 2
+                }
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun isUsbAudioPresent(): Boolean = findUsbDac() != null || hasUsbAudioInterface()
+
+    fun isCallActive(): Boolean = mixerController?.isCallActive() == true
 
     fun mapMedia3EncodingToAudioFormat(media3Encoding: Int): Int {
         return when (media3Encoding) {
@@ -328,9 +453,23 @@ object UsbAudioManager {
         if (reconfigureAttempts < 1) {
             reconfigureAttempts++
             lastSampleRate = sampleRate
-            lastChannelCount = realChannels
+            if (!(channelUpgradeToStereo && lastChannelCount == 1 && realChannels == 2)) {
+                lastChannelCount = realChannels
+            }
+            val narrower = PcmContainerConverter.bitDepth(trackAudioFormatEncoding) <
+                PcmContainerConverter.bitDepth(lastEncoding)
+            if (!narrower &&
+                (containerUpgradeTarget == 0 || trackAudioFormatEncoding != containerUpgradeTarget)
+            ) {
+                lastEncoding = trackAudioFormatEncoding
+            }
             trackFormatAdopted = true
-            refresh()
+            suppressAutoReconfigure = true
+            try {
+                refresh()
+            } finally {
+                suppressAutoReconfigure = false
+            }
             onReconfigureRequested?.invoke()
             return
         }
@@ -362,20 +501,24 @@ object UsbAudioManager {
         val enabledInPrefs = prefs?.getUsbBitPerfect() == true
 
         if (dac == null) {
+            val usbPresentOnBus = hasUsbAudioInterface()
+            resetMismatchState()
             clearApplied()
             restoreMediaVolume()
+            val reason = if (usbPresentOnBus) "usb_enumerating" else "no_usb_dac"
             publishStatus(UsbAudioStatus(
                 usbDacConnected = false,
-                usbAttached = false,
+                usbAttached = usbPresentOnBus,
                 deviceName = null,
                 bitPerfectActive = false,
-                reason = "no_usb_dac",
-                failureReason = "no_usb_dac"
+                reason = reason,
+                failureReason = reason
             ))
             return
         }
 
         if (!enabledInPrefs) {
+            resetMismatchState()
             clearApplied()
             restoreMediaVolume()
             publishStatus(UsbAudioStatus(
@@ -402,8 +545,37 @@ object UsbAudioManager {
             return
         }
 
+        if (isCallActive()) {
+            clearApplied()
+            restoreMediaVolume()
+            publishStatus(UsbAudioStatus(
+                usbDacConnected = true,
+                usbAttached = true,
+                deviceName = dac.productName?.toString(),
+                bitPerfectActive = false,
+                reason = "call_active",
+                failureReason = "call_active"
+            ))
+            return
+        }
+
+        if (mixerController?.isMediaRoutedTo(dac) == false) {
+            clearApplied()
+            restoreMediaVolume()
+            publishStatus(UsbAudioStatus(
+                usbDacConnected = true,
+                usbAttached = true,
+                deviceName = dac.productName?.toString(),
+                bitPerfectActive = false,
+                reason = "routed_elsewhere",
+                failureReason = "routed_elsewhere"
+            ))
+            return
+        }
+
         if (lastSampleRate <= 0) {
             containerUpgradeTarget = 0
+            channelUpgradeToStereo = false
             publishStatus(UsbAudioStatus(
                 usbDacConnected = true,
                 usbAttached = true,
@@ -484,7 +656,18 @@ object UsbAudioManager {
             } else {
                 0
             }
-            forceMediaVolumeToMax()
+            channelUpgradeToStereo = selection.monoToStereo
+            val atMaxVolume = forceMediaVolumeToMax()
+            val depthPart = if (selection.containerUpgrade) {
+                "${encodingLabel(lastEncoding)} → ${encodingLabel(mixerFmt.encoding)}"
+            } else {
+                encodingLabel(mixerFmt.encoding)
+            }
+            val fullEncodingLabel = if (selection.monoToStereo) {
+                "$depthPart (Mono → Stereo)"
+            } else {
+                depthPart
+            }
             publishStatus(UsbAudioStatus(
                 usbDacConnected = true,
                 usbAttached = true,
@@ -495,14 +678,15 @@ object UsbAudioManager {
                 activeEncoding = mixerFmt.encoding,
                 // Honest label: the decoder hands the sink 16-bit PCM (float output is off), so
                 // when the DAC runs a wider container say "16-bit -> 32-bit", not just "32-bit".
-                encodingLabel = if (selection.containerUpgrade) {
-                    "${encodingLabel(lastEncoding)} → ${encodingLabel(mixerFmt.encoding)}"
-                } else {
-                    encodingLabel(mixerFmt.encoding)
+                encodingLabel = fullEncodingLabel,
+                volumeForcedToMax = atMaxVolume,
+                reason = when {
+                    !atMaxVolume -> "volume_not_max"
+                    selection.lossy -> "active_float_quantized"
+                    selection.containerUpgrade || selection.monoToStereo -> "active_container_upgrade"
+                    else -> "active"
                 },
-                volumeForcedToMax = volumeForcedToMax,
-                reason = if (selection.containerUpgrade) "active_container_upgrade" else "active",
-                failureReason = "active"
+                failureReason = if (atMaxVolume) "active" else "volume_not_max"
             ))
         } else {
             clearApplied()
@@ -526,12 +710,18 @@ object UsbAudioManager {
         else -> ""
     }
 
-    private fun forceMediaVolumeToMax() {
-        if (prefs?.getUsbForceMaxVolume() != true) return
-        val am = audioManager ?: return
-        try {
+    private fun forceMediaVolumeToMax(): Boolean {
+        val am = audioManager ?: return false
+        if (mixerController?.isVolumeFixed() == true) {
+            return true
+        }
+        return try {
             val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
             val current = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            if (prefs?.getUsbForceMaxVolume() != true) {
+                restoreMediaVolume()
+                return am.getStreamVolume(AudioManager.STREAM_MUSIC) >= max
+            }
             if (!volumeForcedToMax) {
                 savedVolumeIndex = current
                 prefs?.setUsbSavedVolumeIndex(current)
@@ -540,7 +730,10 @@ object UsbAudioManager {
             if (current != max) {
                 am.setStreamVolume(AudioManager.STREAM_MUSIC, max, 0)
             }
-        } catch (_: Exception) {}
+            am.getStreamVolume(AudioManager.STREAM_MUSIC) >= max
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun restoreMediaVolume() {
@@ -560,7 +753,33 @@ object UsbAudioManager {
 
     fun clearApplied() {
         containerUpgradeTarget = 0
+        channelUpgradeToStereo = false
         mixerController?.resetMixer()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private object Api31Impl {
+        private var modeListener: AudioManager.OnModeChangedListener? = null
+
+        fun registerModeListener(context: Context, am: AudioManager?, onModeChanged: () -> Unit) {
+            if (am == null) return
+            try {
+                val listener = AudioManager.OnModeChangedListener { _ ->
+                    try {
+                        onModeChanged()
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Audio mode listener failed", e)
+                    }
+                }
+                modeListener = listener
+                am.addOnModeChangedListener(
+                    androidx.core.content.ContextCompat.getMainExecutor(context),
+                    listener,
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed registering audio mode listener", e)
+            }
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
