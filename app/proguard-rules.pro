@@ -96,6 +96,10 @@
 -keep class com.alananasss.kittytune.data.messages.** { *; }
 # Its field names are those of the backup file: renamed, a release build refused the backups it had just made.
 -keep class com.alananasss.kittytune.data.FullBackupData { *; }
+# Lists kept on disk as JSON: renamed differently in the next build, they could not be read after an update.
+-keep class com.alananasss.kittytune.data.HeardStream { *; }
+-keep class com.alananasss.kittytune.ui.widget.CommunityWidgetRepo$CommunityWidgetTrack { *; }
+-keep class com.alananasss.kittytune.ui.widget.CommunityWidgetRepo$Source { *; }
 -keep class com.alananasss.kittytune.data.sync.** { *; }
 -keep class com.alananasss.kittytune.ui.player.** { *; }
 -keep class com.alananasss.kittytune.ui.history.** { *; }
