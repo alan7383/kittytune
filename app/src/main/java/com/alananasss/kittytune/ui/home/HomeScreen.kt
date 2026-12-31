@@ -3835,7 +3835,17 @@ fun SearchResultsList(
                                 } else if (addToQueue) {
                                     playerViewModel.addToQueue(tracks)
                                 } else {
-                                    playerViewModel.playPlaylist(tracks, 0)
+                                    playerViewModel.playPlaylist(
+                                        tracks,
+                                        0,
+                                        PlaybackContext(
+                                            context.getString(R.string.context_playlist, playlist.title.orEmpty()),
+                                            playlist.id.toString(),
+                                            playlist.artworkUrl,
+                                            artistName = playlist.user?.username,
+                                            isVerified = playlist.user?.verified == true
+                                        )
+                                    )
                                 }
                             }
                         }
