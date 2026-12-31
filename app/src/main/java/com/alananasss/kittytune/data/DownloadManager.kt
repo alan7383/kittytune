@@ -1749,7 +1749,7 @@ object DownloadManager {
             val userId = user.numericId
             val isSpotifyArtist = user.urn?.startsWith("spotify") == true || user.permalink?.length == 22
             val isOtherExternalArtist = user.urn?.let {
-                it.startsWith("deezer:") || it.startsWith("tidal:") || it.startsWith("qobuz:") || it.startsWith("vk:")
+                it.startsWith("deezer:") || it.startsWith("tidal:") || it.startsWith("qobuz:") || it.startsWith("vk:") || it.startsWith("youtube:")
             } == true
             if (isOtherExternalArtist) return@launch
             val isSaved = dao.getArtist(userId) != null

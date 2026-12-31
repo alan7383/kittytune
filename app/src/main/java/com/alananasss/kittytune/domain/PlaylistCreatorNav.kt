@@ -31,7 +31,8 @@ fun playlistCreatorNavId(creator: User?): String? {
             rawUrn.startsWith("spotify:user:", ignoreCase = true) -> return null
             rawUrn.startsWith("deezer:artist:", ignoreCase = true) ||
                 rawUrn.startsWith("tidal:artist:", ignoreCase = true) ||
-                rawUrn.startsWith("qobuz:artist:", ignoreCase = true) -> {
+                rawUrn.startsWith("qobuz:artist:", ignoreCase = true) ||
+                rawUrn.startsWith("youtube:artist:", ignoreCase = true) -> {
                 val tail = rawUrn.substringAfterLast(':')
                 return if (tail.isBlank() || tail == "0") null else rawUrn
             }
