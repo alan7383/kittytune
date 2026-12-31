@@ -19,7 +19,9 @@
     import com.alananasss.kittytune.utils.NetworkUtils
     import com.zionhuang.innertube.YouTube
     import com.zionhuang.innertube.models.SongItem
+    import kotlinx.coroutines.CoroutineScope
     import kotlinx.coroutines.Dispatchers
+    import kotlinx.coroutines.SupervisorJob
     import kotlinx.coroutines.async
     import kotlinx.coroutines.withContext
     import okhttp3.Cookie
@@ -144,6 +146,9 @@
          * too narrow for a snippet or a teaser to slip through.
          */
         private const val DURATION_TOLERANCE_SEC = 12L
+
+        /** Where [raceInOrder] runs its attempts, so a loser can end on its own after the winner is returned. */
+        private val providerRaceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         fun isRestricted(track: Track): Boolean {
             return track.policy == "SNIP" ||
@@ -647,8 +652,10 @@
         internal suspend fun <T : Any> raceInOrder(
             attempts: List<suspend () -> T?>,
             graceMs: Long = PROVIDER_PRIORITY_GRACE_MS,
-        ): T? = kotlinx.coroutines.coroutineScope {
-            val running = attempts.map { attempt -> async(Dispatchers.IO) { attempt() } }
+        ): T? {
+            // Not coroutineScope {}: that returns only once every loser has ended, and one stuck in a blocking
+            // call (Qobuz, NewPipe) does not hear the cancellation.
+            val running = attempts.map { attempt -> providerRaceScope.async { attempt() } }
             var answeredBelowAtMs: Long? = null
             try {
                 while (true) {
@@ -660,15 +667,14 @@
                         }
                         @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
                         val result = runCatching { attempt.getCompleted() }.getOrNull() ?: continue
-                        if (!waitingAbove) return@coroutineScope result
+                        if (!waitingAbove) return result
                         val since = answeredBelowAtMs ?: System.currentTimeMillis().also { answeredBelowAtMs = it }
-                        if (System.currentTimeMillis() - since >= graceMs) return@coroutineScope result
+                        if (System.currentTimeMillis() - since >= graceMs) return result
                         break
                     }
-                    if (running.all { it.isCompleted }) return@coroutineScope null
+                    if (running.all { it.isCompleted }) return null
                     kotlinx.coroutines.delay(RACE_POLL_MS)
                 }
-                null
             } finally {
                 running.forEach { it.cancel() }
             }
