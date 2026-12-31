@@ -2302,7 +2302,7 @@ class PlayerPreferences(context: Context) {
     fun setAutoplayEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_AUTOPLAY_STATION, enabled) }
 
     /** Similar songs are already in the queue before it runs out, instead of only once it has. */
-    fun getAutoplayAheadEnabled(): Boolean = prefs.getBoolean(KEY_AUTOPLAY_AHEAD, true)
+    fun getAutoplayAheadEnabled(): Boolean = prefs.getBoolean(KEY_AUTOPLAY_AHEAD, false)
     fun setAutoplayAheadEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_AUTOPLAY_AHEAD, enabled) }
 
     /** Which songs of the saved queue autoplay put there. */
