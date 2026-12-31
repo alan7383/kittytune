@@ -28,6 +28,16 @@ class StreamProviderRaceTest {
     }
 
     @Test
+    fun `a first source stuck in a blocking call does not hold up the answer`() = runBlocking {
+        // Qobuz and Deezer resolve with blocking calls, which cancel() cannot interrupt.
+        val blocking: suspend () -> String? = { Thread.sleep(3_000); "first" }
+        val started = System.currentTimeMillis()
+        val result = StreamResolver.raceInOrder(listOf(blocking, after(10, "second")), graceMs = 200)
+        assertEquals("second", result)
+        assertTrue(System.currentTimeMillis() - started < 2_000)
+    }
+
+    @Test
     fun `sources without the track are skipped`() = runBlocking {
         assertEquals("third", StreamResolver.raceInOrder(listOf(after(10, null), after(20, null), after(30, "third"))))
         assertNull(StreamResolver.raceInOrder(listOf(after(10, null), after(20, null))))
