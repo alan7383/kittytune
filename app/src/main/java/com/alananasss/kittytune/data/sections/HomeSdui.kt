@@ -122,7 +122,7 @@ object HomeSdui {
 
         fun executeCall(bearer: String): JsonObject? {
             return client.newCall(buildRequest(bearer)).execute().use { response ->
-                if (response.code == 401 || response.code == 403) {
+                if (response.code == 401) {
                     val refreshed = SessionManager.refreshSessionBlocking(context, staleToken = bearer, timeoutMs = 12_000L)
                     if (!refreshed.isNullOrBlank() && refreshed != bearer) {
                         return@use client.newCall(buildRequest(refreshed)).execute().use { retry ->

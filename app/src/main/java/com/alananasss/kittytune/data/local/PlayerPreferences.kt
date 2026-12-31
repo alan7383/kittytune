@@ -874,6 +874,10 @@ class PlayerPreferences(context: Context) {
     fun isSyncDisclaimerDismissed(): Boolean = prefs.getBoolean(KEY_SYNC_DISCLAIMER_DISMISSED, false)
     fun setSyncDisclaimerDismissed(dismissed: Boolean) = prefs.edit { putBoolean(KEY_SYNC_DISCLAIMER_DISMISSED, dismissed) }
 
+    /** Whether the playlists the user made are shared with paired devices. */
+    fun getSyncPlaylistsEnabled(): Boolean = prefs.getBoolean("sync_playlists_enabled", true)
+    fun setSyncPlaylistsEnabled(enabled: Boolean) = prefs.edit { putBoolean("sync_playlists_enabled", enabled) }
+
     fun getSyncLikesEnabled(): Boolean = prefs.getBoolean(KEY_SYNC_LIKES, true)
     fun setSyncLikesEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_SYNC_LIKES, enabled) }
 
@@ -2302,7 +2306,7 @@ class PlayerPreferences(context: Context) {
     fun setAutoplayEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_AUTOPLAY_STATION, enabled) }
 
     /** Similar songs are already in the queue before it runs out, instead of only once it has. */
-    fun getAutoplayAheadEnabled(): Boolean = prefs.getBoolean(KEY_AUTOPLAY_AHEAD, true)
+    fun getAutoplayAheadEnabled(): Boolean = prefs.getBoolean(KEY_AUTOPLAY_AHEAD, false)
     fun setAutoplayAheadEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_AUTOPLAY_AHEAD, enabled) }
 
     /** Which songs of the saved queue autoplay put there. */

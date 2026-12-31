@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Computer
@@ -85,6 +86,7 @@ import com.alananasss.kittytune.ui.common.hapticClickable
 import com.alananasss.kittytune.ui.common.QrCodeGenerator
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.sync.KnownDevice
+import com.alananasss.kittytune.data.sync.NetLog
 import com.alananasss.kittytune.data.sync.SyncClient
 import com.alananasss.kittytune.data.sync.SyncDiscovery
 import com.alananasss.kittytune.data.sync.SyncLikes
@@ -98,7 +100,9 @@ import com.alananasss.kittytune.ui.common.SettingsGroupTitle
 import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.common.SettingsScaffold
 import com.alananasss.kittytune.ui.common.getSettingsShape
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /**
@@ -388,6 +392,9 @@ private fun MyCodeSheet(onDismiss: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            runCatching { SyncLog.prepareForPairing() }.onFailure { NetLog.w("sync", "Cannot prepare pairing", it) }
+        }
         if (!SyncService.startForPairing()) {
             listenerFailed = true
             return@LaunchedEffect
@@ -492,6 +499,7 @@ fun SyncOptionsScreen(onBackClick: () -> Unit) {
     val context = LocalContext.current
     val playerPrefs = remember { PlayerPreferences(context) }
     var likesSyncEnabled by remember { mutableStateOf(playerPrefs.getSyncLikesEnabled()) }
+    var playlistsSyncEnabled by remember { mutableStateOf(playerPrefs.getSyncPlaylistsEnabled()) }
     var playbackSyncEnabled by remember { mutableStateOf(SyncPlayback.enabled) }
 
     SettingsScaffold(title = stringResource(R.string.sync_options_title), onBackClick = onBackClick) { padding ->
@@ -512,7 +520,7 @@ fun SyncOptionsScreen(onBackClick: () -> Unit) {
                         title = stringResource(R.string.sync_likes_title),
                         subtitle = stringResource(R.string.sync_likes_sub),
                         icon = Icons.Rounded.Favorite,
-                        shape = getSettingsShape(2, 0),
+                        shape = getSettingsShape(3, 0),
                         hasSwitch = true,
                         switchState = likesSyncEnabled,
                         onSwitchChange = {
@@ -528,10 +536,28 @@ fun SyncOptionsScreen(onBackClick: () -> Unit) {
                         }
                     )
                     SettingsItem(
+                        title = stringResource(R.string.sync_playlists_title),
+                        subtitle = stringResource(R.string.sync_playlists_sub),
+                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                        shape = getSettingsShape(3, 1),
+                        hasSwitch = true,
+                        switchState = playlistsSyncEnabled,
+                        onSwitchChange = {
+                            playlistsSyncEnabled = it
+                            playerPrefs.setSyncPlaylistsEnabled(it)
+                            if (it) {
+                                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                    runCatching { com.alananasss.kittytune.data.sync.SyncApply.replayPlaylists() }
+                                    SyncScheduler.triggerImmediateSync("playlists enabled")
+                                }
+                            }
+                        }
+                    )
+                    SettingsItem(
                         title = stringResource(R.string.sync_playback_title),
                         subtitle = stringResource(R.string.sync_playback_sub),
                         icon = Icons.Rounded.Sync,
-                        shape = getSettingsShape(2, 1),
+                        shape = getSettingsShape(3, 2),
                         hasSwitch = true,
                         switchState = playbackSyncEnabled,
                         onSwitchChange = {

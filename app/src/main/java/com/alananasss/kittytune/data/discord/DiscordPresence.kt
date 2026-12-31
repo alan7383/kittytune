@@ -143,6 +143,7 @@ internal fun buildDiscordTrackPresence(
     anonymousLabel: String = "Listening to music",
     anonymousStateLabel: String = "Anonymous mode",
     nowMs: Long = System.currentTimeMillis(),
+    cover: String? = DiscordArtwork.named(track),
 ): DiscordPresenceActivity {
     if (DiscordPresenceOption.ANONYMOUS in options) {
         val name = if (mode == DiscordStatusDisplay.SOUNDCLOUD) "SoundCloud" else "KittyTune"
@@ -191,7 +192,7 @@ internal fun buildDiscordTrackPresence(
 
     val publicTrack = !track.sharing.equals("private", ignoreCase = true) && track.secretToken.isNullOrBlank()
     val artworkUrl = if (publicTrack && DiscordPresenceOption.COVER in options) {
-        track.fullResArtwork.takeUnless { it.contains("picsum.photos") }?.let(::publicPresenceUrl)
+        publicPresenceUrl(cover)?.takeIf { it.length <= DiscordArtwork.MAX_URL_LENGTH }
     } else null
     val publicEffects = effects.takeIf { DiscordPresenceOption.EFFECTS in options }
     val artworkDescription = listOfNotNull(contextName, publicEffects)

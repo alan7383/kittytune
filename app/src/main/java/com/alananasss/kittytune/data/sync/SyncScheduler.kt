@@ -175,9 +175,11 @@ object SyncScheduler {
      */
     suspend fun syncAll(reason: String = "manual"): Int = gate.withLock {
         val devices = SyncPeers.all().filter { it.canDial }
-        if (devices.isEmpty()) return@withLock 0
+        // Signed out by SoundCloud: the devices wait for the account to be back.
+        if (devices.isEmpty() || SyncLog.sessionPaused) return@withLock 0
 
         _isSyncing.value = true
+        SyncPlaylists.capture(force = true)
         try {
             var succeeded = 0
             for (device in devices) {
@@ -205,6 +207,7 @@ object SyncScheduler {
             succeeded
         } finally {
             _isSyncing.value = false
+            SyncPlaylists.publishSoon()
         }
     }
 

@@ -10,17 +10,6 @@ import java.util.Base64
 internal object OAuthTokens {
 
     /**
-     * Errors saying our request is wrong, not that the session is over. They must never log anyone
-     * out: a bad client id would otherwise end every user's session at once.
-     */
-    private val CLIENT_SIDE_ERRORS = setOf(
-        "invalid_client",
-        "invalid_request",
-        "unauthorized_client",
-        "unsupported_grant_type",
-    )
-
-    /**
      * Expiry of a JWT access token, or null for anything else. The official app tells the two token
      * kinds apart this way: an expiring token is a JWT carrying `exp`, a non-expiring one is opaque.
      * The `scope` can't be used for that: it is a list ("* upload non-expiring"), not a single value.
@@ -33,12 +22,12 @@ internal object OAuthTokens {
         }.getOrNull()
     }
 
-    /** True when the server says this refresh token is dead, so only a new login can recover. */
-    fun isRefreshTokenDead(httpCode: Int, responseBody: String?): Boolean {
-        if (httpCode != 400) return false
-        val error = runCatching {
-            JsonParser.parseString(responseBody.orEmpty()).asJsonObject.get("error")?.asString
-        }.getOrNull()
-        return error !in CLIENT_SIDE_ERRORS
-    }
+    /**
+     * True when the server says this refresh token is dead. The official app takes any 400 for that; here
+     * only the answer SoundCloud gives for a dead token counts, so that an error page or a request it
+     * did not like signs nobody out.
+     */
+    fun isRefreshTokenDead(httpCode: Int, responseBody: String?): Boolean =
+        httpCode == 400 &&
+            runCatching { org.json.JSONObject(responseBody.orEmpty()).optString("error") }.getOrDefault("") == "invalid_grant"
 }

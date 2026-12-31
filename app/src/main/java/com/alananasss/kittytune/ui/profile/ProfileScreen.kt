@@ -1609,6 +1609,7 @@ fun ProfileSectionScreen(
     }
 
     when (section) {
+        LIKED_BY_YOU -> LikedByYouScreen(userId.toLongOrNull() ?: user?.id ?: 0L, playerViewModel, onBackClick)
         "releases_all", "latest" -> {
             AllReleasesScreen(
                 title = stringResource(R.string.home_from_your_artists),

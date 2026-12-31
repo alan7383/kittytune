@@ -85,6 +85,16 @@ class PlaybackService : MediaLibraryService() {
     private var updateJob: Job? = null
     private var discordJob: Job? = null
     private var discordRpc: DiscordRPC? = null
+    private val discordArtwork by lazy {
+        com.alananasss.kittytune.data.discord.DiscordArtwork(
+            loads = { com.alananasss.kittytune.data.discord.DiscordArtwork.loads(com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient(this), it) },
+            current = {
+                com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                    .fetchTracksByIds(com.alananasss.kittytune.data.network.RetrofitClient.create(this), listOf(it)).firstOrNull()
+            },
+            saved = { com.alananasss.kittytune.data.local.AppDatabase.getDatabase(this).downloadDao().getTrack(it)?.artworkUrl },
+        )
+    }
     private val discordAnonymousClock = com.alananasss.kittytune.data.discord.DiscordAnonymousClock()
     private var automotiveLyricsJob: Job? = null
     private var automotiveLyricsGeneration = 0
@@ -301,6 +311,8 @@ class PlaybackService : MediaLibraryService() {
         val token = prefs.getDiscordToken()
         val enabled = prefs.getDiscordRpcEnabled()
         if (enabled && !token.isNullOrEmpty()) {
+            // Another account was connected since.
+            if (discordRpc?.token != token) closeDiscordRpc()
             if (discordRpc == null) discordRpc = DiscordRPC(token)
         } else closeDiscordRpc()
     }
@@ -330,16 +342,7 @@ class PlaybackService : MediaLibraryService() {
         }
         if (!showTrack && browsing == null) {
             discordAnonymousClock.onPaused()
-            val rpc = discordRpc ?: return
-            discordJob = serviceScope.launch(Dispatchers.IO) {
-                try {
-                    withTimeoutOrNull(1_500) { rpc.clearActivity() }
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    android.util.Log.w("PlaybackService", "Unable to clear Discord activity", error)
-                }
-            }
+            discordRpc?.clearActivity()
             return
         }
 
@@ -367,10 +370,11 @@ class PlaybackService : MediaLibraryService() {
         val anonymousStartMs = if (anonymousMode && showTrack && playing) discordAnonymousClock.startTimestampMs() else null
         val anonymousLabel = getString(R.string.discord_presence_anonymous_listening)
         val anonymousStateLabel = getString(R.string.discord_presence_anonymous_state)
+        val sampledAtMs = System.currentTimeMillis()
 
         discordJob = serviceScope.launch(Dispatchers.IO) {
             delay(500)
-            val activity = if (showTrack && track != null) {
+            fun activity(cover: String?) = if (showTrack && track != null) {
                 val effects = if (!anonymousMode && DiscordPresenceOption.EFFECTS in options) {
                     summarizeDiscordEffects(prefs.getLastEffects(), prefs.getEqualizerState())
                 } else null
@@ -380,6 +384,8 @@ class PlaybackService : MediaLibraryService() {
                     anonymousStartMs = anonymousStartMs,
                     anonymousLabel = anonymousLabel,
                     anonymousStateLabel = anonymousStateLabel,
+                    nowMs = sampledAtMs,
+                    cover = cover,
                 )
             } else if (browsing != null) {
                 buildDiscordBrowsingPresence(
@@ -387,8 +393,29 @@ class PlaybackService : MediaLibraryService() {
                     anonymousLabel = anonymousLabel,
                     anonymousStateLabel = anonymousStateLabel,
                 )
-            } else return@launch
-            withTimeoutOrNull(8_000) { rpc.updatePresence(activity) }
+            } else null
+
+            suspend fun publish(cover: String?): Boolean {
+                val next = activity(cover) ?: return true
+                return withTimeoutOrNull(8_000) { rpc.updatePresence(next) } ?: false
+            }
+            if (!showTrack || track == null || anonymousMode || DiscordPresenceOption.COVER !in options) {
+                publish(null)
+                return@launch
+            }
+            // A slow search does not hold the status back; the cover follows.
+            var searched = false
+            var found = withTimeoutOrNull(1_500) { discordArtwork.resolve(track).also { searched = true } }
+            var shown = if (searched) found else com.alananasss.kittytune.data.discord.DiscordArtwork.named(track)
+            var complete = publish(shown)
+            for (wait in longArrayOf(0, 5_000, 20_000, 60_000)) {
+                if (found != null && complete) break
+                if (wait == 0L && searched && complete) continue
+                delay(wait)
+                if (found == null) found = discordArtwork.resolve(track)
+                if (found != shown || !complete) complete = publish(found)
+                shown = found
+            }
         }
     }
 

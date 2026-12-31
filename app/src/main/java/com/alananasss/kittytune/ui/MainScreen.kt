@@ -3149,6 +3149,7 @@ fun MainScreen(
         // a single host here, above the window.
         com.alananasss.kittytune.ui.library.LikeAllPromptHost()
         com.alananasss.kittytune.ui.library.PlaylistRepostHost()
+        com.alananasss.kittytune.ui.library.CopyPlaylistHost()
         com.alananasss.kittytune.ui.library.DownloadPromptHost()
 
         // "Eat this playlist": the snake game, asked from any playlist menu or the wave card,

@@ -62,8 +62,12 @@ object SyncLog {
     private val sessionFile by lazy { SyncSessionFile(File(file.parentFile, file.name + ".session")) }
     val sessionPaused: Boolean get() = pauseRequested || (sessionFile.read()?.paused ?: prefs.getBoolean("session_paused", false))
 
+    /** Whether [endAccountSession] ran to its end since the app started, and so has nothing left to finish. */
+    private var sessionEnded = false
+
     @Synchronized fun endAccountSession() {
         pauseRequested = true
+        sessionEnded = false
         SyncLikes.discardPendingLikes()
         SyncScheduler.stop()
         SyncService.stop()
@@ -82,25 +86,65 @@ object SyncLog {
         receivedMarks = emptyMap()
         val nextDeviceId = UUID.randomUUID().toString()
         cachedDeviceId = nextDeviceId
-        val editor = prefs.edit().putString(KEY_DEVICE_ID, nextDeviceId).remove(KEY_MARKS).remove("cleared_local_seq")
+        val editor = prefs.edit().putString(KEY_DEVICE_ID, nextDeviceId).remove(KEY_MARKS).remove("cleared_local_seq").remove(KEY_SUSPENDED_ACCOUNT)
         prefs.all.keys
             .filter { it.startsWith("peer_marks_") || it.startsWith("peer_ranges_") }
             .forEach { editor.remove(it) }
         check(editor.commit()) { "Cannot rotate sync session" }
         sessionFile.write(SyncSessionState(nextDeviceId, true))
         loaded = true
+        sessionEnded = true
+    }
+
+    /**
+     * The session of [account] ended by itself. Nothing is exchanged while nobody is signed in, but the devices, the
+     * log and the pairing secret stay for [resumeAccountSession]: nobody asked to lose them (issue #223).
+     */
+    @Synchronized fun suspendAccountSession(account: Long) {
+        if (account == 0L) return endAccountSession()
+        if (sessionPaused) return
+        pauseRequested = true
+        sessionEnded = false
+        SyncLikes.discardPendingLikes()
+        check(prefs.edit().putString(KEY_SUSPENDED_ACCOUNT, account.toString()).putBoolean("session_paused", true).commit()) { "Cannot suspend sync" }
+        sessionFile.write(SyncSessionState(deviceId, true))
+        SyncScheduler.stop()
+        SyncService.stop()
+    }
+
+    /** [account] just signed in: its suspended session goes on, and another account's is ended for good. */
+    @Synchronized fun resumeAccountSession(account: Long) {
+        val suspended = prefs.getString(KEY_SUSPENDED_ACCOUNT, null)?.toLongOrNull() ?: return
+        if (account == 0L) return
+        if (account != suspended) return endAccountSession()
+        prefs.edit().remove(KEY_SUSPENDED_ACCOUNT).commit()
+        check(prefs.edit().putBoolean("session_paused", false).commit()) { "Cannot resume sync" }
+        sessionFile.write(SyncSessionState(deviceId, false))
+        pauseRequested = false
+        if (SyncPeers.isEmpty()) return
+        SyncScheduler.start()
+        SyncService.startIfWanted()
+    }
+
+    /**
+     * Finishes an interrupted logout before a pairing code is shown. Doing it once the other device calls would
+     * close the connection it waits on, and replace the secret and the device id its code was made of.
+     */
+    @Synchronized fun prepareForPairing() {
+        if (sessionPaused && !sessionEnded) endAccountSession()
     }
 
     @Synchronized fun beginPairedSession() {
         if (!sessionPaused) return
         // Retry an interrupted logout before allowing explicit pairing to send anything.
-        endAccountSession()
+        prepareForPairing()
         check(prefs.edit().putBoolean("session_paused", false).commit()) { "Cannot resume sync" }
         sessionFile.write(SyncSessionState(deviceId, false))
         pauseRequested = false
     }
 
     private const val KEY_DEVICE_ID = "device_id"
+    private const val KEY_SUSPENDED_ACCOUNT = "suspended_account"
     private const val KEY_DEVICE_NAME = "device_name"
     private const val KEY_MARKS = "marks"
 
@@ -141,6 +185,9 @@ object SyncLog {
     fun ofKind(kind: String): List<SyncEvent> { ensureLoaded(); return journal.ofKind(kind) }
 
     @Synchronized
+    internal fun ofKindExcept(kind: String, known: Set<String>): List<SyncEvent> { ensureLoaded(); return journal.ofKindExcept(kind, known) }
+
+    @Synchronized
     fun countKinds(kinds: Set<String>): Int { ensureLoaded(); return journal.countKinds(kinds) }
 
     @Synchronized
@@ -148,7 +195,8 @@ object SyncLog {
         ensureLoaded()
         // Filter before paging: a page of held-back likes must not crowd out listening history.
         return journal.eventsToSend(marks, peerDeviceId, peerRanges = ranges,
-            includeFavorites = com.alananasss.kittytune.data.local.PlayerPreferences().getSyncLikesEnabled())
+            includeFavorites = com.alananasss.kittytune.data.local.PlayerPreferences().getSyncLikesEnabled(),
+            includePlaylists = com.alananasss.kittytune.data.local.PlayerPreferences().getSyncPlaylistsEnabled())
     }
 
     /**
@@ -175,7 +223,8 @@ object SyncLog {
 
     @Synchronized
     fun appendBatch(items: List<BatchItem>): List<SyncEvent> {
-        check(!sessionPaused) { "Sync is paused until explicit pairing" }
+        // Removed while signed out by SoundCloud: said once the account is back, or the song would come back too.
+        check(!sessionPaused || items.all { it.kind == SyncKinds.PLAYLIST } && prefs.getString(KEY_SUSPENDED_ACCOUNT, null) != null) { "Sync is paused until explicit pairing" }
         if (items.isEmpty()) return emptyList()
         ensureLoaded()
         var currentSeq = nextSyncSequence((maxSeqByDevice[deviceId] ?: 0L), sequenceFloor.read())

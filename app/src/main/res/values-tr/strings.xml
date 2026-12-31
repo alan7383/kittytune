@@ -2562,6 +2562,8 @@
     <string name="account_vk_qr_same_device_hint">Girişi ikinci bir cihaza gerek kalmadan onaylayabilmen için VK uygulamasını açar.</string>
     <string name="sync_likes_title">Favorileri ve Çalma Listelerini Eşitle</string>
     <string name="sync_likes_sub">Beğenilen parçaları ve çalma listelerini telefon ile PC arasında anında paylaş</string>
+    <string name="sync_playlists_title">Çalma listelerin</string>
+    <string name="sync_playlists_sub">Oluşturduğun çalma listeleri, her değişiklikle birlikte diğer cihazlarında görünür</string>
     <string name="sync_disclaimer_title">SoundCloud Hesap Eşitlemesi</string>
     <string name="sync_disclaimer_body">SoundCloud parçaları için mobilde ve PC\'de aynı SoundCloud hesabına giriş yapmak, beğenilerini ve çalma listelerini eşitlemenin en kararlı ve kusursuz yoludur. Bununla birlikte, bu doğrudan Wi-Fi eşitlemesi SoundCloud\'da barındırılmayan YouTube, VK, Spotify parçaları veya yerel dosyalar için özel olarak tasarlanmıştır ve son derece kullanışlıdır.</string>
     <string name="sync_disclaimer_dont_show_again">Tekrar gösterme</string>
@@ -5439,4 +5441,14 @@
     <string name="auto_download_state_full">Yer kalmadı, %d kaldı</string>
     <string name="auto_download_state_stopped">Uygulama yeniden açılana kadar durduruldu</string>
     <string name="auto_download_state_retrying">Bir sorun oluştu, yakında yeniden denenecek</string>
+    <string name="liked_by_you">Beğendiklerin</string>
+    <string name="liked_by_you_empty">Artık hiçbir şarkısını beğenmiyorsun.</string>
+    <string name="playlist_copy">Çalma listesini kopyala</string>
+    <string name="playlist_copy_name">%1$s kopyası</string>
+    <string name="playlist_copy_action">Kopyala</string>
+    <string name="playlist_copy_public">Herkese açık yap</string>
+    <string name="playlist_copy_public_desc">SoundCloud\'da herkes görebilir</string>
+    <string name="playlist_copied">%1$s kitaplığına eklendi</string>
+    <string name="playlist_copy_failed">Çalma listesi kopyalanamadı. Daha sonra tekrar dene.</string>
+    <string name="playlist_copy_offline">İnternet bağlantını kontrol et.</string>
 </resources>

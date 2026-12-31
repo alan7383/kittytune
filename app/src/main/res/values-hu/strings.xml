@@ -2532,6 +2532,8 @@
     <string name="sync_just_now">épp most</string>
     <string name="sync_last_synced">Utoljára szinkronizálva: %1$s</string>
     <string name="sync_likes_sub">Kedvelt számok és lejátszási listák azonnali megosztása telefon és számítógép között</string>
+    <string name="sync_playlists_title">Saját lejátszási listák</string>
+    <string name="sync_playlists_sub">Az általad készített listák minden módosítással megjelennek a többi eszközödön</string>
     <string name="sync_likes_title">Kedvencek és lejátszási listák szinkronizálása</string>
     <string name="sync_listener">Kapcsolatok fogadása</string>
     <string name="sync_listener_sub">Lehetővé teszi, hogy a számítógép maga indítson szinkronizálást, ahelyett, hogy megvárná ezt a telefont. Csak akkor működik, amikor a KittyTune fut.</string>
@@ -5446,4 +5448,14 @@
     <string name="auto_download_state_full">Nincs több hely, még %d van hátra</string>
     <string name="auto_download_state_stopped">Leállítva az app következő indításáig</string>
     <string name="auto_download_state_retrying">Hiba történt, hamarosan újrapróbáljuk</string>
+    <string name="liked_by_you">Általad kedvelt</string>
+    <string name="liked_by_you_empty">Már egyik számát sem kedveled.</string>
+    <string name="playlist_copy">Lejátszási lista másolása</string>
+    <string name="playlist_copy_name">%1$s másolata</string>
+    <string name="playlist_copy_action">Másolás</string>
+    <string name="playlist_copy_public">Legyen nyilvános</string>
+    <string name="playlist_copy_public_desc">Mindenki láthatja a SoundCloudon</string>
+    <string name="playlist_copied">%1$s hozzáadva a könyvtáradhoz</string>
+    <string name="playlist_copy_failed">Nem sikerült másolni a listát. Próbáld újra később.</string>
+    <string name="playlist_copy_offline">Ellenőrizd az internetkapcsolatot.</string>
 </resources>

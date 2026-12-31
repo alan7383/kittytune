@@ -379,13 +379,15 @@ internal fun ArtistHero(
                     displayLocale = locale,
                 )?.let { Icons.Rounded.Place to it },
             )
-            if (facts.isNotEmpty()) {
+            val likedByYou = rememberLikedByYou(if (profileViewModel.isExternalProfile || profileViewModel.isCurrentUser) 0L else user.id)
+            if (facts.isNotEmpty() || likedByYou.isNotEmpty()) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     facts.forEach { (icon, text) -> ArtistFactPill(icon, text) }
                     KnownFollowersPill(profileViewModel.social, onPerson = playerViewModel::navigateToArtist)
+                    LikedByYouSection(likedByYou.size, user.avatarUrl, onOpen = { onNavigate("profile_section/${user.id}/$LIKED_BY_YOU") })
                 }
             }
             if (about != null) {

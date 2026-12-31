@@ -72,7 +72,7 @@ Thanks to everyone who has worked on the app, sent in bugs or helped with transl
 - Playback and YouTube · [Media3](https://github.com/androidx/media), [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor), [InnerTune](https://github.com/z-huang/InnerTune), [ViMusic](https://github.com/vfsfitvnm/ViMusic), [Metrolist](https://github.com/MetrolistGroup/Metrolist), [OuterTune](https://github.com/DD3Boh/OuterTune)
 - Metadata and lyrics · [SpotifyScraper](https://github.com/AliAkhtari78/SpotifyScraper), [Spotify Canvas API](https://github.com/Paxsenix0/Spotify-Canvas-API), [LRCLIB](https://lrclib.net/), [Better Lyrics](https://better-lyrics.boidu.dev), [SimpMusic](https://github.com/maxrave-dev/SimpMusic)
 - Recognition and loudness · [SongRec](https://github.com/marin-m/SongRec), [MusicRecognizer](https://github.com/aleksey-saenko/MusicRecognizer), [libebur128](https://github.com/jiixyj/libebur128)
-- Discord and UI · [Kizzy](https://github.com/dead8309/Kizzy), [smooth-corner-rect](https://github.com/racra/smooth-corner-rect-android-compose), [AboutLibraries](https://github.com/mikepenz/AboutLibraries)
+- Discord and UI · [smooth-corner-rect](https://github.com/racra/smooth-corner-rect-android-compose), [AboutLibraries](https://github.com/mikepenz/AboutLibraries)
 
 </details>
 

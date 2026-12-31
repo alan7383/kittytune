@@ -581,6 +581,13 @@ interface SoundCloudApi {
         @Body request: PlaylistCreateRequest
     ): retrofit2.Response<com.google.gson.JsonElement>
 
+    /** A new playlist of the account with the songs of [urn]: one of its own, or a SoundCloud mix or station. */
+    @POST("https://api-mobile.soundcloud.com/playlists/{urn}/copy")
+    suspend fun copyPlaylist(
+        @Path("urn") urn: String,
+        @Body request: PlaylistCopyRequest
+    ): retrofit2.Response<com.google.gson.JsonElement>
+
     @GET("https://api-v2.soundcloud.com/search/suggest/tags")
     suspend fun searchTags(
         @Query("q") query: String,

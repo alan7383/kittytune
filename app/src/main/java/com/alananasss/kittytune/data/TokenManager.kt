@@ -52,7 +52,9 @@ class TokenManager(private val context: Context) {
             putLong(KEY_LAST_VALIDATED_AT, now)
             putLong(KEY_TOKEN_EXPIRES_AT, expiresAt)
             putBoolean(KEY_IS_GUEST_MODE, false)
-        }.apply()
+            // Written before going on: the previous refresh token is already spent, so losing this one
+            // to a killed process would end the session.
+        }.commit()
         if (wasGuestOrSignedOut) {
             com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
             com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
@@ -139,8 +141,13 @@ class TokenManager(private val context: Context) {
         com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
     }
 
-    fun logout() {
-        runCatching { com.alananasss.kittytune.data.sync.SyncLog.endAccountSession() }
+    /**
+     * @param lost the session ended by itself, and was not left. Signing back in to the same account then finds its
+     *   paired devices again (issue #223).
+     */
+    fun logout(lost: Boolean = false) {
+        val account = if (lost) com.alananasss.kittytune.data.local.PlayerPreferences(context).getCachedUserId() else 0L
+        runCatching { com.alananasss.kittytune.data.sync.SyncLog.suspendAccountSession(account) }
             .onFailure { android.util.Log.e("SyncSession", "Sync session remains suspended", it) }
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()

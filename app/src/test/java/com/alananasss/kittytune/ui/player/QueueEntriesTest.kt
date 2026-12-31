@@ -125,4 +125,15 @@ class QueueEntriesTest {
             if (current >= 0) assertTrue(current in visible)
         }
     }
+
+    @Test fun autoplaysSongsComeUnderTheirOwnHeading() {
+        val songs = queue.take(6)
+        val items = queueListItems(songs, 1, true, autoplayFrom = 4)
+        assertEquals(2, items.filterIsInstance<QueueListItem.UpNextHeader>().single().count)
+        assertEquals(4, (items[items.indexOf(QueueListItem.AutoplayHeader(true)) + 1] as QueueListItem.TrackItem).queueIndex)
+        assertEquals("nothing added yet: the switch closes the queue", QueueListItem.AutoplayHeader(false), queueListItems(songs, 1, true, autoplayFrom = 6).last())
+        val playingAdded = queueListItems(songs, 4, true, autoplayFrom = 5)
+        assertFalse("nothing picked is left", playingAdded.any { it is QueueListItem.UpNextHeader })
+        assertFalse("no say in this queue", queueListItems(songs, 1, true).any { it is QueueListItem.AutoplayHeader })
+    }
 }

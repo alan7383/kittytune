@@ -2445,6 +2445,8 @@
     <string name="account_vk_qr_same_device_hint">Ouvre l\'application VK pour approuver la connexion sans second appareil.</string>
     <string name="sync_likes_title">Synchroniser les favoris et playlists</string>
     <string name="sync_likes_sub">Partager instantanément vos titres likés et playlists entre téléphone et PC</string>
+    <string name="sync_playlists_title">Tes playlists</string>
+    <string name="sync_playlists_sub">Les playlists que tu crées apparaissent sur tes autres appareils, avec chaque modification</string>
     <string name="sync_disclaimer_title">Synchronisation compte SoundCloud</string>
     <string name="sync_disclaimer_body">Pour les morceaux SoundCloud, vous connecter simplement avec le même compte SoundCloud sur mobile et PC reste la méthode la plus stable et fluide pour retrouver vos favoris. Cette synchronisation directe en Wi-Fi est en revanche indispensable et très pratique pour tous vos titres likés provenant de YouTube, VK, Spotify ou de fichiers locaux non hébergés sur SoundCloud.</string>
     <string name="sync_disclaimer_dont_show_again">Ne plus afficher</string>
@@ -5452,4 +5454,14 @@
     <string name="auto_download_state_full">Plus de place, %d restants</string>
     <string name="auto_download_state_stopped">Arrêté jusqu’au prochain lancement de l’app</string>
     <string name="auto_download_state_retrying">Un problème est survenu, nouvel essai bientôt</string>
+    <string name="liked_by_you">Tes titres aimés</string>
+    <string name="liked_by_you_empty">Tu n\'aimes plus aucun de ses titres.</string>
+    <string name="playlist_copy">Copier la playlist</string>
+    <string name="playlist_copy_name">Copie de %1$s</string>
+    <string name="playlist_copy_action">Copier</string>
+    <string name="playlist_copy_public">Rendre publique</string>
+    <string name="playlist_copy_public_desc">Visible par tout le monde sur SoundCloud</string>
+    <string name="playlist_copied">%1$s ajoutée à ta bibliothèque</string>
+    <string name="playlist_copy_failed">Impossible de copier la playlist. Réessaie plus tard.</string>
+    <string name="playlist_copy_offline">Vérifie ta connexion à Internet.</string>
 </resources>
