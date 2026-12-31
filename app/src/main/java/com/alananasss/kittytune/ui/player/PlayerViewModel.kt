@@ -5755,6 +5755,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 loadBlockedUsers()
                 currentUser = me
                 playerPrefs.setCachedUserId(me.id)
+                withContext(Dispatchers.IO) {
+                    runCatching { com.alananasss.kittytune.data.sync.SyncLog.resumeAccountSession(me.id) }
+                }
                 playerPrefs.setCachedUsername(me.username)
                 playerPrefs.setCachedAvatarUrl(me.avatarUrl)
                 com.alananasss.kittytune.data.together.Together.defaultName = me.username

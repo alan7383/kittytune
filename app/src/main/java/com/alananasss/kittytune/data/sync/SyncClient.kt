@@ -134,6 +134,7 @@ object SyncClient {
     suspend fun exchange(rawPeer: PairingPayload): Result = withContext(Dispatchers.IO) {
         if (SyncLog.sessionPaused) return@withContext Result.Failed("Pair this account again to resume synchronization")
         val peer = rawPeer.normalized()
+        SyncPlaylists.capture()
         val (marks, events) = try {
             SyncLog.marks() to SyncLog.eventsToSend(SyncLog.peerMarks(peer.deviceId), peer.deviceId, SyncLog.peerRanges(peer.deviceId))
         } catch (failure: IOException) {

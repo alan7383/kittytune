@@ -1029,6 +1029,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                                 e.printStackTrace()
                             }
                         }
+                        // Its songs from other services, sent by another device, waited for this row (issue #223).
+                        if (createdResponse.any { it.id !in localPlaylistsById }) {
+                            runCatching { com.alananasss.kittytune.data.sync.SyncApply.replayPlaylists() }
+                        }
                     }
 
                     postsResponse.reposted.forEach { item ->

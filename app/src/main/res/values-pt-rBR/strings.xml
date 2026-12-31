@@ -2569,6 +2569,8 @@
     <string name="account_vk_qr_same_device_hint">Abre o app VK para aprovar o login usando apenas este dispositivo.</string>
     <string name="sync_likes_title">Sincronizar favoritos e playlists</string>
     <string name="sync_likes_sub">Compartilhe na hora faixas curtidas e playlists entre o celular e o computador</string>
+    <string name="sync_playlists_title">Suas playlists</string>
+    <string name="sync_playlists_sub">As playlists que você cria aparecem nos seus outros dispositivos, com cada alteração</string>
     <string name="sync_disclaimer_title">Sincronização da conta do SoundCloud</string>
     <string name="sync_disclaimer_body">Para faixas do SoundCloud, entrar na mesma conta no celular e no computador é a forma mais estável de sincronizar curtidas e playlists. A sincronização direta por Wi-Fi é especialmente útil para faixas do YouTube, VK, Spotify ou de arquivos locais que não estão no SoundCloud.</string>
     <string name="sync_disclaimer_dont_show_again">Não mostrar novamente</string>

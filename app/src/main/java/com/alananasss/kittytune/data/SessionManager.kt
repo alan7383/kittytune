@@ -408,7 +408,7 @@ object SessionManager {
         TokenManager(context).clearTokens()
         // scope runs on Main: logout() goes through CookieManager and the repositories' UI state.
         scope.launch {
-            TokenManager(context).logout()
+            TokenManager(context).logout(lost = true)
             _sessionEndedEvent.tryEmit(Unit)
         }
     }

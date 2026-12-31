@@ -141,8 +141,13 @@ class TokenManager(private val context: Context) {
         com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
     }
 
-    fun logout() {
-        runCatching { com.alananasss.kittytune.data.sync.SyncLog.endAccountSession() }
+    /**
+     * @param lost the session ended by itself, and was not left. Signing back in to the same account then finds its
+     *   paired devices again (issue #223).
+     */
+    fun logout(lost: Boolean = false) {
+        val account = if (lost) com.alananasss.kittytune.data.local.PlayerPreferences(context).getCachedUserId() else 0L
+        runCatching { com.alananasss.kittytune.data.sync.SyncLog.suspendAccountSession(account) }
             .onFailure { android.util.Log.e("SyncSession", "Sync session remains suspended", it) }
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()

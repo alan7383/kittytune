@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
+import com.alananasss.kittytune.data.sync.SyncPlaylists
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.data.local.*
 import com.alananasss.kittytune.data.network.RetrofitClient
@@ -1006,11 +1007,29 @@ object DownloadManager {
             dao.updatePlaylist(playlist.copy(trackCount = updatedCount))
             _libraryUpdated.tryEmit(Unit)
 
+            SyncPlaylists.added(playlistId, addedLocally)
             val added = if (toSoundCloud) appendOnSoundCloud(playlistId, listOf(track.id), addedLocally) else addedLocally.toSet()
             _storageTrigger.update { it + 1 }
             _libraryUpdated.tryEmit(Unit)
             added
         }
+    }
+
+    /** The account's playlist [id] with its parts, exactly as SoundCloud holds it, or null when it cannot all be read. */
+    internal suspend fun readOwnPlaylist(id: Long): Playlist? = try {
+        // SoundCloud may still answer with what came before an edit made here a moment ago.
+        if (PlaylistTrackEdits.editedSince(id, System.currentTimeMillis() - 60_000L) || PlaylistTrackEdits.pendingAdds(id).isNotEmpty()) null
+        else {
+            val head = fetchPlaylistForEdit(id)
+            val tracks = (head.tracks.orEmpty() + fetchPartsForEdit(id).flatMap { it.tracks.orEmpty() }).distinctBy { it.id }
+            val nameless = tracks.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }
+            val named = if (nameless.isEmpty()) emptyMap() else api.fetchTracksByIdsMobile(nameless).associateBy { it.id }
+            head.copy(tracks = tracks.map { named[it.id] ?: it })
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     fun removeTrackFromPlaylist(playlistId: Long, trackId: Long, syncToCloud: Boolean = true): TrackRemoval {
@@ -1031,6 +1050,8 @@ object DownloadManager {
                 )
             )
 
+            // Before an undo can start: the song put back must be the last word.
+            SyncPlaylists.removed(playlistId, trackId)
             removal.localRef.complete(ref)
 
             if (syncToCloud && playlistId > 0 && !TokenManager(context).isGuestMode()) {
@@ -1084,6 +1105,7 @@ object DownloadManager {
             try {
                 val dao = database.downloadDao()
                 removal.localRef.await()?.let { dao.insertPlaylistTrackRef(it) }
+                SyncPlaylists.added(playlistId, listOf(track.id))
                 dao.getPlaylist(playlistId)?.let { dao.updatePlaylist(it.copy(trackCount = it.trackCount + 1)) }
                 com.alananasss.kittytune.ui.library.PlaylistDetailCache.songsChanged(playlistId)
                 _trackPutBack.tryEmit(TrackPutBack(playlistId, track, removal.localOrder))
@@ -1129,6 +1151,7 @@ object DownloadManager {
                         addedAt = ref1.addedAt
                     )
                 )
+                SyncPlaylists.reordered(playlistId)
             }
         }
     }
@@ -1143,6 +1166,7 @@ object DownloadManager {
                     dao.updatePlaylistTrackRef(ref.copy(addedAt = baseTime + index))
                 }
             }
+            SyncPlaylists.reordered(playlistId)
             com.alananasss.kittytune.ui.library.PlaylistDetailCache.songsChanged(playlistId)
         }
     }
@@ -1333,6 +1357,7 @@ object DownloadManager {
     ) {
         scope.launch {
             database.downloadDao().updatePlaylistTitle(playlistId, newTitle)
+            SyncPlaylists.renamed(playlistId, newTitle)
             if (syncToCloud && playlistId > 0 && !TokenManager(context).isGuestMode()) {
                 try {
                     PlaylistTrackEdits.withPlaylistLock(playlistId) {
@@ -1520,6 +1545,7 @@ object DownloadManager {
             }
             if (!gone) continue
             Log.i("DownloadManager", "playlist ${local.id} is gone from SoundCloud, forgetting it here")
+            SyncPlaylists.deleted(local.id)
             PlaylistPartsStore.headOf(local.id)?.let { PlaylistPartsStore.removePart(it, local.id) }
             PlaylistPartsStore.removeHead(local.id)
             dao.deletePlaylist(local.id)
@@ -1605,7 +1631,8 @@ object DownloadManager {
             }
 
             val playlistTracks = dao.getTracksForPlaylistSync(playlistId)
-
+            // First: an exchange running right now would otherwise bring the playlist back.
+            if (syncToCloud || playlistId < 0) SyncPlaylists.deleted(playlistId)
             dao.deletePlaylist(playlistId)
             dao.deletePlaylistRefs(playlistId)
             if (syncToCloud) {
@@ -2774,6 +2801,7 @@ object DownloadManager {
             }
             _libraryUpdated.tryEmit(Unit)
 
+            SyncPlaylists.added(playlistId, hydratedTracks.map { it.id }.filter { it !in alreadyLocal })
             appendOnSoundCloud(playlistId, soundCloudIds, soundCloudIds.filter { it !in alreadyLocal })
             _storageTrigger.update { it + 1 }
             _libraryUpdated.tryEmit(Unit)

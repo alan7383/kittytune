@@ -2386,6 +2386,8 @@
     <string name="account_vk_qr_same_device_hint">Mở ứng dụng VK để bạn có thể xác nhận đăng nhập mà không cần đến thiết bị thứ hai.</string>
     <string name="sync_likes_title">Đồng bộ Yêu thích &amp; Danh sách phát</string>
     <string name="sync_likes_sub">Chia sẻ ngay các bài hát đã thích và danh sách phát giữa điện thoại và máy tính</string>
+    <string name="sync_playlists_title">Playlist của bạn</string>
+    <string name="sync_playlists_sub">Các playlist bạn tạo sẽ xuất hiện trên thiết bị khác của bạn, cùng mọi thay đổi</string>
     <string name="sync_disclaimer_title">Đồng bộ tài khoản SoundCloud</string>
     <string name="sync_disclaimer_body">Đối với các bản nhạc từ SoundCloud, chỉ cần đăng nhập cùng một tài khoản SoundCloud trên cả điện thoại và máy tính là giải pháp tối ưu và mượt mà nhất để đồng bộ các bài hát đã thích và danh sách phát. Tuy nhiên, tính năng đồng bộ trực tiếp qua mạng Wi-Fi này được thiết kế chuyên biệt và đặc biệt hữu ích cho các bài hát từ YouTube, VK, Spotify hoặc các tệp cục bộ không có trên SoundCloud.</string>
     <string name="sync_disclaimer_dont_show_again">Không hiển thị lại</string>

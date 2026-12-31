@@ -2532,6 +2532,8 @@
     <string name="sync_just_now">épp most</string>
     <string name="sync_last_synced">Utoljára szinkronizálva: %1$s</string>
     <string name="sync_likes_sub">Kedvelt számok és lejátszási listák azonnali megosztása telefon és számítógép között</string>
+    <string name="sync_playlists_title">Saját lejátszási listák</string>
+    <string name="sync_playlists_sub">Az általad készített listák minden módosítással megjelennek a többi eszközödön</string>
     <string name="sync_likes_title">Kedvencek és lejátszási listák szinkronizálása</string>
     <string name="sync_listener">Kapcsolatok fogadása</string>
     <string name="sync_listener_sub">Lehetővé teszi, hogy a számítógép maga indítson szinkronizálást, ahelyett, hogy megvárná ezt a telefont. Csak akkor működik, amikor a KittyTune fut.</string>

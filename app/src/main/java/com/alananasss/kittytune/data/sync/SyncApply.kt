@@ -22,6 +22,7 @@ object SyncApply {
     // Retry from the journal if the process stopped or an insert failed after the events landed.
     private var needsListenReplay = true
     private val likesReplay = SyncProjectionReplay()
+    private val playlistsReplay = SyncProjectionReplay()
 
     suspend fun mergeAndApply(incoming: List<SyncEvent>): List<SyncEvent> = gate.withLock {
         check(!SyncLog.sessionPaused) { "Sync session is suspended" }
@@ -32,6 +33,8 @@ object SyncApply {
         // Keep the journal and its receipt ranges durable even when this device has
         // paused favorite projection. Do not acknowledge a pending projection as done.
         likesReplay.apply(enabled = PlayerPreferences().getSyncLikesEnabled()) { SyncLikes.reconcile() }
+        if (events.any { it.kind == SyncKinds.PLAYLIST }) playlistsReplay.invalidate()
+        playlistsReplay.apply(enabled = SyncPlaylists.enabled) { SyncPlaylists.project() }
         events
     }
 
@@ -41,6 +44,15 @@ object SyncApply {
             if (SyncLog.sessionPaused || SyncPeers.isEmpty() || !PlayerPreferences().getSyncLikesEnabled()) return@withLock
             likesReplay.invalidate()
             likesReplay.apply { SyncLikes.reconcile() }
+        }
+    }
+
+    /** Same for the playlists, and for a device that has just signed in: what it must show may have changed. */
+    suspend fun replayPlaylists() = withContext(Dispatchers.IO) {
+        gate.withLock {
+            if (SyncLog.sessionPaused || SyncPeers.isEmpty() || !SyncPlaylists.enabled) return@withLock
+            playlistsReplay.invalidate()
+            playlistsReplay.apply { SyncPlaylists.project() }
         }
     }
 
@@ -55,6 +67,7 @@ object SyncApply {
             if (SyncPeers.isEmpty() || !PlayerPreferences().getSyncLikesEnabled()) 0
             else runCatching { SyncLikes.reconcile() }.getOrDefault(0)
         }
+        runCatching { replayPlaylists() }
         restored + likes
     }
 

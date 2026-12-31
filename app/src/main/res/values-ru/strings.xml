@@ -2553,6 +2553,8 @@
     <string name="sync_just_now">только что</string>
     <string name="sync_last_synced">Последняя синхронизация: %1$s назад</string>
     <string name="sync_likes_sub">Мгновенный обмен любимыми треками и плейлистами между телефоном и ПК</string>
+    <string name="sync_playlists_title">Ваши плейлисты</string>
+    <string name="sync_playlists_sub">Созданные вами плейлисты появляются на других ваших устройствах вместе со всеми изменениями</string>
     <string name="sync_likes_title">Синхронизация избранного и плейлистов</string>
     <string name="sync_listener">Принимать подключения</string>
     <string name="sync_listener_sub">Позволяет компьютеру самому запускать синхронизацию, не дожидаясь телефона. Только пока KittyTune запущен.</string>
