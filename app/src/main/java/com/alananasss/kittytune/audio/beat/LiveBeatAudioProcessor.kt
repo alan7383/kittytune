@@ -34,41 +34,10 @@ class LiveBeatAudioProcessor(val tracker: LiveBeatTracker) : BaseAudioProcessor(
     override fun queueInput(inputBuffer: ByteBuffer) {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
-        // Bit-Perfect on a USB DAC: live beat tracking is suspended along with the
-        // other analyzers. This processor is watch-only (never alters samples), but
-        // its CPU cost belongs to the suspended effect set.
-        val routed = com.alananasss.kittytune.audio.AudioRoutingMatrix.isRouted(
-            com.alananasss.kittytune.audio.AudioStage.LIVE_BEAT
-        )
-        val bytesPerFrame = inputAudioFormat.bytesPerFrame
-        if (bytesPerFrame > 0 && tracker.beginPcmBuffer(
-                remaining / bytesPerFrame,
-                if (routed) LiveBeatDemand.shared.epoch else 0L,
-            )
-        ) {
-            analyze(inputBuffer)
-        }
+        tracker.observePcm(inputBuffer, inputAudioFormat)
         val out = replaceOutputBuffer(remaining)
         out.put(inputBuffer)
         out.flip()
-    }
-
-    private fun analyze(buffer: ByteBuffer) {
-        val channels = inputAudioFormat.channelCount.coerceAtLeast(1)
-        val is16 = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT
-        val bytesPerSample = if (is16) 2 else 4
-        val frameBytes = bytesPerSample * channels
-        val start = buffer.position()
-        val frames = buffer.remaining() / frameBytes
-        for (i in 0 until frames) {
-            val p = start + i * frameBytes
-            var sum = 0f
-            for (ch in 0 until minOf(channels, 2)) {
-                sum += if (is16) buffer.getShort(p + ch * 2) / 32768f else buffer.getFloat(p + ch * 4)
-            }
-            tracker.push(sum / minOf(channels, 2))
-        }
-        tracker.onBufferDone()
     }
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
@@ -79,4 +48,43 @@ class LiveBeatAudioProcessor(val tracker: LiveBeatTracker) : BaseAudioProcessor(
     override fun onReset() {
         tracker.onFlush(0.0)
     }
+}
+
+// Both observers read with absolute offsets. The deck only needs one output buffer.
+@OptIn(UnstableApi::class)
+internal fun LiveBeatTracker.observePcm(inputBuffer: ByteBuffer, inputAudioFormat: AudioProcessor.AudioFormat) {
+    val remaining = inputBuffer.remaining()
+    // Bit-Perfect on a USB DAC: live beat tracking is suspended along with the
+    // other analyzers. This processor is watch-only (never alters samples), but
+    // its CPU cost belongs to the suspended effect set.
+    val routed = com.alananasss.kittytune.audio.AudioRoutingMatrix.isRouted(
+        com.alananasss.kittytune.audio.AudioStage.LIVE_BEAT
+    )
+    val bytesPerFrame = inputAudioFormat.bytesPerFrame
+    if (bytesPerFrame > 0 && beginPcmBuffer(
+            remaining / bytesPerFrame,
+            if (routed) LiveBeatDemand.shared.epoch else 0L,
+        )
+    ) {
+        analyze(inputBuffer, inputAudioFormat)
+    }
+}
+
+@OptIn(UnstableApi::class)
+private fun LiveBeatTracker.analyze(buffer: ByteBuffer, inputAudioFormat: AudioProcessor.AudioFormat) {
+    val channels = inputAudioFormat.channelCount.coerceAtLeast(1)
+    val is16 = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT
+    val bytesPerSample = if (is16) 2 else 4
+    val frameBytes = bytesPerSample * channels
+    val start = buffer.position()
+    val frames = buffer.remaining() / frameBytes
+    for (i in 0 until frames) {
+        val p = start + i * frameBytes
+        var sum = 0f
+        for (ch in 0 until minOf(channels, 2)) {
+            sum += if (is16) buffer.getShort(p + ch * 2) / 32768f else buffer.getFloat(p + ch * 4)
+        }
+        push(sum / minOf(channels, 2))
+    }
+    onBufferDone()
 }

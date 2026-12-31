@@ -1,6 +1,8 @@
 package com.alananasss.kittytune.audio.haptics
 
 import android.content.Context
+import com.alananasss.kittytune.audio.beat.LiveBeatTracker
+import com.alananasss.kittytune.audio.beat.observePcm
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
@@ -15,7 +17,7 @@ import kotlin.math.abs
  * and feeds them to PlayerHapticManager.
  */
 @OptIn(UnstableApi::class)
-class HapticAudioProcessor(context: Context) : BaseAudioProcessor() {
+class HapticAudioProcessor(context: Context, private val beat: LiveBeatTracker? = null) : BaseAudioProcessor() {
 
     private val hapticManager = PlayerHapticManager.getInstance(context)
 
@@ -32,6 +34,7 @@ class HapticAudioProcessor(context: Context) : BaseAudioProcessor() {
     private var framesWritten: Long = 0L
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        beat?.configure(inputAudioFormat.sampleRate)
         // Bit-Perfect: identity configuration for ANY PCM encoding - the chain format
         // must stay 1:1 so the queueInput byte passthrough is bit-exact (never NOT_SET
         // and never a negotiated conversion while the DAC owns the output).
@@ -62,6 +65,7 @@ class HapticAudioProcessor(context: Context) : BaseAudioProcessor() {
             analyzePcmForHaptics(inputBuffer)
         }
 
+        beat?.observePcm(inputBuffer, inputAudioFormat)
         val outBuffer = replaceOutputBuffer(remaining)
         outBuffer.put(inputBuffer)
         outBuffer.flip()
@@ -128,7 +132,8 @@ class HapticAudioProcessor(context: Context) : BaseAudioProcessor() {
         }
     }
 
-    override fun onFlush() {
+    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
+        beat?.onFlush(streamMetadata.positionOffsetUs / 1000.0)
         framesWritten = 0L
         hapticManager.onAudioPipelineReset()
         subBassFilterState = 0f
@@ -138,6 +143,7 @@ class HapticAudioProcessor(context: Context) : BaseAudioProcessor() {
     }
 
     override fun onReset() {
+        beat?.onFlush(0.0)
         subBassFilterState = 0f
         bassFilterState = 0f
         midFilterState = 0f

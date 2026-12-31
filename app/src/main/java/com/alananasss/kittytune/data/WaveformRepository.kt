@@ -44,6 +44,8 @@ object WaveformRepository {
     // drop any partial wave an interrupted decode may have persisted under v1.
     private const val DECODED_CACHE_VERSION = 2
 
+    private val missingUrls = android.util.LruCache<Long, Long>(256)
+
     private val baseHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(6, TimeUnit.SECONDS)
@@ -257,7 +259,14 @@ object WaveformRepository {
                     // around to fetch it - look it up ourselves instead.
                     try {
                         val effectiveApi = api ?: RetrofitClient.create(context)
-                        url = effectiveApi.fetchTrackByIdMobile(track.id, track.secretToken)?.waveformUrl
+                        val until = missingUrls.get(track.id)
+                        if (until != null && android.os.SystemClock.elapsedRealtime() < until) return@withContext null
+                        val metadata = effectiveApi.fetchTrackByIdMobile(track.id, track.secretToken)
+                        url = metadata?.waveformUrl
+                        // Only remember a confirmed absence, never an offline or failed request.
+                        if (metadata != null && url.isNullOrBlank()) {
+                            missingUrls.put(track.id, android.os.SystemClock.elapsedRealtime() + 300_000L)
+                        }
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed fetching waveformUrl for ${track.id}: ${e.message}")
                     }

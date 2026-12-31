@@ -263,6 +263,7 @@ class PlaybackService : MediaLibraryService() {
                 )
             }.distinctUntilChanged().collectLatest { shouldRun ->
                 automotiveLyricsJob?.cancel()
+                PlaybackVisibility.carLyrics.value = shouldRun
                 if (!shouldRun) {
                     automotiveLyricsJob = null
                     val currentTrack = MusicManager.currentTrack
@@ -430,13 +431,30 @@ class PlaybackService : MediaLibraryService() {
         com.alananasss.kittytune.wear.WearableStatePublisher.publishCurrentState(this)
     }
 
+    private suspend fun hasWearPeer(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val nodes = com.google.android.gms.wearable.Wearable.getNodeClient(applicationContext).connectedNodes
+            com.google.android.gms.tasks.Tasks.await(nodes, 4L, java.util.concurrent.TimeUnit.SECONDS).isNotEmpty()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun syncPeriodicPositionTicker() {
         if (mediaSession?.player?.isPlaying == true) {
             if (wearPositionSyncJob?.isActive != true) {
                 wearPositionSyncJob = serviceScope.launch {
+                    delay(10_000L)
                     while (isActive) {
-                        delay(10_000L) // 10-second throttled position sync ticker
-                        com.alananasss.kittytune.wear.WearableStatePublisher.publishCurrentState(this@PlaybackService, immediate = true)
+                        // State changes still publish immediately, including while a watch reconnects.
+                        if (!hasWearPeer()) {
+                            delay(60_000L)
+                            continue
+                        }
+                        repeat(6) {
+                            com.alananasss.kittytune.wear.WearableStatePublisher.publishCurrentState(this@PlaybackService, immediate = true)
+                            delay(10_000L)
+                        }
                     }
                 }
             }
@@ -1047,6 +1065,7 @@ class PlaybackService : MediaLibraryService() {
         com.alananasss.kittytune.wear.WearableStatePublisher.publishStoppedState(this)
         com.alananasss.kittytune.wear.WearableStatePublisher.stopDesktopObserver()
         closeDiscordRpc()
+        PlaybackVisibility.carLyrics.value = false
         automotiveLyricsJob?.cancel()
         // Release everything registered in onCreate: the player listener, the session-keeping
         // controller, and the service scope. Without this, every service recreation stacked a
