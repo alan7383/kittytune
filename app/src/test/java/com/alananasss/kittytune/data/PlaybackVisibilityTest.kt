@@ -39,4 +39,12 @@ class PlaybackVisibilityTest {
         assertEquals(250L, progressTickMs(false, true, 10000L, true, false))
         assertEquals(40L, progressTickMs(true, true, 10000L, true, true))
     }
+
+    @Test fun onlyOnlinePrefetchMissesHaveAnExtendedWindow() {
+        assertTrue(reuseLyricsMiss(60_000L, false))
+        assertFalse(reuseLyricsMiss(60_001L, false))
+        assertTrue(reuseLyricsMiss(180_000L, true))
+        assertFalse(reuseLyricsMiss(300_001L, true))
+        assertFalse(reuseLyricsMiss(-1L, true))
+    }
 }

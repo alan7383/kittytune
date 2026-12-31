@@ -35,3 +35,6 @@ internal fun progressTickMs(
         (visible || transition || remainingMs <= 2_000L) -> 200L
     else -> 500L
 }
+
+internal fun reuseLyricsMiss(ageMs: Long, onlinePrefetch: Boolean): Boolean =
+    ageMs in 0L..(if (onlinePrefetch) 300_000L else 60_000L)

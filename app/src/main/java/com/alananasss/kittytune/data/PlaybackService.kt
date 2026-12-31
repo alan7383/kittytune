@@ -168,38 +168,37 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
         val serviceListener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                requestUpdate(delayed = true)
-                syncPeriodicPositionTicker()
-            }
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                requestUpdate(delayed = false)
-                syncPeriodicPositionTicker()
-            }
-            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
-                requestUpdate(delayed = false)
-                syncPeriodicPositionTicker()
-            }
+            private var seekOnly = false
+            private var otherDiscontinuity = false
+
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
-                super.onPositionDiscontinuity(oldPosition, newPosition, reason)
-                // A seek changes the remote playhead, but neither widget shows a position.
                 if (reason == Player.DISCONTINUITY_REASON_SEEK &&
                     oldPosition.mediaItemIndex == newPosition.mediaItemIndex &&
                     oldPosition.mediaItem == newPosition.mediaItem
-                ) {
-                    refreshDiscordPresence()
-                    com.alananasss.kittytune.wear.WearableStatePublisher.publishCurrentState(this@PlaybackService)
-                } else {
-                    requestUpdate(delayed = false)
+                ) seekOnly = true else otherDiscontinuity = true
+            }
+
+            // Media3 groups the callbacks for a transition in one event batch.
+            override fun onEvents(player: Player, events: Player.Events) {
+                val stateChanged = events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)
+                val transportChanged = events.containsAny(
+                    Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+                )
+                val fullUpdate = transportChanged || otherDiscontinuity || events.containsAny(
+                    Player.EVENT_PLAYBACK_PARAMETERS_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
+                )
+                val seek = seekOnly
+                seekOnly = false
+                otherDiscontinuity = false
+                if (stateChanged || transportChanged) syncPeriodicPositionTicker()
+                when {
+                    fullUpdate -> requestUpdate(delayed = false)
+                    stateChanged -> requestUpdate(delayed = true)
+                    seek -> {
+                        refreshDiscordPresence()
+                        com.alananasss.kittytune.wear.WearableStatePublisher.publishCurrentState(this@PlaybackService)
+                    }
                 }
-            }
-            override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
-                super.onPlaybackParametersChanged(playbackParameters)
-                requestUpdate(delayed = false)
-            }
-            override fun onRepeatModeChanged(repeatMode: Int) {
-                super.onRepeatModeChanged(repeatMode)
-                requestUpdate(delayed = false)
             }
         }
 

@@ -206,40 +206,41 @@
             }
         }
 
-        private val timeCounters = definitions.filter { it.category == AchievementCategory.TIME }
+        private val playbackCounters = definitions.filter {
+            it.category == AchievementCategory.TIME || when (it.id) {
+                "ghost", "marathon", "speed_demon", "night_shift_pro" -> true
+                else -> false
+            }
+        }
+        private var sampledMinute = Long.MIN_VALUE
+        private var night = false
 
         fun addPlayTime(seconds: Int, isGuest: Boolean, speed: Float) {
-            // Publish duration counters together. Unlocks keep their immediate side effects.
-            val updates = mutableMapOf<String, AchievementProgress>()
-            for (def in timeCounters) {
+            val minute = System.currentTimeMillis() / 60_000L
+            if (minute != sampledMinute) {
+                val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                night = hour >= 22 || hour < 6
+                sampledMinute = minute
+            }
+            // Publish all counters together. Unlocks still take effect immediately.
+            var updates: MutableMap<String, AchievementProgress>? = null
+            for (def in playbackCounters) {
+                if (def.id == "ghost" && !isGuest) continue
+                if (def.id == "speed_demon" && !(speed >= 1.2f)) continue
                 val current = _progressFlow.value[def.id] ?: AchievementProgress(def.id, 0, false)
                 if (current.isUnlocked) continue
-                val value = current.currentValue + seconds
+                val reset = def.id == "night_shift_pro" && !night
+                if (reset && current.currentValue == 0) continue
+                val value = if (reset) 0 else current.currentValue + seconds
                 if (value >= def.targetValue) {
                     unlock(def.id)
                 } else {
                     queueCounterWrite("curr_${def.id}", value)
+                    if (updates == null) updates = mutableMapOf()
                     updates[def.id] = current.copy(currentValue = value)
                 }
             }
-            if (updates.isNotEmpty()) _progressFlow.update { it + updates }
-            if (isGuest) increment("ghost", seconds)
-
-            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-            if (hour >= 22 || hour < 6) {
-                increment("night_shift_pro", seconds)
-            } else {
-                // Only rewrite the counter when it is actually non-zero: resetting an already
-                // reset counter every second was a permanent disk write during daytime playback.
-                val nightShift = _progressFlow.value["night_shift_pro"]
-                if (nightShift != null && !nightShift.isUnlocked && nightShift.currentValue != 0) {
-                    queueCounterWrite("curr_night_shift_pro", 0)
-                    updateFlow("night_shift_pro", AchievementProgress("night_shift_pro", 0, false))
-                }
-            }
-
-            increment("marathon", seconds)
-            if (speed >= 1.2f) increment("speed_demon", seconds)
+            updates?.let { changes -> _progressFlow.update { it + changes } }
         }
 
         fun checkDailyStreak() {

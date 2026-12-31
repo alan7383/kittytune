@@ -1358,6 +1358,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     private var trimJob: Job? = null
     private var trimWatchJob: Job? = null
+    private val trimWake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
 
     /** Set while a trim jump is fading, so the watcher does not fire again mid-jump. */
     @Volatile
@@ -1368,11 +1369,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         trimJob?.cancel()
         if (trackId == null) {
             currentTrim = com.alananasss.kittytune.audio.TrackTrim.none()
+            trimWake.trySend(Unit)
             reapplyTrimToLyricsLines(null)
             return
         }
         trimJob = viewModelScope.launch {
             currentTrim = com.alananasss.kittytune.data.TrackTrimRepository.get(trackId)
+            trimWake.trySend(Unit)
             reapplyTrimToLyricsLines(trackId)
         }
     }
@@ -1381,6 +1384,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun saveCurrentTrim(trim: com.alananasss.kittytune.audio.TrackTrim) {
         val trackId = currentTrack?.id ?: return
         currentTrim = trim
+        trimWake.trySend(Unit)
         reapplyTrimToLyricsLines(trackId)
         viewModelScope.launch {
             com.alananasss.kittytune.data.TrackTrimRepository.put(trackId, trim)
@@ -1393,17 +1397,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun clearCurrentTrim() {
         val trackId = currentTrack?.id ?: return
         currentTrim = com.alananasss.kittytune.audio.TrackTrim.none()
+        trimWake.trySend(Unit)
         reapplyTrimToLyricsLines(trackId)
         viewModelScope.launch { com.alananasss.kittytune.data.TrackTrimRepository.remove(trackId) }
     }
 
-    /**
-     * Watches the clock for the moment a trim applies.
-     *
-     * Its own loop rather than a hook in the progress updater, which reports once a second: a whole second of
-     * the verse you asked to remove is exactly the thing that would make this feel unfinished. The tick reads
-     * one position, so running it fifty times faster costs nothing measurable.
-     */
+    // Sleep until close to an edit. A discontinuity, speed or trim change invalidates the deadline.
     private fun startTrimWatcher() {
         if (trimWatchJob != null) return
         trimWatchJob = viewModelScope.launch {
@@ -1411,7 +1410,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 if (!isPlaying || currentTrim.isEmpty) {
                     snapshotFlow { isPlaying && !currentTrim.isEmpty }.first { it }
                 }
-                delay(TRIM_TICK_MS)
+                val wait = currentTrim.nextCheckMs(player.currentPosition, player.playbackParameters.speed)
+                if (wait <= TRIM_TICK_MS) delay(TRIM_TICK_MS)
+                else withTimeoutOrNull(wait) { trimWake.receive() }
                 if (!isPlaying || trimJumpInProgress || currentTrim.isEmpty) continue
                 applyTrimNow()
             }
@@ -1508,6 +1509,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     /** Resolves the *next* track's lyrics while this one plays, so they are up the instant it starts. */
     private var lyricsPrefetchJob: Job? = null
+    @Volatile private var lastOnlinePrefetchMiss: Pair<Long, Long>? = null
 
     /**
      * Weight given to the lyrics provider listed first in the settings, when two results are otherwise
@@ -1578,6 +1580,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 return
             }
             isPlaying = isPlayingState
+            trimWake.trySend(Unit)
             // The gap while paused must not count, and what comes after it must.
             if (isPlayingState) listenSession?.onPlaying(currentPosition) else listenSession?.onPaused()
             if (isPlayingState) {
@@ -1774,12 +1777,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             }
         }
 
+        override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
+            trimWake.trySend(Unit)
+        }
+
         override fun onPositionDiscontinuity(
             oldPosition: Player.PositionInfo,
             newPosition: Player.PositionInfo,
             reason: Int
         ) {
             super.onPositionDiscontinuity(oldPosition, newPosition, reason)
+            trimWake.trySend(Unit)
 
             com.alananasss.kittytune.audio.haptics.PlayerHapticManager.getInstance(context)
                 .onPositionDiscontinuity(newPosition.positionMs)
@@ -2075,6 +2083,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 .collectLatest { track ->
                     val url = track?.fullResArtwork
                     val cached = com.alananasss.kittytune.ui.theme.CoverSeed.cachedColors(url)
+                    if (cached == null && !url.isNullOrBlank()) PlaybackVisibility.phone.first { it }
                     val artworkColors = cached
                         ?: com.alananasss.kittytune.ui.theme.CoverSeed.extractColors(context, url)
                     com.alananasss.kittytune.ui.theme.ThemeState.coverSeedColor = artworkColors.seedColor
@@ -2230,7 +2239,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val trackId = currentTrack?.id ?: 0L
                 val idx = currentQueueIndex
                 val q = queueState
-                Triple(trackId, q.getOrNull(idx + 1)?.playbackKey() to q.getOrNull(idx + 2)?.playbackKey(), idx)
+                Triple(trackId, q.getOrNull(idx + 1)?.playbackKey() to q.getOrNull(idx + 2)?.playbackKey(),
+                    if (repeatMode == RepeatMode.ONE) -1 else idx)
             }.collect { (_, _, idx) ->
                 if (AiDetectionManager.isModelReady(context)) {
                     val q = queueState
@@ -2397,10 +2407,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 AchievementManager.checkTrackNameSecret(finalTrack.title ?: "")
 
                 if (finalTrack.localArtworkUri == null && finalTrack.isSoundCloudCatalogTrack &&
-                    (finalTrack.permalinkUrl.isNullOrEmpty() || finalTrack.user?.avatarUrl.isNullOrEmpty() || finalTrack.playbackCount == 0)
+                    (finalTrack.permalinkUrl.isNullOrEmpty() || finalTrack.user?.avatarUrl.isNullOrEmpty() || needsPlaybackCount(finalTrack))
                 ) {
                     try {
-                        val fullTrack = api.fetchTrackByIdMobile(finalTrack.id, finalTrack.secretToken)
+                        val fullTrack = hydratePlaybackTrack(finalTrack)
 
                         if (fullTrack != null && currentTrack?.playbackKey() == finalTrack.playbackKey() &&
                             currentTrack?.localArtworkUri == null
@@ -3459,8 +3469,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 }
             }
 
-            // Debounce misses briefly. An offline lookup must not suppress retries for the full 12-hour TTL.
-            if (cached != null && !retryMiss && System.currentTimeMillis() - cached.savedAtMs in 0L..60_000L) {
+            // Reuse a recent online prefetch miss through a typical song, but allow manual retries.
+            if (cached != null && !retryMiss && com.alananasss.kittytune.data.reuseLyricsMiss(
+                    System.currentTimeMillis() - cached.savedAtMs,
+                    lastOnlinePrefetchMiss == (track.id to cached.savedAtMs),
+                )
+            ) {
                 withContext(Dispatchers.Main) {
                     applyLyricsPayload(LyricsPayload(emptyList(), null, null), preloadOptions = false)
                 }
@@ -3678,20 +3692,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val lines = if (cached != null) cached.lines else {
                 val effectiveArtist = next.displayArtist.ifBlank { next.user?.username.orEmpty() }
                 val queries = generateSearchQueries(next.title ?: "", effectiveArtist, next.user?.username)
-                val payload = runCatching { resolveLyrics(next, queries) }.getOrNull()
+                val online = com.alananasss.kittytune.utils.NetworkUtils.hasValidatedInternet(context)
+                val result = runCatching { resolveLyrics(next, queries) }
+                val payload = result.getOrNull()
                 if (!isActive) return@launch
-                LyricsCache.put(
-                    next.id,
-                    LyricsCache.Entry(
-                        found = payload != null && (!payload.isEmpty || payload.noLyrics),
-                        lines = payload?.lines.orEmpty(),
-                        plain = payload?.plain,
-                        provider = payload?.provider,
-                        resultId = payload?.resultId,
-                        noLyrics = payload?.noLyrics == true,
-                        providerPreference = preference,
-                    ),
+                val entry = LyricsCache.Entry(
+                    found = payload != null && (!payload.isEmpty || payload.noLyrics),
+                    lines = payload?.lines.orEmpty(),
+                    plain = payload?.plain,
+                    provider = payload?.provider,
+                    resultId = payload?.resultId,
+                    noLyrics = payload?.noLyrics == true,
+                    providerPreference = preference,
                 )
+                if (!entry.found && online && result.isSuccess &&
+                    com.alananasss.kittytune.utils.NetworkUtils.hasValidatedInternet(context)
+                ) lastOnlinePrefetchMiss = next.id to entry.savedAtMs
+                LyricsCache.put(next.id, entry)
                 found = payload
                 payload?.lines.orEmpty()
             }
@@ -5922,7 +5939,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
 
         updateQueueState(); saveStateAsync(saveQueue = true)
-        prefetchWaveformsForQueue(effectiveStartIndex)
 
         val contextHistoryRoute = context?.navigationId?.let(com.alananasss.kittytune.domain.HistoryRoute::unwrap)
         if (context != null && contextHistoryRoute != null && !isHistoryContext &&
@@ -6102,6 +6118,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         AchievementManager.increment("skipper_1000")
     }
 
+    // A real zero is valid metadata. Only use it as a stub hint until the server confirms it.
+    private val confirmedZeroCounts = android.util.LruCache<Long, Long>(128)
+
+    private fun needsPlaybackCount(track: Track): Boolean {
+        if (track.playbackCount != 0) return false
+        val expiry = confirmedZeroCounts.get(track.id) ?: return true
+        return android.os.SystemClock.elapsedRealtime() >= expiry
+    }
+
+    private suspend fun hydratePlaybackTrack(track: Track): Track? {
+        val full = api.fetchTrackByIdMobile(track.id, track.secretToken) ?: return null
+        if (full.id == track.id && full.playbackCount == 0) {
+            confirmedZeroCounts.put(track.id, android.os.SystemClock.elapsedRealtime() + 600_000L)
+        }
+        return full
+    }
+
     private fun playTrackAtIndex(
         index: Int,
         addToHistory: Boolean = true,
@@ -6216,14 +6249,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val needsHydration = trackToPlay.user == null ||
                 trackToPlay.user?.id == 0L ||
                 trackToPlay.media == null ||
-                trackToPlay.playbackCount == 0 ||
+                needsPlaybackCount(trackToPlay) ||
                 trackToPlay.title.isNullOrBlank() ||
                 ((trackToPlay.isGoPlus || trackToPlay.isSnipped) && trackToPlay.fullDuration == null) ||
                 (trackToPlay.durationMs != null && trackToPlay.durationMs in 1..45000L && trackToPlay.fullDuration == null)
 
             if (!isLocalOrDownloaded && finalTrack.isSoundCloudCatalogTrack && trackToPlay.isSoundCloudCatalogTrack && needsHydration) {
                 try {
-                    val fetched = api.fetchTrackByIdMobile(trackToPlay.id, trackToPlay.secretToken)
+                    val fetched = hydratePlaybackTrack(trackToPlay)
                     if (fetched != null) {
                         finalTrack = fetched
                         if (_queue.getOrNull(index)?.playbackKey() == trackToPlay.playbackKey()) {
@@ -6688,7 +6721,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      */
     private fun keepAutoplayAhead() {
         autoplayAheadJob?.cancel()
-        if (!playerPrefs.getAutoplayEnabled() || !playerPrefs.getAutoplayAheadEnabled() || repeatMode == RepeatMode.ALL) return
+        if (!playerPrefs.getAutoplayEnabled() || !playerPrefs.getAutoplayAheadEnabled() || repeatMode != RepeatMode.NONE) return
         if (isYourMixActive || com.alananasss.kittytune.data.together.Together.active.value != null) return
         if (_queue.size - currentQueueIndex - 1 >= AutoplayStation.AHEAD) return
         val lastPicked = _queue.lastOrNull { it.id !in autoplayAddedIds } ?: _queue.lastOrNull()
@@ -6697,10 +6730,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         autoplayAheadJob = viewModelScope.launch {
             // Someone skipping through the queue asks for nothing until they settle on a song.
             delay(AUTOPLAY_AHEAD_DELAY_MS)
+            if (repeatMode != RepeatMode.NONE || _queue.getOrNull(currentQueueIndex)?.id != playing) return@launch
             val known = _queue.mapTo(HashSet()) { it.id }
             val found = com.alananasss.kittytune.data.BlockManager.filterBlocked(autoplaySongs())
                 .filter { it.id !in known && !it.title.isNullOrBlank() }
-            if (_queue.getOrNull(currentQueueIndex)?.id != playing || repeatMode == RepeatMode.ALL) return@launch
+            if (_queue.getOrNull(currentQueueIndex)?.id != playing || repeatMode != RepeatMode.NONE) return@launch
             val queued = _queue.mapTo(HashSet()) { it.id }
             val room = AutoplayStation.AHEAD_REFILL - (_queue.size - currentQueueIndex - 1)
             val songs = found.filter { it.id !in queued }.take(room.coerceAtLeast(0))
@@ -7075,7 +7109,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     private fun applyRepeatMode() {
-        if (repeatMode == RepeatMode.ONE) lyricsPrefetchJob?.cancel()
+        if (repeatMode == RepeatMode.ONE) {
+            lyricsPrefetchJob?.cancel()
+            autoplayAheadJob?.cancel()
+        }
         val exoMode = when (repeatMode) {
             RepeatMode.NONE -> Player.REPEAT_MODE_OFF
             RepeatMode.ALL -> Player.REPEAT_MODE_ALL
@@ -9968,14 +10005,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val nextNeedsHydration = hydratedNext.user == null ||
                     hydratedNext.user?.id == 0L ||
                     hydratedNext.media == null ||
-                    hydratedNext.playbackCount == 0 ||
+                    needsPlaybackCount(hydratedNext) ||
                     hydratedNext.title.isNullOrBlank() ||
                     ((hydratedNext.isGoPlus || hydratedNext.isSnipped) && hydratedNext.fullDuration == null) ||
                     (hydratedNext.durationMs != null && hydratedNext.durationMs in 1..45000L && hydratedNext.fullDuration == null)
 
                 if (localTrack?.localAudioPath.isNullOrEmpty() && hydratedNext.isSoundCloudCatalogTrack && nextNeedsHydration) {
                     try {
-                        val fullTrackList = listOfNotNull(api.fetchTrackByIdMobile(hydratedNext.id, hydratedNext.secretToken))
+                        val fullTrackList = listOfNotNull(hydratePlaybackTrack(hydratedNext))
                         if (fullTrackList.isNotEmpty()) {
                             hydratedNext = fullTrackList.firstOrNull { it.id == hydratedNext.id } ?: hydratedNext
                             val idx = _queue.indexOfFirst { it.playbackKey() == hydratedNext.playbackKey() }
@@ -10030,7 +10067,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 }
 
                 if (resolvedUrl != null) {
-                    com.alananasss.kittytune.ui.theme.CoverSeed.prefetch(context, hydratedNext.fullResArtwork)
+                    if (PlaybackVisibility.phone.value) com.alananasss.kittytune.ui.theme.CoverSeed.prefetch(context, hydratedNext.fullResArtwork)
                     val mediaItem = buildMediaItem(
                         hydratedNext, null, resolvedUrl, offlineKeySetId, resolvedMimeType,
                         isDrmProtected = isDrmStream, soundCloudPreset = soundCloudPreset,
@@ -10549,14 +10586,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val nextNeedsHydration = nextTrack.user == null ||
                     nextTrack.user?.id == 0L ||
                     nextTrack.media == null ||
-                    nextTrack.playbackCount == 0 ||
+                    needsPlaybackCount(nextTrack) ||
                     nextTrack.title.isNullOrBlank() ||
                     ((nextTrack.isGoPlus || nextTrack.isSnipped) && nextTrack.fullDuration == null) ||
                     (nextTrack.durationMs != null && nextTrack.durationMs in 1..45000L && nextTrack.fullDuration == null)
 
                 if (savedAudio == null && nextTrack.isSoundCloudCatalogTrack && nextNeedsHydration) {
                     try {
-                        val fullTrackList = listOfNotNull(api.fetchTrackByIdMobile(nextTrack.id, nextTrack.secretToken))
+                        val fullTrackList = listOfNotNull(hydratePlaybackTrack(nextTrack))
                         if (fullTrackList.isNotEmpty()) {
                             nextTrack = fullTrackList.firstOrNull { it.id == nextTrack.id } ?: nextTrack
                             withContext(Dispatchers.Main) {
@@ -10599,7 +10636,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 }
 
                 if (resolvedUrl != null) {
-                    com.alananasss.kittytune.ui.theme.CoverSeed.prefetch(context, nextTrack.fullResArtwork)
+                    if (PlaybackVisibility.phone.value) com.alananasss.kittytune.ui.theme.CoverSeed.prefetch(context, nextTrack.fullResArtwork)
                     val nextMediaItem = buildMediaItem(
                         nextTrack, null, resolvedUrl, offlineKeySetId, resolvedMimeType,
                         isDrmProtected = isDrmStream, soundCloudPreset = soundCloudPreset,
