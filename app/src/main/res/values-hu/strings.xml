@@ -628,6 +628,8 @@
     <string name="lang_brazilian_portuguese">Português (Brasil)</string>
     <string name="pref_font_custom_title">Google Sans Flex</string>
     <string name="pref_font_custom_subtitle">Egyedi variálható betűtípus használata</string>
+    <string name="pref_pixel_theme_title">Pixeles téma</string>
+    <string name="pref_pixel_theme_sub">Pixeles betűtípus, ikonok és lépcsős sarkok. A színeid nem változnak</string>
     <string name="pref_font_variations_title">Betűtípus variációk</string>
     <string name="pref_font_variations_subtitle">Vastagság, szélesség, kerekítés állítása…</string>
     <string name="dialog_font_settings_title">Betűtípus beállításai</string>

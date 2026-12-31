@@ -650,6 +650,8 @@
     <string name="lang_brazilian_portuguese">Português (Brasil)</string>
     <string name="pref_font_custom_title">Google без Flex</string>
     <string name="pref_font_custom_subtitle">Использовать свой переменный шрифт</string>
+    <string name="pref_pixel_theme_title">Пиксельная тема</string>
+    <string name="pref_pixel_theme_sub">Пиксельный шрифт, значки и ступенчатые углы. Ваши цвета не меняются</string>
     <string name="pref_font_variations_title">Варианты шрифтов</string>
     <string name="pref_font_variations_subtitle">Регулировка высоты ширины, округления…</string>
     <string name="dialog_font_settings_title">Настройки шрифтов</string>

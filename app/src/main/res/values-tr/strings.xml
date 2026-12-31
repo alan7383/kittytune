@@ -840,6 +840,8 @@
     <string name="lang_brazilian_portuguese">Português (Brasil)</string>
     <string name="pref_font_custom_title">Google Sans Flex</string>
     <string name="pref_font_custom_subtitle">Özel değişken yazı tipini kullan</string>
+    <string name="pref_pixel_theme_title">Piksel teması</string>
+    <string name="pref_pixel_theme_sub">Piksel yazı tipi, simgeler ve basamaklı köşeler. Renklerin aynı kalır</string>
     <string name="pref_font_variations_title">Yazı Tipi Varyasyonları</string>
     <string name="pref_font_variations_subtitle">Kalınlık, genişlik, yuvarlaklık ayarla…</string>
     <string name="dialog_font_settings_title">Yazı Tipi Ayarları</string>
