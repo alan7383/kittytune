@@ -343,6 +343,10 @@
             }
         }
 
+        /** Adds only rows that are not there yet, so a re-import never bumps an existing play's timestamp. */
+        @Insert(onConflict = OnConflictStrategy.IGNORE)
+        suspend fun insertHistoryListIfMissing(items: List<HistoryItem>)
+
         @Query("SELECT * FROM play_history ORDER BY timestamp DESC LIMIT 1000")
         fun getHistory(): Flow<List<HistoryItem>>
 

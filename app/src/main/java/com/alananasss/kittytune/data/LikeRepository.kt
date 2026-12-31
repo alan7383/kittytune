@@ -238,6 +238,11 @@ object LikeRepository {
                 }
                 return@launch
             }
+            if (com.alananasss.kittytune.data.ytmusic.YtmSync.isYoutube(track)) {
+                // Its id is a hash of the video id: sending it to SoundCloud would like some unrelated track.
+                com.alananasss.kittytune.data.ytmusic.YtmSync.pushLike(appContext, track, like = true)
+                return@launch
+            }
             if (track.source == "spotify" || track.user?.urn?.startsWith("spotify") == true || (track.permalinkUrl != null && track.permalinkUrl!!.contains("spotify"))) return@launch
             if (!playerPrefs.getSyncLikesEnabled()) return@launch
             val tokenManager = TokenManager(appContext)
@@ -298,6 +303,7 @@ object LikeRepository {
             track.id > 0 &&
                 track.source != "spotify" &&
                 track.source != "vk" &&
+                !com.alananasss.kittytune.data.ytmusic.YtmSync.isYoutube(track) &&
                 track.user?.urn?.startsWith("spotify") != true &&
                 track.permalinkUrl?.contains("spotify") != true
         }
@@ -384,6 +390,10 @@ object LikeRepository {
         }
 
         if (isSpotify) return
+        if (targetTrack != null && com.alananasss.kittytune.data.ytmusic.YtmSync.isYoutube(targetTrack)) {
+            scope.launch { com.alananasss.kittytune.data.ytmusic.YtmSync.pushLike(appContext, targetTrack, like = false) }
+            return
+        }
 
         scope.launch {
             if (!playerPrefs.getSyncLikesEnabled()) return@launch

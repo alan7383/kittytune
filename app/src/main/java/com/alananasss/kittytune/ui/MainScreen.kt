@@ -2532,8 +2532,13 @@ fun MainScreen(
                                 onNavigateToProviderOrder = { navController.navigate("provider_order_settings") },
                                 onNavigateToQobuz = { navController.navigate("qobuz_settings") },
                                 onNavigateToTidal = { navController.navigate("tidal_settings") },
-                                onNavigateToDeezer = { navController.navigate("deezer_settings") }
+                                onNavigateToDeezer = { navController.navigate("deezer_settings") },
+                                onNavigateToYoutubeMusic = { navController.navigate("ytmusic_account") }
                             )
+                        }
+
+                        clippedComposable("ytmusic_account") {
+                            com.alananasss.kittytune.ui.profile.integrations.YoutubeMusicScreen(onBackClick = { navController.popBackStack() })
                         }
 
                         clippedComposable("provider_order_settings") {

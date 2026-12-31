@@ -202,6 +202,7 @@ import com.zionhuang.innertube.models.YouTubeLocale
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
+                            scope.launch { com.alananasss.kittytune.data.ytmusic.YtmSync.autoSync(applicationContext) }
                             val tokenManager = TokenManager(applicationContext)
                             val hasToken = !tokenManager.getAccessToken().isNullOrEmpty()
                             if (hasToken && !tokenManager.isGuestMode()) {
