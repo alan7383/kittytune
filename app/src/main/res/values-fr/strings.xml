@@ -814,6 +814,7 @@
     <string name="lang_vietnamese">Tiếng Việt</string>
     <string name="lang_turkish">Türkçe</string>
     <string name="lang_brazilian_portuguese">Português (Brasil)</string>
+    <string name="lang_italian">Italiano</string>
     <string name="pref_font_custom_title">Google Sans Flex</string>
     <string name="pref_font_custom_subtitle">Utiliser la police variable</string>
     <string name="pref_font_variations_title">Variations de la police</string>
@@ -5452,5 +5453,4 @@
     <string name="auto_download_state_full">Plus de place, %d restants</string>
     <string name="auto_download_state_stopped">Arrêté jusqu’au prochain lancement de l’app</string>
     <string name="auto_download_state_retrying">Un problème est survenu, nouvel essai bientôt</string>
-    <string name="lang_italian">Italiano</string>
 </resources>

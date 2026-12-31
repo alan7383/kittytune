@@ -626,6 +626,7 @@
     <string name="lang_vietnamese">Tiếng Việt</string>
     <string name="lang_turkish">Türkçe</string>
     <string name="lang_brazilian_portuguese">Português (Brasil)</string>
+    <string name="lang_italian">Italiano</string>
     <string name="pref_font_custom_title">Google Sans Flex</string>
     <string name="pref_font_custom_subtitle">Egyedi variálható betűtípus használata</string>
     <string name="pref_font_variations_title">Betűtípus variációk</string>
@@ -5446,5 +5447,4 @@
     <string name="auto_download_state_full">Nincs több hely, még %d van hátra</string>
     <string name="auto_download_state_stopped">Leállítva az app következő indításáig</string>
     <string name="auto_download_state_retrying">Hiba történt, hamarosan újrapróbáljuk</string>
-    <string name="lang_italian">Italiano</string>
 </resources>

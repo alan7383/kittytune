@@ -842,6 +842,7 @@
     <string name="lang_vietnamese">Tiếng Việt</string>
     <string name="lang_turkish">Türkçe</string>
     <string name="lang_brazilian_portuguese">Português (Brasil)</string>
+    <string name="lang_italian">Italiano</string>
     <string name="pref_font_custom_title">Google Sans Flex</string>
     <string name="pref_font_custom_subtitle">Use uma fonte variável personalizada</string>
     <string name="pref_font_variations_title">Variações da fonte</string>
@@ -5448,5 +5449,4 @@
     <string name="auto_download_state_full">Sem espaço, faltam %d</string>
     <string name="auto_download_state_stopped">Parado até o app ser aberto de novo</string>
     <string name="auto_download_state_retrying">Algo deu errado, tentaremos de novo em breve</string>
-    <string name="lang_italian">Italiano</string>
 </resources>

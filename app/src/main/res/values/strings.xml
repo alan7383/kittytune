@@ -842,6 +842,7 @@
 <string name="lang_vietnamese">Tiếng Việt</string>
 <string name="lang_turkish">Türkçe</string>
 <string name="lang_brazilian_portuguese">Português (Brasil)</string>
+<string name="lang_italian">Italiano</string>
 <string name="pref_font_custom_title">Google Sans Flex</string>
 <string name="pref_font_custom_subtitle">Use custom variable font</string>
 <string name="pref_font_variations_title">Font Variations</string>
@@ -5462,5 +5463,4 @@
     <string name="auto_download_state_full">No room left, %d to go</string>
     <string name="auto_download_state_stopped">Stopped until the app starts again</string>
     <string name="auto_download_state_retrying">Something went wrong, trying again soon</string>
-    <string name="lang_italian">Italiano</string>
 </resources>
