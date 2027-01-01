@@ -577,6 +577,22 @@ internal class AyuBackState(
     fun drawsBackdrop(entryId: String): Boolean = phase != AyuBackPhase.Idle &&
         (entryId == enteringEntryId || entryId == pushExitingEntryId)
 
+    /** The scrim an opening screen paints under itself, over the screen it covers. */
+    fun scrimBelow(entryId: String, isDark: Boolean): Float =
+        if (roleFor(entryId) == AyuScreenRole.PushEntering) {
+            frame(AyuScreenRole.PushEntering, isDark, entryId, isOnStack(entryId)).scrimAlpha
+        } else {
+            0f
+        }
+
+    /** The scrim a revealed screen paints over itself, under the one being dismissed. */
+    fun scrimAbove(entryId: String, isDark: Boolean): Float =
+        if (roleFor(entryId) == AyuScreenRole.Entering) {
+            frame(AyuScreenRole.Closing, isDark).scrimAlpha
+        } else {
+            0f
+        }
+
     /**
      * Whether a back gesture may start now.
      *

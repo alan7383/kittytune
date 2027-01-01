@@ -54,6 +54,19 @@ class AyuBackFrameScrimTest {
     }
 
     @Test
+    fun theRevealedScreenPaintsTheScrimUntilTheCommitEnds() {
+        val state = gesturing(1f)
+        assertEquals(204f / 255f, state.scrimAbove("e", true), 1e-6f)
+        assertEquals("never twice", 0f, state.scrimBelow("c", true) + state.scrimAbove("c", true), 0f)
+        state.onPop(closingEntryId = "c", enteringEntryId = "e")
+        state.setProgressInternal(0.5f)
+        // The dismissed screen faded out long ago and may be disposed: the scrim must not go with it.
+        assertEquals(102f / 255f, state.scrimAbove("e", true), 1e-6f)
+        state.onFinished()
+        assertEquals(0f, state.scrimAbove("e", true), 0f)
+    }
+
+    @Test
     fun gestureScrimIsZeroAtZeroProgress() {
         // `predictiveBackHasProgress` is false at exactly 0, so no branch draws a scrim.
         assertEquals(0f, gesturing(0f).scrim(AyuScreenRole.Closing), 0f)

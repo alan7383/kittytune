@@ -99,6 +99,7 @@ import com.alananasss.kittytune.R
 
 import com.alananasss.kittytune.ui.navigation.Screen
 import com.alananasss.kittytune.ui.navigation.clippedComposable
+import com.alananasss.kittytune.ui.navigation.AYU_BACK_KEEP_ALIVE_MS
 import com.alananasss.kittytune.ui.navigation.AyuBackGestureBridge
 import com.alananasss.kittytune.ui.navigation.AyuBackState
 import com.alananasss.kittytune.ui.navigation.LocalAyuBackState
@@ -145,15 +146,6 @@ private fun Context.findActivity(): Activity? = when (this) {
     is ContextWrapper -> baseContext.findActivity()
     else -> null
 }
-
-/**
- * How long `AnimatedContent` must keep the popped destination composed. AyuGram's commit animation
- * runs for 375ms ([com.alananasss.kittytune.ui.navigation.AyuBack.POST_COMMIT_DURATION_MS]).
- * 450ms = 375ms + ~1 frame startup delay + rendering jitter headroom on slow devices.
- * The closing screen must stay composed for the *entire* animation; if `AnimatedContent` disposes
- * it early, the dismissed screen flashes back on top of the revealed one for the remaining frames.
- */
-private const val AYU_BACK_KEEP_ALIVE_MS = 450
 
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
