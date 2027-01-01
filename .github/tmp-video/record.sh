@@ -5,6 +5,8 @@ adb() { timeout 90 "$(type -P adb)" "$@"; }
 P=com.alananasss.kittytune; A=$P/.MainActivity; OUT=$1; mkdir -p "$OUT"
 alive() { adb shell true || { echo "EMULATOR GONE: $1"; exit 1; }; }
 [ "$3" = skiavk ] && { adb root; sleep 3; adb wait-for-device; adb shell setprop debug.hwui.renderer skiavk; }
+adb shell settings put global hide_error_dialogs 1
+sleep 45
 adb install -r -g "$2"
 adb shell cmd overlay enable-exclusive --category com.android.internal.emulation.pixel_6
 adb shell cmd overlay enable-exclusive --category com.android.systemui.emulation.pixel_6
@@ -28,6 +30,7 @@ prep() { speed 1; adb shell am force-stop $P; adb shell am start -W -n $A; sleep
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 # film <name> <scale> <commands on the device>
 film() {
+  if adb shell dumpsys window windows | grep -q 'Not Responding'; then echo "ERROR DIALOG: $1"; adb shell input tap 280 742; sleep 2; fi
   alive "$1"; speed "$2"; sleep 1; shot "$1-start"
   adb shell screenrecord --size 540x1200 --bit-rate 12000000 --time-limit 60 /sdcard/$1.mp4 & local r=$!
   sleep 2; adb shell "$3"; adb shell pkill -INT screenrecord; wait $r; sleep 1
@@ -35,10 +38,15 @@ film() {
 }
 S=20
 # Fast past the touch slop, then a slow drag: one real finger movement stretched 20 times.
-drag='mv() { input motionevent $1 $2 $3; }; go() { mv DOWN 1 $1; mv MOVE 12 $1; mv MOVE 26 $1; x=30; while [ $x -lt $2 ]; do mv MOVE $x $(($1+x/8)); x=$((x+4)); sleep 0.06; done; }; '
-commit="$drag go 650 320; mv UP 320 690; sleep 10"
-cancel="$drag go 650 300; sleep 3; x=296; while [ \$x -gt 20 ]; do mv MOVE \$x 687; x=\$((x-6)); sleep 0.05; done; mv UP 14 687; sleep 7"
-twice="$drag go 650 320; mv UP 320 690; sleep 2; go 560 320; mv UP 320 600; sleep 10"
+# drag <y> <from x> <to x> <centiseconds>: the position follows the clock, whatever the frame rate.
+drag='mv() { input motionevent $1 $2 $3; }
+now() { read u _ </proc/uptime; u=${u%.*}${u#*.}; }
+drag() { now; t0=$u; while now; t=$((u-t0)); [ $t -lt $4 ]; do mv MOVE $(($2+($3-$2)*t/$4)) $(($1+t/20)); done; mv MOVE $3 $(($1+$4/20)); }
+start() { mv DOWN 1 $1; mv MOVE 12 $1; mv MOVE 28 $1; }
+'
+commit="$drag start 650; drag 650 30 320 900; mv UP 320 695; sleep 10"
+cancel="$drag start 650; drag 650 30 300 900; sleep 4; drag 650 300 14 600; mv UP 14 680; sleep 7"
+twice="$drag start 650; drag 650 30 320 700; mv UP 320 685; sleep 2; start 560; drag 560 30 320 900; mv UP 320 605; sleep 10"
 for theme in yes no; do
   adb shell cmd uimode night $theme; T=$([ $theme = yes ] && echo dark || echo light)
   prep alarms;         film $T-open   $S "am start -n $A --es kittytune_opens history; sleep 12"
