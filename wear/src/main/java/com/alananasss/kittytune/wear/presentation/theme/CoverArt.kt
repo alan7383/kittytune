@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.palette.graphics.Palette
+import com.alananasss.kittytune.wear.common.WearConstants
 import coil.imageLoader
 import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
@@ -30,8 +31,9 @@ fun rememberCoverArt(url: String?): CoverArt? {
     val context = LocalContext.current.applicationContext
     val shown = remember { mutableStateOf<CoverArt?>(null) }
     val cover by produceState(shown.value, url) {
-        // Only web covers can be read here: a local file lives on the phone.
-        value = if (url != null && url.startsWith("http") && "picsum.photos" !in url) {
+        // A cover kept as a file on the phone has an address of its own; any other path means nothing here.
+        val readable = url != null && (url.startsWith("http") || url.startsWith("${WearConstants.ARTWORK_SCHEME}://"))
+        value = if (readable && "picsum.photos" !in url) {
             val request = ImageRequest.Builder(context).data(url).size(COVER_PX).allowHardware(false).build()
             val bitmap = (context.imageLoader.execute(request).drawable as? BitmapDrawable)?.bitmap
             bitmap?.let { CoverArt(it.asImageBitmap(), withContext(Dispatchers.Default) { seedOf(it) }) }

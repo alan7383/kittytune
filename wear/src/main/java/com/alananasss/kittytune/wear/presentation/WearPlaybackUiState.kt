@@ -15,7 +15,10 @@ enum class PlaybackError {
     UNREACHABLE,
     COMMAND_FAILED,
     VOLUME_FAILED,
-    TARGET_FAILED
+    TARGET_FAILED,
+    SEEK_FAILED,
+    STREAM_FAILED,
+    NO_HEADPHONES
 }
 
 /** The order the repeat button goes through, the same as on the phone. */
@@ -60,6 +63,7 @@ data class WearPlaybackUiState(
         get() = connectionStatus == ConnectionStatus.DISCONNECTED || connectionStatus == ConnectionStatus.ERROR
     val isPhone: Boolean get() = selectedTarget.isPhone
     val isDesktop: Boolean get() = selectedTarget.isDesktop
+    val isWatch: Boolean get() = selectedTarget.isWatch
     val hasTrack: Boolean get() = trackId != 0L || title.isNotBlank()
 
     /** Where the song is now: the phone only says so when something changes, so the clock fills the gap. */

@@ -3,8 +3,13 @@ package com.alananasss.kittytune.wear.data
 import com.alananasss.kittytune.wear.common.TargetDeviceInfo
 import com.alananasss.kittytune.wear.common.TargetSelectionPayload
 import com.alananasss.kittytune.wear.common.WearPlaybackState
+import com.alananasss.kittytune.wear.common.WearPlayRequest
 import com.alananasss.kittytune.wear.presentation.ConnectionStatus
+import com.alananasss.kittytune.wear.presentation.PlaybackError
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+
+private val NO_PROBLEM: StateFlow<PlaybackError?> = MutableStateFlow(null)
 
 /**
  * Clean controller interface abstracting transport-level playback control and state sync.
@@ -33,8 +38,15 @@ interface WearPlaybackController {
     suspend fun toggleLike(): Result<Unit>
     suspend fun toggleShuffle(): Result<Unit>
     suspend fun cycleRepeat(): Result<Unit>
+    suspend fun seekTo(positionMs: Long): Result<Unit>
     suspend fun setVolume(volume: Float): Result<Unit>
     suspend fun adjustVolume(delta: Float): Result<Unit>
     suspend fun selectTarget(target: TargetSelectionPayload): Result<Unit>
     suspend fun requestSync(): Result<Unit>
+
+    /** Plays a playlist of the phone's library on this target. */
+    suspend fun playPlaylist(request: WearPlayRequest): Result<Unit>
+
+    /** What keeps the target from playing, for as long as it does. */
+    val problem: StateFlow<PlaybackError?> get() = NO_PROBLEM
 }

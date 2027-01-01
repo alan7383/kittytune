@@ -62,6 +62,17 @@ object WearCodecs {
     }
 
     // =========================================================================
+    // Position Codec
+    // =========================================================================
+
+    fun encodePosition(positionMs: Long): ByteArray =
+        ByteBuffer.allocate(Long.SIZE_BYTES).putLong(positionMs.coerceAtLeast(0L)).array()
+
+    /** Null rather than 0 for a payload that is not a position: 0 would restart the song. */
+    fun decodePosition(bytes: ByteArray?): Long? =
+        if (bytes?.size == Long.SIZE_BYTES) ByteBuffer.wrap(bytes).long.takeIf { it >= 0L } else null
+
+    // =========================================================================
     // Target Selection Codec
     // =========================================================================
 

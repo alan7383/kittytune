@@ -3,6 +3,8 @@ package com.alananasss.kittytune.wear
 import com.alananasss.kittytune.wear.common.TargetDeviceInfo
 import com.alananasss.kittytune.wear.common.TargetSelectionPayload
 import com.alananasss.kittytune.wear.common.WearPlaybackState
+import com.alananasss.kittytune.wear.common.WearPlayRequest
+import com.alananasss.kittytune.wear.presentation.PlaybackError
 import com.alananasss.kittytune.wear.data.WearPlaybackController
 import com.alananasss.kittytune.wear.presentation.ConnectionStatus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,5 +49,9 @@ class FakeWearPlaybackController : WearPlaybackController {
     }
     override suspend fun adjustVolume(delta: Float) = record("adjustVolume:$delta")
     override suspend fun selectTarget(target: TargetSelectionPayload) = record("selectTarget:${target.targetType}:${target.peerId}")
+    override suspend fun seekTo(positionMs: Long) = record("seekTo:$positionMs")
+    override suspend fun playPlaylist(request: WearPlayRequest) =
+        record("playPlaylist:${request.playlistId}:${request.trackId}:${request.shuffle}")
+    override val problem = MutableStateFlow<PlaybackError?>(null)
     override suspend fun requestSync() = record("requestSync")
 }

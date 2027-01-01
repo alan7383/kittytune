@@ -255,10 +255,7 @@ object WearableStatePublisher {
         val durationMs = rawDuration.coerceAtLeast(0L)
 
         val audioManager = appContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        val currentVol = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
-        val minVol = if (Build.VERSION.SDK_INT >= 28) audioManager?.getStreamMinVolume(AudioManager.STREAM_MUSIC) ?: 0 else 0
-        val maxVol = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15
-        val volumeRatio = ((currentVol - minVol).toFloat() / (maxVol - minVol).coerceAtLeast(1)).coerceIn(0f, 1f)
+        val volumeRatio = audioManager?.let(WearVolume::ratio) ?: 0f
 
         val isLiked = if (track != null && LikeRepository.isReady) {
             LikeRepository.isTrackLiked(track.id)
@@ -277,7 +274,7 @@ object WearableStatePublisher {
             title = track?.title ?: "",
             artist = track?.displayArtist?.ifBlank { track.user?.username ?: "" } ?: "",
             album = track?.publisherMetadata?.albumTitle ?: "",
-            artworkUrl = track?.fullResArtwork ?: track?.artworkUrl,
+            artworkUrl = track?.let { WearLibrarySource.watchArtwork(it.fullResArtwork, "track", it.id) },
             isPlaying = isPlaying,
             isLoading = isLoading,
             positionMs = positionMs,

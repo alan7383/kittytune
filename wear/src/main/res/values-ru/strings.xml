@@ -28,9 +28,28 @@
     <string name="repeat_one">Этот трек</string>
     <string name="action_retry">Повторить попытку</string>
     <string name="hint_open_phone">Откройте KittyTune на телефоне</string>
-    <string name="hint_play_on_phone">Включите трек на телефоне</string>
     <string name="error_unreachable">Телефон недоступен</string>
     <string name="error_command">Команда не выполнена</string>
     <string name="error_volume">Сбой громкости</string>
     <string name="error_target">Сбой переключения</string>
+    <string name="library_title">Медиатека</string>
+    <string name="library_empty">Плейлистов пока нет</string>
+    <string name="playlist_empty">Здесь нет треков</string>
+    <string name="seek_title">Перемотка</string>
+    <string name="action_back_10">Назад на 10 секунд</string>
+    <string name="action_forward_10">Вперёд на 10 секунд</string>
+    <string name="target_watch">Часы</string>
+    <string name="target_watch_hint">Наушники</string>
+    <string name="hint_library">Выберите что-нибудь в медиатеке</string>
+    <string name="error_seek">Позиция не изменена</string>
+    <string name="error_stream">Не удалось воспроизвести</string>
+    <string name="error_headphones">Подключите наушники</string>
+    <string name="error_phone_outdated">Обновите KittyTune на телефоне</string>
+    <string name="status_loading">Загрузка…</string>
+    <plurals name="songs">
+        <item quantity="one">%d трек</item>
+        <item quantity="few">%d трека</item>
+        <item quantity="many">%d треков</item>
+        <item quantity="other">%d трека</item>
+    </plurals>
 </resources>

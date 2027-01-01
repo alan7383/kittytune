@@ -28,9 +28,25 @@
     <string name="repeat_one">Bài này</string>
     <string name="action_retry">Thử lại</string>
     <string name="hint_open_phone">Mở KittyTune trên điện thoại</string>
-    <string name="hint_play_on_phone">Phát nhạc trên điện thoại</string>
     <string name="error_unreachable">Mất kết nối</string>
     <string name="error_command">Lệnh thất bại</string>
     <string name="error_volume">Âm lượng không đổi</string>
     <string name="error_target">Thiết bị không đổi</string>
+    <string name="library_title">Thư viện</string>
+    <string name="library_empty">Chưa có danh sách phát</string>
+    <string name="playlist_empty">Không có bài hát</string>
+    <string name="seek_title">Tua bài hát</string>
+    <string name="action_back_10">Lùi 10 giây</string>
+    <string name="action_forward_10">Tiến 10 giây</string>
+    <string name="target_watch">Đồng hồ</string>
+    <string name="target_watch_hint">Tai nghe</string>
+    <string name="hint_library">Chọn một bài từ thư viện</string>
+    <string name="error_seek">Vị trí không đổi</string>
+    <string name="error_stream">Không phát được bài này</string>
+    <string name="error_headphones">Hãy kết nối tai nghe</string>
+    <string name="error_phone_outdated">Cập nhật KittyTune trên điện thoại</string>
+    <string name="status_loading">Đang tải…</string>
+    <plurals name="songs">
+        <item quantity="other">%d bài hát</item>
+    </plurals>
 </resources>

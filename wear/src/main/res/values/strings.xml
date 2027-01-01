@@ -39,9 +39,26 @@
     <string name="repeat_one">This song</string>
     <string name="action_retry">Try again</string>
     <string name="hint_open_phone">Open KittyTune on your phone</string>
-    <string name="hint_play_on_phone">Play something on your phone</string>
     <string name="error_unreachable">Phone unreachable</string>
     <string name="error_command">Command failed</string>
     <string name="error_volume">Volume not changed</string>
     <string name="error_target">Device not changed</string>
+    <string name="library_title">Library</string>
+    <string name="library_empty">No playlists yet</string>
+    <string name="playlist_empty">No songs here</string>
+    <string name="seek_title">Scrub</string>
+    <string name="action_back_10">Back 10 seconds</string>
+    <string name="action_forward_10">Forward 10 seconds</string>
+    <string name="target_watch">Watch</string>
+    <string name="target_watch_hint">Headphones</string>
+    <string name="hint_library">Pick something from your library</string>
+    <string name="error_seek">Song not moved</string>
+    <string name="error_stream">This song can’t be played</string>
+    <string name="error_headphones">Connect headphones</string>
+    <string name="error_phone_outdated">Update KittyTune on your phone</string>
+    <string name="status_loading">Loading…</string>
+    <plurals name="songs">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
 </resources>

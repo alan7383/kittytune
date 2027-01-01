@@ -125,6 +125,13 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 
+    // Music played on the watch itself
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.exoplayer.hls)
+    implementation(libs.androidx.media3.exoplayer.dash)
+    implementation(libs.androidx.media3.session)
+    implementation(libs.androidx.media3.ui) // only for the output picker shown when no headphones are connected
+
     // Google Play Services Wearable Data Layer API
     implementation(libs.play.services.wearable)
 

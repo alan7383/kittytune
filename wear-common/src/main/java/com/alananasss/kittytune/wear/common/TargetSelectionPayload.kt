@@ -22,6 +22,12 @@ data class TargetSelectionPayload(
             peerName = WearConstants.TARGET_PHONE_LABEL,
         )
 
+        fun watch(): TargetSelectionPayload = TargetSelectionPayload(
+            targetType = WearConstants.TARGET_TYPE_WATCH,
+            peerId = WearConstants.TARGET_WATCH_ID,
+            peerName = WearConstants.TARGET_WATCH_LABEL,
+        )
+
         fun desktop(peerId: String, peerName: String? = null): TargetSelectionPayload = TargetSelectionPayload(
             targetType = WearConstants.TARGET_TYPE_DESKTOP,
             peerId = peerId,

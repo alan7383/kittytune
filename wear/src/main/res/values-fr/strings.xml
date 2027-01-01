@@ -28,9 +28,27 @@
     <string name="repeat_one">Ce titre</string>
     <string name="action_retry">Réessayer</string>
     <string name="hint_open_phone">Ouvre KittyTune sur ton téléphone</string>
-    <string name="hint_play_on_phone">Lance un titre sur ton téléphone</string>
     <string name="error_unreachable">Téléphone injoignable</string>
     <string name="error_command">Échec de la commande</string>
     <string name="error_volume">Volume inchangé</string>
     <string name="error_target">Appareil inchangé</string>
+    <string name="library_title">Bibliothèque</string>
+    <string name="library_empty">Aucune playlist</string>
+    <string name="playlist_empty">Aucun titre ici</string>
+    <string name="seek_title">Position</string>
+    <string name="action_back_10">Reculer de 10 secondes</string>
+    <string name="action_forward_10">Avancer de 10 secondes</string>
+    <string name="target_watch">Montre</string>
+    <string name="target_watch_hint">Écouteurs</string>
+    <string name="hint_library">Choisis dans ta bibliothèque</string>
+    <string name="error_seek">Position inchangée</string>
+    <string name="error_stream">Lecture impossible</string>
+    <string name="error_headphones">Connecte tes écouteurs</string>
+    <string name="error_phone_outdated">Mets à jour KittyTune sur ton téléphone</string>
+    <string name="status_loading">Chargement…</string>
+    <plurals name="songs">
+        <item quantity="one">%d titre</item>
+        <item quantity="many">%d titres</item>
+        <item quantity="other">%d titres</item>
+    </plurals>
 </resources>

@@ -64,6 +64,43 @@ object WearConstants {
     /** Command from watch requesting immediate broadcast of current state. */
     const val ACTION_SYNC_REQUEST = "/kittytune/playback/sync_request"
 
+    /** Command to move the playhead. Payload: [WearCodecs.encodePosition]. */
+    const val ACTION_SEEK = "/kittytune/playback/seek"
+
+    // =========================================================================
+    // Library and watch playback, all answered with a [WearReply]
+    // =========================================================================
+
+    /** The phone's library. Answer: [WearLibrary]. */
+    const val REQUEST_LIBRARY = "/kittytune/library/list"
+
+    /** Songs of a playlist, by pages. Payload: [WearTracksRequest]. Answer: [WearTracksPage]. */
+    const val REQUEST_TRACKS = "/kittytune/library/tracks"
+
+    /** The cover of a playlist or song the phone keeps as a file. Payload: its [ARTWORK_SCHEME] address. */
+    const val REQUEST_ARTWORK = "/kittytune/library/artwork"
+
+    /** Likes a song playing on the watch. Payload: [WearLikeRequest]. */
+    const val REQUEST_LIKE = "/kittytune/library/like"
+
+    /** What plays now, for the watch to carry on with. Answer: [WearQueue]. */
+    const val REQUEST_QUEUE = "/kittytune/queue/get"
+
+    /** Where to read a song from. Payload: [WearTrack.ref]. Answer: [WearStream]. */
+    const val REQUEST_STREAM = "/kittytune/stream/resolve"
+
+    /** A piece of a song read by the phone. Payload: [WearReadRequest]. Answer: total length, then the bytes. */
+    const val REQUEST_STREAM_READ = "/kittytune/stream/read"
+
+    /** A Widevine license, asked by the phone since the account stays there. Payload: [WearLicenseRequest]. */
+    const val REQUEST_STREAM_LICENSE = "/kittytune/stream/license"
+
+    /** Plays a playlist on the selected device. Payload: [WearPlayRequest]. Answer: [WearCommandResult]. */
+    const val ACTION_PLAY_PLAYLIST = "/kittytune/library/play"
+
+    /** Address of a cover only the phone can read, as in `kittytune-art://playlist/42`. */
+    const val ARTWORK_SCHEME = "kittytune-art"
+
     /**
      * Command to switch the active playback target device.
      * Payload: UTF-8 JSON encoded [TargetSelectionPayload] or plain device identifier.
@@ -148,7 +185,10 @@ object WearConstants {
 
     const val TARGET_TYPE_PHONE = "PHONE"
     const val TARGET_TYPE_DESKTOP = "DESKTOP"
+    const val TARGET_TYPE_WATCH = "WATCH"
     const val TARGET_PHONE_ID = "phone"
+    const val TARGET_WATCH_ID = "watch"
+    const val TARGET_WATCH_LABEL = "Watch"
     const val TARGET_PHONE_LABEL = "Phone"
 
     // =========================================================================

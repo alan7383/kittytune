@@ -28,9 +28,26 @@
     <string name="repeat_one">Ez a szám</string>
     <string name="action_retry">Újra</string>
     <string name="hint_open_phone">Nyisd meg a KittyTune-t a telefonon</string>
-    <string name="hint_play_on_phone">Indíts el egy számot a telefonon</string>
     <string name="error_unreachable">Telefon nem elérhető</string>
     <string name="error_command">A parancs nem sikerült</string>
     <string name="error_volume">Hangerőhiba</string>
     <string name="error_target">Eszközváltási hiba</string>
+    <string name="library_title">Könyvtár</string>
+    <string name="library_empty">Még nincs lejátszási lista</string>
+    <string name="playlist_empty">Nincsenek dalok</string>
+    <string name="seek_title">Tekerés</string>
+    <string name="action_back_10">10 másodperc vissza</string>
+    <string name="action_forward_10">10 másodperc előre</string>
+    <string name="target_watch">Óra</string>
+    <string name="target_watch_hint">Fejhallgató</string>
+    <string name="hint_library">Válassz a könyvtáradból</string>
+    <string name="error_seek">A pozíció nem változott</string>
+    <string name="error_stream">A dal nem játszható le</string>
+    <string name="error_headphones">Csatlakoztass fejhallgatót</string>
+    <string name="error_phone_outdated">Frissítsd a KittyTune-t a telefonon</string>
+    <string name="status_loading">Betöltés…</string>
+    <plurals name="songs">
+        <item quantity="one">%d dal</item>
+        <item quantity="other">%d dal</item>
+    </plurals>
 </resources>

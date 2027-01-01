@@ -6,6 +6,8 @@ import com.alananasss.kittytune.wear.common.TargetDeviceInfo
 import com.alananasss.kittytune.wear.common.TargetSelectionPayload
 import com.alananasss.kittytune.wear.common.WearConstants
 import com.alananasss.kittytune.wear.common.WearPlaybackState
+import com.alananasss.kittytune.wear.common.WearPlayRequest
+import com.alananasss.kittytune.wear.common.WearTrack
 import com.alananasss.kittytune.wear.data.DefaultPlaybackController
 import com.alananasss.kittytune.wear.data.WearPlaybackController
 import com.alananasss.kittytune.wear.presentation.volume.VolumeSanitizer
@@ -28,6 +30,7 @@ class PlaybackViewModel(
     // Tracks optimistic locks to prevent race conditions during rapid tapping
     private var optimisticPlayPauseJob: Job? = null
     private var optimisticVolumeJob: Job? = null
+    private var optimisticSeekJob: Job? = null
 
     // Tracks the latest authoritative backend volume to support rollback on transport failure
     private var lastAuthoritativeVolume: Float = controller.playbackState.value.volume
@@ -38,6 +41,11 @@ class PlaybackViewModel(
             controller.playbackState.collect { state ->
                 reconcilePlaybackState(state)
             }
+        }
+
+        // What keeps the target from playing stays on screen for as long as it does
+        viewModelScope.launch {
+            controller.problem.collect { problem -> _uiState.update { it.copy(error = problem) } }
         }
 
         // Collect connection status
@@ -81,6 +89,9 @@ class PlaybackViewModel(
                     isSelected = true
                 )
 
+            // The finger or the crown is ahead of the player: its old position must not pull the song back.
+            val seeking = optimisticSeekJob?.isActive == true && backend.trackId == current.trackId
+
             val effectiveVolume = if (optimisticVolumeJob?.isActive == true) current.volume else backend.volume
 
             current.copy(
@@ -91,16 +102,16 @@ class PlaybackViewModel(
                 artworkUrl = backend.artworkUrl,
                 isPlaying = backend.isPlaying,
                 isLoading = backend.isLoading,
-                positionMs = backend.positionMs,
+                positionMs = if (seeking) current.positionMs else backend.positionMs,
                 durationMs = backend.durationMs,
                 volume = effectiveVolume,
                 isLiked = backend.isLiked,
                 shuffleEnabled = backend.shuffleEnabled,
                 repeatMode = backend.repeatMode,
                 selectedTarget = activeTarget,
-                timestamp = backend.timestamp,
+                timestamp = if (seeking) current.timestamp else backend.timestamp,
                 availableTargets = if (backend.availableTargets.isNotEmpty()) backend.availableTargets else current.availableTargets,
-                error = null // Clear errors on a fresh authoritative frame
+                error = controller.problem.value // Clear passing errors on a fresh authoritative frame
             )
         }
     }
@@ -170,6 +181,53 @@ class PlaybackViewModel(
         viewModelScope.launch {
             val result = controller.previous()
             if (result.isFailure) {
+                _uiState.update { it.copy(error = PlaybackError.COMMAND_FAILED) }
+            }
+        }
+    }
+
+    /** Moves the playhead. A turning crown calls this many times: only where it stops is sent. */
+    fun onSeek(positionMs: Long) {
+        val before = _uiState.value
+        if (before.durationMs <= 0L) return
+        if (!isTargetReachable()) {
+            reportUnreachable()
+            return
+        }
+        val position = positionMs.coerceIn(0L, before.durationMs)
+        _uiState.update { it.copy(positionMs = position, timestamp = System.currentTimeMillis()) }
+        optimisticSeekJob?.cancel()
+        optimisticSeekJob = viewModelScope.launch {
+            delay(SEEK_DEBOUNCE_MS)
+            if (controller.seekTo(position).isFailure) {
+                val real = controller.playbackState.value
+                _uiState.update {
+                    it.copy(positionMs = real.positionMs, timestamp = real.timestamp, error = PlaybackError.SEEK_FAILED)
+                }
+            }
+        }
+    }
+
+    fun onSeekBy(deltaMs: Long) = onSeek((_uiState.value.currentPositionMs() + deltaMs).coerceAtLeast(0L))
+
+    /** Starts a playlist, showing [track] (null when shuffled) before the player has caught up. */
+    fun onPlayPlaylist(playlistId: Long, index: Int, track: WearTrack?, shuffle: Boolean) {
+        if (!isTargetReachable()) {
+            reportUnreachable()
+            return
+        }
+        _uiState.update {
+            if (track == null) it.copy(isLoading = true, error = null)
+            else it.copy(
+                trackId = track.id, title = track.title, artist = track.artist, artworkUrl = track.artworkUrl,
+                durationMs = track.durationMs, positionMs = 0L, isPlaying = false, isLiked = track.isLiked,
+                isLoading = true, error = null,
+            )
+        }
+        viewModelScope.launch {
+            val request = WearPlayRequest(playlistId, index, track?.id ?: 0L, shuffle)
+            if (controller.playPlaylist(request).isFailure) {
+                reconcilePlaybackState(controller.playbackState.value)
                 _uiState.update { it.copy(error = PlaybackError.COMMAND_FAILED) }
             }
         }
@@ -284,10 +342,10 @@ class PlaybackViewModel(
 
         // 2. Dispatch target switch payload
         viewModelScope.launch {
-            val payload = if (target.isPhone) {
-                TargetSelectionPayload.phone()
-            } else {
-                TargetSelectionPayload.desktop(target.id, target.name)
+            val payload = when {
+                target.isPhone -> TargetSelectionPayload.phone()
+                target.isWatch -> TargetSelectionPayload.watch()
+                else -> TargetSelectionPayload.desktop(target.id, target.name)
             }
             val result = controller.selectTarget(payload)
             if (result.isFailure) {
@@ -321,6 +379,8 @@ class PlaybackViewModel(
     }
 
     companion object {
+        private const val SEEK_DEBOUNCE_MS = 250L
+
         fun provideFactory(controller: WearPlaybackController): androidx.lifecycle.ViewModelProvider.Factory =
             object : androidx.lifecycle.ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")

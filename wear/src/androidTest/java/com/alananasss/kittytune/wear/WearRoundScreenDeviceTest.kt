@@ -21,10 +21,24 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.wear.compose.material3.AppScaffold
 import com.alananasss.kittytune.wear.common.TargetDeviceInfo
 import com.alananasss.kittytune.wear.common.WearConstants
+import com.alananasss.kittytune.wear.common.WearPlaylist
+import com.alananasss.kittytune.wear.common.WearTrack
+import com.alananasss.kittytune.wear.library.LibraryError
+import com.alananasss.kittytune.wear.library.LibraryUiState
+import com.alananasss.kittytune.wear.library.PlaylistUiState
+import com.alananasss.kittytune.wear.presentation.DevicesScreen
+import com.alananasss.kittytune.wear.presentation.LibraryScreen
+import com.alananasss.kittytune.wear.presentation.PlaylistScreen
+import com.alananasss.kittytune.wear.presentation.SeekScreen
 import com.alananasss.kittytune.wear.presentation.ConnectionStatus
 import com.alananasss.kittytune.wear.presentation.OptionsScreen
 import com.alananasss.kittytune.wear.presentation.PlaybackActions
@@ -51,10 +65,18 @@ class WearRoundScreenDeviceTest {
 
     private val phone = TargetDeviceInfo("phone", "Phone", WearConstants.TARGET_TYPE_PHONE, true, true)
     private val studio = TargetDeviceInfo("studio", "Studio Desktop", WearConstants.TARGET_TYPE_DESKTOP)
+    private val watch = TargetDeviceInfo("watch", "Watch", WearConstants.TARGET_TYPE_WATCH)
+    private val shelves = listOf(
+        WearPlaylist(WearPlaylist.LIKES_ID, "Liked Tracks", trackCount = 482),
+        WearPlaylist(WearPlaylist.DOWNLOADS_ID, "Downloads", trackCount = 1),
+        WearPlaylist(5, "Late night coding", "bacon", trackCount = 64),
+        WearPlaylist(6, "An album with a name that is far too long", "Test Artist", trackCount = 11, isAlbum = true),
+    )
+    private val songs = (10L..20L).map { WearTrack(it, "Song number $it", "Test Artist", durationMs = 180_000) }
     private val playing = WearPlaybackUiState(
         trackId = 1, title = "Night Drive", artist = "Test Artist", isPlaying = true,
         positionMs = 79_000, durationMs = 191_000, volume = 0.65f,
-        selectedTarget = phone, availableTargets = listOf(phone, studio),
+        selectedTarget = phone, availableTargets = listOf(watch, phone, studio),
     )
     private val scenes = listOf(192, 227).flatMap { size ->
         listOf(
@@ -66,6 +88,16 @@ class WearRoundScreenDeviceTest {
             Scene("idle-$size", WearPlaybackUiState(), size),
             Scene("idle-offline-$size", WearPlaybackUiState(connectionStatus = ConnectionStatus.DISCONNECTED), size, fontScale = 1.24f, language = "fr"),
             Scene("volume-$size", playing, size, screen = "volume"),
+            Scene("seek-$size", playing.copy(isLiked = true), size, seed = Color(0xFFE0527A), cover = cover(), screen = "seek"),
+            Scene("seek-long-$size", playing.copy(positionMs = 5_025_000, durationMs = 7_500_000, isPlaying = false), size, fontScale = 1.24f, screen = "seek"),
+            Scene("watch-$size", playing.copy(selectedTarget = watch), size),
+            Scene("no-headphones-$size", playing.copy(isPlaying = false, selectedTarget = watch, error = PlaybackError.NO_HEADPHONES), size, language = "ru"),
+            Scene("library-$size", playing, size, screen = "library"),
+            Scene("library-loading-$size", playing, size, screen = "library-loading"),
+            Scene("library-error-$size", playing, size, language = "fr", screen = "library-error"),
+            Scene("playlist-$size", playing.copy(selectedTarget = watch), size, seed = Color(0xFF2E9E5B), screen = "playlist"),
+            Scene("tracks-$size", playing.copy(trackId = 12), size, seed = Color(0xFFE0527A), screen = "tracks"),
+            Scene("devices-$size", playing.copy(selectedTarget = watch), size, screen = "devices"),
             Scene("options-$size", playing.copy(shuffleEnabled = true, repeatMode = WearConstants.REPEAT_MODE_ALL), size, language = "fr", screen = "options"),
         )
     }
@@ -80,6 +112,14 @@ class WearRoundScreenDeviceTest {
                         AppScaffold {
                             when (scene.screen) {
                                 "volume" -> VolumeScreen(scene.state.volume) {}
+                                "seek" -> SeekScreen(scene.state, PlaybackActions(), scene.cover)
+                                "library" -> LibraryScreen(LibraryUiState(shelves, false), {}, {})
+                                "library-loading" -> LibraryScreen(LibraryUiState(), {}, {})
+                                "library-error" -> LibraryScreen(LibraryUiState(null, false, LibraryError.UNREACHABLE), {}, {})
+                                "devices" -> DevicesScreen(scene.state) {}
+                                "playlist", "tracks" -> PlaylistScreen(
+                                    PlaylistUiState(shelves[2], songs, songs.size, false), scene.state, { _, _, _ -> }, {}, {}
+                                )
                                 "options" -> OptionsScreen(scene.state, PlaybackActions())
                                 else -> PlaybackScreen(scene.state, PlaybackActions(), cover = scene.cover)
                             }
@@ -92,8 +132,12 @@ class WearRoundScreenDeviceTest {
         for (next in scenes) {
             scene = next
             compose.mainClock.advanceTimeBy(1_500)
+            if (next.screen == "tracks") {
+                compose.onNodeWithTag(WATCH_TAG).performTouchInput { swipeUp(durationMillis = 400) }
+                compose.mainClock.advanceTimeBy(1_500)
+            }
             compose.saveWatch(next.name)
-            if (next.screen == "player") problems += misplaced(next)
+            if (next.screen == "player" || next.screen == "seek") problems += misplaced(next)
         }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
@@ -138,6 +182,7 @@ class WearRoundScreenDeviceTest {
         val actions = PlaybackActions(
             onPlayPause = { done += "play" }, onNext = { done += "next" }, onPrevious = { done += "previous" },
             onVolumeChange = { state = state.copy(volume = it, volumeRevision = state.volumeRevision + 1) },
+            onSeekBy = { state = state.copy(positionMs = state.positionMs + it) }, onOpenLibrary = { done += "library" },
             onToggleLike = { state = state.copy(isLiked = !state.isLiked) },
             onToggleShuffle = { state = state.copy(shuffleEnabled = !state.shuffleEnabled) },
             onCycleRepeat = { done += "repeat" },
@@ -151,16 +196,35 @@ class WearRoundScreenDeviceTest {
         assertEquals(listOf("play", "next", "previous"), done)
         tap(R.string.action_like)
         tap(R.string.action_unlike)
-        tap(R.string.volume_title)
+        tap(R.string.library_title)
+        assertEquals("library", done.removeAt(3))
+        compose.onNodeWithText("Night Drive").performClick()
+        tap(R.string.action_forward_10)
+        compose.runOnIdle { assertEquals(89_000L, state.positionMs) }
+        tap(R.string.action_back_10)
+        compose.runOnIdle { assertEquals(79_000L, state.positionMs) }
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        tap(R.string.options_title)
+        compose.onNodeWithText(context.getString(R.string.volume_title)).performClick()
         tap(R.string.action_volume_up)
         compose.runOnIdle { assertEquals(0.70f, state.volume, 0.001f) }
         tap(R.string.action_volume_down)
         compose.runOnIdle { assertEquals(0.65f, state.volume, 0.001f) }
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-        tap(R.string.options_title)
         compose.onNodeWithText(context.getString(R.string.options_shuffle)).performClick()
         compose.runOnIdle { assertTrue(state.shuffleEnabled) }
+        // The list only holds what is near the screen.
+        fun reveal(text: String) {
+            repeat(8) {
+                if (compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()) return
+                compose.onAllNodes(isRoot()).onLast().performTouchInput { swipeUp(startY = centerY, endY = centerY - height * 0.3f) }
+            }
+        }
+        reveal(context.getString(R.string.options_repeat))
         compose.onNodeWithText(context.getString(R.string.options_repeat)).performClick()
+        reveal("Studio Desktop")
+        // At the very edge, a row is too small to be touched in its middle.
+        compose.onAllNodes(isRoot()).onLast().performTouchInput { swipeUp(startY = centerY, endY = centerY - height * 0.3f) }
         compose.onNodeWithText("Studio Desktop").performClick()
         assertEquals(listOf("repeat", "studio"), done.drop(3))
     }

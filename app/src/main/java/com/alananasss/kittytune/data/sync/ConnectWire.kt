@@ -78,6 +78,11 @@ object ConnectWire {
             }) }
         }
     }).create()
+
+    /** What another device needs to know about [track] to play it, and [track] back from that. */
+    fun trackReference(track: Track): String = gson.toJson(track, Track::class.java)
+    fun track(reference: String): Track = requireNotNull(gson.fromJson(reference, Track::class.java)) { "Invalid track" }
+
     private val random = SecureRandom()
     private val gzipHeader = byteArrayOf(75, 84, 67, 50)
     fun seal(credentials: ConnectCredentials, message: ConnectMessage, compress: Boolean = false): String {

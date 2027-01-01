@@ -2,7 +2,6 @@ package com.alananasss.kittytune.wear
 
 import android.content.Context
 import android.media.AudioManager
-import android.os.Build
 import android.util.Log
 import androidx.media3.common.Player
 import com.alananasss.kittytune.data.LikeRepository
@@ -11,6 +10,7 @@ import com.alananasss.kittytune.data.sync.ConnectManager
 import com.alananasss.kittytune.wear.common.WearCodecs
 import com.alananasss.kittytune.wear.common.WearConstants
 import com.alananasss.kittytune.wear.common.WearCommandResult
+import com.alananasss.kittytune.wear.common.WearPlayRequest
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.wearable.MessageEvent
@@ -35,9 +35,12 @@ class WearableMessageReceiverService : WearableListenerService() {
     companion object {
         private const val TAG = "WearableMessageReceiver"
         const val SMART_PREVIOUS_THRESHOLD_MS = 3000L
+        private val requestScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        private fun playRequest(data: ByteArray?): WearPlayRequest =
+            WearRequests.json.decodeFromString(requireNotNull(data) { "Invalid request" }.toString(Charsets.UTF_8))
         private val PHONE_PLAYER_ACTIONS = setOf(
             WearConstants.ACTION_PLAY, WearConstants.ACTION_PAUSE, WearConstants.ACTION_PLAY_PAUSE,
-            WearConstants.ACTION_NEXT, WearConstants.ACTION_PREVIOUS,
+            WearConstants.ACTION_NEXT, WearConstants.ACTION_PREVIOUS, WearConstants.ACTION_SEEK,
             WearConstants.ACTION_SHUFFLE_TOGGLE, WearConstants.ACTION_REPEAT_CYCLE
         )
     }
@@ -57,8 +60,25 @@ class WearableMessageReceiverService : WearableListenerService() {
 
     override fun onRequest(nodeId: String, path: String, data: ByteArray): Task<ByteArray> {
         val completion = TaskCompletionSource<ByteArray>()
+        if (WearRequests.handles(path)) {
+            // These may take a while and change nothing in the player: the buttons must not wait behind them, nor
+            // must they end with this service, which the system stops as soon as it looks idle.
+            requestScope.launch {
+                try {
+                    completion.setResult(WearRequests.answer(applicationContext, path, data))
+                } catch (e: CancellationException) {
+                    completion.trySetException(e)
+                    throw e
+                }
+            }
+            return completion.task
+        }
         serviceScope.launch {
             try {
+                if (path == WearConstants.ACTION_PLAY_PLAYLIST) {
+                    // Read ahead of the lock: a playlist on a slow network would hold every other button.
+                    WearLibrarySource.tracks(applicationContext, playRequest(data).playlistId)
+                }
                 val reply = commandMutex.withLock {
                     handleMessage(path, data).getOrThrow()
                     WearCommandResult(state = WearableStatePublisher.buildCurrentPlaybackState(applicationContext))
@@ -206,11 +226,19 @@ class WearableMessageReceiverService : WearableListenerService() {
                 }
             }
 
+            WearConstants.ACTION_SEEK -> {
+                val position = requireNotNull(WearCodecs.decodePosition(data)) { "Invalid position" }
+                if (isDesktop) forwardDesktopControl("seek", position) else WearRequests.seek(position)
+            }
+
+            WearConstants.ACTION_PLAY_PLAYLIST ->
+                WearRequests.play(checkNotNull(appContext) { "App is starting" }, playRequest(data))
+
             WearConstants.ACTION_VOLUME_UP -> {
                 if (isDesktop) {
                     forwardDesktopVolumeDelta(0.05f)
                 } else {
-                    audioManager?.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
+                    audioManager?.let { WearVolume.step(checkNotNull(appContext), it, 1) }
                 }
             }
 
@@ -218,7 +246,7 @@ class WearableMessageReceiverService : WearableListenerService() {
                 if (isDesktop) {
                     forwardDesktopVolumeDelta(-0.05f)
                 } else {
-                    audioManager?.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0)
+                    audioManager?.let { WearVolume.step(checkNotNull(appContext), it, -1) }
                 }
             }
 
@@ -227,23 +255,7 @@ class WearableMessageReceiverService : WearableListenerService() {
                 if (isDesktop) {
                     forwardDesktopSetVolume(volumeRatio)
                 } else {
-                    audioManager?.let { am ->
-                        val min = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                            am.getStreamMinVolume(AudioManager.STREAM_MUSIC)
-                        } else {
-                            0
-                        }
-                        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                        val safeMax = max.coerceAtLeast(min)
-                        val targetIndex = (min + volumeRatio * (safeMax - min)).roundToInt().coerceIn(min, safeMax)
-                        runCatching {
-                            am.setStreamVolume(AudioManager.STREAM_MUSIC, targetIndex, 0)
-                        }.onFailure { e ->
-                            Log.e(TAG, "Failed to set audio stream volume to $targetIndex", e)
-                            throw e
-                        throw e
-                        }
-                    }
+                    audioManager?.let { WearVolume.set(checkNotNull(appContext), it, volumeRatio) }
                 }
             }
 

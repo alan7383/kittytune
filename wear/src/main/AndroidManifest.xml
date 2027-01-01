@@ -14,7 +14,12 @@
     <!-- Haptic feedback for rotary crown scroll events and playback button taps -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Music played on the watch itself -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
     <application
+        android:name="com.alananasss.kittytune.wear.KittyTuneWearApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -38,6 +43,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Plays on the watch's own headphones. Exported for the system's media controls. -->
+        <service
+            android:name="com.alananasss.kittytune.wear.playback.WatchPlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
 
     </application>
 

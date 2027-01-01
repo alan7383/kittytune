@@ -1,5 +1,8 @@
 package com.alananasss.kittytune.wear.presentation.volume
 
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
@@ -12,6 +15,7 @@ object VolumeSanitizer {
     const val MAX_VOLUME = 1.0f
     const val DEFAULT_STEP = 0.05f // 5% step (20 discrete intervals)
     const val DESKTOP_MAX_VOLUME = 1000L
+    private const val ON_A_STEP = 0.1f
 
     /**
      * Sanitizes raw volume floats.
@@ -53,6 +57,21 @@ object VolumeSanitizer {
         if (step.isNaN() || step.isInfinite() || step <= 0.0f) return clamped
         val stepCount = (clamped / step).roundToInt()
         return (stepCount * step).coerceIn(MIN_VOLUME, MAX_VOLUME)
+    }
+
+    /**
+     * [steps] multiples of [DEFAULT_STEP] away from [volume]. A volume set elsewhere, 94% say, first goes to the
+     * multiple next to it that way, so that the percentages stay round from then on.
+     */
+    fun turn(volume: Float, steps: Int): Float {
+        val position = sanitize(volume) / DEFAULT_STEP
+        val nearest = position.roundToInt()
+        val start = when {
+            abs(position - nearest) < ON_A_STEP -> nearest
+            steps > 0 -> floor(position).toInt()
+            else -> ceil(position).toInt()
+        }
+        return sanitize((start + steps) * DEFAULT_STEP)
     }
 
     /**

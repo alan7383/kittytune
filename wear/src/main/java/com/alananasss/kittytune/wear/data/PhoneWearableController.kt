@@ -10,6 +10,9 @@ import com.alananasss.kittytune.wear.common.WearCodecs
 import com.alananasss.kittytune.wear.common.WearConstants
 import com.alananasss.kittytune.wear.common.WearDataMapMapper
 import com.alananasss.kittytune.wear.common.WearPlaybackState
+import com.alananasss.kittytune.wear.common.WearPlayRequest
+import com.alananasss.kittytune.wear.KittyTuneWearApp
+import kotlinx.serialization.encodeToString
 import com.alananasss.kittytune.wear.presentation.ConnectionStatus
 import com.alananasss.kittytune.wear.presentation.volume.VolumeSanitizer
 import com.google.android.gms.tasks.Tasks
@@ -19,7 +22,6 @@ import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
-import com.google.android.gms.wearable.NodeClient
 import com.alananasss.kittytune.wear.common.isAtLeastAsRecentAs
 import com.google.android.gms.wearable.Wearable
 import java.util.concurrent.TimeUnit
@@ -49,7 +51,8 @@ import kotlinx.coroutines.withContext
  */
 class PhoneWearableController(
     private val context: Context,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val link: PhoneLink = KittyTuneWearApp.of(context).phoneLink,
 ) : WearPlaybackController,
     DataClient.OnDataChangedListener,
     CapabilityClient.OnCapabilityChangedListener {
@@ -62,8 +65,6 @@ class PhoneWearableController(
     }
 
     private val dataClient by lazy { Wearable.getDataClient(context) }
-    private val messageClient by lazy { Wearable.getMessageClient(context) }
-    private val nodeClient by lazy { Wearable.getNodeClient(context) }
     private val capabilityClient by lazy { Wearable.getCapabilityClient(context) }
 
     private val _playbackState = MutableStateFlow(WearPlaybackState.EMPTY)
@@ -153,13 +154,13 @@ class PhoneWearableController(
 
     private suspend fun refreshConnection() {
         try {
-            val nodes = Tasks.await(capabilityClient.getCapability(WearConstants.CAPABILITY_PHONE_APP, CapabilityClient.FILTER_REACHABLE), 8, TimeUnit.SECONDS).nodes
-            _connectionStatus.value = if (nodes.isNotEmpty()) {
+            val reachable = link.phone() != null
+            _connectionStatus.value = if (reachable) {
                 ConnectionStatus.CONNECTED
             } else {
                 ConnectionStatus.DISCONNECTED
             }
-            if (nodes.isNotEmpty()) requestSync()
+            if (reachable) requestSync()
             else markTargetsOffline()
         } catch (e: CancellationException) {
             throw e
@@ -223,23 +224,21 @@ class PhoneWearableController(
      * The watch talks to the handheld only; routing to a desktop target is the phone's job, which
      * keeps working when the desktop is reachable from the phone's network but not from the watch.
      */
-    private suspend fun sendCommand(action: String, payload: ByteArray = ByteArray(0)): Result<Unit> =
+    private suspend fun sendCommand(
+        action: String, payload: ByteArray = ByteArray(0), timeoutMs: Long = PhoneLink.COMMAND_TIMEOUT_MS,
+    ): Result<Unit> =
         withContext(Dispatchers.IO) {
             try {
-                val nodes = Tasks.await(capabilityClient.getCapability(WearConstants.CAPABILITY_PHONE_APP, CapabilityClient.FILTER_REACHABLE), 8, TimeUnit.SECONDS).nodes
-                if (nodes.isEmpty()) {
+                val node = link.phone()
+                if (node == null) {
                     _connectionStatus.value = ConnectionStatus.DISCONNECTED
                     markTargetsOffline()
-                    return@withContext Result.failure(IllegalStateException("No phone connected"))
+                    return@withContext Result.failure(NoPhoneException())
                 }
-
-                // A command has exactly one recipient. Retrying a toggle on another phone could
-                // execute it twice, so a timeout is reported to the UI without an automatic retry.
-                val node = nodes.sortedWith(compareByDescending<com.google.android.gms.wearable.Node> { it.isNearby }.thenBy { it.id }).first()
-                val bytes = Tasks.await(messageClient.sendRequest(node.id, action, payload), 15, TimeUnit.SECONDS)
+                val bytes = link.request(action, payload, timeoutMs)
                 val reply = WearCommandResult.decode(bytes)
                 check(reply.error == null) { reply.error ?: "Command failed" }
-                applyState(requireNotNull(reply.state) { "Phone returned no playback state" }, node.id)
+                applyState(requireNotNull(reply.state) { "Phone returned no playback state" }, node)
                 _connectionStatus.value = ConnectionStatus.CONNECTED
                 Result.success(Unit)
             } catch (e: CancellationException) {
@@ -266,6 +265,13 @@ class PhoneWearableController(
     override suspend fun toggleShuffle(): Result<Unit> = sendCommand(WearConstants.ACTION_SHUFFLE_TOGGLE)
 
     override suspend fun cycleRepeat(): Result<Unit> = sendCommand(WearConstants.ACTION_REPEAT_CYCLE)
+
+    override suspend fun seekTo(positionMs: Long): Result<Unit> =
+        sendCommand(WearConstants.ACTION_SEEK, WearCodecs.encodePosition(positionMs))
+
+    override suspend fun playPlaylist(request: WearPlayRequest): Result<Unit> = sendCommand(
+        WearConstants.ACTION_PLAY_PLAYLIST, PhoneRequests.json.encodeToString(request).toByteArray(), PhoneLink.SLOW_TIMEOUT_MS
+    )
 
     override suspend fun setVolume(volume: Float): Result<Unit> {
         val safe = VolumeSanitizer.sanitize(volume)

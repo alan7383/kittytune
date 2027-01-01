@@ -21,4 +21,5 @@ data class TargetDeviceInfo(
 ) {
     val isPhone: Boolean get() = type == WearConstants.TARGET_TYPE_PHONE || id == WearConstants.TARGET_PHONE_ID
     val isDesktop: Boolean get() = type == WearConstants.TARGET_TYPE_DESKTOP
+    val isWatch: Boolean get() = type == WearConstants.TARGET_TYPE_WATCH
 }

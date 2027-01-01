@@ -28,9 +28,27 @@
     <string name="repeat_one">Esta faixa</string>
     <string name="action_retry">Tentar de novo</string>
     <string name="hint_open_phone">Abra o KittyTune no celular</string>
-    <string name="hint_play_on_phone">Toque algo no celular</string>
     <string name="error_unreachable">Celular inacessível</string>
     <string name="error_command">Falha no comando</string>
     <string name="error_volume">Volume não alterado</string>
     <string name="error_target">Falha ao trocar</string>
+    <string name="library_title">Biblioteca</string>
+    <string name="library_empty">Nenhuma playlist</string>
+    <string name="playlist_empty">Nenhuma música aqui</string>
+    <string name="seek_title">Posição</string>
+    <string name="action_back_10">Voltar 10 segundos</string>
+    <string name="action_forward_10">Avançar 10 segundos</string>
+    <string name="target_watch">Relógio</string>
+    <string name="target_watch_hint">Fones</string>
+    <string name="hint_library">Escolha algo da sua biblioteca</string>
+    <string name="error_seek">Posição não alterada</string>
+    <string name="error_stream">Não foi possível tocar</string>
+    <string name="error_headphones">Conecte os fones</string>
+    <string name="error_phone_outdated">Atualize o KittyTune no celular</string>
+    <string name="status_loading">Carregando…</string>
+    <plurals name="songs">
+        <item quantity="one">%d música</item>
+        <item quantity="many">%d músicas</item>
+        <item quantity="other">%d músicas</item>
+    </plurals>
 </resources>

@@ -13,6 +13,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,13 +29,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.MobileOff
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,6 +62,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -103,12 +105,18 @@ private const val VOLUME_DISPLAY_MS = 1_500L
 
 private const val COVER_FADE_MS = 450
 
+private val INFO_TOUCH_HEIGHT = 48.dp
+
 /** What the user can do from the watch, in one place so that the screens stay stateless. */
 class PlaybackActions(
     val onPlayPause: () -> Unit = {},
     val onNext: () -> Unit = {},
     val onPrevious: () -> Unit = {},
     val onVolumeChange: (Float) -> Unit = {},
+    val onSeek: (Long) -> Unit = {},
+    /** From wherever the song is by then: turns of the crown come faster than the screen redraws. */
+    val onSeekBy: (Long) -> Unit = {},
+    val onOpenLibrary: () -> Unit = {},
     val onToggleLike: () -> Unit = {},
     val onToggleShuffle: () -> Unit = {},
     val onCycleRepeat: () -> Unit = {},
@@ -139,14 +147,20 @@ object PlaybackScreenDefaults {
 }
 
 @Composable
-fun PlaybackScreen(viewModel: PlaybackViewModel, modifier: Modifier = Modifier, cover: ImageBitmap? = null) {
+fun PlaybackScreen(
+    viewModel: PlaybackViewModel, modifier: Modifier = Modifier, cover: ImageBitmap? = null, onOpenLibrary: () -> Unit = {},
+) {
     val uiState by viewModel.uiState.collectAsState()
+    val currentOnOpenLibrary by rememberUpdatedState(onOpenLibrary)
     val actions = remember(viewModel) {
         PlaybackActions(
             onPlayPause = viewModel::onPlayPause,
             onNext = viewModel::onNext,
             onPrevious = viewModel::onPrevious,
             onVolumeChange = viewModel::onSetVolume,
+            onSeek = viewModel::onSeek,
+            onSeekBy = viewModel::onSeekBy,
+            onOpenLibrary = { currentOnOpenLibrary() },
             onToggleLike = viewModel::onToggleLike,
             onToggleShuffle = viewModel::onToggleShuffle,
             onCycleRepeat = viewModel::onCycleRepeat,
@@ -167,9 +181,11 @@ fun PlaybackScreen(
     cover: ImageBitmap? = null,
 ) {
     var volumeOpen by rememberSaveable { mutableStateOf(false) }
+    var seekOpen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(uiState.error) {
-        if (uiState.error != null) {
+        // Missing headphones are not a passing error: it goes away when they are there.
+        if (uiState.error != null && uiState.error != PlaybackError.NO_HEADPHONES) {
             delay(ERROR_DISPLAY_MS)
             actions.onDismissError()
         }
@@ -177,16 +193,24 @@ fun PlaybackScreen(
 
     ScreenScaffold(modifier = modifier, timeText = { TimeText(backgroundColor = Color.Transparent) }) {
         if (uiState.hasTrack) {
-            NowPlaying(uiState, actions, cover, onOpenVolume = { volumeOpen = true })
+            NowPlaying(uiState, actions, cover, onOpenSeek = { seekOpen = true })
         } else {
             NothingPlaying(uiState, actions)
         }
     }
+    Dialog(visible = uiState.isTargetPickerVisible, onDismissRequest = { actions.onShowOptions(false) }) {
+        OptionsScreen(
+            uiState, actions,
+            onOpenSeek = { seekOpen = true },
+            onOpenVolume = { volumeOpen = true },
+        )
+    }
+    // After the options, which they open over.
+    Dialog(visible = seekOpen, onDismissRequest = { seekOpen = false }) {
+        SeekScreen(uiState, actions, cover)
+    }
     Dialog(visible = volumeOpen, onDismissRequest = { volumeOpen = false }) {
         VolumeScreen(uiState.volume, actions.onVolumeChange)
-    }
-    Dialog(visible = uiState.isTargetPickerVisible, onDismissRequest = { actions.onShowOptions(false) }) {
-        OptionsScreen(uiState, actions)
     }
 }
 
@@ -195,7 +219,7 @@ private fun NowPlaying(
     uiState: WearPlaybackUiState,
     actions: PlaybackActions,
     cover: ImageBitmap?,
-    onOpenVolume: () -> Unit,
+    onOpenSeek: () -> Unit,
 ) {
     val screen = LocalConfiguration.current.screenWidthDp.dp
     val colors = MaterialTheme.colorScheme
@@ -233,11 +257,20 @@ private fun NowPlaying(
         Box(
             Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = screen * PlaybackScreenDefaults.INFO_TOP)
-                .height(screen * (PlaybackScreenDefaults.INFO_BOTTOM - PlaybackScreenDefaults.INFO_TOP)),
-            contentAlignment = Alignment.Center,
+                .offset(y = screen * PlaybackScreenDefaults.INFO_BOTTOM - INFO_TOUCH_HEIGHT)
+                .height(INFO_TOUCH_HEIGHT)
+                .clickable(
+                    interactionSource = null, indication = null,
+                    enabled = uiState.durationMs > 0L, role = Role.Button,
+                    onClickLabel = stringResource(R.string.seek_title), onClick = onOpenSeek,
+                ),
+            contentAlignment = Alignment.BottomCenter,
         ) {
-            TrackInfo(uiState, showsVolume, screen)
+            // Only the finger gets the extra room above the title; the text stays between the time and the controls.
+            Box(
+                Modifier.height(screen * (PlaybackScreenDefaults.INFO_BOTTOM - PlaybackScreenDefaults.INFO_TOP)),
+                contentAlignment = Alignment.Center,
+            ) { TrackInfo(uiState, showsVolume, screen) }
         }
 
         PlaybackControls(
@@ -262,16 +295,15 @@ private fun NowPlaying(
             ),
         )
         ActionButton(
-            icon = volumeIcon(uiState.volume),
-            label = stringResource(R.string.volume_title),
-            onClick = onOpenVolume,
+            icon = Icons.Rounded.LibraryMusic,
+            label = stringResource(R.string.library_title),
+            onClick = actions.onOpenLibrary,
             screen = screen,
-            enabled = uiState.isConnected,
             modifier = Modifier.offset(y = screen * PlaybackScreenDefaults.MIDDLE_ACTION_Y),
         )
-        // The computer's own icon says at a glance that the watch is not driving the phone.
+        // The device's own icon says at a glance that the phone is not the one playing.
         ActionButton(
-            icon = if (uiState.isDesktop) Icons.Rounded.Computer else Icons.Rounded.MoreHoriz,
+            icon = if (uiState.isPhone) Icons.Rounded.MoreHoriz else uiState.selectedTarget.icon,
             label = stringResource(R.string.options_title),
             onClick = { actions.onShowOptions(true) },
             screen = screen,
@@ -284,7 +316,7 @@ private fun NowPlaying(
 
 /** The cover fills the face, darkened towards the edge so that it melts into the bezel and the text stays readable. */
 @Composable
-private fun CoverBackdrop(cover: ImageBitmap?) {
+internal fun CoverBackdrop(cover: ImageBitmap?) {
     Crossfade(cover, animationSpec = tween(COVER_FADE_MS), label = "cover") { image ->
         if (image != null) {
             Box(Modifier.fillMaxSize()) {
@@ -305,7 +337,7 @@ private fun CoverBackdrop(cover: ImageBitmap?) {
 
 /** Keeps the largest text settings from pushing a fixed layout off the round face. */
 @Composable
-private fun WithRoomForText(content: @Composable () -> Unit) {
+internal fun WithRoomForText(content: @Composable () -> Unit) {
     val density = LocalDensity.current
     val fontScale = density.fontScale.coerceAtMost(PlaybackScreenDefaults.MAX_FONT_SCALE)
     CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale), content = content)
@@ -369,7 +401,7 @@ private fun TrackInfo(uiState: WearPlaybackUiState, showsVolume: Boolean, screen
 }
 
 /** Lets a scrolling title fade in and out at its sides instead of being cut through a letter. */
-private fun Modifier.fadingSides(): Modifier = graphicsLayer {
+internal fun Modifier.fadingSides(): Modifier = graphicsLayer {
     clip = true
     compositingStrategy = CompositingStrategy.Offscreen
 }.drawWithContent {
@@ -452,7 +484,7 @@ private fun NothingPlaying(uiState: WearPlaybackUiState, actions: PlaybackAction
             )
             Text(
                 uiState.error?.let { stringResource(it.message()) }
-                    ?: stringResource(if (connecting || offline) R.string.hint_open_phone else R.string.hint_play_on_phone),
+                    ?: stringResource(if (connecting || offline) R.string.hint_open_phone else R.string.hint_library),
                 Modifier.offset(y = 3.dp),
                 color = if (uiState.error != null) colors.error else colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
@@ -463,13 +495,13 @@ private fun NothingPlaying(uiState: WearPlaybackUiState, actions: PlaybackAction
         }
         if (!connecting) {
             EdgeButton(
-                onClick = if (offline) actions.onRetry else actions.onPlayPause,
+                onClick = if (offline) actions.onRetry else actions.onOpenLibrary,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 buttonSize = if (screen < 210.dp) EdgeButtonSize.ExtraSmall else EdgeButtonSize.Small,
             ) {
                 Icon(
-                    if (offline) Icons.Rounded.Refresh else Icons.Rounded.PlayArrow,
-                    stringResource(if (offline) R.string.action_retry else R.string.action_play),
+                    if (offline) Icons.Rounded.Refresh else Icons.Rounded.LibraryMusic,
+                    stringResource(if (offline) R.string.action_retry else R.string.library_title),
                 )
             }
         }
@@ -493,7 +525,7 @@ private fun showsVolume(revision: Long): Boolean {
 
 /** The wall clock, ticking once a second and only while a song plays on a visible screen. */
 @Composable
-private fun rememberNow(uiState: WearPlaybackUiState): Long {
+internal fun rememberNow(uiState: WearPlaybackUiState): Long {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(uiState.isPlaying, uiState.timestamp, uiState.trackId) {
@@ -516,15 +548,18 @@ internal fun volumeIcon(volume: Float): ImageVector = when (VolumeSanitizer.toPe
     else -> Icons.AutoMirrored.Rounded.VolumeUp
 }
 
-private fun PlaybackError.message(): Int = when (this) {
+internal fun PlaybackError.message(): Int = when (this) {
     PlaybackError.UNREACHABLE -> R.string.error_unreachable
     PlaybackError.COMMAND_FAILED -> R.string.error_command
     PlaybackError.VOLUME_FAILED -> R.string.error_volume
     PlaybackError.TARGET_FAILED -> R.string.error_target
+    PlaybackError.SEEK_FAILED -> R.string.error_seek
+    PlaybackError.STREAM_FAILED -> R.string.error_stream
+    PlaybackError.NO_HEADPHONES -> R.string.error_headphones
 }
 
 /** Formats a second count as m:ss, or h:mm:ss past an hour. */
-private fun formatDuration(totalSeconds: Long): String {
+internal fun formatDuration(totalSeconds: Long): String {
     val hours = totalSeconds / 3600
     val minutes = (totalSeconds % 3600) / 60
     val seconds = totalSeconds % 60

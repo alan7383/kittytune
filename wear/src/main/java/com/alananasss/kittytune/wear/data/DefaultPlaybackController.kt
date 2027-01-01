@@ -4,6 +4,7 @@ import com.alananasss.kittytune.wear.common.TargetDeviceInfo
 import com.alananasss.kittytune.wear.common.TargetSelectionPayload
 import com.alananasss.kittytune.wear.common.WearConstants
 import com.alananasss.kittytune.wear.common.WearPlaybackState
+import com.alananasss.kittytune.wear.common.WearPlayRequest
 import com.alananasss.kittytune.wear.presentation.ConnectionStatus
 import com.alananasss.kittytune.wear.presentation.nextRepeatMode
 import com.alananasss.kittytune.wear.presentation.volume.VolumeSanitizer
@@ -89,6 +90,13 @@ class DefaultPlaybackController(
         }
         return Result.success(Unit)
     }
+
+    override suspend fun seekTo(positionMs: Long): Result<Unit> {
+        _playbackState.update { it.copy(positionMs = positionMs, timestamp = System.currentTimeMillis()) }
+        return Result.success(Unit)
+    }
+
+    override suspend fun playPlaylist(request: WearPlayRequest): Result<Unit> = play()
 
     override suspend fun toggleLike(): Result<Unit> {
         _playbackState.update { it.copy(isLiked = !it.isLiked) }

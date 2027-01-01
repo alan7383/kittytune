@@ -28,9 +28,26 @@
     <string name="repeat_one">Bu parça</string>
     <string name="action_retry">Tekrar dene</string>
     <string name="hint_open_phone">Telefonunda KittyTune’u aç</string>
-    <string name="hint_play_on_phone">Telefonunda bir şey çal</string>
     <string name="error_unreachable">Telefon çevrimdışı</string>
     <string name="error_command">Komut başarısız</string>
     <string name="error_volume">Ses değişmedi</string>
     <string name="error_target">Cihaz değişmedi</string>
+    <string name="library_title">Kitaplık</string>
+    <string name="library_empty">Henüz çalma listesi yok</string>
+    <string name="playlist_empty">Burada şarkı yok</string>
+    <string name="seek_title">Konum</string>
+    <string name="action_back_10">10 saniye geri</string>
+    <string name="action_forward_10">10 saniye ileri</string>
+    <string name="target_watch">Saat</string>
+    <string name="target_watch_hint">Kulaklık</string>
+    <string name="hint_library">Kitaplığından bir şey seç</string>
+    <string name="error_seek">Konum değişmedi</string>
+    <string name="error_stream">Bu şarkı çalınamıyor</string>
+    <string name="error_headphones">Kulaklık bağla</string>
+    <string name="error_phone_outdated">Telefonda KittyTune’u güncelle</string>
+    <string name="status_loading">Yükleniyor…</string>
+    <plurals name="songs">
+        <item quantity="one">%d şarkı</item>
+        <item quantity="other">%d şarkı</item>
+    </plurals>
 </resources>

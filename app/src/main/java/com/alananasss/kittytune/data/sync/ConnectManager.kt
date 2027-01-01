@@ -827,6 +827,12 @@ object ConnectManager {
         else executeRemote(peerId, action, value)
     }
 
+    /** Hands a queue to another device, and completes once it plays there. */
+    suspend fun playOn(peerId: String, state: PlaybackSnapshot) = executeRemote(peerId, "transfer", state = state)
+
+    /** What [peerId] plays, or this device for null, with the position it has reached. */
+    suspend fun session(peerId: String?): PlaybackSnapshot? = sourceState(peerId)
+
     private suspend fun executeRemote(
         peerId: String,
         action: String,

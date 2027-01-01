@@ -55,6 +55,7 @@ data class WearPlaybackState(
     }
 
     val isDesktop: Boolean get() = targetType == WearConstants.TARGET_TYPE_DESKTOP
+    val isWatch: Boolean get() = targetType == WearConstants.TARGET_TYPE_WATCH
     val isPhone: Boolean get() = targetType == WearConstants.TARGET_TYPE_PHONE
     val hasTrack: Boolean get() = trackId != 0L || title.isNotBlank()
 
