@@ -1,0 +1,84 @@
+name: Temporary back animation video
+on:
+  push:
+    branches: [claude/dazzling-noether-re1fvi]
+    paths: ['.github/workflows/tmp-back-video.yml', '.github/tmp-video/**']
+permissions:
+  contents: read
+  actions: read
+env:
+  APKS_FROM: ''
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: before, ref: c92181de7d4ea1e8b66967ee23d791c9843a7f0f }
+          - { name: after, ref: c8947f52b4ad74ef464e506529ddaf4586603f55 }
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+    steps:
+      - if: ${{ env.APKS_FROM == '' }}
+        uses: actions/checkout@v4
+        with: { ref: '${{ matrix.ref }}' }
+      - if: ${{ env.APKS_FROM == '' }}
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - if: ${{ env.APKS_FROM == '' }}
+        uses: gradle/actions/setup-gradle@v4
+      - if: ${{ env.APKS_FROM == '' }}
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKMANAGER" --licenses <<< "$(printf 'y\n%.0s' {1..100})"
+          "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --console=plain --no-daemon --max-workers=2 \
+            '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' \
+            -Pkotlin.compiler.execution.strategy=in-process
+      - if: ${{ env.APKS_FROM == '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.name }}
+          path: app/build/outputs/apk/debug/app-x86_64-debug.apk
+          compression-level: 0
+          retention-days: 3
+  film:
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [before, after]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk-${{ matrix.name }}
+          path: apk
+          run-id: ${{ env.APKS_FROM || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          script: bash .github/tmp-video/record.sh out apk/app-x86_64-debug.apk
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ matrix.name }}
+          path: out
+          retention-days: 3
