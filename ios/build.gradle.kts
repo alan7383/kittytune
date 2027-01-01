@@ -58,6 +58,9 @@ abstract class PortedSources : DefaultTask() {
             .replace("import androidx.compose.ui.draw.blur\n", "import com.alananasss.kittytune.ui.modifiers.blur\n")
             // A light ground behind a dark cover showed as a thin line around its corners.
             .let { text -> if ("AnimatedArtwork(" !in text) text else text.replace(Regex("""(\.clip\(RoundedCornerShape\((\d+)\.dp\)\)\s+)\.background\(MaterialTheme\.colorScheme\.surfaceVariant\)""")) { "${it.groupValues[1]}.then(com.alananasss.kittytune.ui.modifiers.undercoat(MaterialTheme.colorScheme.surfaceVariant, ${it.groupValues[2]}.dp))" } }
+            .replace("        ArtworkPlaceholder(Modifier.fillMaxSize())\n\n        if (gyroscopeActive", "        ArtworkPlaceholder(Modifier.fillMaxSize().then(com.alananasss.kittytune.ui.modifiers.insideCorners))\n\n        if (gyroscopeActive")
+            // The player came up half transparent, its words over those of the page below, which was painted along with it.
+            .replace("            ) + fadeIn(animationSpec = tween(400)),\n            exit = slideOutVertically(\n                targetOffsetY = { it },\n                animationSpec = tween(350, easing = FastOutLinearInEasing)\n            ) + fadeOut(animationSpec = tween(350)),", "            ),\n            exit = slideOutVertically(\n                targetOffsetY = { it },\n                animationSpec = tween(350, easing = FastOutLinearInEasing)\n            ),")
             // What moves all along a song does so at a calmer pace: see Calm.kt.
             .replace("import androidx.compose.animation.core.rememberInfiniteTransition\n", "import com.alananasss.kittytune.ui.modifiers.rememberInfiniteTransition\n")
             .replace("androidx.compose.animation.core.rememberInfiniteTransition(", "com.alananasss.kittytune.ui.modifiers.rememberInfiniteTransition(")

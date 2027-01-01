@@ -72,10 +72,10 @@ final class LookTest: Screen {
         pause(3)
         tap(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'On & On' AND NOT label BEGINSWITH 'Top result'")).firstMatch, "song")
         pause(12); at(0.35, 0.83).tap(); pause(6); keep("player")
-        // Half-way between two covers, and back.
-        at(0.8, 0.35).press(forDuration: 0.1, thenDragTo: at(0.4, 0.35), withVelocity: 120, thenHoldForDuration: 1); pause(4); keep("swiped")
         at(0.853, 0.816).tap(); pause(1); keep("skipping"); pause(6); keep("skipped")
-        at(0.77, 0.59).tap(); pause(8); keep("lyrics"); at(0.77, 0.59).tap(); pause(3); keep("lyrics-closed")
+        // Half-way between two covers, and back.
+        at(0.8, 0.35).press(forDuration: 0.1, thenDragTo: at(0.45, 0.35), withVelocity: 120, thenHoldForDuration: 1); pause(6); keep("swiped")
+        at(0.77, 0.59).tap(); pause(8); keep("lyrics"); at(0.07, 0.093).tap(); pause(3); keep("lyrics-closed")
         at(0.885, 0.905).tap(); pause(4); keep("queue"); at(0.5, 0.12).tap(); pause(3)
         keep("after-queue")
         // Pulled down and let go, then closed.
