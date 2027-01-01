@@ -1,9 +1,13 @@
 package com.alananasss.kittytune.ui.modifiers
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.TargetBasedAnimation
 import androidx.compose.animation.core.TwoWayConverter
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.VectorConverter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,6 +17,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 /*
@@ -24,6 +29,30 @@ private const val CALM_MS = 33L
 
 /** In place of withFrameNanos, for what follows the song. [everyMs] may be longer for what hardly moves. */
 internal suspend fun <R> calmFrame(everyMs: Long = CALM_MS, onFrame: (Long) -> R): R { delay(everyMs); return onFrame(System.nanoTime()) }
+
+/** The same in milliseconds, in place of withFrameMillis. */
+internal suspend fun <R> calmMillis(onFrame: (Long) -> R): R = calmFrame { onFrame(it / 1_000_000) }
+
+/** The line under the small player grows by a few dots a second: it takes four steps for them. A jump still glides. */
+internal suspend fun followSong(progress: Animatable<Float, AnimationVector1D>, target: Float, jump: AnimationSpec<Float>) {
+    val from = progress.value
+    if (abs(target - from) > 0.05f) { progress.animateTo(target, jump); return }
+    for (step in 1..2) { progress.snapTo(from + (target - from) * step / 2); delay(240) }
+}
+
+/** An even slide over [durationMs]. */
+internal suspend fun glide(value: Animatable<Float, AnimationVector1D>, target: Float, durationMs: Int) {
+    val from = value.value; val start = System.nanoTime()
+    do { val done = calmFrame { ((it - start) / 1e6f / durationMs.coerceAtLeast(1)).coerceAtMost(1f) }; value.snapTo(from + (target - from) * done) } while (done < 1f)
+}
+
+/** What moves across the cover along with the song. */
+@Composable
+internal fun followingSong(target: Float, now: Boolean): State<Float> {
+    val shown = remember { Animatable(target) }
+    LaunchedEffect(target, now) { if (now) shown.snapTo(target) else followSong(shown, target, tween(1000)) }
+    return shown.asState()
+}
 
 @Composable
 fun rememberInfiniteTransition(label: String = ""): CalmTransition {

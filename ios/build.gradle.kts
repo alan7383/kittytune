@@ -61,6 +61,12 @@ abstract class PortedSources : DefaultTask() {
             .replace("androidx.compose.animation.core.rememberInfiniteTransition(", "com.alananasss.kittytune.ui.modifiers.rememberInfiniteTransition(")
             .replace("            withFrameNanos { now ->\n                shown.longValue = clock.step(", "            com.alananasss.kittytune.ui.modifiers.calmFrame(if (clock.isGliding) 16L else 66L) { now ->\n                shown.longValue = clock.step(")
             .replace("if (viewModel.uiIsPlaying) withFrameNanos { } else", "if (viewModel.uiIsPlaying) com.alananasss.kittytune.ui.modifiers.calmFrame { } else")
+            .replace("            progress.animateTo(target, animationSpec = spec)", "            com.alananasss.kittytune.ui.modifiers.followSong(progress, target, spec)")
+            .replace("offsetX.animateTo(\n                                targetValue = targetValue,\n                                animationSpec = tween(durationMillis = duration, easing = LinearEasing)\n                            )", "com.alananasss.kittytune.ui.modifiers.glide(offsetX, targetValue, duration)")
+            .replace("val animatedPanProgress by animateFloatAsState(\n        targetValue = progressFrac,\n        animationSpec = if (snapAnimation) snap() else tween(durationMillis = 1000, easing = LinearEasing),\n        label = \"coverPan\"\n    )", "val animatedPanProgress by com.alananasss.kittytune.ui.modifiers.followingSong(progressFrac, snapAnimation)")
+            .replace(Regex("""withFrameMillis \{(\s+val now = System\.currentTimeMillis\(\))"""), "com.alananasss.kittytune.ui.modifiers.calmFrame {$1")
+            .replace("withFrameNanos { frameNanos ->\n                val deltaMs", "com.alananasss.kittytune.ui.modifiers.calmFrame { frameNanos ->\n                val deltaMs")
+            .replace("withFrameMillis { it }", "com.alananasss.kittytune.ui.modifiers.calmMillis { it }").replace("withFrameMillis { frameTimeMillis ->", "com.alananasss.kittytune.ui.modifiers.calmMillis { frameTimeMillis ->")
             .replace("val frameNanos = withFrameNanos { frameTimeNanos -> frameTimeNanos }", "val frameNanos = com.alananasss.kittytune.ui.modifiers.calmFrame { it }")
             .replace("private const val FRAME_SECONDS = 1f / 30f\nprivate const val FRAME_TICK_MS = 33L", "private const val FRAME_SECONDS = 1f / 16f\nprivate const val FRAME_TICK_MS = 66L")
             // Each line of the lyrics has a blur of its own, drawn again at every frame.

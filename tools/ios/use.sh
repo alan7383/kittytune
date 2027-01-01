@@ -66,7 +66,7 @@ xcrun simctl launch --stdout="$out/file.out" --stderr="$out/file.err" "$UDID" $a
 pid=$(grep -oE "[0-9]+$" "$out/pid.txt")
 sleep 15; from=$(date '+%T'); sleep 15; xcrun simctl io "$UDID" screenshot "$out/file.png"; middle=$(date '+%T'); sleep 28; sample "$pid" 8 -file "$out/home-sample.txt" > /dev/null 2>&1; sleep 4; to=$(date '+%T')
 xcrun simctl io "$UDID" screenshot "$out/file-next.png"
-touch "$home/tmp/open-player"; sleep 5; open=$(date '+%T'); sleep 25; sample "$pid" 8 -file "$out/player-sample.txt" > /dev/null 2>&1; footprint "$pid" > "$out/footprint.txt" 2>&1; heap -s "$pid" > "$out/heap.txt" 2>&1; close=$(date '+%T'); xcrun simctl io "$UDID" screenshot "$out/file-player.png"
+touch "$home/tmp/open-player"; sleep 5; open=$(date '+%T'); sleep 25; sample "$pid" 8 -file "$out/player-sample.txt" > /dev/null 2>&1; footprint "$pid" > "$out/footprint.txt" 2>&1; close=$(date '+%T'); xcrun simctl io "$UDID" screenshot "$out/file-player.png"
 # Another app in front, as on a drive: the song goes on and the screen does not.
 xcrun simctl launch "$UDID" com.apple.Preferences > /dev/null; sleep 8; footprint "$pid" > "$out/footprint-away.txt" 2>&1; away=$(date '+%T'); sleep 15; sample "$pid" 8 -file "$out/away-sample.txt" > /dev/null 2>&1; back=$(date '+%T')
 xcrun simctl launch "$UDID" $app > /dev/null; sleep 3

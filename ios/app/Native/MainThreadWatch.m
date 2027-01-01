@@ -1,7 +1,7 @@
 // Development builds only: says when the screen stood still and what the main thread was doing. tools/ios/use.sh reads it.
 #if DEBUG
 #import <Foundation/Foundation.h>
-#import <QuartzCore/QuartzCore.h>
+#import <Metal/Metal.h>
 #import <objc/runtime.h>
 #include <dlfcn.h>
 #include <mach/mach.h>
@@ -60,10 +60,11 @@ static void *watch(void *unused) {
 }
 
 static atomic_int drawn;
-static IMP nextDrawable;
-static id counted(id layer, SEL name) { atomic_fetch_add(&drawn, 1); return ((id (*)(id, SEL))nextDrawable)(layer, name); }
+static IMP commit;
+static void counted(id buffer, SEL name) { atomic_fetch_add(&drawn, 1); ((void (*)(id, SEL))commit)(buffer, name); }
 
-/// What the app costs: processor time of all its threads, memory as the system counts it against the app, pictures of the screen.
+/// What the app costs: processor time of all its threads, memory as the system counts it against the app, pieces of work given to the graphics
+/// processor, one or two for each picture of the screen.
 static void *meter(void *unused) {
     double before = 0, at = now();
     while (true) @autoreleasepool {
@@ -72,15 +73,16 @@ static void *meter(void *unused) {
         double spent = (use.ru_utime.tv_sec + use.ru_stime.tv_sec) * 1e3 + (use.ru_utime.tv_usec + use.ru_stime.tv_usec) / 1e3, t = now();
         task_vm_info_data_t memory; mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
         task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&memory, &count);
-        NSLog(@"KittyTune costs %.0f %% cpu, %.0f MB, %.0f frames/s", (spent - before) / (t - at) * 100, memory.phys_footprint / 1048576.0, atomic_exchange(&drawn, 0) / (t - at) * 1000);
+        NSLog(@"KittyTune costs %.0f %% cpu, %.0f MB, %.0f gpu/s", (spent - before) / (t - at) * 100, memory.phys_footprint / 1048576.0, atomic_exchange(&drawn, 0) / (t - at) * 1000);
         before = spent; at = t;
     }
     return NULL;
 }
 
 __attribute__((constructor)) static void start(void) {
-    Method draw = class_getInstanceMethod(object_getClass([[CAMetalLayer alloc] init]), @selector(nextDrawable));
-    if (draw) nextDrawable = method_setImplementation(draw, (IMP)counted);
+    id<MTLCommandBuffer> any = [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
+    Method work = any ? class_getInstanceMethod(object_getClass(any), @selector(commit)) : NULL;
+    if (work) commit = method_setImplementation(work, (IMP)counted);
     pthread_t measuring;
     pthread_create(&measuring, NULL, meter, NULL);
     pthread_detach(measuring);
