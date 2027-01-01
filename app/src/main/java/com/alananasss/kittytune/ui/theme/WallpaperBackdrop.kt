@@ -74,6 +74,28 @@ fun ProvideWallpaper(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalWallpaper provides state, content = content)
 }
 
+/** What a page is painted on: the wallpaper under its veil, or the plain page colour. */
+@Composable
+internal fun rememberPageBackdrop(): DrawScope.() -> Unit {
+    val state = LocalWallpaper.current
+    val scheme = MaterialTheme.colorScheme
+    val window = LocalWindowInfo.current.containerSize
+    return remember(scheme, state, window) {
+        if (state == null) {
+            { drawRect(scheme.background) }
+        } else {
+            // The dimming and the page in one colour, so that the picture is painted in a single pass.
+            val page = scheme.background.copy(alpha = legiblePanelAlpha(scheme, state.wallpaper, state.dim, state.panels))
+            val veil = ColorFilter.tint(page.compositeOver(scheme.surfaceContainerLowest.copy(alpha = state.dim)), BlendMode.SrcAtop)
+            val draw: DrawScope.() -> Unit = {
+                // As tall as the window even when the keyboard shortens the page: the picture must not jump.
+                drawWallpaper(state.wallpaper.image, Offset.Zero, Size(size.width, maxOf(size.height, window.height.toFloat())), veil, FilterQuality.Low)
+            }
+            draw
+        }
+    }
+}
+
 /**
  * One page of the app, wearing the wallpaper.
  *
@@ -89,18 +111,8 @@ fun ProvideWallpaper(content: @Composable () -> Unit) {
 fun WallpaperPage(content: @Composable () -> Unit) {
     val state = LocalWallpaper.current
     val scheme = MaterialTheme.colorScheme
-    val window = LocalWindowInfo.current.containerSize
-    val veil = remember(scheme, state) {
-        state?.let {
-            // The dimming and the page in one colour, so that the picture is painted in a single pass.
-            val page = scheme.background.copy(alpha = legiblePanelAlpha(scheme, it.wallpaper, it.dim, it.panels))
-            ColorFilter.tint(page.compositeOver(scheme.surfaceContainerLowest.copy(alpha = it.dim)), BlendMode.SrcAtop)
-        }
-    }
-    val backdrop = if (state == null) Modifier else Modifier.clipToBounds().drawBehind {
-        // As tall as the window even when the keyboard shortens the page: the picture must not jump.
-        drawWallpaper(state.wallpaper.image, Offset.Zero, Size(size.width, maxOf(size.height, window.height.toFloat())), veil, FilterQuality.Low)
-    }
+    val drawBackdrop = rememberPageBackdrop()
+    val backdrop = if (state == null) Modifier else Modifier.clipToBounds().drawBehind(drawBackdrop)
     Box(Modifier.fillMaxSize().then(backdrop), propagateMinConstraints = true) {
         MaterialTheme(
             colorScheme = remember(scheme, state != null) {
