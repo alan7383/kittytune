@@ -6,6 +6,9 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -15,7 +18,10 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /** How far the player on screen is pulled down, for what is drawn under it to know whether it can be seen. */
-internal object PlayerCover { var pulled: Animatable<Float, AnimationVector1D>? = null }
+internal object PlayerCover {
+    // A state: who watches it starts before the player exists, and has to hear about it when it does.
+    var pulled: Animatable<Float, AnimationVector1D>? by mutableStateOf(null)
+}
 
 /**
  * Attaches an intuitive, full-screen downward drag-to-dismiss gesture to the player container.
