@@ -306,6 +306,10 @@ object AiDetectionManager {
         context: Context? = null,
         resolvedUri: String? = null
     ) {
+        if (trackId != currentTrackId) {
+            queuePreAnalysisJob?.cancel()
+            upfrontAnalysisJob?.cancel()
+        }
         val modelReady = isModelLoaded() || (context != null && isModelReady(context))
 
         val hasUsableUri = !resolvedUri.isNullOrBlank() &&
@@ -480,6 +484,11 @@ object AiDetectionManager {
      */
     fun analyzeTrackUpfront(context: Context, track: Track, resolvedUri: String? = null) {
         if (trackVerdictCache.containsKey(track.id)) return
+        // The PCM processor can classify the playing stream without a second download.
+        if (com.alananasss.kittytune.data.DataSaver.isActive(context) &&
+            (resolvedUri == null || !resolvedUri.startsWith("/") &&
+                !resolvedUri.startsWith("file:") && !resolvedUri.startsWith("content:"))
+        ) return
         if (!isModelReady(context)) return
         init(context)
 
@@ -545,6 +554,7 @@ object AiDetectionManager {
         init(context)
 
         queuePreAnalysisJob?.cancel()
+        if (tracks.isEmpty() || com.alananasss.kittytune.data.DataSaver.budget(context).ai == 0) return
         queuePreAnalysisJob = scope.launch(Dispatchers.IO) {
             try {
                 // Always yield to the currently playing track's upfront scan so queue pre-analysis
@@ -563,7 +573,7 @@ object AiDetectionManager {
                 val threshold = getEffectiveThreshold(context)
                 val ratios = listOf(0.10, 0.35, 0.60, 0.85)
 
-                for (track in tracks.take(2)) {
+                for (track in tracks.take(com.alananasss.kittytune.data.DataSaver.budget(context).ai)) {
                     if (!isActive) break
                     upfrontAnalysisJob?.join()
                     if (trackVerdictCache.containsKey(track.id)) continue
@@ -695,6 +705,7 @@ object AiDetectionManager {
 
         if (!checkActive()) return emptyList()
 
+        if (!checkActive() || com.alananasss.kittytune.data.DataSaver.isActive(context)) return emptyList()
         // 2. Resolve remote stream (prefers full-bandwidth 160k HLS / progressive just like KittyTuneDesktop)
         val resolvedStream = StreamResolver.resolveStreamForAiAnalysis(context, track) ?: return emptyList()
         val url = resolvedStream.url
@@ -884,15 +895,22 @@ object AiDetectionManager {
         }
     }
 
-    private fun fetchUrlBytes(url: String): ByteArray? {
+    private suspend fun fetchUrlBytes(url: String): ByteArray? {
         return try {
             val req = Request.Builder()
                 .url(url)
                 .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
                 .build()
-            httpClient.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) resp.body.bytes() else null
+            kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+                val call = httpClient.newCall(req)
+                continuation.invokeOnCancellation { call.cancel() }
+                val bytes = try {
+                    call.execute().use { resp -> if (resp.isSuccessful) resp.body.bytes() else null }
+                } catch (_: java.io.IOException) { null }
+                continuation.resumeWith(kotlin.Result.success(bytes))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }
@@ -929,9 +947,10 @@ object AiDetectionManager {
         val chunkScores = mutableListOf<Float>()
 
         coroutineScope {
-            val initDeferred = async(Dispatchers.IO) {
-                playlist.initSegmentUrl?.let { fetchUrlBytes(it) }
-            }
+            // Several sample positions can land in the same HLS segment.
+            // Share the bytes only within this scan, preserving score order.
+            val downloads = ScanDownloads(this, ::fetchUrlBytes)
+            val initDeferred = playlist.initSegmentUrl?.let { downloads.request(it) }
             val segDeferreds = ratios.map { r ->
                 async(Dispatchers.IO) {
                     if (!checkActive()) return@async null
@@ -940,17 +959,17 @@ object AiDetectionManager {
                     } else 0L
                     val segIdx = playlist.startIndexFor(startMs)
                     if (segIdx !in playlist.segments.indices) return@async null
-                    val first = fetchUrlBytes(playlist.segments[segIdx].url) ?: return@async null
+                    val first = downloads.request(playlist.segments[segIdx].url).await() ?: return@async null
                     val second = if (playlist.segments[segIdx].durationMs in 1..(windowSeconds * 1000L + 500L) &&
                         segIdx + 1 < playlist.segments.size
                     ) {
-                        fetchUrlBytes(playlist.segments[segIdx + 1].url)
+                        downloads.request(playlist.segments[segIdx + 1].url).await()
                     } else null
                     Pair(first, second)
                 }
             }
 
-            val initBytes = initDeferred.await()
+            val initBytes = initDeferred?.await()
 
             for (deferred in segDeferreds) {
                 if (!checkActive()) break
@@ -985,6 +1004,7 @@ object AiDetectionManager {
                                 // and cancel any remaining segment downloads immediately!
                                 if (windowSeconds == 1 && calculateVerdictFromScores(chunkScores, threshold).isAi) {
                                     segDeferreds.forEach { it.cancel() }
+                            downloads.stop()
                                     break
                                 }
                             }
@@ -1282,6 +1302,7 @@ object AiDetectionManager {
     }
 
     fun resetResult() {
+        queuePreAnalysisJob?.cancel()
         analysisJob?.cancel()
         analysisJob = null
         upfrontAnalysisJob?.cancel()

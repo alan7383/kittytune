@@ -47,6 +47,7 @@ import com.alananasss.kittytune.data.sync.SyncPlayback
 import com.alananasss.kittytune.data.sync.SyncScheduler
 import com.alananasss.kittytune.data.sync.SyncPeers
 import kotlinx.coroutines.flow.first
+import com.alananasss.kittytune.data.PlaybackVisibility
 import com.alananasss.kittytune.data.spotify.SpotifyArtistRef
 import com.alananasss.kittytune.data.local.AppDatabase
 import com.alananasss.kittytune.data.local.LocalTrack
@@ -329,9 +330,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     fun prefetchWaveformsForQueue(centerIndex: Int) {
         queueWaveforms?.cancel()
         queueWaveforms = viewModelScope.launch(Dispatchers.IO) {
-            val start = (centerIndex - 2).coerceAtLeast(0)
-            val end = (centerIndex + 5).coerceAtMost(_queue.size - 1)
-            for (i in start..end) {
+            val count = DataSaver.budget(context).waveforms
+            for (i in centerIndex until centerIndex + count) {
                 if (!isActive) return@launch
                 _queue.getOrNull(i)?.let { t ->
                     com.alananasss.kittytune.data.WaveformRepository.prefetchWaveform(context, t, api)
@@ -2101,7 +2101,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 Log.d("PlayerViewModel", "observeAnimatedCovers triggered: enabled=$enabled, track=${track?.title} by ${track?.displayArtist}")
                 currentAnimatedCoverUrl = null
                 currentAnimatedCoverTallUrl = null
-                if (!enabled || track == null || com.alananasss.kittytune.data.DataSaver.isActive(getApplication())) return@collectLatest
+                if (!enabled || track == null) return@collectLatest
+                PlaybackVisibility.phone.first { it }
+                if (DataSaver.isActive(getApplication())) return@collectLatest
 
                 val title = track.title?.trim().orEmpty()
                 val artist = track.displayArtist.ifBlank { track.user?.username.orEmpty() }.trim()
@@ -2236,9 +2238,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         val next1 = q.getOrNull(idx + 1)
                         val next2 = q.getOrNull(idx + 2)
                         val candidates = listOfNotNull(next1, next2)
-                        if (candidates.isNotEmpty()) {
-                            AiDetectionManager.preAnalyzeQueue(context, candidates)
-                        }
+                        AiDetectionManager.preAnalyzeQueue(context, candidates)
+                    } else {
+                        AiDetectionManager.preAnalyzeQueue(context, emptyList())
                     }
                 }
             }
@@ -3381,6 +3383,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val track = displayedTrack?.let {
             if (isRemotePlayback && uiDuration > it.actualDurationMs) it.copy(fullDuration = uiDuration) else it
         }
+        lyricOptionsJob?.cancel()
         lyricsJob?.cancel()
         lyricsPrefetchJob?.cancel()
         lyricsSync = com.alananasss.kittytune.data.LyricsSync.NONE
@@ -3465,6 +3468,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 return@launch
             }
 
+            // Local and cached lyrics are always available. Queue only the current miss.
+            if (!retryMiss) {
+                PlaybackVisibility.awaitLyricsConsumer()
+            }
             val payload = resolveLyrics(track, queries)
             if (!isActive) return@launch
 
@@ -3539,7 +3546,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val tr = uiCurrentTrack
         if (tr != null) {
             refineLyricVoices(tr)
-            if (preloadOptions) searchLyricsInBackground(tr, manualSearchQuery)
+            if (preloadOptions && !payload.noLyrics &&
+                LyricsMatcher.syncTier(payload.lines, payload.plain) < LyricsMatcher.SYNC_TIER_WORD &&
+                DataSaver.budget(context) == com.alananasss.kittytune.data.NetworkBudget.STANDARD
+            ) searchLyricsInBackground(tr, manualSearchQuery)
         }
     }
 
@@ -3647,7 +3657,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      */
     private fun prefetchQueueLyrics() {
         lyricsPrefetchJob?.cancel()
-        val next = _queue.getOrNull(currentQueueIndex + 1) ?: return
+        if (DataSaver.budget(context) != com.alananasss.kittytune.data.NetworkBudget.STANDARD) return
+        if (!PlaybackVisibility.phone.value) return
+        val next = upcomingQueueIndex()?.let(_queue::getOrNull) ?: return
         if (next.id == currentTrack?.id) return
         val preference = lyricsProvider.name
         val cached = LyricsCache.get(next.id, preference)
@@ -3659,6 +3671,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
 
         lyricsPrefetchJob = viewModelScope.launch(Dispatchers.IO) {
+            if (com.alananasss.kittytune.data.lyrics.CustomLyricsStore.get(next.id) != null) return@launch
+            if (cached == null && loadEmbeddedLyrics(next) != null) return@launch
+            if (!isActive || !PlaybackVisibility.phone.value || repeatMode == RepeatMode.ONE) return@launch
             var found = cached?.let { LyricsPayload(it.lines, it.plain, it.provider, it.resultId, it.noLyrics) }
             val lines = if (cached != null) cached.lines else {
                 val effectiveArtist = next.displayArtist.ifBlank { next.user?.username.orEmpty() }
@@ -4304,11 +4319,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * Runs the search-by-hand for [track] in the background once its lyrics are settled, so the manual search
      * opens on results already there instead of starting from nothing.
      */
+    private var lyricOptionsJob: Job? = null
+
     private fun searchLyricsInBackground(track: Track, query: String) {
-        viewModelScope.launch {
-            lyricsJob?.join()
+        lyricOptionsJob?.cancel()
+        val source = lyricsJob
+        lyricOptionsJob = viewModelScope.launch {
+            source?.join()
             delay(600L)
-            if (uiCurrentTrack?.id != track.id) return@launch
+            if (!PlaybackVisibility.phone.value || source !== lyricsJob || uiCurrentTrack?.playbackKey() != track.playbackKey() ||
+                isSearchingLyrics || hasManualLyricsSelection ||
+                DataSaver.budget(context) != com.alananasss.kittytune.data.NetworkBudget.STANDARD
+            ) return@launch
             if (lyricSearchTrackId == track.id &&
                 (isManualSearchLoading || unifiedLyricSearchResults.isNotEmpty())) return@launch
             startManualLyricsSearch(query, ManualLyricsSearch.ALL) { target -> upgradeToSyncedLyrics(track, target) }
@@ -6120,6 +6142,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         playJob = null
         trackInitJob?.cancel()
         trackInitJob = null
+        prebufferJob?.cancel()
+        queueWaveforms?.cancel()
+        lyricOptionsJob?.cancel()
+        lyricsPrefetchJob?.cancel()
         queueChunkingJob?.cancel()
         queueChunkingJob = null
         // A preload still resolving belongs to the track being left; it would land after this one.
@@ -7086,6 +7112,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     private fun applyRepeatMode() {
+        if (repeatMode == RepeatMode.ONE) lyricsPrefetchJob?.cancel()
         val exoMode = when (repeatMode) {
             RepeatMode.NONE -> Player.REPEAT_MODE_OFF
             RepeatMode.ALL -> Player.REPEAT_MODE_ALL
@@ -9270,7 +9297,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         } finally { applyingConnectCommand = false }
     }
 
-    private fun saveStateAsync(saveQueue: Boolean = false, savePositionOnly: Boolean = false) {
+    private fun saveStateAsync(saveQueue: Boolean = false, savePositionOnly: Boolean = false, persistPosition: Boolean = true) {
         if (isRestoringSession) return
         try { ConnectManager.publish(connectSnapshot()) } catch (_: Throwable) {}
         if (syncPlaybackReady && SyncPlayback.enabled && ConnectManager.selectedDevice.value == null) {
@@ -9302,6 +9329,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val s = shuffleEnabled
         val r = repeatMode
         if (savePositionOnly) {
+            if (!persistPosition) return
             viewModelScope.launch(Dispatchers.IO) { try { playerPrefs.savePosition(p) } catch (_: Throwable) {} }
             return
         }
@@ -9336,6 +9364,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             val tokenManager = TokenManager(context)
             val isGuest = tokenManager.isGuestMode()
             var lastSaveTime = System.currentTimeMillis()
+            var lastCheckpoint = android.os.SystemClock.elapsedRealtime()
             var lastAutomixCheckTime = 0L
             // Playtime is counted in seconds, so it has to follow the clock rather than the
             // loop: the tick rate varies from 40 ms to 500 ms, and adding 1 per tick counted
@@ -9366,7 +9395,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         val now = System.currentTimeMillis()
                         if (now - lastSaveTime > 5000L) {
                             lastSaveTime = now
-                            saveStateAsync(savePositionOnly = true)
+                            // Keep Connect and peer sync on their existing cadence.
+                            val elapsed = android.os.SystemClock.elapsedRealtime()
+                            val persist = PlaybackVisibility.phone.value || elapsed - lastCheckpoint >= 30_000L
+                            if (persist) lastCheckpoint = elapsed
+                            saveStateAsync(savePositionOnly = true, persistPosition = persist)
                         }
 
                         if (now - prefsReadAt > 1000L) {
@@ -9544,20 +9577,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 }
                 val durForDelay = if (MusicManager.player.duration > 0) MusicManager.player.duration else duration
                 val isDjActive = djFlowController.flowState.value.isActive
-                val sleepTime = if (isDjActive && (isDjBeatUiVisible || showDjDebugSheet)) {
-                    40L // 25 fps beat ticker, only while something is on screen to animate
-                } else if (isDjActive) {
-                    // DJ Flow running with nothing to draw: still poll often enough that the
-                    // autonomous trigger fires on time, but stop burning a core on animation
-                    // frames nobody sees. The transition prebuffers seconds ahead and the decks
-                    // are phase-locked from live positions afterwards, so a quarter second of
-                    // trigger jitter is absorbed rather than heard.
-                    250L
-                } else if (durForDelay > 0 && (durForDelay - currentPosition) < 25000L) {
-                    200L
-                } else {
-                    500L
-                }
+                val sleepTime = com.alananasss.kittytune.data.progressTickMs(
+                    PlaybackVisibility.phone.value, crossfadeEnabledCached || automixEnabledCached,
+                    if (durForDelay > 0) durForDelay - currentPosition else null,
+                    isDjActive, isDjBeatUiVisible || showDjDebugSheet,
+                )
                 delay(sleepTime)
             }
         }
@@ -9966,10 +9990,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
     }
 
+    private var pendingPlan: com.alananasss.kittytune.audio.automix.AutomixPlan? = null
+    private var pendingPrebuffer: PlaybackTrackKey? = null
     private var prebufferJob: Job? = null
 
     private fun triggerPrebuffer(nextTrack: Track, plan: com.alananasss.kittytune.audio.automix.AutomixPlan?) {
         if (MusicManager.isPrebuffered(nextTrack)) return
+        val key = nextTrack.playbackKey()
+        if (pendingPrebuffer == key && pendingPlan === plan && prebufferJob?.isActive == true) return
+        pendingPrebuffer = key
+        pendingPlan = plan
         prebufferJob?.cancel()
         prebufferJob = viewModelScope.launch(Dispatchers.IO) {
             try {

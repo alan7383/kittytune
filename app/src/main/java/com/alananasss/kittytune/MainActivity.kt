@@ -44,6 +44,16 @@ import com.zionhuang.innertube.YouTube
 import com.zionhuang.innertube.models.YouTubeLocale
 
     class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        com.alananasss.kittytune.data.PlaybackVisibility.started()
+    }
+
+    override fun onStop() {
+        com.alananasss.kittytune.data.PlaybackVisibility.stopped()
+        super.onStop()
+    }
+
 
         private val legacyMusicPermission = registerForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.RequestPermission()

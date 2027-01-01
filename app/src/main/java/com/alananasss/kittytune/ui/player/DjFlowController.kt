@@ -479,6 +479,7 @@ class DjFlowController(
      */
     private fun clearDjPlanning() {
         evaluationJob?.cancel()
+        AutomixManager.retainLookahead(emptySet())
         _flowState.update {
             it.copy(
                 nextTrackMatch = null,
@@ -767,11 +768,14 @@ class DjFlowController(
     fun evaluateQueueAsync() {
         evaluationJob?.cancel()
         evaluationJob = scope.launch(Dispatchers.IO) {
-            val curr = currentTrack ?: return@launch
+            val curr = currentTrack
             val queue = currentQueue
             val currIdx = currentQueueIndex
 
-            if (queue.isEmpty() || currIdx !in queue.indices) return@launch
+            if (curr == null || currIdx !in queue.indices || !_flowState.value.isActive) {
+                AutomixManager.retainLookahead(emptySet())
+                return@launch
+            }
 
             // Load current track info
             val currInfo = getOrFetchBeatInfo(curr)
@@ -783,6 +787,11 @@ class DjFlowController(
             // Candidate tracks: up to 15 upcoming songs in the queue
             val candidates = queue.subList(minOf(currIdx + 1, queue.size), queue.size)
                 .take(MAX_CANDIDATES_LOOKAHEAD)
+
+            if (!isActive) return@launch
+            val budget = com.alananasss.kittytune.data.DataSaver.budget(context)
+            val near = candidates.take(budget.beats).mapTo(hashSetOf()) { it.id.toString() }
+            AutomixManager.retainLookahead(near + curr.id.toString())
 
             // Batch-fetch any uncached candidate beat information from Room DB
             val uncachedIds = candidates.map { it.id.toString() }.filter { !beatCache.containsKey(it) }
@@ -802,7 +811,9 @@ class DjFlowController(
                 val info = getOrFetchBeatInfo(track)
                 if (info != null && info.bpm > 0f) {
                     analyzedCount++
-                } else if (!com.alananasss.kittytune.data.MusicManager.isTransitionRunning()) {
+                } else if (isActive && track.id.toString() in near &&
+                    !com.alananasss.kittytune.data.MusicManager.isTransitionRunning()
+                ) {
                     // Queue for background analysis - but never while a blend is running:
                     // that decode burst right after a skip is what starved the audio threads.
                     AutomixManager.maybeAnalyzeBeat(track, BeatAnalysisPriority.LOOKAHEAD)

@@ -20,7 +20,7 @@ import kotlin.coroutines.coroutineContext
  * level instead of learning it on air — what SoundCloud Desktop does before every track, done ahead
  * of time here because a phone streams rather than holding the whole file.
  *
- * A small queue worker: the next [LOOKAHEAD] tracks, one at a time and in play order, skipping any
+ * A small queue worker: a bounded set of tracks, one at a time and in play order, skipping any
  * whose loudness is already on file ([LoudnessStore] is the cache, kept across launches). A queue
  * edit only replaces what is still to do; the track being measured is finished if it is still
  * coming up, and dropped at once if it is not.
@@ -34,7 +34,6 @@ object LoudnessPreAnalyzer {
 
     private const val TAG = "LoudnessPreAnalyzer"
     /** The track playing and the three after it. */
-    private const val LOOKAHEAD = 4
     private const val WINDOW_MS = 10_000L
     private const val MAX_ATTEMPTS = 2
     private val WINDOW_POSITIONS = floatArrayOf(0.2f, 0.5f, 0.75f)
@@ -51,9 +50,9 @@ object LoudnessPreAnalyzer {
     @Synchronized
     fun prepare(context: Context, upcoming: List<Track>) {
         plan = upcoming
-            .filter { it.source != "local" }
             .distinctBy { it.id }
-            .take(LOOKAHEAD)
+            .take(com.alananasss.kittytune.data.DataSaver.budget(context).loudness)
+            .filter { it.source != "local" }
         val inFlight = inFlightKey
         if (inFlight != null && plan.none { it.id.toString() == inFlight }) {
             worker?.cancel()
@@ -81,6 +80,7 @@ object LoudnessPreAnalyzer {
             val key = track.id.toString()
             val ok = runCatching { analyze(context, track, key) }.getOrDefault(false)
             synchronized(this) {
+                if (worker != self) return
                 inFlightKey = null
                 if (!ok && self?.isActive == true) attempts[key] = (attempts[key] ?: 0) + 1
             }

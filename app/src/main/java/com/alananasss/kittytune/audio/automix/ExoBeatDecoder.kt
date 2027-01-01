@@ -187,7 +187,11 @@ object ExoBeatDecoder {
                     ): AudioSink = sink
                 }
 
-                val p = ExoPlayer.Builder(context)
+                // These are short analysis windows, not a listening session.
+            val p = ExoPlayer.Builder(context)
+                .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(1_000, 3_000, 250, 500)
+                    .build())
                     .setLooper(thread.looper)
                     .setMediaSourceFactory(mediaSourceFactory)
                     .setRenderersFactory(renderersFactory)

@@ -676,7 +676,6 @@ object MusicManager {
     private var hapticProcessors: List<com.alananasss.kittytune.audio.haptics.HapticAudioProcessor>? = null
 
     private val liveBeatTrackers = List(2) { com.alananasss.kittytune.audio.beat.LiveBeatTracker() }
-    private val liveBeatProcessors = liveBeatTrackers.map { com.alananasss.kittytune.audio.beat.LiveBeatAudioProcessor(it) }
 
     val liveBeat: com.alananasss.kittytune.audio.beat.LiveBeatTracker
         get() = liveBeatTrackers[if (activePlayerIndex == 1) 0 else 1]
@@ -759,10 +758,9 @@ object MusicManager {
         registerPlaybackDeviceCallbacks(appContext!!)
         applySkipSilenceSettings()
         
-        val haptics = listOf(
-            com.alananasss.kittytune.audio.haptics.HapticAudioProcessor(appContext!!),
-            com.alananasss.kittytune.audio.haptics.HapticAudioProcessor(appContext!!)
-        )
+        val haptics = liveBeatTrackers.map {
+            com.alananasss.kittytune.audio.haptics.HapticAudioProcessor(appContext!!, it)
+        }
         hapticProcessors = haptics
 
         rainPlayer = RainPlayer(appContext!!)
@@ -965,7 +963,7 @@ object MusicManager {
                 .setRenderersFactory(
                     object : DefaultRenderersFactory(context) {
                         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink {
-                            val hapticProc = hapticProcessors?.getOrNull(index) ?: com.alananasss.kittytune.audio.haptics.HapticAudioProcessor(context)
+                            val hapticProc = hapticProcessors?.getOrNull(index) ?: com.alananasss.kittytune.audio.haptics.HapticAudioProcessor(context, liveBeatTrackers[index])
                             val duckProc = automixDuckProcessors.getOrNull(index) ?: com.alananasss.kittytune.audio.automix.AutomixDuckAudioProcessor()
                             val stemProc = djStemProcessors.getOrNull(index) ?: com.alananasss.kittytune.audio.automix.DjStemAudioProcessor()
                             val mixSweepProc = mixSweepProcessors.getOrNull(index) ?: com.alananasss.kittytune.audio.automix.MixSweepAudioProcessor()
@@ -974,7 +972,7 @@ object MusicManager {
 
                             val dspList = arrayOf<androidx.media3.common.audio.AudioProcessor>(
                                 normalizerProcessors[index], silenceProc, aiDetectionProcessors[index], hapticProc,
-                                liveBeatProcessors[index], duckProc, stemProc, mixSweepProc, equalizerProcessors[index],
+                                duckProc, stemProc, mixSweepProc, equalizerProcessors[index],
                                 com.alananasss.kittytune.ui.player.audio.PlayerEffectsAudioProcessor(arrayOf(
                                     vocalRemoverProcessors[index], vocalBoostProcessors[index], tapeSaturationProcessors[index],
                                     subOctaverProcessors[index], chorusProcessors[index], flangerProcessors[index],
@@ -1137,6 +1135,14 @@ object MusicManager {
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
+            // Apply to both decks. Unknown URIs and content providers can still stream.
+            if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && player is ExoPlayer) {
+                val uri = player.currentMediaItem?.localConfiguration?.uri
+                val local = uri != null && (uri.scheme == "file" ||
+                    (uri.scheme == "content" && uri.authority == "media" && uri.path?.contains("/audio/media/") == true) ||
+                    (uri.scheme == null && uri.path?.startsWith("/") == true))
+                player.setWakeMode(if (local) C.WAKE_MODE_LOCAL else C.WAKE_MODE_NETWORK)
+            }
             if (activePlayerIndex == playerIndex + 1 &&
                 events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)
             ) {
