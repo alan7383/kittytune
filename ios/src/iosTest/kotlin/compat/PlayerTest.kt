@@ -1,5 +1,6 @@
 package compat
 
+import kotlinx.cinterop.get
 import android.content.Context
 import android.net.Uri
 import android.os.Handler
@@ -51,6 +52,30 @@ class PlayerTest {
             until("the end") { player.playbackState == Player.STATE_ENDED }
             assertEquals(1, moved); assertNull(error)
         } finally { on { player.release() } }
+    }
+
+    /** A song left in the middle is not heard again when the next one starts. */
+    @Test fun forgetsTheSongThatWasSkipped() {
+        val sink = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(Context.app).build()
+        val format = androidx.media3.common.Format.Builder().setSampleMimeType("audio/raw").setSampleRate(44100).setChannelCount(2).setPcmEncoding(androidx.media3.common.C.ENCODING_PCM_16BIT).build()
+        fun feed(level: Double) { for (block in 0 until 10) {
+            val b = java.nio.ByteBuffer.allocate(1024 * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            for (i in 0 until 1024) { val v = (sin(2 * PI * 440 * (block * 1024 + i) / 44100) * level).toInt().toShort(); b.putShort(v); b.putShort(v) }
+            b.flip(); while (!sink.handleBuffer(b, block * 23_220L, 1)) Thread.sleep(5)
+        } }
+        try {
+            // Faster than normal, so that the stretcher is at work and holds sound of its own.
+            sink.setPlaybackParameters(androidx.media3.common.PlaybackParameters(1.25f, 1f))
+            sink.configure(format, 0, null); feed(20_000.0); sink.play(); Thread.sleep(120); sink.pause(); sink.flush()
+            val loudest = kotlin.concurrent.AtomicInt(0); val heard = kotlin.concurrent.AtomicInt(0)
+            sink.engine!!.mainMixerNode.installTapOnBus(0u, 1024u, null) { buffer, _ ->
+                val n = buffer!!.frameLength.toInt(); val samples = buffer.floatChannelData!![0]!!; heard.addAndGet(n)
+                for (i in 0 until n) { val v = (kotlin.math.abs(samples[i]) * 32768).toInt(); if (v > loudest.value) loudest.value = v }
+            }
+            feed(0.0); sink.play(); Thread.sleep(600)
+            assertTrue(heard.value > 4_000, "only ${heard.value} frames were heard")
+            assertTrue(loudest.value < 30, "the skipped song came back at ${loudest.value} of 32768")
+        } finally { sink.release() }
     }
 
     @Test fun readsSamplesForAnalysis() {

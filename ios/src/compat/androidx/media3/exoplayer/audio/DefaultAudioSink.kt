@@ -44,7 +44,7 @@ class DefaultAudioSink private constructor(private val chain: AudioProcessorChai
 
     private val lock = Any()
     private var listener: AudioSink.Listener? = null
-    private var engine: AVAudioEngine? = null
+    internal var engine: AVAudioEngine? = null; private set
     private var node = AVAudioPlayerNode()
     private var pitch = AVAudioUnitTimePitch()
     private var output: AVAudioFormat? = null
@@ -131,7 +131,7 @@ class DefaultAudioSink private constructor(private val chain: AudioProcessorChai
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean = synchronized(lock) {
         val format = input ?: return@synchronized true
-        if (queued - clock() > outFormat.sampleRate * AHEAD_MS / 1000) { look(); return@synchronized false }
+        if (queued - clock() > outFormat.sampleRate * aheadMs() / 1000) { look(); return@synchronized false }
         ended = false
         val frames = (buffer.remaining() / format.bytesPerFrame).toLong(); val from = maxOf(queued, played)
         val first = queued
@@ -193,10 +193,18 @@ class DefaultAudioSink private constructor(private val chain: AudioProcessorChai
     override fun flush() = synchronized(lock) {
         // A stopped node starts its clock again from zero.
         node.stop(); queued = 0; played = 0; marks.clear(); ended = false; quiet = 0; look = null
+        // The stretcher and the engine hold the last moments of what was heard, and would play them before the next song.
+        engine?.let { it.stop(); node.reset(); pitch.reset(); it.reset() }
         active.forEach { it.flush() }
         if (playing) run()
     }
     override fun reset() = synchronized(lock) { playing = false; disconnect(); chain.getAudioProcessors().forEach { it.reset() }; active = emptyList(); input = null; queued = 0; played = 0; marks.clear(); ended = false; look = null }
     override fun release() = reset()
-    private companion object { const val AHEAD_MS = 250; const val STEP_US = 60_000L; const val SILENCE = 0.031f; const val SILENCE_MS = 150 }
+    internal companion object {
+        /** With the screen off, more is prepared at once and the processor sleeps in between. */
+        private fun aheadMs() = if (android.app.ActivityManager.foreground) AHEAD_MS else AWAY_MS
+        fun restMs(): Long = if (android.app.ActivityManager.foreground) 60 else 700
+        private const val AWAY_MS = 2_000
+        private const val AHEAD_MS = 300; private const val STEP_US = 60_000L; private const val SILENCE = 0.031f; private const val SILENCE_MS = 150
+    }
 }

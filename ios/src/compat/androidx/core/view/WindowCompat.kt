@@ -17,13 +17,15 @@ class WindowInsetsControllerCompat internal constructor() {
     var isAppearanceLightNavigationBars = false
     var isAppearanceLightStatusBars: Boolean
         get() = light
-        set(value) { light = value; UIApplication.sharedApplication.setStatusBarStyle(if (value) UIStatusBarStyleDarkContent else UIStatusBarStyleLightContent, animated = true) }
+        set(value) { light = value; paint() }
+    internal fun paint() { UIApplication.sharedApplication.setStatusBarStyle(if (light && !overDark) UIStatusBarStyleDarkContent else UIStatusBarStyleLightContent, animated = true) }
     fun show(types: Int) { if (types and 1 != 0) UIApplication.sharedApplication.setStatusBarHidden(false, UIStatusBarAnimation.UIStatusBarAnimationFade) }
     fun hide(types: Int) { if (types and 1 != 0) UIApplication.sharedApplication.setStatusBarHidden(true, UIStatusBarAnimation.UIStatusBarAnimationFade) }
-    companion object { const val BEHAVIOR_DEFAULT = 1; const val BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE = 2; private var light = false }
+    companion object { const val BEHAVIOR_DEFAULT = 1; const val BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE = 2; private var light = false; /** A dark picture fills the screen, whatever the theme. */ internal var overDark = false; set(value) { if (field != value) { field = value; WindowCompat.getInsetsController().paint() } } }
 }
 object WindowCompat {
     private val controller = WindowInsetsControllerCompat()
+    internal fun getInsetsController() = controller
     fun getInsetsController(window: Window, view: View) = controller
     fun setDecorFitsSystemWindows(window: Window, fits: Boolean) = Unit
 }

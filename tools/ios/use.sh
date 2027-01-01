@@ -17,6 +17,10 @@ stalls() {  # NAME LOG FROM TO: how much of that time the screen stood still
   awk -v name="$1" -v a="$3" -v b="$4" '{ t = substr($2, 1, 8) } t >= a && t <= b && /main thread held/ { for (i = 1; i <= NF; i++) if ($i == "held") { n++; s += $(i + 1); if ($(i + 1) > m) m = $(i + 1) } }
     END { printf "--- %s, untouched from %s to %s: stood still %d times, %d ms in all, %d ms at most\n", name, a, b, n, s, m }' "$2"
 }
+cost() {  # NAME LOG FROM TO: what the app used meanwhile
+  awk -v name="$1" -v a="$3" -v b="$4" '{ t = substr($2, 1, 8) } t >= a && t <= b && /KittyTune costs/ { for (i = 1; i <= NF; i++) if ($i == "costs") { n++; c += $(i + 1); m = $(i + 4); f += $(i + 6) } }
+    END { if (n) printf "--- %s: %d %% of a processor, %d MB, %d frames a second\n", name, c / n, m, f / n; else printf "--- %s: nothing measured\n", name }' "$2"
+}
 must_play() {  # NAME LOG: at least five seconds went by in a song
   [ "$(grep -cE 'plays [1-9][0-9]{3,} of' "$2")" -ge 5 ] || { echo "error: $1 played nothing"; failed=1; }
 }
@@ -58,16 +62,21 @@ w = wave.open(sys.argv[1], 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setfra
 w.writeframes(b''.join(struct.pack('<hh', v, v) for v in (int(3000 * math.sin(i * 0.0627)) for i in range(44100 * 20)))); w.close()
 PY
 [ -f "$home/Documents/tone.wav" ] || { echo "error: no file to play"; exit 1; }
-xcrun simctl launch --stdout="$out/file.out" --stderr="$out/file.err" "$UDID" $app -AppleLanguages "(en)" -open "file://$home/Documents/tone.wav"
+xcrun simctl launch --stdout="$out/file.out" --stderr="$out/file.err" "$UDID" $app -AppleLanguages "(en)" -open "file://$home/Documents/tone.wav" | tee "$out/pid.txt"
+pid=$(grep -oE "[0-9]+$" "$out/pid.txt")
 sleep 15; from=$(date '+%T'); sleep 15; xcrun simctl io "$UDID" screenshot "$out/file.png"; middle=$(date '+%T'); sleep 40; to=$(date '+%T')
 xcrun simctl io "$UDID" screenshot "$out/file-next.png"
-touch "$home/tmp/open-player"; sleep 5; open=$(date '+%T'); sleep 40; close=$(date '+%T'); xcrun simctl io "$UDID" screenshot "$out/file-player.png"
+touch "$home/tmp/open-player"; sleep 5; open=$(date '+%T'); sleep 25; sample "$pid" 8 -file "$out/player-sample.txt" > /dev/null 2>&1; footprint "$pid" > "$out/footprint.txt" 2>&1; vmmap -summary "$pid" > "$out/vmmap.txt" 2>&1; close=$(date '+%T'); xcrun simctl io "$UDID" screenshot "$out/file-player.png"
+# Another app in front, as on a drive: the song goes on and the screen does not.
+xcrun simctl launch "$UDID" com.apple.Preferences > /dev/null; sleep 8; away=$(date '+%T'); sleep 15; sample "$pid" 8 -file "$out/away-sample.txt" > /dev/null 2>&1; back=$(date '+%T')
+xcrun simctl launch "$UDID" $app > /dev/null; sleep 3
 touch "$home/tmp/dump-please"; for i in $(seq 40); do grep -q 'dumped: ' "$out/file.err" && break; sleep 1; done
 python3 "$(dirname "$0")/memory.py" "$home/tmp/memory.dump" 2>&1 | tee "$out/memory.txt"
 gzip -1 < "$home/tmp/memory.dump" > "$out/memory.dump.gz"; rm -f "$home/tmp/memory.dump"
 report file "$out/file.err"
 stalls "a file" "$out/file.err" "$from" "$middle"; stalls "the next song" "$out/file.err" "$middle" "$to"
 stalls "the player open" "$out/file.err" "$open" "$close"
+cost "the app with a song" "$out/file.err" "$middle" "$to"; cost "the player open" "$out/file.err" "$open" "$close"; cost "behind another app" "$out/file.err" "$away" "$back"
 must_play file "$out/file.err"
 grep 'Playback: plays' "$out/file.err" | grep -vq ': tone$' || { echo "error: no song from the network followed the file"; failed=1; }
 exit $failed

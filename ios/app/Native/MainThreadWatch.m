@@ -1,7 +1,11 @@
 // Development builds only: says when the screen stood still and what the main thread was doing. tools/ios/use.sh reads it.
 #if DEBUG
 #import <Foundation/Foundation.h>
+#import <QuartzCore/QuartzCore.h>
+#import <objc/runtime.h>
 #include <dlfcn.h>
+#include <mach/mach.h>
+#include <sys/resource.h>
 #include <execinfo.h>
 #include <pthread.h>
 #include <signal.h>
@@ -55,7 +59,31 @@ static void *watch(void *unused) {
     return NULL;
 }
 
+static atomic_int drawn;
+static IMP nextDrawable;
+static id counted(id layer, SEL name) { atomic_fetch_add(&drawn, 1); return ((id (*)(id, SEL))nextDrawable)(layer, name); }
+
+/// What the app costs: processor time of all its threads, memory as the system counts it against the app, pictures of the screen.
+static void *meter(void *unused) {
+    double before = 0, at = now();
+    while (true) @autoreleasepool {
+        for (int i = 0; i < 20; i++) rest(100);
+        struct rusage use; getrusage(RUSAGE_SELF, &use);
+        double spent = (use.ru_utime.tv_sec + use.ru_stime.tv_sec) * 1e3 + (use.ru_utime.tv_usec + use.ru_stime.tv_usec) / 1e3, t = now();
+        task_vm_info_data_t memory; mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+        task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&memory, &count);
+        NSLog(@"KittyTune costs %.0f %% cpu, %.0f MB, %.0f frames/s", (spent - before) / (t - at) * 100, memory.phys_footprint / 1048576.0, atomic_exchange(&drawn, 0) / (t - at) * 1000);
+        before = spent; at = t;
+    }
+    return NULL;
+}
+
 __attribute__((constructor)) static void start(void) {
+    Method draw = class_getInstanceMethod(CAMetalLayer.class, @selector(nextDrawable));
+    if (draw) nextDrawable = method_setImplementation(draw, (IMP)counted);
+    pthread_t measuring;
+    pthread_create(&measuring, NULL, meter, NULL);
+    pthread_detach(measuring);
     screen = pthread_self();
     struct sigaction action = { .sa_handler = look, .sa_flags = SA_RESTART };
     sigaction(SIGUSR2, &action, NULL);

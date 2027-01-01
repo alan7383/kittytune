@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.DefaultAlpha
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import coil3.toBitmap
+import com.alananasss.kittytune.ui.modifiers.BlurredPainter
+import com.alananasss.kittytune.ui.modifiers.blurAsked
 
 /** Coil 2's call, answered by Coil 3, the version that runs on iOS. */
 @Composable
@@ -29,6 +31,14 @@ fun AsyncImage(
     // A drawable of the app, or the address the models give to a track without a cover.
     val drawable = model as? Int ?: (model as? coil.request.ImageRequest)?.data as? Int ?: com.alananasss.kittytune.R.drawable.missing_artwork.takeIf { (model as? String)?.startsWith("https://picsum.photos") == true }
     if (drawable != null) return androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(drawable), contentDescription, modifier, alignment, contentScale, alpha, colorFilter)
+    modifier.blurAsked()?.let { asked ->
+        val radius = with(androidx.compose.ui.platform.LocalDensity.current) { asked.radius.toPx() }
+        val blurred = androidx.compose.runtime.remember(radius, contentScale, alignment, asked.moves) { { state: coil3.compose.AsyncImagePainter.State ->
+            if (state is coil3.compose.AsyncImagePainter.State.Success) state.copy(painter = BlurredPainter(state.result.image.toBitmap(), radius, contentScale, alignment, asked.moves)) else state
+        } }
+        val request = androidx.compose.runtime.remember(model) { ((model as? coil.request.ImageRequest)?.now?.newBuilder() ?: coil3.request.ImageRequest.Builder(coil3.PlatformContext.INSTANCE).data(coil.request.plain(model))).size(BLURRED_FROM_PX).build() }
+        return coil3.compose.AsyncImage(model = request, contentDescription = contentDescription, modifier = asked.others, transform = blurred, contentScale = ContentScale.FillBounds, alpha = alpha, colorFilter = colorFilter)
+    }
     coil3.compose.AsyncImage(
         model = (model as? coil.request.ImageRequest)?.now ?: coil.request.plain(model), contentDescription = contentDescription, modifier = modifier, placeholder = placeholder,
         error = error, fallback = fallback, alignment = alignment, contentScale = contentScale, alpha = alpha, colorFilter = colorFilter,
@@ -37,3 +47,6 @@ fun AsyncImage(
         onError = onError?.let { told -> { told(AsyncImagePainter.State.Error(it.painter, coil.request.ErrorResult(it.result.throwable))) } },
     )
 }
+
+/** No blur leaves more detail than this. */
+private const val BLURRED_FROM_PX = 200

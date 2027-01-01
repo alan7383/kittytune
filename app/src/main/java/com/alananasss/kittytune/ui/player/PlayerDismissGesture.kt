@@ -14,6 +14,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
+/** How far the player on screen is pulled down, for what is drawn under it to know whether it can be seen. */
+internal object PlayerCover { var pulled: Animatable<Float, AnimationVector1D>? = null }
+
 /**
  * Attaches an intuitive, full-screen downward drag-to-dismiss gesture to the player container.
  *
@@ -33,6 +36,7 @@ fun Modifier.playerDismissGesture(
     onDismiss: () -> Unit,
     enabled: Boolean = true
 ): Modifier = if (!enabled || dismissTargetY <= 0f) this else this.pointerInput(dismissTargetY, enabled) {
+    PlayerCover.pulled = dismissProgress
     val touchSlop = viewConfiguration.touchSlop
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)

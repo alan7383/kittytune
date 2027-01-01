@@ -4,6 +4,7 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import coil3.intercept.Interceptor
 import coil3.network.httpHeaders
 import coil3.request.ErrorResult
@@ -18,6 +19,8 @@ import okio.Path.Companion.toPath
 /** The image rules of the Android application, for Coil 3. */
 internal fun artworkLoader(context: Context): ImageLoader = ImageLoader.Builder(PlatformContext.INSTANCE)
     .components { add(ArtworkRules(context)) }
+    // By default 15 % of a phone's memory, twice over with the copies on the graphics side. The disk is close.
+    .memoryCache { MemoryCache.Builder().maxSizeBytes(40L * 1024 * 1024).build() }
     .diskCache { DiskCache.Builder().directory("${context.cacheDir.path}/image_cache".toPath()).maxSizeBytes(250L * 1024 * 1024).build() }
     .crossfade(true)
     .build()

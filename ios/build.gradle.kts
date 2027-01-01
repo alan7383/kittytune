@@ -54,6 +54,17 @@ abstract class PortedSources : DefaultTask() {
             .replace("options = listOf(RecognitionAudioSource.MIC, RecognitionAudioSource.DEVICE)", "options = listOf(RecognitionAudioSource.MIC)")
             .replace("!locales.isEmpty &&", "!locales.isEmpty() &&")
             .replace("effect.output", "effect.getOutput()")
+            // Every frame is painted whole: see StillBlur.kt.
+            .replace("import androidx.compose.ui.draw.blur\n", "import com.alananasss.kittytune.ui.modifiers.blur\n")
+            // What moves all along a song does so at a calmer pace: see Calm.kt.
+            .replace("import androidx.compose.animation.core.rememberInfiniteTransition\n", "import com.alananasss.kittytune.ui.modifiers.rememberInfiniteTransition\n")
+            .replace("androidx.compose.animation.core.rememberInfiniteTransition(", "com.alananasss.kittytune.ui.modifiers.rememberInfiniteTransition(")
+            .replace("            withFrameNanos { now ->\n                shown.longValue = clock.step(", "            com.alananasss.kittytune.ui.modifiers.calmFrame(if (clock.isGliding) 16L else 66L) { now ->\n                shown.longValue = clock.step(")
+            .replace("if (viewModel.uiIsPlaying) withFrameNanos { } else", "if (viewModel.uiIsPlaying) com.alananasss.kittytune.ui.modifiers.calmFrame { } else")
+            .replace("val frameNanos = withFrameNanos { frameTimeNanos -> frameTimeNanos }", "val frameNanos = com.alananasss.kittytune.ui.modifiers.calmFrame { it }")
+            .replace("private const val FRAME_SECONDS = 1f / 30f\nprivate const val FRAME_TICK_MS = 33L", "private const val FRAME_SECONDS = 1f / 16f\nprivate const val FRAME_TICK_MS = 66L")
+            // Each line of the lyrics has a blur of its own, drawn again at every frame.
+            .replace("line_blur_enabled\", true)", "line_blur_enabled\", false)")
             // Widgets and alarms: see Widgets.kt and Alarms.kt.
             .replace(Regex("""SettingsSubPage\.(WIDGETS|AUDIO_ALARMS),(?= ?SettingsSubPage|\s)"""), "")
             .replace(Regex("""createSearchEntry\((?:(?!createSearchEntry)[\s\S])*?route = "widget_settings"[^\n]*\n[^\n]*\n\s*\),"""), "")
