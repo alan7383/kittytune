@@ -46,6 +46,7 @@ start() { mv DOWN 1 $1; mv MOVE 12 $1; mv MOVE 28 $1; }
 '
 commit="$drag start 650; drag 650 30 320 900; mv UP 320 695; sleep 10"
 cancel="$drag start 650; drag 650 30 300 900; sleep 4; drag 650 300 14 600; mv UP 14 680; sleep 7"
+long="$drag start 650; drag 650 30 525 900; mv UP 525 695; sleep 10"
 twice="$drag start 650; drag 650 30 320 700; mv UP 320 685; sleep 2; start 560; drag 560 30 320 900; mv UP 320 605; sleep 10"
 for theme in yes no; do
   adb shell cmd uimode night $theme; T=$([ $theme = yes ] && echo dark || echo light)
@@ -54,8 +55,11 @@ for theme in yes no; do
   prep alarms history; film $T-button $S "input keyevent 4; sleep 12"
   [ $theme = no ] && continue
   prep alarms history; film $T-cancel $S "$cancel"
+  prep alarms history; film $T-long   $S "$long"
   prep alarms history; film $T-twice  $S "$twice"
 done
+speed 1; adb install -r -t apk/app-debug-androidTest.apk
+adb shell am instrument -w -e class $P.ui.navigation.ClosingScreenKeepAliveDeviceTest $(adb shell pm list instrumentation | grep -o "$P[^ ]*/[^ ]*" | head -1) | tee "$OUT/devicetest.txt"
 adb shell dumpsys window displays | grep -i roundedcorner | head -3 > "$OUT/corners.txt"
 adb logcat -d -b crash > "$OUT/crash.txt"
 ls -la "$OUT"
