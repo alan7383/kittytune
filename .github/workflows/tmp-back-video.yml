@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         name: [before, after]
-        gpu: [swiftshader_indirect, swangle_indirect, lavapipe, skiavk]
+        gpu: [skiavk]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
