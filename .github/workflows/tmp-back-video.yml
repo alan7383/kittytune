@@ -7,52 +7,16 @@ permissions:
   contents: read
   actions: read
 env:
-  APKS_FROM: ''
+  APKS_FROM: '53064449439'
 jobs:
-  build:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: before, ref: c92181de7d4ea1e8b66967ee23d791c9843a7f0f }
-          - { name: after, ref: c8947f52b4ad74ef464e506529ddaf4586603f55 }
-    env:
-      CMAKE_BUILD_PARALLEL_LEVEL: '2'
-    steps:
-      - if: ${{ env.APKS_FROM == '' }}
-        uses: actions/checkout@v4
-        with: { ref: '${{ matrix.ref }}' }
-      - if: ${{ env.APKS_FROM == '' }}
-        uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '21' }
-      - if: ${{ env.APKS_FROM == '' }}
-        uses: gradle/actions/setup-gradle@v4
-      - if: ${{ env.APKS_FROM == '' }}
-        run: |
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          "$SDKMANAGER" --licenses <<< "$(printf 'y\n%.0s' {1..100})"
-          "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
-          chmod +x gradlew
-          ./gradlew :app:assembleDebug --console=plain --no-daemon --max-workers=2 \
-            '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' \
-            -Pkotlin.compiler.execution.strategy=in-process
-      - if: ${{ env.APKS_FROM == '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: apk-${{ matrix.name }}
-          path: app/build/outputs/apk/debug/app-x86_64-debug.apk
-          compression-level: 0
-          retention-days: 3
   film:
-    needs: build
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         name: [before, after]
+        gpu: [swiftshader_indirect, swangle_indirect, lavapipe, skiavk]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -73,12 +37,12 @@ jobs:
           target: google_apis
           profile: pixel_6
           cores: 4
-          ram-size: 4096M
           disable-animations: false
-          script: bash .github/tmp-video/record.sh out apk/app-x86_64-debug.apk
+          emulator-options: -no-window -gpu ${{ matrix.gpu == 'skiavk' && 'swiftshader_indirect' || matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
+          script: bash .github/tmp-video/record.sh out apk/app-x86_64-debug.apk ${{ matrix.gpu }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: video-${{ matrix.name }}
+          name: video-${{ matrix.name }}-${{ matrix.gpu }}
           path: out
           retention-days: 3

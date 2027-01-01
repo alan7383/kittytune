@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Films the navigation animations of the installed build with real touch input.
 set -ux
+adb() { timeout 60 "$(type -P adb)" "$@"; }
 P=com.alananasss.kittytune; A=$P/.MainActivity; OUT=$1; mkdir -p "$OUT"
+alive() { adb shell true || { echo "EMULATOR GONE: $1"; exit 1; }; }
+[ "$3" = skiavk ] && { adb root; sleep 3; adb wait-for-device; adb shell setprop debug.hwui.renderer skiavk; }
 adb install -r -g "$2"
 adb shell cmd overlay enable-exclusive --category com.android.internal.emulation.pixel_6
 adb shell cmd overlay enable-exclusive --category com.android.systemui.emulation.pixel_6
@@ -18,11 +21,11 @@ pref player_state <<< '<?xml version="1.0" encoding="utf-8"?><map><boolean name=
 speed() { adb shell settings put global animator_duration_scale "$1"; }
 open() { adb shell am start -n $A --es kittytune_opens "$1" >/dev/null; }
 # Start afresh on Home, then open the given pages at normal speed.
-prep() { speed 1; adb shell am force-stop $P; adb shell am start -W -n $A; sleep 9; for p in "$@"; do open "$p"; sleep 3; done; }
+prep() { speed 1; adb shell am force-stop $P; adb shell am start -W -n $A; sleep 9; alive home; shot home; for p in "$@"; do open "$p"; sleep 3; alive "$p"; done; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 # film <name> <scale> <commands on the device>
 film() {
-  speed "$2"; sleep 1; shot "$1-start"
+  alive "$1"; speed "$2"; sleep 1; shot "$1-start"
   adb shell screenrecord --size 720x1600 --bit-rate 14000000 --time-limit 25 /sdcard/$1.mp4 & local r=$!
   sleep 2; adb shell "$3"; adb shell pkill -INT screenrecord; wait $r; sleep 1
   adb pull /sdcard/$1.mp4 "$OUT/$1.mp4"; shot "$1-end"
