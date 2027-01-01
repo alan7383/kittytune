@@ -35,7 +35,7 @@ extensions.configure<ApplicationExtension> {
         // data survives. The offset exceeds all legacy sequential codes (54)
         // and early beta-scheme codes, making this a one-way jump.
         versionCode = (System.currentTimeMillis() / 60000).toInt() + 10_000_000
-        versionName = "3.2.1"
+        versionName = "3.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -182,12 +182,13 @@ dependencies {
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.json)
     implementation(libs.ktor.client.encoding)
-    implementation(project(":kizzy"))
     implementation(project(":shazamkit"))
     implementation(project(":wear-common"))
     implementation(libs.play.services.wearable)
     implementation(libs.mlkit.language.id)
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.json)
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)

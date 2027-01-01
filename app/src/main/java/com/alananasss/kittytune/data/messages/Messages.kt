@@ -254,7 +254,7 @@ object MessagesRepository {
         collectUpdates(known, { it.urn }) { next -> messages(conversation, next) }
 
     suspend fun send(conversation: String, text: String): SendResult = withContext(Dispatchers.IO) {
-        runCatching {
+        runCatchingCancellable {
             val response = api.sendConversationMessage(conversation, ApiSendMessage(text))
             when {
                 response.isSuccessful -> SendResult.Sent(response.body()?.urn)
@@ -264,9 +264,13 @@ object MessagesRepository {
         }.getOrDefault(SendResult.Failed)
     }
 
-    suspend fun markRead(conversationId: String) {
-        withContext(Dispatchers.IO) { runCatching { api.markConversationRead(conversationId, ApiReadStatus(true)) } }
-        refreshUnread()
+    /** Whether SoundCloud took it: a refusal or a lost connection leaves the conversation unread there. */
+    suspend fun markRead(conversationId: String): Boolean {
+        val marked = withContext(Dispatchers.IO) {
+            runCatchingCancellable { api.markConversationRead(conversationId, ApiReadStatus(true)).isSuccessful }.getOrDefault(false)
+        }
+        if (marked) refreshUnread()
+        return marked
     }
 
     suspend fun canSend(userId: Long): Boolean? = withContext(Dispatchers.IO) {

@@ -27,6 +27,7 @@ object System {
 }
 
 object Math {
+    fun random(): Double = kotlin.random.Random.nextDouble()
     const val PI = kotlin.math.PI
     const val E = kotlin.math.E
     fun sin(v: Double): Double = kotlin.math.sin(v)

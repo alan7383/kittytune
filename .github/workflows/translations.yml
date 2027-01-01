@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Test the Crowdin import and translation checks
+      - name: Run script and translation unit tests
         run: python -m unittest discover -s scripts/tests
       - name: Check translation formats and regressions
         env:

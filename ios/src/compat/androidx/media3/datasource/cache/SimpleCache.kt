@@ -14,6 +14,10 @@ interface CacheEvictor { val maxBytes: Long }
 class NoOpCacheEvictor : CacheEvictor { override val maxBytes get() = Long.MAX_VALUE }
 class LeastRecentlyUsedCacheEvictor(override val maxBytes: Long) : CacheEvictor
 
+class ContentMetadata internal constructor(private val length: Long) {
+    companion object { fun getContentLength(of: ContentMetadata): Long = of.length }
+}
+
 /** Whole addresses, one file each, with the address beside it. A file only gets its name once complete. */
 class SimpleCache(private val directory: File, private val evictor: CacheEvictor, database: StandaloneDatabaseProvider) {
     private val lock = Any()
@@ -34,6 +38,7 @@ class SimpleCache(private val directory: File, private val evictor: CacheEvictor
     val keys: Set<String> get() = synchronized(lock) { check(); index.keys.toSet() }
     val cacheSpace: Long get() = synchronized(lock) { index.values.sumOf { it.length() } }
     fun isCached(key: String, position: Long, length: Long): Boolean = synchronized(lock) { check(); index[key]?.let { it.exists() && it.length() >= position + length } == true }
+    fun getContentMetadata(key: String) = ContentMetadata(synchronized(lock) { check(); index[key]?.takeIf { it.exists() }?.length() ?: -1L })
     fun removeResource(key: String) = synchronized(lock) { index.remove(key)?.let { it.delete(); File(directory, it.name.removeSuffix(DATA) + KEY).delete() }; Unit }
     fun release() = synchronized(lock) { released = true }
 
@@ -56,6 +61,7 @@ class SimpleCache(private val directory: File, private val evictor: CacheEvictor
 }
 
 class CacheDataSource private constructor(private val cache: SimpleCache, private val upstream: DataSource?, private val writes: Boolean) : BaseDataSource(true) {
+    constructor(cache: SimpleCache, upstream: DataSource?) : this(cache, upstream, true)
     private var active: DataSource? = null
     private var kept: Uri? = null
     private var part: File? = null

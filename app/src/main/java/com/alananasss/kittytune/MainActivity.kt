@@ -178,6 +178,7 @@ import com.zionhuang.innertube.models.YouTubeLocale
             handleIntent(startupIntent, readTogetherInvite = startupReadTogether)
             while (pendingStartupIntents.isNotEmpty()) handleIntent(pendingStartupIntents.removeFirst())
             startupIntent = null
+            com.alananasss.kittytune.ui.common.LauncherShortcuts.publish(applicationContext)
 
             val activeLocale = LocaleUtils.getLocale(this)
             YouTube.locale = YouTubeLocale(
@@ -212,11 +213,15 @@ import com.zionhuang.innertube.models.YouTubeLocale
                                     // Refresh reposts and followings on resume (both deduplicated / cooldown-gated)
                                     RepostRepository.refreshReposts()
                                     DownloadManager.refreshFollowings()
+                                    com.alananasss.kittytune.ui.widget.LikesWidget.refresh(applicationContext)
+                                    com.alananasss.kittytune.ui.widget.CommunityWidget.refresh(applicationContext)
+                                    com.alananasss.kittytune.ui.widget.MusicWidget.update(applicationContext, force = true)
                                 }
                             }
                             // Refresh settings state in case changed outside compose
                             showPopups = preferences.getAchievementPopupsEnabled()
                             AchievementManager.checkDailyStreak()
+                            com.alananasss.kittytune.ui.common.LauncherShortcuts.publish(applicationContext)
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -322,12 +327,103 @@ import com.zionhuang.innertube.models.YouTubeLocale
                 intent.removeExtra("open_search")
             }
 
+            when (action) {
+                com.alananasss.kittytune.ui.common.LauncherShortcuts.ACTION_SHORTCUT_SEARCH -> {
+                    com.alananasss.kittytune.ui.common.LauncherShortcuts.reportUsed(
+                        applicationContext,
+                        com.alananasss.kittytune.ui.common.LauncherShortcuts.ID_SEARCH
+                    )
+                    _shouldOpenSearch.value = true
+                    intent.action = null
+                }
+                com.alananasss.kittytune.ui.common.LauncherShortcuts.ACTION_SHORTCUT_PLAY_LIKES -> {
+                    com.alananasss.kittytune.ui.common.LauncherShortcuts.reportUsed(
+                        applicationContext,
+                        com.alananasss.kittytune.ui.common.LauncherShortcuts.ID_PLAY_LIKES
+                    )
+                    intent.action = null
+                    handleShortcutPlayLikes()
+                }
+                com.alananasss.kittytune.ui.common.LauncherShortcuts.ACTION_SHORTCUT_CHANGE_APP_ICON -> {
+                    com.alananasss.kittytune.ui.common.LauncherShortcuts.reportUsed(
+                        applicationContext,
+                        com.alananasss.kittytune.ui.common.LauncherShortcuts.ID_CHANGE_APP_ICON
+                    )
+                    intent.action = null
+                    lifecycleScope.launch {
+                        KittyTuneApp.instance.ensurePlayerDependencies()
+                        KittyTuneApp.instance.playerViewModel.navigateToPlaylistId = "app_icon_settings"
+                    }
+                }
+                com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.ACTION_PLAY_TRACK,
+                com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.ACTION_PLAY_NEXT -> {
+                    val isQueueNext = action == com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.ACTION_PLAY_NEXT
+                    val trackId = intent.getLongExtra(
+                        com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.EXTRA_TRACK_ID,
+                        0L
+                    )
+                    val trackJson = intent.getStringExtra(
+                        com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.EXTRA_TRACK_JSON
+                    )
+                    intent.action = null
+                    intent.removeExtra(com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.EXTRA_TRACK_ID)
+                    intent.removeExtra(com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.EXTRA_TRACK_JSON)
+                    handleProcessTextTrackAction(trackId, trackJson, queueNext = isQueueNext)
+                }
+                com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.ACTION_OPEN_DESTINATION -> {
+                    val destination = intent.getStringExtra(
+                        com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.EXTRA_DESTINATION
+                    )
+                    intent.action = null
+                    intent.removeExtra(com.alananasss.kittytune.ui.search.ProcessTextSearchActivity.EXTRA_DESTINATION)
+                    if (!destination.isNullOrBlank()) {
+                        lifecycleScope.launch {
+                            KittyTuneApp.instance.ensurePlayerDependencies()
+                            KittyTuneApp.instance.playerViewModel.navigateToPlaylistId = destination
+                        }
+                    }
+                }
+            }
+
+            if (intent.getBooleanExtra(com.alananasss.kittytune.data.alarm.AlarmCenter.EXTRA_OPEN_ALARMS, false)) {
+                KittyTuneApp.instance.playerViewModel.navigateToPlaylistId = "alarms"
+                intent.removeExtra(com.alananasss.kittytune.data.alarm.AlarmCenter.EXTRA_OPEN_ALARMS)
+            }
+
+            intent.getStringExtra(com.alananasss.kittytune.data.notifications.AppNotifiers.EXTRA_OPENS)?.let {
+                KittyTuneApp.instance.playerViewModel.navigateToPlaylistId = it
+                intent.removeExtra(com.alananasss.kittytune.data.notifications.AppNotifiers.EXTRA_OPENS)
+            }
+
+            intent.getStringExtra(com.alananasss.kittytune.ui.widget.LikesWidget.ACTION_KEY)?.let { widgetAction ->
+                val trackId = intent.getLongExtra(com.alananasss.kittytune.ui.widget.LikesWidget.EXTRA_TRACK_ID, 0L)
+                val userId = intent.getLongExtra(com.alananasss.kittytune.ui.widget.LikesWidget.EXTRA_USER_ID, 0L)
+                intent.removeExtra(com.alananasss.kittytune.ui.widget.LikesWidget.ACTION_KEY)
+                intent.removeExtra(com.alananasss.kittytune.ui.widget.LikesWidget.EXTRA_TRACK_ID)
+                intent.removeExtra(com.alananasss.kittytune.ui.widget.LikesWidget.EXTRA_USER_ID)
+                handleWidgetNavigationAction(widgetAction, trackId, userId)
+            }
+
             // 2. Capture Listen Along deep links, SoundCloud OAuth callback redirects & gem imports
             val data = intent.data
             if (data != null) {
                 val togetherCode = com.alananasss.kittytune.data.together.TogetherLinks.extractCodeFromUri(data)
                 if (togetherCode != null) {
                     if (readTogetherInvite) _pendingTogetherCode.value = togetherCode
+                    return
+                }
+
+                // The end of SoundCloud's payment page for supporting an artist.
+                if (data.scheme == "soundcloud" && data.host == "creator-commerce") {
+                    KittyTuneApp.instance.playerViewModel.artistSupport.onReturn(data.toString())
+                    intent.data = null
+                    return
+                }
+
+                // The end of its page for buying a track.
+                if (data.scheme == "soundcloud" && data.host == "paid-download") {
+                    KittyTuneApp.instance.playerViewModel.trackSupport.onReturn(data.toString())
+                    intent.data = null
                     return
                 }
 
@@ -425,6 +521,142 @@ import com.zionhuang.innertube.models.YouTubeLocale
             startupDrawGate = null
             if (::sharedPrefs.isInitialized) sharedPrefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
             super.onDestroy()
+        }
+
+        private fun handleWidgetNavigationAction(widgetAction: String, trackId: Long, userId: Long) {
+            lifecycleScope.launch {
+                KittyTuneApp.instance.ensurePlayerDependencies()
+                val pvm = KittyTuneApp.instance.playerViewModel
+                when (widgetAction) {
+                    com.alananasss.kittytune.ui.widget.LikesWidget.ACTION_TRACK_LIKES -> {
+                        val tokenManager = TokenManager(applicationContext)
+                        val isLoggedOut = (tokenManager.isGuestMode() || tokenManager.getAccessToken().isNullOrBlank()) &&
+                            LikeRepository.likedTracks.value.isEmpty()
+                        pvm.navigateToPlaylistId = if (isLoggedOut) "login" else "likes"
+                    }
+                    com.alananasss.kittytune.ui.widget.LikesWidget.ACTION_PROFILE -> {
+                        pvm.navigateToPlaylistId = if (userId > 0L) "profile/$userId" else "login"
+                    }
+                    com.alananasss.kittytune.ui.widget.LikesWidget.ACTION_PLAY_LIKED_TRACK -> {
+                        if (trackId <= 0L) return@launch
+                        val likes = LikeRepository.awaitTracks(applicationContext)
+                        val idx = likes.indexOfFirst { it.id == trackId }
+                        val context = com.alananasss.kittytune.ui.player.PlaybackContext(
+                            displayText = getString(R.string.widget_liked_tracks_name),
+                            navigationId = "likes",
+                        )
+                        if (idx >= 0) {
+                            pvm.playPlaylist(likes, startIndex = idx, context = context)
+                        } else {
+                            val fetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching {
+                                    com.alananasss.kittytune.data.network.RetrofitClient.create(applicationContext)
+                                        .getTrackMobile(trackId)
+                                        .toDomainTrack()
+                                }.getOrNull()
+                            }
+                            if (fetched != null) {
+                                pvm.playPlaylist(listOf(fetched), startIndex = 0, context = context)
+                            } else {
+                                pvm.navigateToPlaylistId = "likes"
+                            }
+                        }
+                    }
+                    com.alananasss.kittytune.ui.widget.CommunityWidget.ACTION_PLAY_COMMUNITY_TRACK -> {
+                        if (trackId <= 0L) return@launch
+                        val cached = com.alananasss.kittytune.ui.widget.CommunityWidgetRepo.loadCachedTracks(applicationContext)
+                        val queue = cached.map { it.toDomainTrack() }
+                        val idx = queue.indexOfFirst { it.id == trackId }
+                        val context = com.alananasss.kittytune.ui.player.PlaybackContext(
+                            displayText = getString(R.string.widget_community_header),
+                            navigationId = "home",
+                        )
+                        if (idx >= 0) {
+                            pvm.playPlaylist(queue, startIndex = idx, context = context)
+                        } else {
+                            val fetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching {
+                                    com.alananasss.kittytune.data.network.RetrofitClient.create(applicationContext)
+                                        .getTrackMobile(trackId)
+                                        .toDomainTrack()
+                                }.getOrNull()
+                            }
+                            if (fetched != null) {
+                                pvm.playPlaylist(listOf(fetched), startIndex = 0, context = context)
+                            } else {
+                                pvm.navigateToPlaylistId = "home"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        private fun handleShortcutPlayLikes() {
+            lifecycleScope.launch {
+                KittyTuneApp.instance.ensurePlayerDependencies()
+                val pvm = KittyTuneApp.instance.playerViewModel
+                val likes = LikeRepository.awaitTracks(applicationContext)
+                if (likes.isNotEmpty()) {
+                    pvm.playPlaylist(
+                        likes,
+                        startIndex = 0,
+                        context = com.alananasss.kittytune.ui.player.PlaybackContext(
+                            displayText = getString(R.string.widget_liked_tracks_name),
+                            navigationId = "likes",
+                        ),
+                    )
+                    pvm.navigateToPlaylistId = "likes"
+                } else {
+                    val tokenManager = TokenManager(applicationContext)
+                    val isLoggedOut = tokenManager.isGuestMode() || tokenManager.getAccessToken().isNullOrBlank()
+                    pvm.navigateToPlaylistId = if (isLoggedOut) "login" else "likes"
+                }
+            }
+        }
+
+        private fun handleProcessTextTrackAction(
+            trackId: Long,
+            trackJson: String?,
+            queueNext: Boolean,
+        ) {
+            lifecycleScope.launch {
+                KittyTuneApp.instance.ensurePlayerDependencies()
+                val pvm = KittyTuneApp.instance.playerViewModel
+                val parsedTrack = trackJson?.takeIf { it.isNotBlank() }?.let { raw ->
+                    runCatching {
+                        com.google.gson.Gson().fromJson(raw, com.alananasss.kittytune.domain.Track::class.java)
+                    }.getOrNull()
+                }
+                val resolvedTrack = parsedTrack ?: if (trackId > 0L) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching {
+                            com.alananasss.kittytune.data.network.RetrofitClient.create(applicationContext)
+                                .getTrackMobile(trackId)
+                                .toDomainTrack()
+                        }.getOrNull()
+                    }
+                } else {
+                    null
+                }
+                if (resolvedTrack != null) {
+                    if (queueNext) {
+                        pvm.insertNext(listOf(resolvedTrack))
+                    } else {
+                        pvm.playPlaylist(
+                            listOf(resolvedTrack),
+                            startIndex = 0,
+                            context = com.alananasss.kittytune.ui.player.PlaybackContext(
+                                displayText = getString(R.string.nav_search),
+                                navigationId = "home",
+                            ),
+                        )
+                        pvm.isPlayerExpanded = true
+                    }
+                } else {
+                    _shouldOpenSearch.value = true
+                }
+            }
         }
     }
 

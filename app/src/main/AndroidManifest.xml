@@ -6,10 +6,14 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <!-- Reading the pairing QR the desktop shows. Nothing else uses the camera. -->
+    <!-- Reading the pairing QR the desktop shows, and taking photos for the profile, the pet and track covers. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Kitty pet: New Year countdown refreshed on the second (optional, falls back gracefully) -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Music alarms: on time without having to ask, over the lock screen, and set again after a reboot -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!--
       Reaching the desktop over the local network. Android 16 introduced Local Network
       Protection: without this, a connection to a 192.168.x.x address is dropped silently and
@@ -24,6 +28,8 @@
         <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
         <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
         <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+        <!-- An upload goes on when the app is left -->
+        <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
         <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
         <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
         <!-- Upload feature: read audio files from device -->
@@ -1396,6 +1402,70 @@
                     android:resource="@drawable/ic_notification" />
             </service>
 
+            <!-- Music alarms -->
+            <activity
+                android:name=".ui.alarm.AlarmActivity"
+                android:exported="false"
+                android:excludeFromRecents="true"
+                android:launchMode="singleInstance"
+                android:showWhenLocked="true"
+                android:taskAffinity=""
+                android:turnScreenOn="true" />
+            <service
+                android:name=".ui.upload.UploadService"
+                android:exported="false"
+                android:foregroundServiceType="dataSync" />
+            <service
+                android:name=".data.notifications.ReleaseCheckJob"
+                android:exported="false"
+                android:permission="android.permission.BIND_JOB_SERVICE" />
+            <service
+                android:name=".data.AutoDownloadJob"
+                android:exported="false"
+                android:permission="android.permission.BIND_JOB_SERVICE" />
+            <service
+                android:name=".data.alarm.AlarmService"
+                android:exported="false"
+                android:foregroundServiceType="mediaPlayback" />
+            <receiver
+                android:name=".data.alarm.AlarmReceiver"
+                android:exported="false">
+                <intent-filter>
+                    <action android:name="android.intent.action.BOOT_COMPLETED" />
+                    <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                    <action android:name="android.intent.action.TIME_SET" />
+                    <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                    <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+                </intent-filter>
+            </receiver>
+
+            <!-- The same alarms between a reboot and the first unlock: see BeforeUnlock -->
+            <activity
+                android:name=".ui.alarm.LockedAlarmActivity"
+                android:directBootAware="true"
+                android:exported="false"
+                android:excludeFromRecents="true"
+                android:launchMode="singleInstance"
+                android:process=":beforeunlock"
+                android:showWhenLocked="true"
+                android:taskAffinity=""
+                android:turnScreenOn="true" />
+            <service
+                android:name=".data.alarm.LockedAlarmService"
+                android:directBootAware="true"
+                android:exported="false"
+                android:foregroundServiceType="mediaPlayback"
+                android:process=":beforeunlock" />
+            <receiver
+                android:name=".data.alarm.LockedAlarmReceiver"
+                android:directBootAware="true"
+                android:exported="false"
+                android:process=":beforeunlock">
+                <intent-filter>
+                    <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                </intent-filter>
+            </receiver>
+
             <!-- Wear OS companion playback control message listener -->
             <service
                 android:name=".wear.WearableMessageReceiverService"
@@ -1477,6 +1547,32 @@
                     android:name="android.appwidget.provider"
                     android:resource="@xml/search_widget_info" />
             </receiver>
+
+            <!-- Liked Tracks Widget Receiver -->
+            <receiver
+                android:name=".ui.widget.LikesWidgetReceiver"
+                android:label="@string/widget_liked_tracks_name"
+                android:exported="true">
+                <intent-filter>
+                    <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                </intent-filter>
+                <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/likes_widget_info" />
+            </receiver>
+
+            <!-- Community Discovery Widget Receiver -->
+            <receiver
+                android:name=".ui.widget.CommunityWidgetReceiver"
+                android:label="@string/widget_community_name"
+                android:exported="true">
+                <intent-filter>
+                    <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                </intent-filter>
+                <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/community_widget_info" />
+            </receiver>
     
             <!-- Widget Configuration Activity -->
             <activity
@@ -1484,6 +1580,21 @@
                 android:exported="true">
                 <intent-filter>
                     <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+                </intent-filter>
+            </activity>
+
+            <!-- System text selection search overlay (ACTION_PROCESS_TEXT) -->
+            <activity
+                android:name=".ui.search.ProcessTextSearchActivity"
+                android:exported="true"
+                android:excludeFromRecents="true"
+                android:label="@string/process_text_search_label"
+                android:theme="@style/Theme.KittyTune.TranslucentDialog"
+                android:windowSoftInputMode="adjustResize">
+                <intent-filter>
+                    <action android:name="android.intent.action.PROCESS_TEXT" />
+                    <category android:name="android.intent.category.DEFAULT" />
+                    <data android:mimeType="text/plain" />
                 </intent-filter>
             </activity>
     

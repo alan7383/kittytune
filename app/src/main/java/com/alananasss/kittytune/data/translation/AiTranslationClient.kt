@@ -117,6 +117,8 @@ internal class AiTranslationClient(private val http: TranslationHttp, private va
                 if (config.apiKey.isNotBlank()) headerOrFail("Authorization", "Bearer ${config.apiKey.trim()}")
                 header("HTTP-Referer", APP_URL)
                 header("X-Title", APP_NAME)
+                // Perplexity reads its attribution from a header of its own; no other service gets it.
+                if (url.host == PERPLEXITY_HOST) header("X-Pplx-Integration", "kittytune")
             }.post(TranslationHttp.jsonBody(body)).build()
         }
         val choice = reply.array("choices")?.firstObject()
@@ -270,6 +272,7 @@ internal class AiTranslationClient(private val http: TranslationHttp, private va
     }
 
     internal companion object {
+        const val PERPLEXITY_HOST = "api.perplexity.ai"
         const val APP_NAME = "KittyTune"
         const val APP_URL = "https://github.com/alan7383/KittyTuneDesktop"
         private const val TOOL = "return_translation"

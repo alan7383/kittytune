@@ -42,8 +42,8 @@ class OAuthTokensTest {
     }
 
     @Test
-    fun `an unreadable 400 ends the session like the official app`() {
-        assertTrue(OAuthTokens.isRefreshTokenDead(400, "<html>"))
+    fun `an unreadable 400 never ends the session`() {
+        assertFalse(OAuthTokens.isRefreshTokenDead(400, "<html>"))
     }
 
     @Test

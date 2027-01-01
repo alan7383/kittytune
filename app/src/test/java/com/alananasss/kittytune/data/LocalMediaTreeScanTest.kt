@@ -7,6 +7,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LocalMediaTreeScanTest {
+    @Test fun onlyTrustCompleteDocumentRevisions() {
+        assertNull(importRevision(0, 100))
+        assertNull(importRevision(10, 0))
+        assertNotEquals(importRevision(10, 100), importRevision(11, 100))
+        assertNotEquals(importRevision(10, 100), importRevision(10, 101))
+    }
+
     @Test fun projectedTraversalLoadsOnlyOneListingPerFolderAndKeepsDepthFirstTrackOrder() = runBlocking {
         val folders = mutableListOf<String>()
         val listing = mapOf(

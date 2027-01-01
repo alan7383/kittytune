@@ -116,6 +116,7 @@ class ResponseBody internal constructor(private val type: String?, private val d
     fun contentLength(): Long = data.size.toLong()
     fun bytes(): ByteArray = data
     fun string(): String = data.decodeToString()
+    fun charStream(): java.io.Reader = java.io.StringReader(string())
     fun byteStream(): InputStream = ByteArrayInputStream(data)
     fun source(): BufferedSource = Buffer().write(data)
     override fun close() = Unit

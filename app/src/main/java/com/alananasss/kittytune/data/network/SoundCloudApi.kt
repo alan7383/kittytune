@@ -46,6 +46,9 @@ interface SoundCloudApi {
     @POST("https://api-mobile.soundcloud.com/me/emails/confirmation")
     suspend fun resendEmailConfirmation(): retrofit2.Response<Unit>
 
+    @POST("https://api-mobile.soundcloud.com/users/{urn}/deletion")
+    suspend fun deleteAccount(@Path("urn") urn: String): retrofit2.Response<Unit>
+
     @GET("https://api-mobile.soundcloud.com/configuration/android")
     suspend fun getAndroidConfiguration(): com.alananasss.kittytune.domain.SoundCloudConfigurationResponse
 
@@ -101,6 +104,15 @@ interface SoundCloudApi {
         @Query("limit") limit: Int = 30
     ): ApiCollection<MobileApiPlaylistPost>
 
+    @GET
+    suspend fun getPlaylistPostsNextPage(@Url url: String): ApiCollection<MobileApiPlaylistPost>
+
+    @GET("https://api-mobile.soundcloud.com/you/spotlight")
+    suspend fun getMySpotlight(): ApiCollection<MobileApiPlayableSource>
+
+    @PUT("https://api-mobile.soundcloud.com/you/spotlight")
+    suspend fun saveMySpotlight(@Body body: SaveSpotlightRequest): retrofit2.Response<Unit>
+
     @GET("https://api-mobile.soundcloud.com/users/soundcloud:users:{userId}/likes")
     suspend fun getUserLikesMobile(
         @Path("userId") userId: Long,
@@ -148,11 +160,14 @@ interface SoundCloudApi {
     @GET
     suspend fun getMobileFollowingsNextPage(@Url url: String): ApiCollection<MobileApiFollowingItem>
 
+    /** Without this header, sent by the official app, SoundCloud leaves out the liked stations and mixes. */
+    @retrofit2.http.Headers("App-Requested-Features: system_playlist_in_library=true")
     @POST("https://api-mobile.soundcloud.com/you/update_collections/v2")
     suspend fun deltaSyncCollectionsV2(
         @Body body: MobileDeltaSyncRequest,
     ): MobileDeltaSyncResponse
 
+    @retrofit2.http.Headers("App-Requested-Features: system_playlist_in_library=true")
     @POST("https://api-mobile.soundcloud.com/you/update_collections/v3")
     suspend fun deltaSyncCollectionsV3(
         @Body body: MobileDeltaSyncRequest,
@@ -183,6 +198,10 @@ interface SoundCloudApi {
     @GET
     suspend fun getMobileTracksPage(@Url url: String): ApiCollection<MobileApiTrack>
 
+    /** Whole searches that start like [query]; what SoundCloud's app shows while words are being typed. */
+    @GET("https://api-mobile.soundcloud.com/search/autocomplete")
+    suspend fun autocomplete(@Query("query") query: String, @Query("limit") limit: Int = 9): SearchAutocomplete
+
     @GET("https://api-mobile.soundcloud.com/search/playlists_without_albums")
     suspend fun searchPlaylistsMobile(
         @Query("q") query: String,
@@ -206,6 +225,16 @@ interface SoundCloudApi {
 
     @GET
     suspend fun getMyPlaylistPostsMobileNextPage(@Url url: String): ApiCollection<MobileApiPostItem>
+
+    @POST("https://api-mobile.soundcloud.com/reposts/playlists/soundcloud:playlists:{playlistId}")
+    suspend fun repostPlaylist(@Path("playlistId") playlistId: Long, @Body body: Map<String, String> = emptyMap()): retrofit2.Response<Unit>
+
+    @DELETE("https://api-mobile.soundcloud.com/reposts/playlists/soundcloud:playlists:{playlistId}")
+    suspend fun deletePlaylistRepost(@Path("playlistId") playlistId: Long): retrofit2.Response<Unit>
+
+    /** Tracks that would go with what is already in a playlist. */
+    @GET("https://api-mobile.soundcloud.com/playlists/soundcloud:playlists:{playlistId}/recommended_tracks")
+    suspend fun getPlaylistRecommendations(@Path("playlistId") playlistId: Long): ApiCollection<MobileApiTrack>
 
     @GET("https://api-mobile.soundcloud.com/resolve")
     suspend fun resolveMobile(
@@ -260,6 +289,9 @@ interface SoundCloudApi {
 
     @POST("https://graph.soundcloud.com/graphql")
     suspend fun postGraphQlJson(@Body body: com.google.gson.JsonObject): com.google.gson.JsonObject
+
+    @GET
+    suspend fun getJson(@Url url: String): com.google.gson.JsonObject
 
     /** Which notifications SoundCloud sends by e-mail and to the phone: {"likes": {"mail": true, "mobile": true}, ...}. */
     @GET("https://api-mobile.soundcloud.com/notification_preferences")
@@ -329,13 +361,7 @@ interface SoundCloudApi {
     suspend fun repostTrack(
         @Path("trackId") trackId: Long,
         @Body body: Map<String, String> = emptyMap()
-    ): retrofit2.Response<Unit>
-
-    @PUT("me/track_reposts/{trackId}/caption")
-    suspend fun addRepostCaption(
-        @Path("trackId") trackId: Long,
-        @Body body: RepostCaptionRequest
-    ): retrofit2.Response<Unit>
+    ): retrofit2.Response<okhttp3.ResponseBody>
 
     @DELETE("https://api-mobile.soundcloud.com/reposts/tracks/soundcloud:tracks:{trackId}")
     suspend fun deleteRepost(@Path("trackId") trackId: Long): retrofit2.Response<Unit>
@@ -555,6 +581,13 @@ interface SoundCloudApi {
         @Body request: PlaylistCreateRequest
     ): retrofit2.Response<com.google.gson.JsonElement>
 
+    /** A new playlist of the account with the songs of [urn]: one of its own, or a SoundCloud mix or station. */
+    @POST("https://api-mobile.soundcloud.com/playlists/{urn}/copy")
+    suspend fun copyPlaylist(
+        @Path("urn") urn: String,
+        @Body request: PlaylistCopyRequest
+    ): retrofit2.Response<com.google.gson.JsonElement>
+
     @GET("https://api-v2.soundcloud.com/search/suggest/tags")
     suspend fun searchTags(
         @Query("q") query: String,
@@ -667,6 +700,14 @@ interface SoundCloudApi {
 
     @DELETE("https://api-mobile.soundcloud.com/recently-played/contexts/all")
     suspend fun clearRecentlyPlayedContexts(): retrofit2.Response<Unit>
+
+    /** The last plays, up to 500, newest first, each with its whole track: read as a stream. */
+    @retrofit2.http.Streaming
+    @GET("https://api-v2.soundcloud.com/me/play-history/tracks")
+    suspend fun getListenedTracks(@Query("limit") limit: Int = 500): okhttp3.ResponseBody
+
+    @GET
+    suspend fun getStreamNextPage(@Url url: String): StreamResponse
 
     @GET("https://api-mobile.soundcloud.com/recently-played/tracks")
     suspend fun getPlayHistory(
@@ -819,3 +860,6 @@ data class PlaylistLikeRequest(
     @com.google.gson.annotations.SerializedName("likes") val likes: List<PlaylistLikeItem>
 )
 
+class SearchAutocomplete(@com.google.gson.annotations.SerializedName("collection") val collection: List<Proposal>? = null) {
+    class Proposal(@com.google.gson.annotations.SerializedName("query") val query: String? = null)
+}

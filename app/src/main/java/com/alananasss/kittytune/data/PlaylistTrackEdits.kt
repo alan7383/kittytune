@@ -50,6 +50,21 @@ object PlaylistTrackEdits {
     fun isSoundCloudTrack(id: Long, source: String?): Boolean =
         id > 0 && (source.isNullOrBlank() || source.equals("soundcloud", ignoreCase = true))
 
+    /**
+     * [list] with [trackId] back where it was in [before], whatever else changed since: after the closest track that
+     * came before it and is still there, else before the closest one that came after it, else at the end.
+     */
+    fun putBack(list: List<Long>, trackId: Long, before: List<Long>): List<Long> {
+        if (trackId in list) return list
+        val was = before.indexOf(trackId)
+        val places = HashMap<Long, Int>().apply { list.forEachIndexed { i, id -> putIfAbsent(id, i) } }
+        val at = if (was < 0) list.size else
+            (was - 1 downTo 0).firstNotNullOfOrNull { places[before[it]] }?.plus(1)
+                ?: (was + 1..before.lastIndex).firstNotNullOfOrNull { places[before[it]] }
+                ?: list.size
+        return list.toMutableList().apply { add(at, trackId) }
+    }
+
     /** Appends [newIds] that [remoteIds] does not already hold, up to [limit] tracks in all. */
     fun planAppend(remoteIds: List<Long>, newIds: List<Long>, limit: Int = MAX_TRACKS): AppendPlan {
         val merged = remoteIds.filter { it > 0 }.toMutableList()

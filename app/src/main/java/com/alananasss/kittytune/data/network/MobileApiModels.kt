@@ -63,6 +63,9 @@ data class MobileUpdateProfileRequest(
     @SerializedName("country_code") val countryCode: String? = null,
 )
 
+/** Everything pinned to one's profile, in order: it replaces what was there. */
+data class SaveSpotlightRequest(@SerializedName("items") val items: List<String>)
+
 data class MobileApiMeResponse(
     @SerializedName("user") val user: MobileApiUser? = null,
 )
@@ -234,7 +237,7 @@ data class MobileApiTrack(
             user = embedded?.user?.toDomainUser(),
             media = resolvedMedia,
             genre = genre,
-            permalinkUrl = permalinkUrl,
+            permalinkUrl = privateLink(permalinkUrl, secretToken),
             permalink = permalink?.takeIf { it.isNotBlank() } ?: extractPermalinkSlug(permalinkUrl),
             description = description,
             tagList = formatSoundCloudTagList(userTags),
@@ -290,6 +293,8 @@ data class MobileApiPlaylist(
     @SerializedName("set_type") val setType: String? = null,
     @SerializedName("playlist_type") val playlistType: String? = null,
     @SerializedName("release_date") val releaseDate: String? = null,
+    /** In seconds, on an album announced before it is out. */
+    @SerializedName("release_time_for_countdown") val releaseCountdown: Long? = null,
     @SerializedName("secret_token") val secretToken: String? = null,
     @SerializedName("updated_at") val updatedAt: String? = null,
     @SerializedName("description") val description: String? = null,
@@ -327,6 +332,7 @@ data class MobileApiPlaylist(
             likesCount = embedded?.stats?.likesCount ?: 0,
             durationMs = duration.takeIf { it > 0L },
             repostsCount = embedded?.stats?.repostsCount,
+            releaseCountdown = releaseCountdown,
         )
     }
 }
@@ -408,7 +414,7 @@ data class MobileApiUserProfileInfo(
 )
 
 data class MobileApiFollowingItem(
-    @SerializedName("target_urn") val targetUrn: String? = null,
+    @SerializedName("target", alternate = ["target_urn"]) val targetUrn: String? = null,
 )
 
 data class MobileApiCommentRequest(
@@ -637,3 +643,8 @@ data class MobileApiComment(
         )
     }
 }
+
+/** api-mobile gives the link of a private track without its key, and only its owner can open that one. */
+internal fun privateLink(link: String?, secretToken: String?): String? =
+    if (link.isNullOrBlank() || secretToken.isNullOrBlank() || link.contains("/$secretToken")) link
+    else link.substringBefore('?').trimEnd('/') + "/" + secretToken + (if ('?' in link) "?" + link.substringAfter('?') else "")

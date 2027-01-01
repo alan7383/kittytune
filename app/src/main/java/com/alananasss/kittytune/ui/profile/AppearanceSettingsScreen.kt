@@ -225,6 +225,7 @@ fun AppearanceSettingsScreen(
 
 fun restartApp(context: Context) {
     com.alananasss.kittytune.utils.LocaleUtils.applyAppLanguage(context)
+    com.alananasss.kittytune.ui.common.LauncherShortcuts.publish(context)
     com.alananasss.kittytune.data.network.RetrofitClient.resetClient()
     val activity = context.findActivity()
     if (activity != null) {

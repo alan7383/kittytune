@@ -8,5 +8,15 @@ object PetWidget {
     fun onPlaybackChanged(context: Context) = Unit
     fun refresh(context: Context, force: Boolean = true, reroll: Boolean = true) = Unit
 }
-object MusicWidget { fun update(context: Context) = Unit }
+object MusicWidget {
+    fun update(context: Context, force: Boolean = false) = Unit
+    fun ensureArtwork(context: Context, track: com.alananasss.kittytune.domain.Track) = Unit
+}
+object LikesWidget {
+    fun refresh(context: Context) = Unit
+    fun onLikesChanged(context: Context) = Unit
+}
+object CommunityWidget { fun refresh(context: Context, force: Boolean = true) = Unit }
+object CommunityWidgetRepo { fun clear(context: Context) = Unit }
+class WidgetConfigActivity : android.app.Activity()
 class PetWidgetReceiver

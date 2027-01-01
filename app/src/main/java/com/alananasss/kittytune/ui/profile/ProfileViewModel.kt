@@ -99,6 +99,12 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         get() = (popularTracks + allTracks).mapNotNull { it.title?.takeIf(String::isNotBlank) }.distinct().take(80)
     val allTracks = mutableStateListOf<Track>()
     val repostedTracks = mutableStateListOf<Track>()
+
+    /** What the artist pinned to the top of their profile, in their order. */
+    val spotlight = mutableStateListOf<com.alananasss.kittytune.domain.SpotlightItem>()
+    val social = ArtistSocial(viewModelScope, api) {
+        com.alananasss.kittytune.core.Toaster.show(getApplication<Application>().getString(com.alananasss.kittytune.R.string.error_generic))
+    }
     val repostCaptions = mutableStateMapOf<Long, String>()
     val popularReleases = mutableStateListOf<Playlist>()
     val albums = mutableStateListOf<Playlist>()
@@ -265,7 +271,9 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         likedTracks.addAll(safe.likedTracks)
 
         repostedTracks.clear()
+        spotlight.clear()
         repostedTracks.addAll(safe.repostedTracks)
+        spotlight.addAll(safe.spotlight.orEmpty())
         repostCaptions.clear()
         repostCaptions.putAll(safe.repostCaptions.orEmpty())
     }
@@ -290,7 +298,8 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             playlists = playlists.toList(),
             likedTracks = likedTracks.toList(),
             repostedTracks = repostedTracks.toList(),
-            repostCaptions = repostCaptions.toMap()
+            repostCaptions = repostCaptions.toMap(),
+            spotlight = spotlight.toList(),
         )
         ArtistProfileCache.save(key, profile)
     }
@@ -410,6 +419,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         popularTracks.clear()
         allTracks.clear()
         repostedTracks.clear()
+        spotlight.clear()
         repostCaptions.clear()
         popularReleases.clear()
         albums.clear()
@@ -495,6 +505,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             }
             allTracks.clear()
             repostedTracks.clear()
+            spotlight.clear()
             repostCaptions.clear()
             albums.clear()
             singles.clear()
@@ -682,6 +693,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             }
             allTracks.clear()
             repostedTracks.clear()
+            spotlight.clear()
             repostCaptions.clear()
             popularReleases.clear()
             albums.clear()
@@ -860,6 +872,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                 popularTracks.clear()
                 allTracks.clear()
                 repostedTracks.clear()
+                spotlight.clear()
                 repostCaptions.clear()
                 albums.clear()
                 singles.clear()
@@ -1224,7 +1237,9 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                     val fetchedRepostsWithCaptions = repostsDef.await()
                     val mobileCaptions = captionsDef.await()
                     repostedTracks.clear()
+                    spotlight.clear()
                     repostedTracks.addAll(fetchedRepostsWithCaptions.map { it.first })
+                    spotlight.addAll(mobileProfile?.spotlight?.collection.orEmpty().spotlightItems())
                     repostCaptions.clear()
                     fetchedRepostsWithCaptions.forEach { (track, caption) ->
                         if (caption != null) repostCaptions[track.id] = caption

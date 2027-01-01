@@ -5,6 +5,8 @@
 
 package com.alananasss.kittytune.ui.notifications
 
+import com.alananasss.kittytune.data.AccountBlocks
+import com.alananasss.kittytune.data.followed
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -246,7 +248,7 @@ fun NotificationsScreen(
     val entries by remember {
         derivedStateOf {
             val out = ArrayList<FeedEntry>()
-            items.groupBy { dayGroup(it.createdAtMs) }.forEach { (group, list) ->
+            items.filterNot { AccountBlocks.isBlocked(it.actor.id) }.groupBy { dayGroup(it.createdAtMs) }.forEach { (group, list) ->
                 out += FeedEntry.Header(group)
                 list.forEachIndexed { i, a -> out += FeedEntry.Row(a, i, list.size) }
             }
@@ -474,7 +476,7 @@ fun NotificationsScreen(
                                 val id = entry.activity.actor.id
                                 followedBack[id] = true
                                 scope.launch {
-                                    val ok = runCatching { api.followUser(id).isSuccessful }.getOrDefault(false)
+                                    val ok = runCatching { api.followUser(id).followed(entry.activity.actor.username) }.getOrDefault(false)
                                     if (!ok) followedBack[id] = false
                                 }
                             },
@@ -506,6 +508,8 @@ private fun openActivity(
                 val track = runCatching { api.fetchTrackByIdMobile(id) }.getOrNull() ?: return@launch
                 val at = a.comment?.trackTimeMs
                 if (at != null && at > 0) playerViewModel.playTrackAtPosition(track, at) else playerViewModel.playPlaylist(listOf(track), 0)
+                // To answer it from there.
+                if (a.comment != null) playerViewModel.openComments(track)
             }
         }
     }

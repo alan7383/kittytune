@@ -252,7 +252,7 @@ fun QobuzLoginScreen(
                 val client = ProxyManager.getOkHttpClient(context)
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string().orEmpty()
-                    android.util.Log.d("QobuzLogin", "oauth/callback response: $body")
+                    android.util.Log.d("QobuzLogin", "oauth/callback response code: ${response.code}")
                     val json = JSONObject(body)
                     val token = json.optString("token").takeIf { it.isNotBlank() }
                         ?: json.optString("user_auth_token").takeIf { it.isNotBlank() }

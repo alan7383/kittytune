@@ -39,6 +39,8 @@ internal fun LocalTrack.matchesPlayback(track: Track): Boolean {
     val saved = playbackKey(id, source, permalinkUrl, null, spotifyEntityId(permalinkUrl, "track"))
     val requested = track.playbackKey()
     if (saved == requested) return true
+    // Queues saved by 3.3.0 to 3.3.2 label downloads as local files, whose ids are always negative.
+    if (requested.source == "local" && id > 0L) return true
 
     // Rows written before catalog references were stored can still be used if their metadata
     // identifies the same recording. Do not trust a coincidentally equal numeric ID.

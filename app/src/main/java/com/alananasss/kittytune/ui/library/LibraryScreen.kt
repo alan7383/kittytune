@@ -1,5 +1,9 @@
 package com.alananasss.kittytune.ui.library
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import com.alananasss.kittytune.audio.haptics.performAppHaptic
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
@@ -226,6 +230,7 @@ fun LibraryScreen(
         libraryViewModel.isSortDescending,
         libraryViewModel.ownershipFilter,
         libraryViewModel.stationFilter,
+        libraryViewModel.downloadedOnly,
         libraryViewModel.sortOption
     ) {
         listState.scrollToItem(0)
@@ -325,7 +330,8 @@ fun LibraryScreen(
     val downloadedIds by DownloadManager.downloadedIds.collectAsState()
     val userDbPlaylists by DownloadManager.getUserPlaylistsFlow().collectAsState(initial = emptyList())
 
-    val isLikesDownloading = DownloadManager.isPlaylistDownloading(DownloadManager.LIKES_BATCH_ID)
+    val downloadBatches by DownloadManager.batches.collectAsState()
+    val isLikesDownloading = DownloadManager.LIKES_BATCH_ID in downloadBatches
     val downloadedLikesCount = remember(likedTracks, downloadedIds) {
         likedTracks.count { downloadedIds.contains(it.id) }
     }
@@ -1086,7 +1092,7 @@ fun LibraryScreen(
     if (showLikedTracksMenu) {
         val primaryColor = MaterialTheme.colorScheme.primary
         val likedActionItems =
-            remember(isLikedPinned, isLikesFullyDownloaded, isLikesDownloading, likedTracks, primaryColor, trackRemovalMethod) {
+            remember(isLikedPinned, isLikesFullyDownloaded, isLikesDownloading, downloadedLikesCount, likedTracks, primaryColor, trackRemovalMethod) {
                 mutableListOf<PlaylistActionItem>().apply {
                     add(
                         PlaylistActionItem(
@@ -1112,9 +1118,11 @@ fun LibraryScreen(
                         })
 
                     val dlIcon =
-                        if (isLikesFullyDownloaded) Icons.Rounded.Delete else if (isLikesDownloading) Icons.Rounded.Downloading else Icons.Rounded.Download
+                        if (isLikesFullyDownloaded) Icons.Rounded.Delete else if (isLikesDownloading) Icons.Rounded.Close else Icons.Rounded.Download
                     val dlText =
-                        if (isLikesFullyDownloaded) context.getString(R.string.btn_delete) else context.getString(R.string.btn_download)
+                        if (isLikesFullyDownloaded) context.getString(R.string.btn_delete)
+                        else if (isLikesDownloading) context.getString(R.string.playlist_menu_cancel_download)
+                        else context.getString(R.string.btn_download)
                     val dlTint = if (isLikesFullyDownloaded) Color(0xFFE53935) else null
 
                     add(
@@ -1129,9 +1137,21 @@ fun LibraryScreen(
                             } else if (isLikesDownloading) {
                                 DownloadManager.cancelBatch(DownloadManager.LIKES_BATCH_ID)
                             } else {
-                                DownloadManager.downloadBatch(likedTracks, DownloadManager.LIKES_BATCH_ID)
+                                DownloadPrompt.askLikes(context.getString(R.string.lib_liked_tracks), likedTracks)
                             }
                         })
+                    // Picking some songs or stopping early leaves the likes half saved, which can be removed as well.
+                    if (!isLikesFullyDownloaded && !isLikesDownloading && downloadedLikesCount > 0) {
+                        add(
+                            PlaylistActionItem(
+                                icon = Icons.Rounded.Delete,
+                                text = context.getString(R.string.playlist_menu_remove_download),
+                                tint = Color(0xFFE53935)
+                            ) {
+                                showLikedTracksMenu = false
+                                showDeleteLikedTracksDialog = true
+                            })
+                    }
                 }
             }
 
@@ -2330,6 +2350,14 @@ fun LibraryScreen(
                                     isArtistFilter = libraryViewModel.selectedFilter == LibraryFilter.ARTISTS
                                 )
                             }
+                        } else if (libraryViewModel.downloadedOnly && libraryViewModel.activeLibrarySource != LibrarySource.VK &&
+                            libraryViewModel.selectedFilter != LibraryFilter.ARTISTS && libraryViewModel.selectedFilter != LibraryFilter.UPLOADS &&
+                            !libraryViewModel.isPreparingFolder && libraryViewModel.displayedItems.isEmpty()
+                        ) {
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                if (!isInsideFolder) libraryHeaderBlock()
+                                NothingDownloadedView(onShowAll = { libraryViewModel.downloadedOnly = false })
+                            }
                         } else if (folderId != null && !libraryViewModel.isPreparingFolder && libraryViewModel.displayedItems.isEmpty()) {
                             EmptyFolderView()
                         } else {
@@ -2420,6 +2448,7 @@ fun LibraryContentGrid(
     val downloadedIds by DownloadManager.downloadedIds.collectAsState()
     val downloadProgress by DownloadManager.downloadProgress.collectAsState()
 
+    val purchases = com.alananasss.kittytune.ui.player.rememberPurchases(playerViewModel)
     val shouldShowPlaylists =
         (viewModel.selectedFilter == null || viewModel.selectedFilter == LibraryFilter.PLAYLISTS) && viewModel.currentFolderId == null
 
@@ -2534,9 +2563,11 @@ fun LibraryContentGrid(
 
             item(span = { GridItemSpan(1) }, key = "downloads") {
                 Box(modifier = Modifier.animateItem()) {
+                    val batches by DownloadManager.batches.collectAsState()
                     StaticLibraryCard(
                         title = stringResource(R.string.lib_downloads),
-                        subtitle = "${stringResource(R.string.lib_playlists)} • ${stringResource(R.string.lib_downloads_subtitle)}",
+                        subtitle = if (batches.isEmpty()) "${stringResource(R.string.lib_playlists)} • ${stringResource(R.string.lib_downloads_subtitle)}"
+                        else stringResource(R.string.download_progress_library, batches.values.sumOf { it.done }, batches.values.sumOf { it.total }),
                         icon = Icons.Rounded.Folder,
                         isGrid = viewModel.isGridLayout,
                         onClick = onDownloadsClick,
@@ -2544,6 +2575,23 @@ fun LibraryContentGrid(
                         isLoading = false,
                         isPinned = isDownloadsPinned
                     )
+                }
+            }
+
+            if (purchases != null) {
+                item(span = { GridItemSpan(1) }, key = "purchases") {
+                    Box(modifier = Modifier.animateItem()) {
+                        StaticLibraryCard(
+                            title = stringResource(R.string.purchases_title),
+                            subtitle = pluralStringResource(R.plurals.playlist_num_tracks, purchases.first, purchases.first),
+                            icon = Icons.Rounded.Verified,
+                            isGrid = viewModel.isGridLayout,
+                            onClick = purchases.second,
+                            onLongClick = {},
+                            isLoading = false,
+                            isPinned = false
+                        )
+                    }
                 }
             }
 
@@ -3120,6 +3168,8 @@ fun SortAndLayoutControls(
 ) {
     val isRoot = viewModel.currentFolderId == null
     val view = androidx.compose.ui.platform.LocalView.current
+    var showSort by remember { mutableStateOf(false) }
+    if (showSort) LibrarySortMenu(viewModel.sort, viewModel.selectedFilter, onChoose = viewModel::chooseSort, onDismiss = { showSort = false })
 
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -3224,39 +3274,31 @@ fun SortAndLayoutControls(
                 )
             }
         } else {
-            val isManualOrder = viewModel.sortOption == LibrarySortOption.MANUAL
+            val label = com.alananasss.kittytune.core.str(viewModel.sort.label)
             Row(
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable {
                         view.performAppHaptic(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
-                        if (!isManualOrder) {
-                            viewModel.isSortDescending = !viewModel.isSortDescending
-                        }
+                        showSort = true
                     }
                     .padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(
-                        if (isManualOrder) R.string.lib_sort_manual else R.string.lib_sort_recently_added
-                    ),
+                    text = label,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
-                    imageVector = if (isManualOrder) {
-                        Icons.Rounded.SwapVert
-                    } else if (viewModel.isSortDescending) {
-                        Icons.Rounded.ArrowDownward
-                    } else {
-                        Icons.Rounded.ArrowUpward
-                    },
-                    contentDescription = stringResource(
-                        if (isManualOrder) R.string.lib_sort_manual else R.string.lib_sort_recently_added
-                    ),
+                    imageVector = viewModel.sort.icon,
+                    contentDescription = stringResource(R.string.lib_sort_title),
                     modifier = Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -3264,6 +3306,24 @@ fun SortAndLayoutControls(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (viewModel.selectedFilter != LibraryFilter.ARTISTS && viewModel.selectedFilter != LibraryFilter.UPLOADS) {
+                val on = viewModel.downloadedOnly
+                IconButton(
+                    onClick = {
+                        view.performAppHaptic(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                        viewModel.downloadedOnly = !on
+                    },
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = if (on) IconButtonDefaults.filledTonalIconButtonColors() else IconButtonDefaults.iconButtonColors(),
+                    modifier = Modifier.semantics { selected = on },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DownloadDone,
+                        contentDescription = stringResource(R.string.lib_downloaded_only),
+                        tint = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (viewModel.currentFolderId == null) {
                 IconButton(
                     onClick = {
@@ -3279,39 +3339,21 @@ fun SortAndLayoutControls(
                     )
                 }
             }
-            if (viewModel.selectedFilter == null ||
-                viewModel.selectedFilter == LibraryFilter.PLAYLISTS ||
-                viewModel.selectedFilter == LibraryFilter.ALBUMS
-            ) {
-                val isReorderActive = viewModel.isReorderMode
+            // Where the order is not named on the left, this is the way to it; while the cards are being moved, the way out.
+            if (viewModel.isReorderMode || (isRoot && viewModel.selectedFilter != LibraryFilter.ARTISTS && viewModel.selectedFilter != LibraryFilter.UPLOADS)) {
+                val reordering = viewModel.isReorderMode
                 IconButton(
                     onClick = {
                         view.performAppHaptic(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
-                        if (viewModel.isReorderMode) {
-                            viewModel.isReorderMode = false
-                        } else {
-                            viewModel.enableManualOrder()
-                            viewModel.isReorderMode = true
-                        }
+                        if (reordering) viewModel.isReorderMode = false else showSort = true
                     },
                     shapes = IconButtonDefaults.shapes(),
-                    colors = if (isReorderActive) {
-                        IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                            contentColor = MaterialTheme.colorScheme.primary
-                        )
-                    } else {
-                        IconButtonDefaults.iconButtonColors()
-                    }
+                    colors = if (reordering) IconButtonDefaults.filledIconButtonColors() else IconButtonDefaults.iconButtonColors(),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SwapVert,
-                        contentDescription = stringResource(R.string.lib_reorder_mode),
-                        tint = if (isReorderActive) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        imageVector = if (reordering) Icons.Rounded.Check else viewModel.sort.icon,
+                        contentDescription = stringResource(if (reordering) R.string.lib_reorder_mode else R.string.lib_sort_title),
+                        tint = if (reordering) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

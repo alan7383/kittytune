@@ -78,11 +78,13 @@ private fun LocalTrack.savedArtworkFile(): File? =
 /**
  * Rows written before the source column existed carry no service name, so the old heuristics are
  * kept as a fallback instead of silently labelling every legacy row as SoundCloud.
+ *
+ * The path says nothing: downloads are content:// files too, in Music/KittyTune or the folder picked for them.
+ * The user's own files have a negative id.
  */
 private fun LocalTrack.resolvedSource(): String {
     if (source.isNotBlank() && source != "soundcloud") return source
     if (id < 0) return "local"
-    if (localAudioPath.startsWith("content://")) return "local"
     val artworkHints = listOf("vkuseraudio", "userapi", "vk.com", "vk.ru")
     if (artworkHints.any { artworkUrl.contains(it, ignoreCase = true) }) return "vk"
     return source.ifBlank { "soundcloud" }

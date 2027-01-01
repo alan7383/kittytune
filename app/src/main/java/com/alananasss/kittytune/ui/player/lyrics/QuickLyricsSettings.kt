@@ -605,7 +605,7 @@ private fun ColumnScope.FeaturesTab(
             ClickRow(
                 icon = Icons.Rounded.Translate,
                 title = str("translation_provider"),
-                value = TranslationSettings.config.collectAsState().value.provider.label,
+                value = com.alananasss.kittytune.ui.profile.translationServiceLabel(TranslationSettings.config.collectAsState().value),
                 onClick = onPickService,
             )
         }
@@ -855,7 +855,7 @@ private fun SliderRow(
 @Composable
 private fun TranslationStatusCard(viewModel: PlayerViewModel) {
     val status = viewModel.lyricsTranslationStatus
-    val service = status.provider.label
+    val service = status.serviceLabel
     QuickCard {
         RowTitle(
             icon = Icons.Rounded.Lyrics,

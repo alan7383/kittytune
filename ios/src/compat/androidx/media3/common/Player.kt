@@ -72,6 +72,8 @@ interface Player {
     }
 
     val applicationLooper: android.os.Looper
+    val videoSize: VideoSize get() = VideoSize.UNKNOWN
+    fun setPlaybackSpeed(speed: Float) { playbackParameters = playbackParameters.withSpeed(speed) }
     fun addListener(listener: Listener)
     fun removeListener(listener: Listener)
     fun setMediaItem(mediaItem: MediaItem, startPositionMs: Long = 0)

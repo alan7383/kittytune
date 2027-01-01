@@ -70,6 +70,8 @@ data class Cookie(val name: String, val value: String, val domain: String = "", 
     }
 }
 
+class ConnectionPool(maxIdleConnections: Int = 5, keepAliveDuration: Long = 5, timeUnit: TimeUnit = TimeUnit.MINUTES)
+
 interface CookieJar {
     fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>)
     fun loadForRequest(url: HttpUrl): List<Cookie>
@@ -148,6 +150,8 @@ class OkHttpClient internal constructor(private val b: Builder) : Call.Factory {
         fun writeTimeout(time: Long, unit: TimeUnit) = apply { write = unit.toMillis(time) }
         fun callTimeout(time: java.time.Duration) = apply { call = time.toMillis() }
         fun callTimeout(time: Long, unit: TimeUnit) = apply { call = unit.toMillis(time) }
+        /** Each client has a session of its own, and so its own connections. */
+        fun connectionPool(pool: ConnectionPool) = this
         fun pingInterval(time: Long, unit: TimeUnit) = this
         fun proxy(proxy: java.net.Proxy?) = apply { this.proxy = proxy }
         fun proxySelector(selector: java.net.ProxySelector) = apply { this.selector = selector }

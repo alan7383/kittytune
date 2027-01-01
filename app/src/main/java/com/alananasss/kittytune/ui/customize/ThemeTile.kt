@@ -51,7 +51,6 @@ import androidx.graphics.shapes.RoundedPolygon
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
-import com.materialkolor.PaletteStyle
 
 /** What a tile is painted with: its ground, and three colours on it. */
 @Immutable
@@ -63,23 +62,7 @@ internal class TileShapes(rest: RoundedPolygon, active: RoundedPolygon, small: R
     val small = Morph(small, small)
 }
 
-/** One shape per style, picked for its character: calm ones for the quiet styles, spiky ones for the loud ones. */
-internal val styleShapes: Map<PaletteStyle, TileShapes> by lazy {
-    with(MaterialShapes) {
-        mapOf(
-            PaletteStyle.TonalSpot to TileShapes(Cookie9Sided, Cookie12Sided, Circle),
-            PaletteStyle.Neutral to TileShapes(Square, Cookie4Sided, Circle),
-            PaletteStyle.Vibrant to TileShapes(Sunny, VerySunny, Pill),
-            PaletteStyle.Expressive to TileShapes(SoftBurst, Flower, Clover4Leaf),
-            PaletteStyle.Rainbow to TileShapes(Arch, SemiCircle, Circle),
-            PaletteStyle.FruitSalad to TileShapes(Clover8Leaf, Clover4Leaf, Oval),
-            PaletteStyle.Monochrome to TileShapes(Circle, Square, Circle),
-            PaletteStyle.Fidelity to TileShapes(Gem, Pentagon, Diamond),
-            PaletteStyle.Content to TileShapes(Slanted, Cookie6Sided, Pill),
-        )
-    }
-}
-
+/** Every palette gets one of these, always the same. */
 internal val paletteShapes: List<TileShapes> by lazy {
     with(MaterialShapes) {
         listOf(

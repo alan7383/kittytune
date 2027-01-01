@@ -37,6 +37,11 @@ class MusicImportViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /** Every service signed in to, with the id SoundCloud knows that sign-in by. */
+    fun connectedServices(): List<Pair<MusicApi, String>> = platforms.mapNotNull { platform ->
+        storage.getAuth(platform.providerName)?.integrationUserUUID?.let { platform to it }
+    }
+
     fun isConnected(platform: MusicApi): Boolean = storage.getAuth(platform.providerName) != null
 
     fun checkPendingAuth() {

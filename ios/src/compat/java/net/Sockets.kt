@@ -44,6 +44,7 @@ open class InetAddress internal constructor(internal val bytes: ByteArray) {
     companion object {
         internal fun of(raw: UInt) = Inet4Address(ByteArray(4) { (raw shr (8 * it)).toByte() })
         fun getLoopbackAddress(): InetAddress = Inet4Address(byteArrayOf(127, 0, 0, 1))
+        fun getByAddress(bytes: ByteArray): InetAddress = Inet4Address(bytes.copyOf())
         fun getByName(host: String): InetAddress {
             val parts = host.split('.').map { it.toIntOrNull() }
             if (parts.size == 4 && parts.all { it != null && it in 0..255 }) return Inet4Address(ByteArray(4) { parts[it]!!.toByte() })
@@ -74,7 +75,7 @@ class InetSocketAddress private constructor(private val given: InetAddress?, pri
     companion object { fun createUnresolved(host: String, port: Int) = InetSocketAddress(host, port) }
 }
 
-class InterfaceAddress internal constructor(val address: InetAddress, val broadcast: InetAddress?)
+class InterfaceAddress internal constructor(val address: InetAddress, val broadcast: InetAddress?, val networkPrefixLength: Short)
 class NetworkInterface internal constructor(val name: String, val isUp: Boolean, val isLoopback: Boolean, val interfaceAddresses: List<InterfaceAddress>) {
     val displayName get() = name
     val isVirtual get() = false
@@ -91,7 +92,7 @@ class NetworkInterface internal constructor(val name: String, val isUp: Boolean,
                 val entry = found.getOrPut(e.ifa_name!!.toKString()) { e.ifa_flags to ArrayList() }
                 if (e.ifa_addr?.pointed?.sa_family?.toInt() == AF_INET) {
                     fun ip(p: CPointer<sockaddr>?) = p?.let { InetAddress.of(it.reinterpret<sockaddr_in>().pointed.sin_addr.s_addr) }
-                    entry.second += InterfaceAddress(ip(e.ifa_addr)!!, if (e.ifa_flags and IFF_BROADCAST.toUInt() != 0u) ip(e.ifa_dstaddr) else null)
+                    entry.second += InterfaceAddress(ip(e.ifa_addr)!!, if (e.ifa_flags and IFF_BROADCAST.toUInt() != 0u) ip(e.ifa_dstaddr) else null, ip(e.ifa_netmask)?.raw?.countOneBits()?.toShort() ?: 24)
                 }
                 at = e.ifa_next
             }

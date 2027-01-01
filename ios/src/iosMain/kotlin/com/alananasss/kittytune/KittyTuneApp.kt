@@ -19,7 +19,6 @@ class KittyTuneApp private constructor() : Application() {
         playerDependencies.initialize {
             com.alananasss.kittytune.data.LikeRepository.init(this)
             com.alananasss.kittytune.data.SocialProofRepository.init(this)
-            com.alananasss.kittytune.data.VibesRepository.init(this)
             com.alananasss.kittytune.data.DownloadManager.init(this)
             com.alananasss.kittytune.data.HistoryRepository.init(this)
             com.alananasss.kittytune.data.RecognitionHistoryRepository.init(this)
@@ -58,6 +57,10 @@ class KittyTuneApp private constructor() : Application() {
         com.alananasss.kittytune.data.PlaybackService.start(this)
         com.alananasss.kittytune.data.LikeRepository.preload(applicationContext)
         CoroutineScope(Dispatchers.Default).launch {
+            ensurePlayerDependencies()
+            com.alananasss.kittytune.data.AutoDownloadLibrary.start()
+        }
+        CoroutineScope(Dispatchers.Default).launch {
             runCatching { com.alananasss.kittytune.data.sync.SyncApply.reconcile() }
                 .onFailure { android.util.Log.e("SyncApply", "Could not recover listening statistics", it) }
         }
@@ -69,8 +72,14 @@ class KittyTuneApp private constructor() : Application() {
      */
     @OptIn(kotlin.native.runtime.NativeRuntimeApi::class)
     private fun calmCollector() {
-        kotlin.native.runtime.GC.minHeapBytes = 96L * 1024 * 1024
+        kotlin.native.runtime.GC.minHeapBytes = 40L * 1024 * 1024
         kotlin.native.runtime.GC.pauseOnTargetHeapOverflow = false
+        // Pictures live outside the heap and are only let go by a collection, which the heap alone does not ask for.
+        fun tidy(name: String?) = platform.Foundation.NSNotificationCenter.defaultCenter.addObserverForName(name, null, null) {
+            coil3.SingletonImageLoader.get(coil3.PlatformContext.INSTANCE).memoryCache?.clear()
+            CoroutineScope(Dispatchers.Default).launch { kotlin.native.runtime.GC.collect() }
+        }
+        tidy(platform.UIKit.UIApplicationDidEnterBackgroundNotification); tidy(platform.UIKit.UIApplicationDidReceiveMemoryWarningNotification)
     }
 
     companion object { val instance: KittyTuneApp by lazy { KittyTuneApp() } }

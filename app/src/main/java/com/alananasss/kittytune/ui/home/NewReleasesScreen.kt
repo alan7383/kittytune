@@ -39,7 +39,11 @@
     import coil.compose.AsyncImage
     import com.alananasss.kittytune.R
     import com.alananasss.kittytune.audio.haptics.performAppHaptic
+    import com.alananasss.kittytune.data.local.TrackSwipeAction
     import com.alananasss.kittytune.ui.common.HapticKind
+    import com.alananasss.kittytune.ui.common.LocalPlayNextHandler
+    import com.alananasss.kittytune.ui.common.LocalTrackSwipeAction
+    import com.alananasss.kittytune.ui.common.SwipeToPlayNextItem
     import com.alananasss.kittytune.ui.common.hapticAction
     import com.alananasss.kittytune.ui.common.hapticClickable
     import com.alananasss.kittytune.domain.Playlist
@@ -238,7 +242,8 @@
                                 items(viewModel.playlists, key = { it.id }) { playlist ->
                                     NewReleasePlaylistCard(
                                         playlist = playlist,
-                                        onClick = { onPlaylistClick(playlist.id) }
+                                        onClick = { onPlaylistClick(playlist.id) },
+                                        onOptions = { playerViewModel.showPlaylistOptions(playlist) }
                                     )
                                 }
                             }
@@ -311,21 +316,30 @@
 
         val isCurrent = currentlyPlayingTrack?.id == track.id
         val titleColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+        val useSwipePlayNext = LocalTrackSwipeAction.current == TrackSwipeAction.PLAY_NEXT
+        val onPlayNext = LocalPlayNextHandler.current
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .combinedClickable(
-                    onClick = hapticAction(HapticKind.UI, onClick),
-                    onLongClick = {
-                        view.performAppHaptic(HapticFeedbackConstants.LONG_PRESS)
-                        onOptionClick()
-                    }
-                )
-                .padding(vertical = 6.dp), // no horizontal padding here, it's on the column
-            verticalAlignment = Alignment.CenterVertically
+        SwipeToPlayNextItem(
+            key = track.id,
+            enabled = useSwipePlayNext,
+            onPlayNext = { onPlayNext(track) },
+            shape = RoundedCornerShape(12.dp),
+            horizontalPadding = 0.dp,
         ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .combinedClickable(
+                        onClick = hapticAction(HapticKind.UI, onClick),
+                        onLongClick = {
+                            view.performAppHaptic(HapticFeedbackConstants.LONG_PRESS)
+                            onOptionClick()
+                        }
+                    )
+                    .padding(vertical = 6.dp), // no horizontal padding here, it's on the column
+                verticalAlignment = Alignment.CenterVertically
+            ) {
             // rank index
             Text(
                 text = "$rank",
@@ -392,19 +406,30 @@
                 Icon(Icons.Default.MoreVert, stringResource(R.string.btn_options))
             }
         }
+        }
     }
 
     @Composable
     fun NewReleasePlaylistCard(
         playlist: Playlist,
-        onClick: () -> Unit
+        onClick: () -> Unit,
+        onOptions: () -> Unit
     ) {
         val isTablet = com.alananasss.kittytune.ui.common.rememberWindowSizeInfo().isTablet
+        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
         Card(
-            onClick = hapticAction(HapticKind.MEDIUM, onClick),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            modifier = Modifier.width(if (isTablet) 172.dp else 152.dp)
+            modifier = Modifier
+                .width(if (isTablet) 172.dp else 152.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .combinedClickable(
+                    onClick = hapticAction(HapticKind.MEDIUM, onClick),
+                    onLongClick = {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        onOptions()
+                    },
+                )
         ) {
             Column {
                 AsyncImage(

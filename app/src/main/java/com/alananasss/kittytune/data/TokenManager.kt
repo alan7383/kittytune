@@ -52,7 +52,9 @@ class TokenManager(private val context: Context) {
             putLong(KEY_LAST_VALIDATED_AT, now)
             putLong(KEY_TOKEN_EXPIRES_AT, expiresAt)
             putBoolean(KEY_IS_GUEST_MODE, false)
-        }.apply()
+            // Written before going on: the previous refresh token is already spent, so losing this one
+            // to a killed process would end the session.
+        }.commit()
         if (wasGuestOrSignedOut) {
             com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.clear()
             com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
@@ -139,8 +141,13 @@ class TokenManager(private val context: Context) {
         com.alananasss.kittytune.ui.library.PlaylistDetailCache.clear()
     }
 
-    fun logout() {
-        runCatching { com.alananasss.kittytune.data.sync.SyncLog.endAccountSession() }
+    /**
+     * @param lost the session ended by itself, and was not left. Signing back in to the same account then finds its
+     *   paired devices again (issue #223).
+     */
+    fun logout(lost: Boolean = false) {
+        val account = if (lost) com.alananasss.kittytune.data.local.PlayerPreferences(context).getCachedUserId() else 0L
+        runCatching { com.alananasss.kittytune.data.sync.SyncLog.suspendAccountSession(account) }
             .onFailure { android.util.Log.e("SyncSession", "Sync session remains suspended", it) }
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()
@@ -157,6 +164,8 @@ class TokenManager(private val context: Context) {
 
         com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = null
         try { com.alananasss.kittytune.data.local.PlayerPreferences(context).setCachedAvatarUrl(null) } catch (_: Throwable) {}
+        AccountBlocks.load(0L)
+        com.alananasss.kittytune.data.messages.MessageDrafts.clear()
 
         LikeRepository.clear()
         RepostRepository.clear()
@@ -167,9 +176,15 @@ class TokenManager(private val context: Context) {
         context.getSharedPreferences("home_cache", Context.MODE_PRIVATE).edit().clear().apply()
         context.getSharedPreferences("library_prefs", Context.MODE_PRIVATE).edit().clear().apply()
         com.alananasss.kittytune.ui.library.LibraryUploadsCache.clearOnLogout(context)
+        com.alananasss.kittytune.data.search.SearchLibrary.clear()
         com.alananasss.kittytune.ui.home.ArtistReleasesCache.init(context)
         com.alananasss.kittytune.ui.home.ArtistReleasesCache.clear()
         DownloadManager.resetFollowingsSyncCache(context)
+        // Nobody is signed in: what is remembered of the last account must not pass for the current one.
+        com.alananasss.kittytune.data.local.PlayerPreferences(context).apply {
+            setCachedUserId(0L)
+            setCachedUsername(null)
+        }
 
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             try {

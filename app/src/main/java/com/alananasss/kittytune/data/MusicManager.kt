@@ -254,6 +254,7 @@ object MusicManager {
             _player2?.setSeekParameters(SeekParameters.EXACT)
             _player2?.addListener(createPlayerListener(1))
             UsbAudioManager.findUsbDac()?.let { _player2?.setPreferredAudioDevice(it) }
+            if (alarmRouting) _player2?.let(::applyAlarmRouting)
             // The second deck is created lazily (first crossfade): give it the saved skip-silence state too.
             applySkipSilenceSettings()
         }
@@ -315,10 +316,47 @@ object MusicManager {
     private var playersPausedForFocus = emptyList<ExoPlayer>()
 
     private fun shouldManageAudioFocus(): Boolean =
-        androidAutoProjected || audioFocusPreferences?.getPauseOnAudioFocusLoss() == true
+        alarmRouting || androidAutoProjected || audioFocusPreferences?.getPauseOnAudioFocusLoss() == true
+
+    /** While an alarm rings, the music is an alarm to the system: its volume, its way through "do not disturb". */
+    private var alarmRouting = false
+
+    fun setAlarmRouting(enabled: Boolean) {
+        if (alarmRouting == enabled) return
+        alarmRouting = enabled
+        listOfNotNull(_player1, _player2).forEach(::applyAlarmRouting)
+        if (!enabled) abandonAudioFocus()
+        updateAudioFocus()
+    }
+
+    private fun applyAlarmRouting(deck: ExoPlayer) {
+        deck.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(if (alarmRouting) C.USAGE_ALARM else C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                .build(),
+            false,
+        )
+        // Android refuses a track whose session still holds one of another usage, as the one being replaced does for a
+        // moment: the music would stop there. In this order, or the new session could begin with the old usage.
+        deck.setAudioSessionId(androidx.media3.common.util.Util.generateAudioSessionIdV21(appContext ?: return))
+        // Headphones running out of battery are no reason to sleep in.
+        deck.setHandleAudioBecomingNoisy(!alarmRouting)
+        deck.setPreferredAudioDevice(if (alarmRouting) null else UsbAudioManager.findUsbDac())
+    }
+
+    /** Sound is coming out, as the engine sees it. */
+    val isAudible: Boolean get() = _player1 != null && player.isPlaying && player.currentPosition > 0
+
+    /** The last song is over and no other is on its way. */
+    val isQueueOver: Boolean get() = _player1 != null && !isLoadingTrack && player.playbackState == Player.STATE_ENDED
+
+    fun pauseIfPlaying() {
+        if (listOfNotNull(_player1, _player2).any { it.playWhenReady }) playWhenReadyRequested = false
+    }
 
     private val audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
-        if (!hasAudioFocus || !shouldManageAudioFocus()) return@OnAudioFocusChangeListener
+        if (alarmRouting || !hasAudioFocus || !shouldManageAudioFocus()) return@OnAudioFocusChangeListener
         when (focusChange) {
             AudioManager.AUDIOFOCUS_LOSS -> {
                 playersPausedForFocus = emptyList()
@@ -691,8 +729,10 @@ object MusicManager {
         UsbAudioManager.onUsbDacDisconnectedWhileActive = { pause() }
         UsbAudioManager.onReconfigureRequested = { reconfigureActiveSink() }
         UsbAudioManager.onPreferredDeviceChanged = { dac ->
-            _player1?.setPreferredAudioDevice(dac)
-            _player2?.setPreferredAudioDevice(dac)
+            if (!alarmRouting) {
+                _player1?.setPreferredAudioDevice(dac)
+                _player2?.setPreferredAudioDevice(dac)
+            }
         }
 
         scope.launch {

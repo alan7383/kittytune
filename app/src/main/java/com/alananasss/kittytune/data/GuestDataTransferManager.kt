@@ -44,7 +44,7 @@ object GuestDataTransferManager {
         } catch (e: Exception) {
             emptyList()
         }
-        val userPlaylists = allLocalPlaylists.filter { it.isUserCreated && it.id < 0 }
+        val userPlaylists = allLocalPlaylists.filter { it.isUserCreated && it.id < 0 && !com.alananasss.kittytune.data.sync.SyncPlaylists.isCopy(it.id) }
 
         val likedPlaylistIds = LikeRepository.likedPlaylists.value
         val allPositivePlaylists = allLocalPlaylists.filter { it.id > 0 }
@@ -119,11 +119,7 @@ object GuestDataTransferManager {
                 try {
                     val playlistLikeItems = batch.map { localPlaylist ->
                         val permalink = localPlaylist.permalinkUrl ?: ""
-                        val targetUrn = when {
-                            permalink.contains("artist-stations") -> "soundcloud:system-playlists:artist-stations:${localPlaylist.id}"
-                            permalink.contains("track-stations") -> "soundcloud:system-playlists:track-stations:${localPlaylist.id}"
-                            else -> "soundcloud:playlists:${localPlaylist.id}"
-                        }
+                        val targetUrn = com.alananasss.kittytune.data.network.likeTargetUrn(localPlaylist.id, permalink)
                         com.alananasss.kittytune.data.network.PlaylistLikeItem(targetUrn = targetUrn)
                     }
                     val response =
@@ -222,6 +218,7 @@ object GuestDataTransferManager {
                                     )
                                 )
                             }
+                            com.alananasss.kittytune.data.sync.SyncPlaylists.moved(localPlaylist.id, extractedId)
                             dao.deletePlaylist(localPlaylist.id)
                             dao.deletePlaylistRefs(localPlaylist.id)
                         }
@@ -246,8 +243,9 @@ object GuestDataTransferManager {
         val database = AppDatabase.getDatabase(context)
         val dao = database.downloadDao()
         try {
-            val userPlaylists = dao.getUserPlaylists().first().filter { it.isUserCreated && it.id < 0 }
+            val userPlaylists = dao.getUserPlaylists().first().filter { it.isUserCreated && it.id < 0 && !com.alananasss.kittytune.data.sync.SyncPlaylists.isCopy(it.id) }
             userPlaylists.forEach { playlist ->
+                com.alananasss.kittytune.data.sync.SyncPlaylists.leftHere(playlist.id)
                 dao.deletePlaylist(playlist.id)
                 dao.deletePlaylistRefs(playlist.id)
             }

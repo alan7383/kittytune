@@ -9,6 +9,9 @@
     import com.alananasss.kittytune.data.stats.StatsSql
     import kotlinx.coroutines.flow.Flow
 
+    data class HistoryStamp(val id: String, val timestamp: Long)
+    data class ScannedLevel(val id: Long, val lufs: Float?, val truePeak: Float?)
+
     data class ArtworkRefs(val localArtworkPath: String, val artworkUrl: String)
 
     data class DownloadedPlaylistSummary(
@@ -19,14 +22,18 @@
         val localCoverPath: String?,
         val downloadedCount: Int,
         val firstArt: String?,
+    val isAlbum: Boolean = false,
+    val permalinkUrl: String? = null,
     )
+
+    data class PlaylistSongDate(val playlistId: Long, val addedAt: Long)
 
     @Dao
     interface DownloadDao {
         // tracks
         // A playlist may use a non-downloaded member's artwork as its fallback.
         @Query("""
-            SELECT P.id, P.title, P.artist, P.artworkUrl, P.localCoverPath,
+            SELECT P.id, P.title, P.artist, P.artworkUrl, P.localCoverPath, P.isAlbum, P.permalinkUrl,
                    COUNT(*) AS downloadedCount,
                    (SELECT COALESCE(NULLIF(A.localArtworkPath, ''), A.artworkUrl)
                     FROM playlist_track_cross_ref C
@@ -134,14 +141,30 @@
         @Query("SELECT * FROM downloaded_tracks WHERE localAudioPath != '' ORDER BY downloadedAt DESC")
         suspend fun getAllTracksList(): List<LocalTrack>
 
+        @Query("SELECT id, lufs, truePeak FROM downloaded_tracks WHERE lufs > -70 AND lufs <= 0")
+        suspend fun scannedLevels(): List<ScannedLevel>
+
         @Query("SELECT * FROM downloaded_tracks WHERE localAudioPath != '' AND lufs IS NULL")
         suspend fun getTracksWithNullLufs(): List<LocalTrack>
 
         @Query("SELECT * FROM downloaded_tracks")
         suspend fun getAllStoredTracksList(): List<LocalTrack>
 
-        @Query("UPDATE downloaded_tracks SET title = :title, artist = :artist, duration = :duration, artworkUrl = :artwork, localArtworkPath = :localArtwork, lufs = NULL, truePeak = NULL WHERE id = :id AND localAudioPath = :path")
-        suspend fun refreshImportedMetadata(id: Long, path: String, title: String, artist: String, duration: Long, artwork: String, localArtwork: String)
+        @Query("""
+            UPDATE downloaded_tracks SET title = :title, artist = :artist, duration = :duration,
+                artworkUrl = :artwork, localArtworkPath = :localArtwork, importRevision = :revision,
+                lufs = CASE WHEN importRevision = :revision AND duration = :duration THEN lufs END,
+                truePeak = CASE WHEN importRevision = :revision AND duration = :duration THEN truePeak END
+            WHERE id = :id AND localAudioPath = :path
+        """)
+        suspend fun refreshImportedMetadata(id: Long, path: String, title: String, artist: String,
+            duration: Long, artwork: String, localArtwork: String, revision: String?)
+
+        @Query("""
+            UPDATE downloaded_tracks SET lufs = :lufs, truePeak = :peak
+            WHERE id = :id AND localAudioPath = :path AND importRevision IS :revision AND lufs IS NULL
+        """)
+        suspend fun saveScanResult(id: Long, path: String, revision: String?, lufs: Float, peak: Float): Int
 
         // playlists
         @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -165,6 +188,9 @@
         @Update
         suspend fun updatePlaylistTrackRef(ref: PlaylistTrackCrossRef)
 
+        @Query("SELECT * FROM playlist_track_cross_ref WHERE playlistId = :playlistId")
+        suspend fun playlistSongDates(playlistId: Long): List<PlaylistTrackCrossRef>
+
         @Query("SELECT playlistId FROM playlist_track_cross_ref WHERE trackId = :trackId")
         suspend fun playlistsWithTrack(trackId: Long): List<Long>
 
@@ -187,6 +213,10 @@
         @Query("DELETE FROM playlist_track_cross_ref WHERE playlistId = :playlistId AND trackId = :trackId")
         suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long)
 
+        /** When a song was last added to each playlist or moved in it. */
+        @Query("SELECT playlistId, MAX(addedAt) AS addedAt FROM playlist_track_cross_ref GROUP BY playlistId")
+        suspend fun getLastSongAddedAt(): List<PlaylistSongDate>
+
         @Query("SELECT * FROM downloaded_playlists")
         fun getAllPlaylists(): Flow<List<LocalPlaylist>>
 
@@ -200,10 +230,12 @@
         suspend fun setPlaylistDownloaded(playlistId: Long, isDownloaded: Boolean)
 
         @Query("""
-            SELECT DISTINCT P.* FROM downloaded_playlists P
-            LEFT JOIN playlist_track_cross_ref R ON R.playlistId = P.id
-            LEFT JOIN downloaded_tracks T ON T.id = R.trackId AND T.localAudioPath != ''
-            WHERE P.isDownloaded = 1 OR T.id IS NOT NULL
+            SELECT P.* FROM downloaded_playlists P
+            WHERE P.isDownloaded = 1 OR EXISTS (
+                SELECT 1 FROM playlist_track_cross_ref R
+                JOIN downloaded_tracks T ON T.id = R.trackId
+                WHERE R.playlistId = P.id AND T.localAudioPath != ''
+            )
             ORDER BY P.addedAt DESC
         """)
         fun getDownloadedPlaylists(): Flow<List<LocalPlaylist>>
@@ -292,7 +324,21 @@
         suspend fun insertHistory(item: HistoryItem)
 
         @Insert(onConflict = OnConflictStrategy.REPLACE)
-        suspend fun insertHistoryList(items: List<HistoryItem>)
+        suspend fun replaceHistoryRows(items: List<HistoryItem>)
+
+        @Query("SELECT id, timestamp FROM play_history WHERE id IN (:ids)")
+        suspend fun historyStamps(ids: List<String>): List<HistoryStamp>
+
+        @Transaction
+        suspend fun insertHistoryList(items: List<HistoryItem>) {
+            // Server pages can overlap, and each track has only one local history row.
+            val newest = items.groupingBy { it.id }.reduce { _, a, b -> if (a.timestamp >= b.timestamp) a else b }
+            for (ids in newest.keys.chunked(900)) {
+                val existing = historyStamps(ids).associate { it.id to it.timestamp }
+                val updates = ids.map { newest.getValue(it) }.filter { it.timestamp > (existing[it.id] ?: Long.MIN_VALUE) }
+                if (updates.isNotEmpty()) replaceHistoryRows(updates)
+            }
+        }
 
         @Query("SELECT * FROM play_history ORDER BY timestamp DESC LIMIT 1000")
         fun getHistory(): Flow<List<HistoryItem>>

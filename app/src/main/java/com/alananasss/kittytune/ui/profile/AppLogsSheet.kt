@@ -104,7 +104,7 @@ fun AppLogsSheet(
         scope.launch {
             diagnosticsMap = AppLogManager.getDiagnosticsMap(context)
             lastCrash = AppLogManager.getLastCrash(context)
-            rawLogcatLines = AppLogManager.getLogcatLines(maxLines = 1500)
+            rawLogcatLines = AppLogManager.getLogcatLines()
             isLoadingLogcat = false
         }
     }

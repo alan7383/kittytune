@@ -43,6 +43,7 @@ import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.notifications.ActivityFilter
 import com.alananasss.kittytune.data.notifications.NotificationPreference
 import com.alananasss.kittytune.data.notifications.NotificationsRepository
+import com.alananasss.kittytune.data.notifications.ReleaseCheckJob
 import com.alananasss.kittytune.ui.common.SettingsGroup
 import com.alananasss.kittytune.ui.common.SettingsItem
 import kotlinx.coroutines.launch
@@ -82,11 +83,15 @@ internal fun NotificationsSettings(modifier: Modifier = Modifier) {
     val prefs = remember(context) { PlayerPreferences(context) }
     val scope = rememberCoroutineScope()
     val notify by prefs.activityNotificationsFlow().collectAsState(initial = prefs.getActivityNotificationsEnabled())
+    var releases by remember { mutableStateOf(prefs.getReleaseNotificationsEnabled()) }
     val kinds by prefs.activityNotificationKindsFlow().collectAsState(initial = prefs.getActivityNotificationKinds())
     var remote by remember { mutableStateOf<List<NotificationPreference>?>(null) }
     LaunchedEffect(Unit) { remote = NotificationsRepository.preferences() }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) prefs.setActivityNotificationsEnabled(true)
+        if (granted) {
+            prefs.setActivityNotificationsEnabled(true)
+            ReleaseCheckJob.arrange(context)
+        }
     }
 
     fun setRemote(key: String, mail: Boolean? = null, mobile: Boolean? = null) {
@@ -123,7 +128,24 @@ internal fun NotificationsSettings(modifier: Modifier = Modifier) {
                                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                             } else {
                                 prefs.setActivityNotificationsEnabled(enabled)
+                                ReleaseCheckJob.arrange(context)
                             }
+                        },
+                    )
+                }
+                add { shape ->
+                    SettingsItem(
+                        shape = shape,
+                        title = stringResource(R.string.notifications_filter_releases),
+                        subtitle = stringResource(R.string.notifications_filter_releases_sub),
+                        icon = Icons.Rounded.NewReleases,
+                        hasSwitch = true,
+                        enabled = notify,
+                        switchState = releases,
+                        onSwitchChange = { on ->
+                            releases = on
+                            prefs.setReleaseNotificationsEnabled(on)
+                            ReleaseCheckJob.arrange(context)
                         },
                     )
                 }

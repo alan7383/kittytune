@@ -17,6 +17,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -134,6 +135,7 @@ import com.alananasss.kittytune.ui.profile.ArtistRelease
 import com.alananasss.kittytune.ui.profile.ArtistReleaseStrip
 import com.alananasss.kittytune.ui.profile.SquareCard
 import com.alananasss.kittytune.ui.profile.openArtistRelease
+import com.alananasss.kittytune.ui.profile.showArtistReleaseOptions
 import com.alananasss.kittytune.ui.profile.rememberVisibleArtistReleases
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -183,10 +185,9 @@ fun HomeScreen(
     val homeClips by com.alananasss.kittytune.data.artist.ArtistClips.homeClips.collectAsState()
     val likes by com.alananasss.kittytune.data.LikeRepository.likedTracks.collectAsState()
 
-    LaunchedEffect(likes) {
-        if (likes.isNotEmpty() && com.alananasss.kittytune.data.artist.ArtistClips.homeClips.value.isEmpty()) {
-            com.alananasss.kittytune.data.artist.ArtistClips.loadHomeClips(likes)
-        }
+    val clipArtists = remember(likes) { com.alananasss.kittytune.data.artist.ArtistClips.homeClipArtists(likes) }
+    LaunchedEffect(clipArtists) {
+        com.alananasss.kittytune.data.artist.ArtistClips.loadHomeClips(likes)
     }
 
     val isKeyboardOpen = WindowInsets.isImeVisible
@@ -386,6 +387,7 @@ fun HomeScreen(
                                 state = searchFieldState,
                                 onSearch = {
                                     haptics.perform(HapticKind.UI)
+                                    homeViewModel.suggester.close()
                                     focusManager.clearFocus()
                                 },
                                 expanded = isSearching,
@@ -589,6 +591,24 @@ fun HomeScreen(
                                     )
                                 }
 
+                                SearchSuggestions(
+                                    suggester = homeViewModel.suggester,
+                                    sidePadding = 16.dp,
+                                    onHit = {
+                                        focusManager.clearFocus()
+                                        openLibraryHit(it, homeViewModel, playerViewModel, onNavigate)
+                                    },
+                                    onProposal = { proposal ->
+                                        // The query first: the field then says nothing new, and no second search starts.
+                                        homeViewModel.runRecentSearch(proposal)
+                                        searchFieldState.edit {
+                                            replace(0, length, proposal)
+                                            selection = TextRange(length)
+                                        }
+                                        focusManager.clearFocus()
+                                    },
+                                )
+
                                 // Determine the search display state for AnimatedContent
                                 val searchDisplayState = when {
                                     homeViewModel.searchQuery.isEmpty() -> "categories"
@@ -616,7 +636,7 @@ fun HomeScreen(
                                         enter.togetherWith(exit)
                                     },
                                     label = "SearchStateAnimation",
-                                    modifier = Modifier.fillMaxSize()
+                                    modifier = Modifier.fillMaxSize().closesSuggestionsOnScroll(homeViewModel.suggester)
                                 ) { state ->
                                     when {
                                         state == "categories" -> {
@@ -689,7 +709,10 @@ fun HomeScreen(
                 } else if (homeViewModel.isOfflineMode && homeViewModel.homeSections.isEmpty()) {
                     OfflineHomeView(
                         onRetry = { homeViewModel.refreshData() },
-                        onGoToDownloads = { onNavigate("downloads") }
+                        onGoToDownloads = { onNavigate("downloads") },
+                        backup = rememberOfflineBackup(true).orEmpty().takeIf { it.isNotEmpty() }?.let { tracks ->
+                            { OfflineShelf(tracks, playerViewModel) }
+                        },
                     )
                 } else {
                     val pullRefreshState = rememberPullToRefreshState()
@@ -803,6 +826,7 @@ fun HomeContent(
     val scrollState = rememberLazyListState()
     // Let vertical swipes on the landscape navigation rail scroll the home feed.
     RegisterLandscapeScrollable(scrollState)
+    val offlineBackup = rememberOfflineBackup(homeViewModel.isOfflineMode)
     val allSections = homeViewModel.homeSections
     val shortcuts = allSections.firstOrNull { it.layout == HomeLayout.SHORTCUTS }
     val shelves = remember(allSections.toList()) {
@@ -828,7 +852,9 @@ fun HomeContent(
     }
     val gutter = homeGutter()
 
+    val hasUpload = com.alananasss.kittytune.ui.studio.hasLatestUpload(playerViewModel)
     val feedEntries = remember(
+        hasUpload,
         cleanHistory,
         homeViewModel.artistReleases.toList(),
         homeClips,
@@ -849,6 +875,7 @@ fun HomeContent(
         }
         val base = buildHomeFeedEntries(
             hasContinue = cleanHistory.isNotEmpty() && com.alananasss.kittytune.data.local.HomeBuiltInSection.CONTINUE.key !in layoutConfig.hidden,
+            hasLatestUpload = hasUpload && com.alananasss.kittytune.data.local.HomeBuiltInSection.LATEST_UPLOAD.key !in layoutConfig.hidden,
             hasArtistReleases = homeViewModel.artistReleases.isNotEmpty() && com.alananasss.kittytune.data.local.HomeBuiltInSection.FROM_ARTISTS.key !in layoutConfig.hidden,
             hasHomeClips = homeClips.isNotEmpty() && com.alananasss.kittytune.data.local.HomeBuiltInSection.HOME_CLIPS.key !in layoutConfig.hidden,
             showCharts = showHomeCharts && chartEntries.isNotEmpty(),
@@ -928,6 +955,10 @@ fun HomeContent(
                     }
                 }
             }
+        }
+
+        if (!offlineBackup.isNullOrEmpty()) {
+            item(key = "offline_backup") { OfflineShelf(offlineBackup, playerViewModel) }
         }
 
         items(feedEntries, key = { it.stableKey }) { entry ->
@@ -1015,6 +1046,23 @@ fun HomeContent(
                                 }
                             },
                         )
+                    }
+                }
+                HomeFeedEntry.LatestUpload -> {
+                    Column {
+                        ShelfHeader(
+                            title = stringResource(R.string.studio_latest_upload),
+                            subtitle = null,
+                            icon = Icons.Rounded.CloudUpload,
+                            accent = shelfAccent(1),
+                            onSeeAll = { onNavigate("studio_tracks/all") },
+                            showBadge = layoutConfig.showSectionBadges,
+                        )
+                        Box(Modifier.padding(horizontal = gutter)) {
+                            com.alananasss.kittytune.ui.studio.StudioRoute(playerViewModel, onNavigate, {}) { studio, links ->
+                                com.alananasss.kittytune.ui.studio.LatestUpload(studio, links)
+                            }
+                        }
                     }
                 }
                 HomeFeedEntry.Charts -> {
@@ -1122,6 +1170,10 @@ internal sealed interface HomeFeedEntry {
         override val stableKey = "continue"
         override val canonicalKey = com.alananasss.kittytune.data.local.HomeBuiltInSection.CONTINUE.key
     }
+    data object LatestUpload : HomeFeedEntry {
+        override val stableKey = "latest_upload"
+        override val canonicalKey = com.alananasss.kittytune.data.local.HomeBuiltInSection.LATEST_UPLOAD.key
+    }
     data object FromArtists : HomeFeedEntry {
         override val stableKey = "from_artists"
         override val canonicalKey = com.alananasss.kittytune.data.local.HomeBuiltInSection.FROM_ARTISTS.key
@@ -1162,6 +1214,7 @@ internal sealed interface HomeFeedEntry {
  */
 internal fun buildHomeFeedEntries(
     hasContinue: Boolean,
+    hasLatestUpload: Boolean = false,
     hasArtistReleases: Boolean,
     hasHomeClips: Boolean,
     showCharts: Boolean,
@@ -1173,6 +1226,7 @@ internal fun buildHomeFeedEntries(
     val result = ArrayList<HomeFeedEntry>()
     val musicSeparators = ArrayDeque<HomeFeedEntry>()
     if (hasContinue) musicSeparators += HomeFeedEntry.Continue
+    if (hasLatestUpload) musicSeparators += HomeFeedEntry.LatestUpload
     if (hasArtistReleases) musicSeparators += HomeFeedEntry.FromArtists
 
     var homeClipsQueued = false
@@ -4935,75 +4989,82 @@ fun HistoryCard(
 @Composable
 fun OfflineHomeView(
     onRetry: () -> Unit,
-    onGoToDownloads: () -> Unit
+    onGoToDownloads: () -> Unit,
+    backup: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .verticalScroll(rememberScrollState())
+            .padding(top = 32.dp, bottom = if (backup != null) 180.dp else 32.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        Surface(
-            modifier = Modifier.size(120.dp),
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Rounded.CloudOff,
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
+        if (backup != null) {
+            backup()
+            Spacer(Modifier.height(40.dp))
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Surface(
+                modifier = Modifier.size(120.dp),
+                shape = RoundedCornerShape(32.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudOff,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
-        }
 
-        Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(32.dp))
 
-        Text(
-            text = stringResource(R.string.home_offline_title),
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.5).sp
-            ),
-            textAlign = TextAlign.Center
-        )
+            Text(
+                text = stringResource(R.string.home_offline_title),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.5).sp
+                ),
+                textAlign = TextAlign.Center
+            )
 
-        Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
 
-        Text(
-            text = stringResource(R.string.home_offline_desc),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
+            Text(
+                text = stringResource(R.string.home_offline_desc),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
 
-        Spacer(Modifier.height(48.dp))
+            Spacer(Modifier.height(48.dp))
 
-        Button(
-            onClick = hapticAction(HapticKind.MEDIUM, onRetry),
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = PaddingValues(horizontal = 24.dp)
-        ) {
-            Icon(Icons.Rounded.Refresh, null)
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.home_offline_btn_retry), fontWeight = FontWeight.Bold)
-        }
+            Button(
+                onClick = hapticAction(HapticKind.MEDIUM, onRetry),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = PaddingValues(horizontal = 24.dp)
+            ) {
+                Icon(Icons.Rounded.Refresh, null)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.home_offline_btn_retry), fontWeight = FontWeight.Bold)
+            }
 
-        Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
 
-        FilledTonalButton(
-            onClick = hapticAction(HapticKind.UI, onGoToDownloads),
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = PaddingValues(horizontal = 24.dp)
-        ) {
-            Icon(Icons.Rounded.Download, null)
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.home_offline_btn_downloads), fontWeight = FontWeight.Bold)
+            FilledTonalButton(
+                onClick = hapticAction(HapticKind.UI, onGoToDownloads),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = PaddingValues(horizontal = 24.dp)
+            ) {
+                Icon(Icons.Rounded.Download, null)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.home_offline_btn_downloads), fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -5120,6 +5181,7 @@ private fun FromYourArtistsSection(
         )
         ArtistReleaseStrip(
             releases = visible,
+            onOptions = playerViewModel::showArtistReleaseOptions,
             onOpen = { release ->
                 playerViewModel.openArtistRelease(
                     release,

@@ -9,6 +9,7 @@ import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSLocale
 import platform.Foundation.NSNumber
 import platform.Foundation.NSNumberFormatter
+import platform.Foundation.NSNumberFormatterCurrencyStyle
 import platform.Foundation.NSNumberFormatterDecimalStyle
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.numberWithDouble
@@ -45,12 +46,16 @@ class NumberFormat private constructor(locale: Locale, digits: Int) {
     var isGroupingUsed: Boolean
         get() = native.usesGroupingSeparator
         set(value) { native.usesGroupingSeparator = value }
+    var currency: java.util.Currency
+        get() = java.util.Currency.getInstance(native.currencyCode)
+        set(value) { native.currencyCode = value.currencyCode }
     fun format(n: Long): String = native.stringFromNumber(NSNumber.numberWithLongLong(n)) ?: n.toString()
     fun format(n: Int): String = format(n.toLong())
     fun format(n: Double): String = native.stringFromNumber(NSNumber.numberWithDouble(n)) ?: n.toString()
     companion object {
         fun getNumberInstance(locale: Locale = Locale.getDefault()) = NumberFormat(locale, 3)
         fun getInstance(locale: Locale = Locale.getDefault()) = NumberFormat(locale, 3)
+        fun getCurrencyInstance(locale: Locale = Locale.getDefault()) = NumberFormat(locale, 2).also { it.native.numberStyle = NSNumberFormatterCurrencyStyle }
         fun getIntegerInstance(locale: Locale = Locale.getDefault()) = NumberFormat(locale, 0)
     }
 }

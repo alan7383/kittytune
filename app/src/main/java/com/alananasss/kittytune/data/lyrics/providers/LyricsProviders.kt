@@ -21,7 +21,7 @@ import java.util.Locale
 import kotlin.math.abs
 
 /** Returns a valid 11-char YouTube video ID for [title]+[artist], or null if search fails. */
-private suspend fun resolveYouTubeVideoId(
+internal suspend fun resolveYouTubeVideoId(
     fallbackId: String,
     title: String,
     artist: String,
@@ -213,12 +213,20 @@ object SimpMusicLyricsProvider : LyricsProvider {
         artist: String,
         album: String?,
         duration: Int,
-    ): Result<String> = SimpMusicClient.getLyrics(
-        videoId = id,
-        title = title,
-        artist = artist,
-        duration = duration,
-    )
+    ): Result<String> = runCatching {
+        val ytId = resolveYouTubeVideoId(id, title, artist, duration)
+        if (ytId != null) {
+            SimpMusicClient.getLyrics(videoId = ytId, duration = duration)
+                .getOrNull()
+                ?.let { return@runCatching it }
+        }
+        // A SoundCloud/local track has no YouTube ID: fall back to SimpMusic's search, bounded to one lookup.
+        SimpMusicClient.getLyrics(
+            title = title,
+            artist = artist,
+            duration = duration,
+        ).getOrThrow()
+    }
 }
 
 object UnisonLyricsProvider : LyricsProvider {

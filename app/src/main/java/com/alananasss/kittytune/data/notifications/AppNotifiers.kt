@@ -11,17 +11,28 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.alananasss.kittytune.data.AccountBlocks
 import com.alananasss.kittytune.MainActivity
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.data.local.PlayerPreferences
 import com.alananasss.kittytune.data.messages.MessagesNotifier
 import com.alananasss.kittytune.data.messages.MessagesRepository
 import com.alananasss.kittytune.data.messages.messagingAvailable
+import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.network.RetrofitClient
+import com.alananasss.kittytune.data.network.getMePreferMobile
+import com.alananasss.kittytune.ui.profile.releaseNoticesOf
 import com.alananasss.kittytune.utils.LocaleUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+
+/** "Just released: Habits", the words under the artist's name. */
+internal fun ReleaseNews.sentence(context: Context): String {
+    val words = runCatching { LocaleUtils.updateBaseContextLocale(context) }.getOrDefault(context)
+    return if (alone) words.getString(R.string.release_notification_one, lead.title)
+    else words.getString(R.string.release_notification_more, releases.size, lead.title)
+}
 
 /**
  * Foreground watcher for direct messages and SoundCloud activities:
@@ -29,15 +40,21 @@ import kotlinx.coroutines.withContext
  * when the user enabled them and granted notification permission.
  */
 object AppNotifiers {
+    /** Where a click on the notification leads, in the ids of PlayerViewModel.navigateToPlaylistId. */
+    const val EXTRA_OPENS = "kittytune_opens"
     private const val CHANNEL_MESSAGES = "kittytune_messages"
     private const val CHANNEL_ACTIVITIES = "kittytune_activities"
+    private const val CHANNEL_RELEASES = "kittytune_releases"
     private const val POLL_MS = 45_000L
+    private const val RELEASES_MS = 5 * 60_000L
 
     private val seenConversations = HashMap<String, String>()
     private var messagesSeeded = false
     private var newestActivityMs = 0L
     private var activitiesSeeded = false
     private var notifIdCounter = 10_000
+    private var releasesAt = 0L
+    private var releaseWatch: ReleaseWatch? = null
 
     suspend fun run(context: Context, currentUserIdProvider: () -> Long) {
         val appContext = context.applicationContext
@@ -55,6 +72,10 @@ object AppNotifiers {
             }
             runCatching { checkMessages(appContext, prefs, myId) }
             runCatching { checkActivities(appContext, prefs) }
+            if (android.os.SystemClock.elapsedRealtime() - releasesAt >= RELEASES_MS) {
+                releasesAt = android.os.SystemClock.elapsedRealtime()
+                runCatching { checkReleases(appContext, myId) }
+            }
             delay(POLL_MS)
         }
     }
@@ -70,7 +91,7 @@ object AppNotifiers {
             val last = c.lastMessage ?: return@mapNotNull null
             val urn = last.urn ?: return@mapNotNull null
             val senderId = (last.senderUrn ?: last.sender?.urn)?.substringAfterLast(':')?.toLongOrNull()
-            if (seenConversations[id] == urn || senderId == myId) null else Triple(id, c, last)
+            if (seenConversations[id] == urn || senderId == myId || AccountBlocks.isBlocked(senderId)) null else Triple(id, c, last)
         }
         unread.forEach { c -> c.id?.let { id -> c.lastMessage?.urn?.let { seenConversations[id] = it } } }
         if (!messagesSeeded) {
@@ -96,6 +117,10 @@ object AppNotifiers {
 
     private suspend fun checkActivities(context: Context, prefs: PlayerPreferences) {
         NotificationsRepository.refreshUnread()
+        if (!prefs.getActivityNotificationsEnabled() || !canPostNotifications(context)) {
+            activitiesSeeded = false
+            return
+        }
         val newest = NotificationsRepository.page(first = 10).items
         val top = newest.maxOfOrNull { it.createdAtMs } ?: return
         if (!activitiesSeeded) {
@@ -107,13 +132,37 @@ object AppNotifiers {
         newestActivityMs = maxOf(newestActivityMs, top)
         if (fresh.isEmpty() || ActivityNotifier.feedOpen.value || !prefs.getActivityNotificationsEnabled() || !canPostNotifications(context)) return
         val kinds = prefs.getActivityNotificationKinds()
-        fresh.filter { it.kind.filter().name in kinds }.takeLast(4).forEach { activity ->
+        fresh.filter { it.kind.filter().name in kinds && !AccountBlocks.isBlocked(it.actor.id) }.takeLast(4).forEach { activity ->
             val body = buildString {
                 append(activity.sentence(context))
                 activity.comment?.body?.takeIf { it.isNotBlank() }?.let { append(": ").append(it.take(120)) }
             }
             postNotification(context, CHANNEL_ACTIVITIES, activity.actor.username, body)
         }
+    }
+
+    /** Also run by [ReleaseCheckJob] while the app is closed, with [myId] 0: the account is then asked for. */
+    internal suspend fun checkReleases(context: Context, myId: Long = 0L) {
+        val prefs = PlayerPreferences(context)
+        val api = RetrofitClient.create(context)
+        val watch = synchronized(this) {
+            releaseWatch ?: ReleaseWatch(
+                page = { next -> if (next == null) api.getMyStream(limit = 20) else api.getStreamNextPage(next) },
+                level = { api.releaseNoticesOf(it) },
+                listened = { runCatching { api.getListenedTracks().use { listenedArtists(it.charStream()) } }.getOrNull() },
+                load = prefs::getReleasesSeen,
+                save = prefs::setReleasesSeen,
+            ).also { releaseWatch = it }
+        }
+        if (!prefs.getActivityNotificationsEnabled() || !prefs.getReleaseNotificationsEnabled() || !canPostNotifications(context)) {
+            return watch.forget()
+        }
+        val session = TokenManager(context)
+        if (session.isGuestMode() || !session.hasAccessToken()) return
+        val news = withContext(Dispatchers.IO) { watch.check(if (myId > 0L) myId else api.getMePreferMobile().id) }
+        if (news.isEmpty()) return
+        ensureChannels(context)
+        news.forEach { postNotification(context, CHANNEL_RELEASES, it.lead.artist, it.sentence(context), it.destination) }
     }
 
     private fun canPostNotifications(context: Context): Boolean =
@@ -130,15 +179,20 @@ object AppNotifiers {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ACTIVITIES, locCtx.getString(R.string.notifications_title), NotificationManager.IMPORTANCE_DEFAULT)
         )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_RELEASES, locCtx.getString(R.string.notifications_filter_releases), NotificationManager.IMPORTANCE_DEFAULT)
+        )
     }
 
-    private fun postNotification(context: Context, channelId: String, title: String, text: String) {
+    private fun postNotification(context: Context, channelId: String, title: String, text: String, opens: String? = null) {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (opens != null) putExtra(EXTRA_OPENS, opens)
         }
         val pi = PendingIntent.getActivity(
             context,
-            channelId.hashCode(),
+            // One request code each, or the last notification would decide where they all lead.
+            opens?.hashCode() ?: channelId.hashCode(),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

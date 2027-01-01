@@ -31,16 +31,17 @@ internal fun nativeZone(zone: ZoneId): NSTimeZone =
     if (zone is ZoneOffset) NSTimeZone.timeZoneForSecondsFromGMT(zone.totalSeconds.toLong()) else NSTimeZone.timeZoneWithName(zone.id) ?: NSTimeZone.timeZoneForSecondsFromGMT(0)
 
 /** Java's and Apple's date patterns are the same ones, so NSDateFormatter does the work. */
-class DateTimeFormatter private constructor(private val pattern: String?, private val style: FormatStyle?, private val locale: Locale, private val zone: ZoneId?, private val offset: Boolean = false) {
-    fun withLocale(locale: Locale) = DateTimeFormatter(pattern, style, locale, zone)
-    fun withZone(zone: ZoneId) = DateTimeFormatter(pattern, style, locale, zone)
+class DateTimeFormatter private constructor(private val pattern: String?, private val style: FormatStyle?, private val locale: Locale, private val zone: ZoneId?, private val offset: Boolean = false, private val hours: Boolean = false) {
+    fun withLocale(locale: Locale) = DateTimeFormatter(pattern, style, locale, zone, offset, hours)
+    fun withZone(zone: ZoneId) = DateTimeFormatter(pattern, style, locale, zone, offset, hours)
 
     private fun native(zone: ZoneId) = NSDateFormatter().also { f ->
         f.locale = NSLocale(if (locale == Locale.ROOT || locale == Locale.US) "en_US_POSIX" else locale.toLanguageTag())
         f.timeZone = nativeZone(zone)
         if (pattern != null) f.dateFormat = pattern else {
-            f.timeStyle = NSDateFormatterNoStyle
-            f.dateStyle = when (style!!) { FormatStyle.FULL -> NSDateFormatterFullStyle; FormatStyle.LONG -> NSDateFormatterLongStyle; FormatStyle.MEDIUM -> NSDateFormatterMediumStyle; FormatStyle.SHORT -> NSDateFormatterShortStyle }
+            f.timeStyle = NSDateFormatterNoStyle; f.dateStyle = NSDateFormatterNoStyle
+            val native = when (style!!) { FormatStyle.FULL -> NSDateFormatterFullStyle; FormatStyle.LONG -> NSDateFormatterLongStyle; FormatStyle.MEDIUM -> NSDateFormatterMediumStyle; FormatStyle.SHORT -> NSDateFormatterShortStyle }
+            if (hours) f.timeStyle = native else f.dateStyle = native
         }
     }
 
@@ -73,6 +74,7 @@ class DateTimeFormatter private constructor(private val pattern: String?, privat
         internal fun withOptionalOffset(pattern: String, locale: Locale) = DateTimeFormatter(pattern, null, locale, null, true)
         fun ofPattern(pattern: String, locale: Locale = Locale.getDefault()) = DateTimeFormatter(pattern, null, locale, null)
         fun ofLocalizedDate(style: FormatStyle) = DateTimeFormatter(null, style, Locale.getDefault(), null)
+        fun ofLocalizedTime(style: FormatStyle) = DateTimeFormatter(null, style, Locale.getDefault(), null, hours = true)
         val ISO_LOCAL_DATE = ofPattern("yyyy-MM-dd", Locale.ROOT)
         val ISO_INSTANT = DateTimeFormatter(null, null, Locale.ROOT, ZoneOffset.UTC)
         val ISO_OFFSET_DATE_TIME = ISO_INSTANT

@@ -261,3 +261,29 @@ object ExpressiveFlexFonts {
     }
 }
 
+/** The condensed digits of the alarms, from a thin outline (step 0) to their boldest cut, to be animated between. */
+@OptIn(ExperimentalTextApi::class)
+object AlarmDigitFonts {
+    const val LAST = 8
+
+    fun weight(step: Int) = androidx.compose.ui.text.font.FontWeight(241 + step * 76)
+
+    private val families = List(LAST + 1) { step ->
+        lazy {
+            FontFamily(
+                Font(
+                    resId = WearResources.font.kittytune_flex,
+                    weight = weight(step),
+                    variationSettings = FontVariation.Settings(
+                        FontVariation.weight(240 + step * 76),
+                        FontVariation.width(58f + step),
+                        FontVariation.Setting("ROND", 100f),
+                        FontVariation.Setting("opsz", 144f),
+                    ),
+                )
+            )
+        }
+    }
+
+    fun family(step: Int): FontFamily = families[step].value
+}

@@ -29,12 +29,14 @@ object LocalMediaRepository {
     private val _isScanning = MutableStateFlow(false)
     val isScanning = _isScanning.asStateFlow()
 
-    private data class ScanFile(val uri: Uri, val name: String?)
+    private data class ScanFile(val uri: Uri, val name: String?, val revision: String?)
 
     private val childProjection = arrayOf(
         DocumentColumns.COLUMN_DOCUMENT_ID,
         DocumentColumns.COLUMN_DISPLAY_NAME,
         DocumentColumns.COLUMN_MIME_TYPE,
+        DocumentColumns.COLUMN_SIZE,
+        DocumentColumns.COLUMN_LAST_MODIFIED,
     )
 
     private val _scanProgress = MutableStateFlow("")
@@ -125,7 +127,7 @@ object LocalMediaRepository {
                     seen.add(fileKey)
                     val existing = localFiles[fileKey]
                     if (existing != null) {
-                        dao.refreshImportedMetadata(existing.id, existing.localAudioPath, track.title, track.artist, track.duration, track.artworkUrl, track.localArtworkPath)
+                        dao.refreshImportedMetadata(existing.id, existing.localAudioPath, track.title, track.artist, track.duration, track.artworkUrl, track.localArtworkPath, file.revision)
                         return@forEach
                     }
                     var id = track.id
@@ -164,20 +166,23 @@ object LocalMediaRepository {
                 val nameColumn = cursor.getColumnIndex(DocumentColumns.COLUMN_DISPLAY_NAME)
                 val typeColumn = cursor.getColumnIndex(DocumentColumns.COLUMN_MIME_TYPE)
                 if (idColumn < 0 || nameColumn < 0 || typeColumn < 0) return@use null
+                val sizeColumn = cursor.getColumnIndex(DocumentColumns.COLUMN_SIZE)
+                val modifiedColumn = cursor.getColumnIndex(DocumentColumns.COLUMN_LAST_MODIFIED)
+                fun metadata(column: Int) = if (column < 0 || cursor.isNull(column)) 0L else cursor.getLong(column)
                 val result = ArrayList<LocalMediaTreeEntry>()
                 while (cursor.moveToNext()) {
                     scope.ensureActive()
                     val id = cursor.getString(idColumn)?.takeIf { it.isNotBlank() } ?: return@use null
                     val mime = cursor.getString(typeColumn)?.takeIf { it.isNotBlank() } ?: return@use null
                     val name = cursor.getString(nameColumn)?.takeIf { it.isNotBlank() } ?: return@use null
-                    result.add(LocalMediaTreeEntry(id, name, mime))
+                    result.add(LocalMediaTreeEntry(id, name, mime, importRevision(metadata(sizeColumn), metadata(modifiedColumn))))
                 }
                 result
             }
         } ?: return null
         return entries.map { entry ->
             scope.ensureActive()
-            ScanFile(DocumentsContract.buildDocumentUriUsingTree(treeUri, entry.id), entry.name)
+            ScanFile(DocumentsContract.buildDocumentUriUsingTree(treeUri, entry.id), entry.name, entry.revision)
         }
     }
 
@@ -189,7 +194,7 @@ object LocalMediaRepository {
                 collectLegacyAudio(file, list)
             } else {
                 val name = file.name
-                if (isLocalAudioDocument(name, file.type)) list.add(ScanFile(file.uri, name))
+                if (isLocalAudioDocument(name, file.type)) list.add(ScanFile(file.uri, name, importRevision(file.length(), file.lastModified())))
             }
         }
     }
@@ -239,7 +244,8 @@ object LocalMediaRepository {
                 duration = duration,
                 localAudioPath = uri.toString(),
                 localArtworkPath = artworkPath,
-                source = "local"
+                source = "local",
+                importRevision = file.revision
             )
 
         } catch (e: Exception) {

@@ -12,6 +12,7 @@ import platform.Foundation.NSUserDomainMask
 /** There is one of these on iOS: the app itself. */
 open class Context {
     open val applicationContext: Context get() = app
+    fun checkSelfPermission(permission: String): Int = androidx.core.content.ContextCompat.checkSelfPermission(this, permission)
     val packageName: String get() = "com.alananasss.kittytune"
     val filesDir: File get() = directory(NSApplicationSupportDirectory)
     val cacheDir: File get() = directory(NSCachesDirectory)

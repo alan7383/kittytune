@@ -81,9 +81,12 @@ object RadioEligibility {
             "qobuz" in providers -> Kind.QOBUZ
             "spotify" in providers -> Kind.SPOTIFY
             "youtube" in providers -> Kind.YOUTUBE
+            "local" in providers || track.id <= 0L -> Kind.NONE
             else -> Kind.SOUND_CLOUD
         }
     }
+
+    fun mayAutoplay(enabled: Boolean, kind: Kind): Boolean = enabled && kind != Kind.NONE
 
     fun canStartRadio(track: Track?): Boolean = radioKind(track) != Kind.NONE
 

@@ -20,6 +20,16 @@ class DiscordPresencePublisher(
 ) {
     private var job: Job? = null
     private var rpc: DiscordRPC? = null
+    private val artwork by lazy {
+        DiscordArtwork(
+            loads = { DiscordArtwork.loads(com.alananasss.kittytune.data.network.ProxyManager.getOkHttpClient(context), it) },
+            current = {
+                com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                    .fetchTracksByIds(com.alananasss.kittytune.data.network.RetrofitClient.create(context), listOf(it)).firstOrNull()
+            },
+            saved = { com.alananasss.kittytune.data.local.AppDatabase.getDatabase(context).downloadDao().getTrack(it)?.artworkUrl },
+        )
+    }
     private val anonymousClock = DiscordAnonymousClock()
 
     /** Shows the current state, then follows the settings and the screen being browsed. */
@@ -38,6 +48,8 @@ class DiscordPresencePublisher(
         val token = prefs.getDiscordToken()
         val enabled = prefs.getDiscordRpcEnabled()
         if (enabled && !token.isNullOrEmpty()) {
+            // Another account was connected since.
+            if (rpc?.token != token) close()
             if (rpc == null) rpc = DiscordRPC(token)
         } else close()
     }
@@ -67,16 +79,7 @@ class DiscordPresencePublisher(
         }
         if (!showTrack && browsing == null) {
             anonymousClock.onPaused()
-            val current = rpc ?: return
-            job = scope.launch(Dispatchers.IO) {
-                try {
-                    withTimeoutOrNull(1_500) { current.clearActivity() }
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    android.util.Log.w("PlaybackService", "Unable to clear Discord activity", error)
-                }
-            }
+            rpc?.clearActivity()
             return
         }
 
@@ -104,10 +107,11 @@ class DiscordPresencePublisher(
         val anonymousStartMs = if (anonymousMode && showTrack && playing) anonymousClock.startTimestampMs() else null
         val anonymousLabel = context.getString(R.string.discord_presence_anonymous_listening)
         val anonymousStateLabel = context.getString(R.string.discord_presence_anonymous_state)
+        val sampledAtMs = System.currentTimeMillis()
 
         job = scope.launch(Dispatchers.IO) {
             delay(500)
-            val activity = if (showTrack && track != null) {
+            fun activity(cover: String?) = if (showTrack && track != null) {
                 val effects = if (!anonymousMode && DiscordPresenceOption.EFFECTS in options) {
                     summarizeDiscordEffects(prefs.getLastEffects(), prefs.getEqualizerState())
                 } else null
@@ -117,6 +121,8 @@ class DiscordPresencePublisher(
                     anonymousStartMs = anonymousStartMs,
                     anonymousLabel = anonymousLabel,
                     anonymousStateLabel = anonymousStateLabel,
+                    nowMs = sampledAtMs,
+                    cover = cover,
                 )
             } else if (browsing != null) {
                 buildDiscordBrowsingPresence(
@@ -124,8 +130,29 @@ class DiscordPresencePublisher(
                     anonymousLabel = anonymousLabel,
                     anonymousStateLabel = anonymousStateLabel,
                 )
-            } else return@launch
-            withTimeoutOrNull(8_000) { current.updatePresence(activity) }
+            } else null
+
+            suspend fun publish(cover: String?): Boolean {
+                val next = activity(cover) ?: return true
+                return withTimeoutOrNull(8_000) { current.updatePresence(next) } ?: false
+            }
+            if (!showTrack || track == null || anonymousMode || DiscordPresenceOption.COVER !in options) {
+                publish(null)
+                return@launch
+            }
+            // A slow search does not hold the status back; the cover follows.
+            var searched = false
+            var found = withTimeoutOrNull(1_500) { artwork.resolve(track).also { searched = true } }
+            var shown = if (searched) found else DiscordArtwork.named(track)
+            var complete = publish(shown)
+            for (wait in longArrayOf(0, 5_000, 20_000, 60_000)) {
+                if (found != null && complete) break
+                if (wait == 0L && searched && complete) continue
+                delay(wait)
+                if (found == null) found = artwork.resolve(track)
+                if (found != shown || !complete) complete = publish(found)
+                shown = found
+            }
         }
     }
 }

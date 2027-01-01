@@ -20,6 +20,7 @@ object C {
     const val WAKE_MODE_LOCAL = 1
     const val WAKE_MODE_NETWORK = 2
     const val USAGE_MEDIA = 1
+    const val USAGE_ALARM = 4
     const val AUDIO_CONTENT_TYPE_MUSIC = 2
     const val ENCODING_PCM_24BIT_BIG_ENDIAN = 0x50000000
     const val ENCODING_PCM_32BIT_BIG_ENDIAN = 0x60000000

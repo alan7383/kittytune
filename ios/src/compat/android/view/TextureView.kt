@@ -25,6 +25,9 @@ class TextureView(context: Context) : View(context) {
     internal var player: AVPlayer?
         get() = layer.player
         set(value) { layer.player = value }
+    /** A video layer cannot be read back: nothing looks for black bars in it. */
+    val isAvailable get() = false
+    fun getBitmap(into: android.graphics.Bitmap) = into
     /** Android scales the picture itself to fill the view, which the layer knows how to do. */
     fun setTransform(matrix: android.graphics.Matrix?) { layer.videoGravity = if (matrix == null) AVLayerVideoGravityResizeAspect else AVLayerVideoGravityResizeAspectFill }
 }

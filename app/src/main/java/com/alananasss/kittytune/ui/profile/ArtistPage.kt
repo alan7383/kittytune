@@ -5,6 +5,10 @@
 
 package com.alananasss.kittytune.ui.profile
 
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.ThumbDown
+import com.alananasss.kittytune.ui.common.BlockPersonDialog
+import com.alananasss.kittytune.data.AccountBlocks
 import android.net.Uri
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -14,6 +18,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +45,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -346,6 +353,9 @@ internal fun ArtistHero(
         }
 
         Column(Modifier.fillMaxWidth().padding(horizontal = gutter).padding(top = 14.dp).widthIn(max = 1100.dp)) {
+            val me = playerViewModel.currentUserId
+            val socialId = if (messagingAvailable(me) && !profileViewModel.isExternalProfile && !profileViewModel.isCurrentUser && user.id != me) user.id else 0L
+            LaunchedEffect(socialId) { profileViewModel.social.load(socialId) }
             val listeners = profileViewModel.spotifyArtist?.monthlyListeners?.takeIf { it > 0 } ?: profile?.monthlyListeners
             val followerCount = when {
                 profileViewModel.isSpotifyProfile -> profileViewModel.spotifyArtist?.followers?.takeIf { it > 0 }
@@ -369,12 +379,15 @@ internal fun ArtistHero(
                     displayLocale = locale,
                 )?.let { Icons.Rounded.Place to it },
             )
-            if (facts.isNotEmpty()) {
+            val likedByYou = rememberLikedByYou(if (profileViewModel.isExternalProfile || profileViewModel.isCurrentUser) 0L else user.id)
+            if (facts.isNotEmpty() || likedByYou.isNotEmpty()) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     facts.forEach { (icon, text) -> ArtistFactPill(icon, text) }
+                    KnownFollowersPill(profileViewModel.social, onPerson = playerViewModel::navigateToArtist)
+                    LikedByYouSection(likedByYou.size, user.avatarUrl, onOpen = { onNavigate("profile_section/${user.id}/$LIKED_BY_YOU") })
                 }
             }
             if (about != null) {
@@ -491,6 +504,14 @@ private fun ArtistActions(
     var menuOpen by remember { mutableStateOf(false) }
     var showShare by remember { mutableStateOf(false) }
     var shuffling by remember { mutableStateOf(false) }
+    // On SoundCloud, unlike "Hide artist" which only concerns this app. The social part is loaded for signed-in people only.
+    val canBlock = profileViewModel.social.artistId == user.id && user.id > 0L
+    val blocked = canBlock && AccountBlocks.isBlocked(user.id)
+    var askBlock by remember { mutableStateOf(false) }
+    if (askBlock) BlockPersonDialog(user.id, user.username) { askBlock = false }
+    // Asking SoundCloud for a track or an album this artist does not have there.
+    var askMissing by remember { mutableStateOf(false) }
+    if (askMissing) MissingMusicDialog(user.id, user.username) { askMissing = false }
     val scope = rememberCoroutineScope()
     val popular = rememberFilteredTracks(profileViewModel.popularTracks.ifEmpty { profileViewModel.allTracks })
     val inOrder = rememberFilteredTracks(profileViewModel.allTracks.ifEmpty { profileViewModel.popularTracks })
@@ -517,7 +538,19 @@ private fun ArtistActions(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        PlayShuffleRow(
+        if (blocked) {
+            FilledTonalButton(
+                onClick = hapticAction(HapticKind.UI) { askBlock = true },
+                shapes = ButtonDefaults.shapes(),
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
+                modifier = Modifier.height(actionHeight),
+            ) {
+                Icon(Icons.Rounded.Block, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.blocked_label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (!blocked) PlayShuffleRow(
             onPlay = {
                 if (isListening) playerViewModel.togglePlayPause()
                 else if (inOrder.isNotEmpty()) playerViewModel.playPlaylist(inOrder.toList(), 0, context, respectShuffle = false)
@@ -566,7 +599,7 @@ private fun ArtistActions(
             },
         )
 
-        FilledTonalButton(
+        if (!blocked) FilledTonalButton(
             onClick = hapticAction(HapticKind.UI) {
                 if (isTrailer) playerViewModel.togglePlayPause()
                 else playerViewModel.playTrailer(popular.toList(), context)
@@ -594,11 +627,16 @@ private fun ArtistActions(
             )
         }
 
-        if (!profileViewModel.isExternalProfile) {
+        if (blocked) {
+            // Nothing to follow, write to or pin.
+        } else if (!profileViewModel.isExternalProfile) {
             val following = isSaved != null
             ToggleButton(
                 checked = following,
-                onCheckedChange = { DownloadManager.toggleSaveArtist(user) },
+                onCheckedChange = {
+                    if (following) profileViewModel.social.forgetNotices()
+                    DownloadManager.toggleSaveArtist(user)
+                },
                 modifier = Modifier.height(actionHeight),
             ) {
                 Icon(if (following) Icons.Rounded.Check else Icons.Rounded.PersonAdd, null, modifier = Modifier.size(18.dp))
@@ -609,6 +647,7 @@ private fun ArtistActions(
                     fontWeight = FontWeight.SemiBold,
                 )
             }
+            if (following) ArtistNoticesButton(profileViewModel.social, actionHeight)
             if (messagingAvailable(playerViewModel.currentUserId)) {
                 FilledTonalIconButton(
                     onClick = hapticAction(HapticKind.UI) {
@@ -666,6 +705,7 @@ private fun ArtistActions(
                 Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.artist_more))
             }
             val artistLabel = stringResource(R.string.generic_artist)
+            val links = androidx.compose.ui.platform.LocalUriHandler.current
             val dislikedMsg = stringResource(R.string.artist_disliked)
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = RoundedCornerShape(16.dp)) {
                 ArtistMenuItem(Icons.Rounded.AutoAwesome, stringResource(R.string.artist_mix_style, user.username.orEmpty())) {
@@ -706,6 +746,28 @@ private fun ArtistActions(
                     menuOpen = false
                     onAbout()
                 }
+                if (!profileViewModel.isExternalProfile && user.id > 0L && user.id != playerViewModel.currentUserId) {
+                    ArtistMenuItem(Icons.Rounded.LibraryMusic, stringResource(R.string.missing_music_menu)) {
+                        menuOpen = false
+                        askMissing = true
+                    }
+                }
+                if (profileViewModel.social.artistId == user.id && user.id > 0L) {
+                    ArtistMenuItem(Icons.Rounded.Flag, stringResource(R.string.menu_report)) {
+                        menuOpen = false
+                        links.openUri(com.alananasss.kittytune.ui.player.reportUrl(playerViewModel.currentUserId, "soundcloud:users:${user.id}"))
+                    }
+                }
+                if (canBlock) {
+                    ArtistMenuItem(
+                        icon = if (blocked) Icons.Rounded.PersonAdd else Icons.Rounded.Block,
+                        text = stringResource(if (blocked) R.string.comment_unblock_user else R.string.comment_block_user),
+                        danger = !blocked,
+                    ) {
+                        menuOpen = false
+                        askBlock = true
+                    }
+                }
                 val blockedArtistIds by BlockManager.blockedArtistIdsFlow.collectAsState()
                 val isArtistBlocked = user.id in blockedArtistIds
                 ArtistMenuItem(
@@ -727,7 +789,7 @@ private fun ArtistActions(
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                ArtistMenuItem(Icons.Rounded.Block, stringResource(R.string.artist_dislike), danger = true) {
+                ArtistMenuItem(Icons.Rounded.ThumbDown, stringResource(R.string.artist_dislike), danger = true) {
                     menuOpen = false
                     WaveFeedback.dislikeArtist(user.username.orEmpty())
                     Toaster.show(dislikedMsg)
@@ -832,6 +894,7 @@ internal fun NewReleaseCard(
     previous: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(if (previous) 20.dp else 24.dp),
 ) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val isTablet = rememberWindowSizeInfo().isTablet
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -853,9 +916,14 @@ internal fun NewReleaseCard(
         modifier = modifier
             .pressScale(interaction, pressedScale = 0.98f)
             .clip(shape)
-            .clickable(interactionSource = interaction, indication = ripple()) {
-                playerViewModel.openArtistRelease(release, context, onNavigate)
-            },
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = ripple(),
+                onLongClick = {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    playerViewModel.showArtistReleaseOptions(release)
+                },
+            ) { playerViewModel.openArtistRelease(release, context, onNavigate) },
     ) {
         Row(Modifier.padding(if (previous) 12.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
             AsyncImage(
@@ -1094,6 +1162,23 @@ internal fun ArtistAboutDialog(
                         text = text,
                         onUrlClick = { url -> runCatching { uriHandler.openUri(url) } },
                         onMentionClick = { username -> playerViewModel.resolveAndNavigateToArtist(username.removePrefix("@")) },
+                    )
+                }
+                LaunchedEffect(user.id) { if (user.id != playerViewModel.currentUserId) playerViewModel.artistSupport.load(user.id) }
+                playerViewModel.artistSupport.offerOf(user.id)?.takeIf { user.id != playerViewModel.currentUserId }?.let { offer ->
+                    var paying by remember { mutableStateOf(false) }
+                    Spacer(Modifier.height(16.dp))
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = hapticAction(HapticKind.UI) { paying = true }) {
+                        Icon(Icons.Rounded.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.support_artist, user.username.orEmpty()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (paying) com.alananasss.kittytune.ui.player.SupportArtistDialog(
+                        artist = user.username.orEmpty(),
+                        offer = offer,
+                        opening = playerViewModel.artistSupport.opening,
+                        onPay = { playerViewModel.supportArtist(user.id, 0L, it) { paying = false } },
+                        onClose = { paying = false },
                     )
                 }
                 if (supportLink != null) {

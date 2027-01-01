@@ -313,6 +313,20 @@ enum class AppLanguage(val code: String) {
     BRAZILIAN_PORTUGUESE("pt-BR")
 }
 
+enum class TrackSwipeAction(
+    @StringRes val titleRes: Int,
+    @StringRes val descRes: Int,
+) {
+    REMOVE(
+        titleRes = R.string.track_swipe_action_remove,
+        descRes = R.string.track_swipe_action_remove_desc,
+    ),
+    PLAY_NEXT(
+        titleRes = R.string.track_swipe_action_play_next,
+        descRes = R.string.track_swipe_action_play_next_desc,
+    );
+}
+
 enum class TrackRemovalMethod(
     @StringRes val titleRes: Int,
     @StringRes val descRes: Int
@@ -403,6 +417,7 @@ class PlayerPreferences(context: Context) {
             "go_album",
             "go_artist",
             "edit_track",
+            "track_insights",
             "track_radio",
             "share",
             "listen_together",
@@ -414,8 +429,10 @@ class PlayerPreferences(context: Context) {
             "trim",
             "duet_lyrics_blacklist",
             "share_card",
-            "dj_flow"
+            "dj_flow",
+            "report",
         )
+        private const val KEY_REPORT_TILE_CHOSEN = "menu_tiles_report_chosen"
         fun defaultHiddenMenuTiles(menu: String): Set<String> =
             if (menu == MENU_TRACK) DEFAULT_HIDDEN_TRACK_TILES else emptySet()
         const val KEY_SHOW_REMAINING_TIME = "show_remaining_time"
@@ -483,6 +500,12 @@ class PlayerPreferences(context: Context) {
         const val KEY_WAVEFORM_CUSTOM_COLOR = "waveform_custom_color"
         const val KEY_WAVEFORM_PAUSE_MODE = "waveform_pause_mode"
         const val KEY_SOUNDCLOUD_REACTIONS_BAR = "soundcloud_reactions_bar_enabled"
+        const val KEY_PANEL_TOP_FANS = "panel_top_fans_shown"
+        const val KEY_PANEL_BADGES = "panel_badges_shown"
+        const val KEY_PANEL_SUPPORT = "panel_support_shown"
+        const val KEY_PENDING_PURCHASE = "pending_track_purchase"
+        const val KEY_FREE_SUPPORT = "send_support_emoji_unpaid"
+        const val KEY_PENDING_SUPPORT = "pending_artist_support"
         const val KEY_SOUNDCLOUD_PARALLAX = "soundcloud_parallax_enabled"
         const val KEY_SOUNDCLOUD_SLOT_PREFIX = "soundcloud_slot_"
         const val KEY_CLASSIC_SLOT_PREFIX = "classic_slot_"
@@ -498,7 +521,10 @@ class PlayerPreferences(context: Context) {
         private const val KEY_SHUFFLE_MODE = "shuffle_mode_enabled"
         private const val KEY_REPEAT_MODE = "repeat_mode_state"
         private const val KEY_DOWNLOAD_DIR = "download_directory_uri"
+        private const val KEY_DOWNLOAD_COUNT = "download_songs_per_click"
         private const val KEY_AUTOPLAY_STATION = "autoplay_station_enabled"
+        private const val KEY_AUTOPLAY_AHEAD = "autoplay_ahead_enabled"
+        private const val KEY_AUTOPLAY_ADDED = "autoplay_added_ids"
         private const val KEY_AUDIO_QUALITY = "audio_quality_pref"
         private const val KEY_PERSISTENT_QUEUE = "persistent_queue_enabled"
         private const val KEY_QUEUE_PRESERVE_UPCOMING_ON_JUMP = "queue_preserve_upcoming_on_jump"
@@ -550,6 +576,8 @@ class PlayerPreferences(context: Context) {
         private const val KEY_ANDROID_AUTO_SYNCED_LYRICS = "android_auto_synced_lyrics"
         const val KEY_ANIMATED_COVERS_ENABLED = "animated_covers_enabled"
         const val KEY_ANIMATED_COVERS_FADE_UI = "animated_covers_fade_ui"
+        private const val KEY_MUSIC_VIDEO_BACKGROUND = "music_video_background_enabled"
+        private const val KEY_MUSIC_VIDEO_BLUR = "music_video_blur_enabled"
         const val KEY_FEED_OFFICIAL_ONLY_ENABLED = "feed_official_only_enabled"
         const val KEY_GYROSCOPE_COVERS_ENABLED = "gyroscope_covers_enabled"
         const val KEY_GYROSCOPE_FLAT_COVER = "gyroscope_flat_cover"
@@ -668,6 +696,8 @@ class PlayerPreferences(context: Context) {
         private const val KEY_ACTIVITIES_SEEN_AT = "activities_seen_at"
         private const val KEY_ACTIVITY_NOTIFICATIONS = "activity_notifications"
         private const val KEY_ACTIVITY_NOTIFICATION_KINDS = "activity_notification_kinds"
+        private const val KEY_RELEASE_NOTIFICATIONS = "release_notifications"
+        private const val KEY_RELEASES_SEEN = "releases_seen"
         private const val KEY_MESSAGE_NOTIFICATIONS = "message_notifications"
         private const val KEY_MESSAGE_NOTIFICATION_PREVIEW = "message_notification_preview"
         private const val KEY_SLEEP_TIMER_FADE_ENABLED = "sleep_timer_fade_enabled"
@@ -710,6 +740,7 @@ class PlayerPreferences(context: Context) {
         private const val KEY_WAVEFORM_COMMENTS = "waveform_comments_enabled"
         private const val KEY_TRACK_REMOVAL_METHOD = "track_removal_method"
         private const val KEY_LAST_ACTIVE_TRACK_REMOVAL_METHOD = "last_active_track_removal_method"
+        private const val KEY_TRACK_SWIPE_ACTION = "track_swipe_action"
 
         const val KEY_APP_HAPTIC_MODE = "app_haptics_mode"
         const val KEY_HAPTICS_ENABLED = "haptics_enabled"
@@ -842,6 +873,10 @@ class PlayerPreferences(context: Context) {
 
     fun isSyncDisclaimerDismissed(): Boolean = prefs.getBoolean(KEY_SYNC_DISCLAIMER_DISMISSED, false)
     fun setSyncDisclaimerDismissed(dismissed: Boolean) = prefs.edit { putBoolean(KEY_SYNC_DISCLAIMER_DISMISSED, dismissed) }
+
+    /** Whether the playlists the user made are shared with paired devices. */
+    fun getSyncPlaylistsEnabled(): Boolean = prefs.getBoolean("sync_playlists_enabled", true)
+    fun setSyncPlaylistsEnabled(enabled: Boolean) = prefs.edit { putBoolean("sync_playlists_enabled", enabled) }
 
     fun getSyncLikesEnabled(): Boolean = prefs.getBoolean(KEY_SYNC_LIKES, true)
     fun setSyncLikesEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_SYNC_LIKES, enabled) }
@@ -1720,6 +1755,24 @@ class PlayerPreferences(context: Context) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
+    /** The playing song's music video, without its sound, behind the player. */
+    fun getMusicVideoBackgroundEnabled(): Boolean = prefs.getBoolean(KEY_MUSIC_VIDEO_BACKGROUND, false)
+    fun setMusicVideoBackgroundEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_MUSIC_VIDEO_BACKGROUND, enabled) }
+    fun getMusicVideoBackgroundFlow(): Flow<Boolean> = switchFlow(KEY_MUSIC_VIDEO_BACKGROUND)
+    fun getMusicVideoBlurEnabled(): Boolean = prefs.getBoolean(KEY_MUSIC_VIDEO_BLUR, false)
+    fun setMusicVideoBlurEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_MUSIC_VIDEO_BLUR, enabled) }
+    fun getMusicVideoBlurFlow(): Flow<Boolean> = switchFlow(KEY_MUSIC_VIDEO_BLUR)
+
+    /** A switch that is off until turned on, as it changes. */
+    private fun switchFlow(switch: String): Flow<Boolean> = callbackFlow {
+        trySend(prefs.getBoolean(switch, false))
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == switch) trySend(prefs.getBoolean(switch, false))
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
     fun getClipMaxHeight(): Int = prefs.getInt("clip_max_height", 720)
     fun setClipMaxHeight(height: Int) = prefs.edit { putInt("clip_max_height", height) }
 
@@ -2251,6 +2304,14 @@ class PlayerPreferences(context: Context) {
     }
     fun getAutoplayEnabled(): Boolean = prefs.getBoolean(KEY_AUTOPLAY_STATION, true)
     fun setAutoplayEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_AUTOPLAY_STATION, enabled) }
+
+    /** Similar songs are already in the queue before it runs out, instead of only once it has. */
+    fun getAutoplayAheadEnabled(): Boolean = prefs.getBoolean(KEY_AUTOPLAY_AHEAD, false)
+    fun setAutoplayAheadEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_AUTOPLAY_AHEAD, enabled) }
+
+    /** Which songs of the saved queue autoplay put there. */
+    fun getAutoplayAddedIds(): Set<Long> = prefs.getString(KEY_AUTOPLAY_ADDED, null).orEmpty().split(",").mapNotNullTo(LinkedHashSet()) { it.toLongOrNull() }
+    fun setAutoplayAddedIds(ids: Set<Long>) = prefs.edit { putString(KEY_AUTOPLAY_ADDED, ids.joinToString(",")) }
     fun getListeningStatsEnabled(): Boolean = prefs.getBoolean(KEY_LISTENING_STATS_ENABLED, true)
     fun setListeningStatsEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_LISTENING_STATS_ENABLED, enabled) }
     fun getListeningStatsStyle(): String = prefs.getString(KEY_STATS_STYLE, "OVERVIEW") ?: "OVERVIEW"
@@ -2572,6 +2633,26 @@ class PlayerPreferences(context: Context) {
     fun setSoundCloudReactionsBarEnabled(enabled: Boolean) =
         prefs.edit { putBoolean(KEY_SOUNDCLOUD_REACTIONS_BAR, enabled) }
 
+    /** The top fans and the badges beside a track's numbers, both off until asked for. */
+    fun getPanelTopFansShown(): Boolean = prefs.getBoolean(KEY_PANEL_TOP_FANS, false)
+    fun setPanelTopFansShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_TOP_FANS, shown) }
+    /** The way to help the artist, beside the numbers of a track. */
+    fun getPanelSupportShown(): Boolean = prefs.getBoolean(KEY_PANEL_SUPPORT, true)
+    fun setPanelSupportShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_SUPPORT, shown) }
+    fun getPendingPurchase(): String? = prefs.getString(KEY_PENDING_PURCHASE, null)
+    fun setPendingPurchase(value: String?) = prefs.edit { if (value == null) remove(KEY_PENDING_PURCHASE) else putString(KEY_PENDING_PURCHASE, value) }
+
+    fun getPanelBadgesShown(): Boolean = prefs.getBoolean(KEY_PANEL_BADGES, false)
+    fun setPanelBadgesShown(shown: Boolean) = prefs.edit { putBoolean(KEY_PANEL_BADGES, shown) }
+
+    /** Whether 💸 can be left without paying the artist, which SoundCloud's own app never does. */
+    fun getFreeSupportEmoji(): Boolean = prefs.getBoolean(KEY_FREE_SUPPORT, false)
+    fun setFreeSupportEmoji(on: Boolean) = prefs.edit { putBoolean(KEY_FREE_SUPPORT, on) }
+
+    /** The payment to an artist the browser was last opened for. */
+    fun getPendingSupport(): String? = prefs.getString(KEY_PENDING_SUPPORT, null)
+    fun setPendingSupport(value: String?) = prefs.edit { if (value == null) remove(KEY_PENDING_SUPPORT) else putString(KEY_PENDING_SUPPORT, value) }
+
     fun getSoundCloudParallaxEnabled(): Boolean = prefs.getBoolean(KEY_SOUNDCLOUD_PARALLAX, true)
     fun setSoundCloudParallaxEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_SOUNDCLOUD_PARALLAX, enabled) }
 
@@ -2702,6 +2783,10 @@ class PlayerPreferences(context: Context) {
                 PlayerDesign.SOUNDCLOUD -> {
                     remove(KEY_WAVEFORM_COMMENTS_POPUP)
                     remove(KEY_SOUNDCLOUD_REACTIONS_BAR)
+                    remove(KEY_FREE_SUPPORT)
+                    remove(KEY_PANEL_TOP_FANS)
+                    remove(KEY_PANEL_BADGES)
+                    remove(KEY_PANEL_SUPPORT)
                     remove(KEY_SOUNDCLOUD_PARALLAX)
                     for (i in 0..4) {
                         remove("${KEY_SOUNDCLOUD_SLOT_PREFIX}$i")
@@ -2752,6 +2837,10 @@ class PlayerPreferences(context: Context) {
         prefs.edit {
             remove(KEY_WAVEFORM_COMMENTS_POPUP)
             remove(KEY_SOUNDCLOUD_REACTIONS_BAR)
+            remove(KEY_FREE_SUPPORT)
+            remove(KEY_PANEL_TOP_FANS)
+            remove(KEY_PANEL_BADGES)
+            remove(KEY_PANEL_SUPPORT)
             remove(KEY_SOUNDCLOUD_PARALLAX)
             for (i in 0..4) {
                 remove("${KEY_SOUNDCLOUD_SLOT_PREFIX}$i")
@@ -2996,6 +3085,10 @@ class PlayerPreferences(context: Context) {
     }
 
     fun getDownloadLocation(): String? = prefs.getString(KEY_DOWNLOAD_DIR, null)
+    /** How many songs of a list one click on Download fetches; 0 is all of them. */
+    fun getDownloadCount(): Int = prefs.getInt(KEY_DOWNLOAD_COUNT, 0).coerceAtLeast(0)
+    fun setDownloadCount(count: Int) = prefs.edit { putInt(KEY_DOWNLOAD_COUNT, count) }
+
     fun getLastTrack(): Track? {
         if (!getPersistentQueueEnabled()) return null
         val json = prefs.getString(KEY_TRACK_JSON, null) ?: return null
@@ -3421,6 +3514,34 @@ class PlayerPreferences(context: Context) {
         }
     }
 
+    /**
+     * Controls what swiping a track row does. Defaults to [TrackSwipeAction.REMOVE] to preserve
+     * KittyTune's existing behavior until the user opts into SoundCloud-style Swipe-to-Play-Next.
+     */
+    fun getTrackSwipeAction(): TrackSwipeAction {
+        val raw = prefs.getString(KEY_TRACK_SWIPE_ACTION, TrackSwipeAction.REMOVE.name)
+        return try {
+            TrackSwipeAction.valueOf(raw ?: TrackSwipeAction.REMOVE.name)
+        } catch (_: Exception) {
+            TrackSwipeAction.REMOVE
+        }
+    }
+
+    fun getTrackSwipeActionFlow(): kotlinx.coroutines.flow.Flow<TrackSwipeAction> = kotlinx.coroutines.flow.callbackFlow {
+        trySend(getTrackSwipeAction())
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_TRACK_SWIPE_ACTION) {
+                trySend(getTrackSwipeAction())
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    fun setTrackSwipeAction(action: TrackSwipeAction) {
+        prefs.edit { putString(KEY_TRACK_SWIPE_ACTION, action.name) }
+    }
+
     fun setCachedUserId(id: Long) {
         prefs.edit { putLong(KEY_CACHED_USER_ID, id) }
     }
@@ -3699,9 +3820,14 @@ class PlayerPreferences(context: Context) {
             }
         }
         val raw = prefs.getString(key, null) ?: return defaultHiddenMenuTiles(menu)
-        return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val stored = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        // A choice saved before "Report" was off by default does not mention it, which is not the same as wanting it.
+        return if (menu == MENU_TRACK && !prefs.getBoolean(KEY_REPORT_TILE_CHOSEN, false)) stored + "report" else stored
     }
-    fun setHiddenMenuTiles(menu: String, tiles: Set<String>) = prefs.edit { putString("menu_tiles_hidden_$menu", tiles.joinToString(",")) }
+    fun setHiddenMenuTiles(menu: String, tiles: Set<String>) = prefs.edit {
+        if (menu == MENU_TRACK) putBoolean(KEY_REPORT_TILE_CHOSEN, true)
+        putString("menu_tiles_hidden_$menu", tiles.joinToString(","))
+    }
 
     fun getMenuTileOrder(menu: String): List<String> {
         val raw = prefs.getString("menu_tile_order_$menu", null) ?: return emptyList()
@@ -4083,6 +4209,13 @@ class PlayerPreferences(context: Context) {
         prefs.registerOnSharedPreferenceChangeListener(listener)
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
+
+    /** A device notification for the releases of followed artists, by the level chosen for each on their page. */
+    fun getReleaseNotificationsEnabled(): Boolean = prefs.getBoolean(KEY_RELEASE_NOTIFICATIONS, true)
+    fun setReleaseNotificationsEnabled(enabled: Boolean) = prefs.edit { putBoolean(KEY_RELEASE_NOTIFICATIONS, enabled) }
+    /** Where ReleaseWatch left the feed; null before its first look. */
+    fun getReleasesSeen(): String? = prefs.getString(KEY_RELEASES_SEEN, null)
+    fun setReleasesSeen(seen: String?) = prefs.edit { putString(KEY_RELEASES_SEEN, seen) }
 
     /** The kinds of activity that trigger device notifications (ActivityFilter names); all by default. */
     fun getActivityNotificationKinds(): Set<String> =

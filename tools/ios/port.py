@@ -19,11 +19,11 @@ def load(files):
     return {f: strip(open(f, encoding='utf-8').read()) for f in files}
 
 app = load(f for f in subprocess.check_output(['git', 'ls-files', ROOT], text=True).split('\n') if f.endswith('.kt') and os.path.exists(f))
-MODULES = load(f.replace('\\', '/') for m in ('innertube', 'lrclib', 'kugou', 'shazamkit', 'kizzy') for f in glob.glob(m + '/src/main/**/*.kt', recursive=True))
+MODULES = load(f.replace('\\', '/') for m in ('innertube', 'lrclib', 'kugou', 'shazamkit') for f in glob.glob(m + '/src/main/**/*.kt', recursive=True))
 own_ios = load(f.replace('\\', '/') for f in glob.glob('ios/src/compat/**/*.kt', recursive=True) + glob.glob('ios/src/iosMain/**/*.kt', recursive=True))
 package = lambda s: (re.search(r'^package\s+([\w.]+)', s, re.M) or ['', ''])[1]
 compat = {package(s) + '.' + m[1] for s in [*own_ios.values(), *MODULES.values()] for m in DECL.finditer(s)}
-compat |= {'android.webkit.JavascriptInterface', 'java.classLoader', 'java.getResourceAsStream'}  # rewritten by adapt(), or members of java.lang.Class
+compat |= {'android.webkit.JavascriptInterface', 'java.classLoader', 'java.fields.getOrNull', 'java.getResourceAsStream'}  # rewritten by adapt(), or members of java.lang.Class
 compat_packages = {c.rsplit('.', 1)[0] for c in compat}
 decl = collections.defaultdict(set)
 for f, s in app.items():
@@ -31,7 +31,7 @@ for f, s in app.items():
     for m in DECL.finditer(s):
         if not re.search(r'\bprivate\b', m[0]): decl[m[1]].add(f)
 blocked, uses = {}, {}
-NO_WIDGETS = 'ui/widget/WidgetConfigActivity.kt'  # the settings of a home screen widget, which iOS does not have
+LEFT_OUT = re.compile(r'/(ui/widget/[^/]+|ui/alarm/.+|data/alarm/.+|audio/usb/UsbBitPerfectController\.kt)$')  # home screen widgets and alarms, which iOS does not have
 for f, s in app.items():
     imports = re.findall(r'^import\s+([\w.*`]+)', s, re.M); why = set()
     body = re.sub(r'^(import|package).*$', '', s, flags=re.M)
@@ -41,7 +41,7 @@ for f, s in app.items():
         if not LIB.match(i) or ANDROID_COMPOSE.match(i): why.add(i)
     for m in BODY.finditer(body):
         if not any(m[0] == c or c.startswith(m[0] + '.') for c in compat): why.add('body ' + m[0])
-    if f.endswith(NO_WIDGETS): why.add('widget')
+    if LEFT_OUT.search(f): why.add('left out')
     if why: blocked[f] = why
     names = {i for i in imports if i.startswith('com.alananasss')}
     near = {package(s)} | {i[:-2] for i in names if i.endswith('.*')}

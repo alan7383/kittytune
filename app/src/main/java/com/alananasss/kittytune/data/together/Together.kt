@@ -1055,6 +1055,26 @@ object Together {
     }
 
     private fun loadSaved(): List<Saved> = runCatching {
-        prefs()?.getString(KEY_SAVED, null)?.let { gson.fromJson<List<Saved>>(it, object : TypeToken<List<Saved>>() {}.type) }
+        val json = prefs()?.getString(KEY_SAVED, null) ?: return@runCatching emptyList()
+        val parsed = gson.fromJson<List<Saved>>(json, object : TypeToken<List<Saved>>() {}.type)
+            ?: return@runCatching emptyList()
+        val cleaned = parsed.mapNotNull { saved ->
+            runCatching {
+                val code: String? = saved.code
+                val name: String? = saved.name
+                if (code == null || name == null || code.length != TogetherWire.CODE_LENGTH) {
+                    return@runCatching null
+                }
+                saved.copy(
+                    code = code,
+                    name = name,
+                    tracks = normalizeSharedTracks(saved.tracks),
+                )
+            }.getOrNull()
+        }
+        if (cleaned.size != parsed.size) {
+            prefs()?.edit()?.putString(KEY_SAVED, gson.toJson(cleaned))?.apply()
+        }
+        cleaned
     }.getOrNull().orEmpty()
 }

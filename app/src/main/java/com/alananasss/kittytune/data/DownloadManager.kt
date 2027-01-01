@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
+import com.alananasss.kittytune.data.sync.SyncPlaylists
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.data.local.*
 import com.alananasss.kittytune.data.network.RetrofitClient
@@ -496,14 +497,22 @@ object DownloadManager {
             throw Exception("SoundCloud playlist update failed (${response.code()}): ${errorBody ?: response.message()}")
         }
         SoundCloudPlaylistRepository.invalidate(playlistId)
+        AutoDownloadLibrary.playlistChanged(playlistId)
         com.alananasss.kittytune.ui.library.PlaylistDetailCache.invalidate(playlistId.toString())
     }
 
     private val _downloadProgress = MutableStateFlow<Map<Long, Int>>(emptyMap())
     val downloadProgress = _downloadProgress.asStateFlow()
 
-    private val _playlistDownloadProgress = MutableStateFlow<Map<Long, Float>>(emptyMap())
-    val playlistDownloadProgress = _playlistDownloadProgress.asStateFlow()
+    private val _batches = MutableStateFlow<Map<Long, DownloadBatch>>(emptyMap())
+
+    /** The lists being downloaded, paused ones included, oldest first. */
+    val batches = _batches.asStateFlow()
+
+    private val _singleDownloads = MutableStateFlow<Map<Long, Track>>(emptyMap())
+
+    /** The songs being downloaded on their own rather than from a list. */
+    val singleDownloads = _singleDownloads.asStateFlow()
 
     private val _storageTrigger = MutableStateFlow(0)
     val storageTrigger = _storageTrigger.asStateFlow()
@@ -517,6 +526,11 @@ object DownloadManager {
     private val _trackRemovedFromPlaylist = MutableSharedFlow<Pair<Long, Long>>(extraBufferCapacity = 64)
     val trackRemovedFromPlaylist = _trackRemovedFromPlaylist.asSharedFlow()
 
+    private val _trackPutBack = MutableSharedFlow<TrackPutBack>(extraBufferCapacity = 64)
+
+    /** Tracks whose removal was undone. */
+    val trackPutBack = _trackPutBack.asSharedFlow()
+
     private val _deletedPlaylistIds = MutableStateFlow<Set<Long>>(emptySet())
     val deletedPlaylistIds = _deletedPlaylistIds.asStateFlow()
 
@@ -524,7 +538,6 @@ object DownloadManager {
 
     private val activeJobs = ConcurrentHashMap<Long, Job>()
     private val activePlaylistJobs = ConcurrentHashMap<Long, Job>()
-    private val batchTrackIds = ConcurrentHashMap<Long, Set<Long>>()
 
     fun init(ctx: Context) {
         initialization.initialize {
@@ -821,6 +834,7 @@ object DownloadManager {
     }
 
     suspend fun removeAllContent(includeAudio: Boolean, includeImages: Boolean) {
+        if (includeAudio) AutoDownloadLibrary.turnOff()
         withContext(Dispatchers.IO) {
             val allTracks = database.downloadDao().getAllStoredTracksList()
             allTracks.forEach { track ->
@@ -898,6 +912,51 @@ object DownloadManager {
         database.downloadDao().insertPlaylist(playlist)
         _libraryUpdated.emit(Unit)
         return finalId
+    }
+
+    /**
+     * Puts [trackIds], what a copy could not hold past SoundCloud's 500 songs, in parts of it (issue #128). They are made
+     * straight away rather than appended: a copy with songs SoundCloud has since withdrawn reads back short, and nothing
+     * is ever appended to a list read short (issue #171).
+     *
+     * @param always the original is in parts too, so its copy is, whatever the setting says of new ones.
+     */
+    internal suspend fun addPartsToCopy(copyId: Long, title: String, isPublic: Boolean, trackIds: List<Long>, always: Boolean) {
+        if (trackIds.isEmpty()) return
+        if (!always && !com.alananasss.kittytune.data.local.PlayerPreferences(context).getPlaylistOverflowPartsEnabled()) {
+            _playlistEditEvents.tryEmit(PlaylistEditEvent.Full(copyId, trackIds.size))
+            return
+        }
+        val head = Playlist(
+            id = copyId, title = title, artworkUrl = null, calculatedArtworkUrl = null, trackCount = null, user = null,
+            sharing = if (isPublic) "public" else "private",
+        )
+        // Not in the caller's scope: leaving the page must not stop halfway.
+        scope.async {
+            try {
+                trackIds.chunked(PlaylistTrackEdits.MAX_TRACKS).forEachIndexed { i, chunk -> createPart(head, i + 2, chunk) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.e("DownloadManager", "could not make the parts of copy $copyId", e)
+                _playlistEditEvents.tryEmit(PlaylistEditEvent.SyncFailed(copyId))
+            }
+            _libraryUpdated.tryEmit(Unit)
+        }.await()
+    }
+
+    /** A playlist SoundCloud just made as a copy ([PlaylistCopy]), in the library like one created here. */
+    internal suspend fun keepCopiedPlaylist(id: Long, title: String, artworkUrl: String, trackCount: Int) {
+        database.downloadDao().insertPlaylist(
+            LocalPlaylist(
+                id = id,
+                title = title,
+                artist = context.getString(R.string.me_artist),
+                artworkUrl = artworkUrl,
+                trackCount = trackCount,
+                isUserCreated = true,
+            )
+        )
+        _libraryUpdated.emit(Unit)
     }
 
     internal suspend fun updateStubTrackIfNeeded(dao: com.alananasss.kittytune.data.local.DownloadDao, existingTrack: LocalTrack, track: Track): LocalTrack {
@@ -993,6 +1052,7 @@ object DownloadManager {
             dao.updatePlaylist(playlist.copy(trackCount = updatedCount))
             _libraryUpdated.tryEmit(Unit)
 
+            SyncPlaylists.added(playlistId, addedLocally)
             val added = if (toSoundCloud) appendOnSoundCloud(playlistId, listOf(track.id), addedLocally) else addedLocally.toSet()
             _storageTrigger.update { it + 1 }
             _libraryUpdated.tryEmit(Unit)
@@ -1000,10 +1060,30 @@ object DownloadManager {
         }
     }
 
-    fun removeTrackFromPlaylist(playlistId: Long, trackId: Long, syncToCloud: Boolean = true) {
+    /** The account's playlist [id] with its parts, exactly as SoundCloud holds it, or null when it cannot all be read. */
+    internal suspend fun readOwnPlaylist(id: Long): Playlist? = try {
+        // SoundCloud may still answer with what came before an edit made here a moment ago.
+        if (PlaylistTrackEdits.editedSince(id, System.currentTimeMillis() - 60_000L) || PlaylistTrackEdits.pendingAdds(id).isNotEmpty()) null
+        else {
+            val head = fetchPlaylistForEdit(id)
+            val tracks = (head.tracks.orEmpty() + fetchPartsForEdit(id).flatMap { it.tracks.orEmpty() }).distinctBy { it.id }
+            val nameless = tracks.filter { it.title.isNullOrBlank() || it.user == null }.map { it.id }
+            val named = if (nameless.isEmpty()) emptyMap() else api.fetchTracksByIdsMobile(nameless).associateBy { it.id }
+            head.copy(tracks = tracks.map { named[it.id] ?: it })
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
+    fun removeTrackFromPlaylist(playlistId: Long, trackId: Long, syncToCloud: Boolean = true): TrackRemoval {
+        val removal = TrackRemoval(playlistId, trackId)
         _trackRemovedFromPlaylist.tryEmit(playlistId to trackId)
-        scope.launch {
+        removal.job = scope.launch {
             val dao = database.downloadDao()
+            removal.localOrder = dao.getTracksForPlaylistSync(playlistId).map { it.id }
+            val ref = dao.getRef(playlistId, trackId)
             dao.removeTrackFromPlaylist(playlistId, trackId)
             com.alananasss.kittytune.ui.library.PlaylistDetailCache.songsChanged(playlistId)
             val playlist = dao.getPlaylist(playlistId)
@@ -1015,18 +1095,26 @@ object DownloadManager {
                 )
             )
 
+            // Before an undo can start: the song put back must be the last word.
+            SyncPlaylists.removed(playlistId, trackId)
+            removal.localRef.complete(ref)
+
             if (syncToCloud && playlistId > 0 && !TokenManager(context).isGuestMode()) {
                 try {
                     PlaylistTrackEdits.withPlaylistLock(playlistId) {
                         val onlinePlaylist = fetchPlaylistForEdit(playlistId)
                         val trackIds = onlinePlaylist.remoteTrackIds().toMutableList()
                         if (trackIds.remove(trackId)) {
+                            removal.remoteId = playlistId
+                            removal.remoteOrder = onlinePlaylist.remoteTrackIds()
                             updateRemotePlaylist(playlistId, playlistUpdateRequest(onlinePlaylist, trackIds))
                         } else {
                             // Not in the head: in one of its parts (issue #128). An emptied part goes.
                             for (part in fetchPartsForEdit(playlistId)) {
                                 val partIds = part.remoteTrackIds().toMutableList()
                                 if (!partIds.remove(trackId)) continue
+                                removal.remoteId = part.id
+                                removal.remoteOrder = part.remoteTrackIds()
                                 if (partIds.isEmpty()) {
                                     api.deletePlaylist(part.id)
                                     PlaylistPartsStore.removePart(playlistId, part.id)
@@ -1046,6 +1134,55 @@ object DownloadManager {
             _storageTrigger.update { it + 1 }
             _libraryUpdated.tryEmit(Unit)
         }
+        removal.job.invokeOnCompletion { removal.localRef.complete(null) }
+        return removal
+    }
+
+    /**
+     * Puts [track] back where [removal] took it from: here at once, and on SoundCloud once the removal itself is over
+     * there. What changed in the playlist in between stays.
+     */
+    fun undoTrackRemoval(removal: TrackRemoval, track: Track) {
+        val playlistId = removal.playlistId
+        // Marked at once: a playlist page reading SoundCloud right now must not drop it again (issue #171).
+        PlaylistTrackEdits.startAdding(playlistId, listOf(track.id))
+        scope.launch {
+            try {
+                val dao = database.downloadDao()
+                removal.localRef.await()?.let { dao.insertPlaylistTrackRef(it) }
+                SyncPlaylists.added(playlistId, listOf(track.id))
+                dao.getPlaylist(playlistId)?.let { dao.updatePlaylist(it.copy(trackCount = it.trackCount + 1)) }
+                com.alananasss.kittytune.ui.library.PlaylistDetailCache.songsChanged(playlistId)
+                _trackPutBack.tryEmit(TrackPutBack(playlistId, track, removal.localOrder))
+                _libraryUpdated.tryEmit(Unit)
+
+                removal.job.join()
+                val remoteId = removal.remoteId
+                if (remoteId == 0L) return@launch
+                val isThere = PlaylistTrackEdits.withPlaylistLock(playlistId) {
+                    // An emptied part was deleted, and another one may have been filled up since.
+                    if (remoteId != playlistId && remoteId !in PlaylistPartsStore.partsOf(playlistId)) return@withPlaylistLock false
+                    val online = fetchPlaylistForEdit(remoteId)
+                    val current = online.remoteTrackIds()
+                    val ids = PlaylistTrackEdits.putBack(current, track.id, removal.remoteOrder)
+                    if (ids.size > PlaylistTrackEdits.MAX_TRACKS) return@withPlaylistLock false
+                    if (ids != current) {
+                        updateRemotePlaylist(remoteId, playlistUpdateRequest(online, ids))
+                    }
+                    true
+                }
+                if (!isThere) addTrackToPlaylist(playlistId, track).await()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("DownloadManager", "could not put track ${track.id} back in playlist $playlistId", e)
+                _playlistEditEvents.tryEmit(PlaylistEditEvent.SyncFailed(playlistId))
+            } finally {
+                PlaylistTrackEdits.finishAdding(playlistId, listOf(track.id))
+                _storageTrigger.update { it + 1 }
+                _libraryUpdated.tryEmit(Unit)
+            }
+        }
     }
 
     fun swapTrackOrder(playlistId: Long, trackId1: Long, trackId2: Long) {
@@ -1059,6 +1196,7 @@ object DownloadManager {
                         addedAt = ref1.addedAt
                     )
                 )
+                SyncPlaylists.reordered(playlistId)
             }
         }
     }
@@ -1073,6 +1211,7 @@ object DownloadManager {
                     dao.updatePlaylistTrackRef(ref.copy(addedAt = baseTime + index))
                 }
             }
+            SyncPlaylists.reordered(playlistId)
             com.alananasss.kittytune.ui.library.PlaylistDetailCache.songsChanged(playlistId)
         }
     }
@@ -1263,6 +1402,7 @@ object DownloadManager {
     ) {
         scope.launch {
             database.downloadDao().updatePlaylistTitle(playlistId, newTitle)
+            SyncPlaylists.renamed(playlistId, newTitle)
             if (syncToCloud && playlistId > 0 && !TokenManager(context).isGuestMode()) {
                 try {
                     PlaylistTrackEdits.withPlaylistLock(playlistId) {
@@ -1450,6 +1590,7 @@ object DownloadManager {
             }
             if (!gone) continue
             Log.i("DownloadManager", "playlist ${local.id} is gone from SoundCloud, forgetting it here")
+            SyncPlaylists.deleted(local.id)
             PlaylistPartsStore.headOf(local.id)?.let { PlaylistPartsStore.removePart(it, local.id) }
             PlaylistPartsStore.removeHead(local.id)
             dao.deletePlaylist(local.id)
@@ -1482,6 +1623,7 @@ object DownloadManager {
         forceUserCreated: Boolean? = null,
         forcePermalink: String? = null
     ) {
+        AutoDownloadLibrary.setPlaylist(playlistId, on = false)
         scope.launch {
             val dao = database.downloadDao()
             val playlistToDelete = dao.getPlaylist(playlistId)
@@ -1492,11 +1634,7 @@ object DownloadManager {
                 if (!token.isNullOrEmpty()) {
                     try {
                         val permalink = forcePermalink ?: playlistToDelete?.permalinkUrl ?: ""
-                        val targetUrn = when {
-                            permalink.contains("artist-stations") -> "soundcloud:system-playlists:artist-stations:$playlistId"
-                            permalink.contains("track-stations") -> "soundcloud:system-playlists:track-stations:$playlistId"
-                            else -> "soundcloud:playlists:$playlistId"
-                        }
+                        val targetUrn = com.alananasss.kittytune.data.network.likeTargetUrn(playlistId, permalink)
 
                         val isUserCreated = forceUserCreated ?: playlistToDelete?.isUserCreated ?: false
 
@@ -1538,7 +1676,8 @@ object DownloadManager {
             }
 
             val playlistTracks = dao.getTracksForPlaylistSync(playlistId)
-
+            // First: an exchange running right now would otherwise bring the playlist back.
+            if (syncToCloud || playlistId < 0) SyncPlaylists.deleted(playlistId)
             dao.deletePlaylist(playlistId)
             dao.deletePlaylistRefs(playlistId)
             if (syncToCloud) {
@@ -1596,6 +1735,7 @@ object DownloadManager {
     }
 
     fun removePlaylistDownloads(playlistId: Long, tracks: List<Track>? = null) {
+        AutoDownloadLibrary.setPlaylist(playlistId, on = false)
         scope.launch {
             val dao = database.downloadDao()
             val playlist = dao.getPlaylist(playlistId)
@@ -1614,7 +1754,7 @@ object DownloadManager {
             allTrackIds.forEach { trackId ->
                 if (trackId != 0L) {
                     val otherDownloadedRefs = dao.getDownloadedPlaylistRefCount(trackId, excludePlaylistId = playlistId)
-                    if (otherDownloadedRefs == 0) {
+                    if (otherDownloadedRefs == 0 && !AutoDownloadLibrary.keeps(trackId)) {
                         val local = dao.getTrack(trackId)
                         if (local != null && !local.isUserLocalMedia) {
                             deleteFileByPath(local.localAudioPath)
@@ -1643,31 +1783,36 @@ object DownloadManager {
         }
     }
 
+    /** Removes the likes' downloads, which are then not kept up by themselves any more either. */
     fun removeDownloads(tracks: List<Track>) {
-        scope.launch {
-            val dao = database.downloadDao()
-            tracks.forEach { track ->
-                if (track.id != 0L) {
-                    val downloadedRefs = dao.getDownloadedPlaylistRefCount(track.id, excludePlaylistId = -1L)
-                    if (downloadedRefs == 0) {
-                        val local = dao.getTrack(track.id)
-                        if (local != null && !local.isUserLocalMedia) {
-                            deleteFileByPath(local.localAudioPath)
-                            val refCount = dao.getPlaylistRefCount(track.id)
-                            if (refCount > 0) {
-                                dao.updateTrack(local.copy(localAudioPath = ""))
-                            } else {
-                                deleteFileByPath(local.localArtworkPath)
-                                dao.deleteTrack(track.id)
-                            }
+        AutoDownloadLibrary.setLikes(false)
+        scope.launch { dropDownloads(tracks.map { it.id }) }
+    }
+
+    /** Deletes the files of [ids], except the songs a downloaded playlist holds. */
+    internal suspend fun dropDownloads(ids: List<Long>) {
+        val dao = database.downloadDao()
+        ids.forEach { trackId ->
+            if (trackId != 0L) {
+                val downloadedRefs = dao.getDownloadedPlaylistRefCount(trackId, excludePlaylistId = -1L)
+                if (downloadedRefs == 0) {
+                    val local = dao.getTrack(trackId)
+                    if (local != null && !local.isUserLocalMedia) {
+                        deleteFileByPath(local.localAudioPath)
+                        val refCount = dao.getPlaylistRefCount(trackId)
+                        if (refCount > 0) {
+                            dao.updateTrack(local.copy(localAudioPath = ""))
+                        } else {
+                            deleteFileByPath(local.localArtworkPath)
+                            dao.deleteTrack(trackId)
                         }
                     }
                 }
             }
-            dao.cleanUnreferencedEmptyTracks()
-            _storageTrigger.update { it + 1 }
-            _libraryUpdated.tryEmit(Unit)
         }
+        dao.cleanUnreferencedEmptyTracks()
+        _storageTrigger.update { it + 1 }
+        _libraryUpdated.tryEmit(Unit)
     }
 
     fun toggleSaveArtist(user: User) {
@@ -1722,7 +1867,9 @@ object DownloadManager {
                     if (isSaved) {
                         api.unfollowUser(userId)
                     } else {
-                        api.followUser(userId)
+                        val answer = api.followUser(userId)
+                        // Refused (they blocked this account, or an age limit): not left in the library as followed.
+                        if (!answer.followed(user.username) && answer.code() in 400..499) dao.deleteArtist(userId)
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
@@ -1973,81 +2120,190 @@ object DownloadManager {
         }
     }
 
-    fun downloadPlaylist(playlist: Playlist, tracks: List<Track>) {
-        scope.launch {
-            val hydrated = hydrateTracksIfNeeded(tracks)
-            importPlaylistToLibrary(playlist, hydrated, isDownloaded = true)
-            val folderName = sanitizeFilename(playlist.title ?: "Playlist_${playlist.id}")
-            downloadBatch(hydrated, playlist.id, folderName)
+    /** Saves [playlist] with all its [tracks] in the library and downloads the [chosen] ones. */
+    fun downloadPlaylist(playlist: Playlist, tracks: List<Track>, chosen: List<Track> = tracks) {
+        val folderName = sanitizeFilename(playlist.title ?: "Playlist_${playlist.id}")
+        downloadBatch(chosen, playlist.id, playlist.title.orEmpty(), playlist.artworkUrl ?: playlist.calculatedArtworkUrl, folderName) {
+            importPlaylistToLibrary(playlist, hydrateTracksIfNeeded(tracks), isDownloaded = true)
         }
     }
 
-    @OptIn(kotlinx.coroutines.FlowPreview::class)
-    fun downloadBatch(tracks: List<Track>, batchId: Long, subFolderName: String? = null) {
-        val existingJob = activePlaylistJobs[batchId]
-        if (existingJob != null && existingJob.isActive) return
+    /** Downloads [tracks] in their order. [prepare] runs first, inside the download, so stopping it stops that too. */
+    fun downloadBatch(
+        tracks: List<Track>,
+        batchId: Long,
+        title: String,
+        cover: String? = null,
+        subFolderName: String? = null,
+        prepare: suspend () -> Unit = {},
+    ) {
+        val chosen = tracks.distinctBy { it.id }
+        if (chosen.isEmpty() || isPlaylistDownloading(batchId)) return
+        AutoDownloadLibrary.takenByHand(chosen.map { it.id })
+        _batches.update { it + (batchId to DownloadBatch(batchId, title, cover, chosen.size)) }
 
-        val batchJob = scope.launch {
-            val hydratedTracks = hydrateTracksIfNeeded(tracks)
-            val trackIdsToDownload = hydratedTracks.map { it.id }.toSet()
-            batchTrackIds[batchId] = trackIdsToDownload
+        val batchJob = scope.launch(start = CoroutineStart.LAZY) {
+            val self = coroutineContext[Job]!!
             try {
-                _playlistDownloadProgress.update { it + (batchId to 0f) }
-
-                supervisorScope {
-                    val individualJobs = hydratedTracks.map { track ->
-                        launch {
-                            downloadSemaphore.withPermit {
-                                val existing = database.downloadDao().getTrack(track.id)
-                                if (existing == null || existing.localAudioPath.isEmpty()) {
-                                    startDownloadJob(track, subFolderName, this).join()
-                                }
+                prepare()
+                runDownloads(
+                    items = hydrateTracksIfNeeded(chosen),
+                    workers = CONCURRENT_DOWNLOAD_LIMIT,
+                    gate = downloadSemaphore,
+                    isPaused = {
+                        // One message and a pause, rather than one failure for every song left.
+                        if (!hasEnoughFreeStorage() && _batches.value[batchId]?.paused == false) {
+                            pauseBatch(batchId)
+                            launch(Dispatchers.Main) { showMessage(context.getString(R.string.error_not_enough_space)) }
+                        }
+                        _batches.value[batchId]?.paused == true
+                    },
+                    awaitResumed = { _batches.first { it[batchId]?.paused != true } },
+                ) { track ->
+                    if (!isTrackSaved(track.id) && !DownloadStorageLimit.hasRoom(track)) {
+                        if (_batches.value[batchId]?.paused == false) {
+                            pauseBatch(batchId)
+                            withContext(Dispatchers.Main) { showMessage(context.getString(R.string.download_limit_reached)) }
+                        }
+                        return@runDownloads false
+                    }
+                    updateBatch(batchId, self) { it.copy(running = it.running + track.id) }
+                    if (!isTrackSaved(track.id)) {
+                        coroutineScope {
+                            val download = startDownloadJob(track, subFolderName, this, quiet = true)
+                            try {
+                                download.join()
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                // Stopped just as this one began: cancelBatch() may not have seen it.
+                                download.cancel()
+                                throw e
                             }
                         }
                     }
-
-                    val progressJob = launch {
-                        combine(_downloadProgress, downloadedIds) { progressMap, downloadedSet ->
-                            var totalPercent = 0L
-                            trackIdsToDownload.forEach { id ->
-                                val currentProgress = progressMap[id]
-                                when {
-                                    currentProgress != null -> totalPercent += currentProgress.toLong()
-                                    downloadedSet.contains(id) -> totalPercent += 100L
-                                    else -> totalPercent += 0L
-                                }
-                            }
-                            val count = trackIdsToDownload.size.coerceAtLeast(1)
-                            (totalPercent.toFloat() / (count * 100f)).coerceIn(0f, 1f)
-                        }
-                        .debounce(300L)
-                        .collect { overallPercentage ->
-                            _playlistDownloadProgress.update { it + (batchId to overallPercentage) }
-                        }
+                    val saved = isTrackSaved(track.id)
+                    val offline = !saved && !com.alananasss.kittytune.utils.NetworkUtils.isInternetAvailable(context)
+                    updateBatch(batchId, self) {
+                        it.copy(
+                            running = it.running - track.id,
+                            done = it.done + if (saved) 1 else 0,
+                            failed = it.failed + if (saved || offline) 0 else 1,
+                            paused = it.paused || offline,
+                        )
                     }
-
-                    individualJobs.joinAll()
-                    progressJob.cancel()
+                    !offline
                 }
 
-                if (batchId > 0 || (batchId < 0 && batchId != LIKES_BATCH_ID)) {
-                    database.downloadDao().setPlaylistDownloaded(batchId, true)
-                }
-
-                _playlistDownloadProgress.update { it + (batchId to 1f) }
-                delay(500)
-                _storageTrigger.update { it + 1 }
-
+                val result = _batches.value[batchId]
+                if (batchId != LIKES_BATCH_ID && (result?.done ?: 0) > 0) database.downloadDao().setPlaylistDownloaded(batchId, true)
+                val failed = result?.failed ?: 0
+                if (failed > 0) withContext(Dispatchers.Main) { showMessage(context.getString(R.string.download_failed_count, failed)) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // cancelBatch() cancels the batch job; swallowing it here made the batch finish
+                // "normally" with half the tracks missing. Rethrown so cancellation is honoured.
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
-                _playlistDownloadProgress.update { it - batchId }
-                activePlaylistJobs.remove(batchId)
+                // A stopped batch can end after the next one for the same list has begun; that one is not its to clear.
+                if (activePlaylistJobs.remove(batchId, self)) _batches.update { it - batchId }
                 _storageTrigger.update { it + 1 }
+                _libraryUpdated.tryEmit(Unit)
             }
         }
         activePlaylistJobs[batchId] = batchJob
+        batchJob.start()
     }
+
+    /**
+     * The run of [AutoDownloadLibrary], shown and paused like any other list. Slower than one asked for, to leave the
+     * network to the music being played. Returns when it is over or [endBatch] cut it short.
+     */
+    internal suspend fun downloadAutomatically(
+        tracks: List<AutoTrack>,
+        mayStart: suspend (Track) -> Boolean,
+        onDone: suspend (Track, Boolean) -> Unit,
+    ) {
+        val batchId = AutoDownloadLibrary.BATCH_ID
+        if (tracks.isEmpty() || isPlaylistDownloading(batchId)) return
+        val title = context.getString(R.string.auto_download_title)
+        _batches.update { it + (batchId to DownloadBatch(batchId, title, tracks.first().track.artworkUrl, tracks.size)) }
+        val run = scope.launch(start = CoroutineStart.LAZY) {
+            val self = coroutineContext[Job]!!
+            try {
+                // A few at a time: the whole library's details at once would be a lot to ask before the first song.
+                for (part in tracks.chunked(50)) {
+                    if (!mayStart(part.first().track)) break
+                    val folders = part.associate { it.track.id to it.folder }
+                    runDownloads(
+                        items = hydrateTracksIfNeeded(part.map { it.track }),
+                        workers = 2,
+                        gate = downloadSemaphore,
+                        isPaused = { _batches.value[batchId]?.paused == true },
+                        awaitResumed = { _batches.first { it[batchId]?.paused != true } },
+                    ) { track ->
+                        // Someone is fetching it by hand, or the run is over.
+                        if (isTrackDownloading(track.id) || !hasEnoughFreeStorage() || !mayStart(track)) return@runDownloads true
+                        updateBatch(batchId, self) { it.copy(running = it.running + track.id) }
+                        if (!isTrackSaved(track.id)) {
+                            val download = startDownloadJob(track, folders[track.id], quiet = true)
+                            try {
+                                download.join()
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                cancelDownload(track.id)
+                                throw e
+                            }
+                        }
+                        val saved = isTrackSaved(track.id)
+                        updateBatch(batchId, self) {
+                            it.copy(running = it.running - track.id, done = it.done + if (saved) 1 else 0, failed = it.failed + if (saved) 0 else 1)
+                        }
+                        onDone(track, saved)
+                        true
+                    }
+                }
+            } finally {
+                if (activePlaylistJobs.remove(batchId, self)) _batches.update { it - batchId }
+                _storageTrigger.update { it + 1 }
+                _libraryUpdated.tryEmit(Unit)
+            }
+        }
+        activePlaylistJobs[batchId] = run
+        run.start()
+        try {
+            run.join()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            endBatch(batchId)
+            throw e
+        }
+    }
+
+    /** Keeps this device's copy of an automatically downloaded playlist like the playlist itself. */
+    internal suspend fun storeAutomaticPlaylist(playlist: Playlist, tracks: List<Track>, complete: Boolean) {
+        val dao = database.downloadDao()
+        persistPlaylistToLibrary(playlist, tracks, isDownloaded = true)
+        if (complete) {
+            val held = tracks.mapTo(HashSet()) { it.id }
+            dao.getTracksForPlaylistSync(playlist.id).filter { it.id !in held && PlaylistTrackEdits.isSoundCloudTrack(it.id, it.source) }.forEach { dao.removeTrackFromPlaylist(playlist.id, it.id) }
+        }
+    }
+
+    internal fun folderOf(playlist: Playlist): String = sanitizeFilename(playlist.title ?: "Playlist_${playlist.id}")
+
+    private fun updateBatch(batchId: Long, job: Job, change: (DownloadBatch) -> DownloadBatch) {
+        if (activePlaylistJobs[batchId] !== job) return
+        _batches.update { all -> all[batchId]?.let { all + (batchId to change(it)) } ?: all }
+    }
+
+    private fun setBatchPaused(batchId: Long, paused: Boolean) =
+        _batches.update { all -> all[batchId]?.let { all + (batchId to it.copy(paused = paused)) } ?: all }
+
+    /** Lets the songs in flight finish and starts no other until [resumeBatch]. */
+    fun pauseBatch(batchId: Long) = setBatchPaused(batchId, true)
+    fun resumeBatch(batchId: Long) = setBatchPaused(batchId, false)
+
+    private suspend fun isTrackSaved(trackId: Long) = !database.downloadDao().getTrack(trackId)?.localAudioPath.isNullOrEmpty()
+
+    private fun showMessage(message: String) = android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
 
     fun hasEnoughFreeStorage(minBytes: Long = 25L * 1024 * 1024): Boolean {
         return try {
@@ -2059,6 +2315,7 @@ object DownloadManager {
     }
 
     fun downloadTrack(track: Track) {
+        AutoDownloadLibrary.takenByHand(listOf(track.id))
         if (activeJobs.containsKey(track.id)) return
         scope.launch {
             val existing = database.downloadDao().getTrack(track.id)
@@ -2066,7 +2323,8 @@ object DownloadManager {
                 return@launch
             }
             val trackToDownload = hydrateTracksIfNeeded(listOf(track)).firstOrNull() ?: track
-            startDownloadJob(trackToDownload, null, null)
+            _singleDownloads.update { it + (track.id to trackToDownload) }
+            startDownloadJob(trackToDownload).invokeOnCompletion { _singleDownloads.update { it - track.id } }
         }
     }
 
@@ -2090,18 +2348,23 @@ object DownloadManager {
         subFolderName: String? = null,
         parentScope: CoroutineScope? = null,
         repair: Boolean = false,
+        quiet: Boolean = repair,
     ): Job {
         val launchScope = parentScope ?: scope
         val job = launchScope.launch {
             if (!hasEnoughFreeStorage()) {
                 Log.e("DownloadManager", "Not enough storage space to download track: ${track.title}")
-                if (!repair) withContext(Dispatchers.Main) {
+                if (!quiet) withContext(Dispatchers.Main) {
                     android.widget.Toast.makeText(
                         context,
                         context.getString(R.string.error_not_enough_space),
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                 }
+                return@launch
+            }
+            if (!repair && !DownloadStorageLimit.reserve(track)) {
+                if (!quiet) withContext(Dispatchers.Main) { showMessage(context.getString(R.string.download_limit_reached)) }
                 return@launch
             }
 
@@ -2369,6 +2632,7 @@ object DownloadManager {
             }
         }
         activeJobs[track.id] = job
+        job.invokeOnCompletion { DownloadStorageLimit.release(track.id) }
         return job
     }
 
@@ -2462,6 +2726,7 @@ object DownloadManager {
      * now on; only a file of the user's own, which plays from nowhere else, leaves the queue with its row.
      */
     fun deleteTrack(trackId: Long) {
+        AutoDownloadLibrary.deletedByHand(trackId)
         // A download still running, a repair for one, would bring back what is being deleted.
         if (isTrackDownloading(trackId)) cancelDownload(trackId)
         _trackRemovedFromPlaylist.tryEmit(-2L to trackId)
@@ -2502,7 +2767,7 @@ object DownloadManager {
         _libraryUpdated.tryEmit(Unit)
     }
 
-    fun isPlaylistDownloading(playlistId: Long): Boolean = activePlaylistJobs.containsKey(playlistId)
+    fun isPlaylistDownloading(playlistId: Long): Boolean = _batches.value.containsKey(playlistId)
     fun isTrackDownloading(trackId: Long): Boolean = activeJobs.containsKey(trackId)
     suspend fun getLocalTrack(id: Long): LocalTrack? = database.downloadDao().getTrack(id)
 
@@ -2562,7 +2827,8 @@ object DownloadManager {
             val hydratedTracks = hydrateTracksIfNeeded(tracks)
             val dao = database.downloadDao()
             val alreadyLocal = dao.memberIds(playlistId).toHashSet()
-            insertPlaylistMembers(dao, playlistId, hydratedTracks)
+            // One millisecond apart: the list is read back in the order of these times.
+            insertPlaylistMembers(dao, playlistId, hydratedTracks, baseTime = System.currentTimeMillis())
 
             var playlist = dao.getPlaylist(playlistId)
             val finalTrackCount = dao.memberCount(playlistId)
@@ -2581,24 +2847,31 @@ object DownloadManager {
             }
             _libraryUpdated.tryEmit(Unit)
 
+            SyncPlaylists.added(playlistId, hydratedTracks.map { it.id }.filter { it !in alreadyLocal })
             appendOnSoundCloud(playlistId, soundCloudIds, soundCloudIds.filter { it !in alreadyLocal })
             _storageTrigger.update { it + 1 }
             _libraryUpdated.tryEmit(Unit)
         }
     }
 
+    /** Stops the download of a list. The songs already saved stay. */
+    /** Stops a list's download, for the automatic one until the app starts again. */
     fun cancelBatch(batchId: Long) {
-        val job = activePlaylistJobs[batchId]
-        if (job != null) {
-            job.cancel()
-            activePlaylistJobs.remove(batchId)
-            _playlistDownloadProgress.update { it - batchId }
+        if (batchId == AutoDownloadLibrary.BATCH_ID) AutoDownloadLibrary.stoppedByHand()
+        endBatch(batchId)
+    }
+
+    internal fun endBatch(batchId: Long) {
+        activePlaylistJobs.remove(batchId)?.cancel()
+        // Only the few that are running: cancelling each song of a long list went through the cache folder every time.
+        val running = _batches.value[batchId]?.running.orEmpty()
+        _batches.update { it - batchId }
+        running.forEach(::cancelDownload)
+        scope.launch {
+            // Stopped before the first song was saved, a playlist is not a downloaded one.
+            database.downloadDao().cleanEmptyDownloadedPlaylists()
+            _storageTrigger.update { it + 1 }
+            _libraryUpdated.tryEmit(Unit)
         }
-        batchTrackIds[batchId]?.forEach { trackId ->
-            cancelDownload(trackId)
-        }
-        batchTrackIds.remove(batchId)
-        _storageTrigger.update { it + 1 }
-        _libraryUpdated.tryEmit(Unit)
     }
 }

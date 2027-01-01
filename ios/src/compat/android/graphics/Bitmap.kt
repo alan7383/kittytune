@@ -26,6 +26,7 @@ class Bitmap internal constructor(val skia: org.jetbrains.skia.Bitmap) {
     val config: Config? = Config.ARGB_8888
     var isRecycled = false
         private set
+    fun hasAlpha() = skia.alphaType != org.jetbrains.skia.ColorAlphaType.OPAQUE
     val byteCount get() = width * height * 4
     fun recycle() { if (!isRecycled) { isRecycled = true; skia.close() } }
 

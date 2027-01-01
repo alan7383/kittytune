@@ -80,6 +80,9 @@ object LikeRepository {
         if (result !== current) {
             _likedTrackIds.value = result.map { it.id }.toPersistentHashSet()
             _likedTracks.value = result
+            if (isReady && ::appContext.isInitialized) {
+                com.alananasss.kittytune.ui.widget.LikesWidget.onLikesChanged(appContext)
+            }
         }
     }
 
@@ -116,6 +119,39 @@ object LikeRepository {
         if (isReady || !loadStarted) return
         withTimeoutOrNull(5_000L) {
             readySignal.await()
+        }
+    }
+
+    /** Whether SoundCloud's whole list has been read since the app started or the account changed. */
+    @Volatile
+    internal var isInStepWithSoundCloud = false
+        private set
+
+    /** Brings the likes up to date without the library being open. False if that did not work, or is being done already. */
+    internal suspend fun refreshFromSoundCloud(): Boolean {
+        if (TokenManager(appContext).isGuestMode() || TokenManager(appContext).getAccessToken().isNullOrEmpty() || _isSyncing.value) return false
+        awaitReady()
+        _isSyncing.value = true
+        return try {
+            val userId = getUserId() ?: return false
+            val slimmer = LibraryTrackSlimmer()
+            val outcome = LikesDeltaSync.sync(
+                api = api,
+                localTracks = likedTracks.value,
+                blacklist = snapshotBlacklist(),
+                previousSyncedUserId = lastSyncedUserId(),
+                currentUserId = userId,
+                onSlimTrack = slimmer::slim,
+            )
+            applyDeltaLikes(outcome, currentUserId = userId)
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("LikeRepository", "Could not refresh the likes: ${e.message}")
+            false
+        } finally {
+            _isSyncing.value = false
         }
     }
 
@@ -457,11 +493,7 @@ object LikeRepository {
             val token = tokenManager.getAccessToken()
             if (!token.isNullOrEmpty()) {
                 try {
-                    val targetUrn = urn ?: when {
-                        safePermalink.contains("artist-stations") -> "soundcloud:system-playlists:artist-stations:$playlistId"
-                        safePermalink.contains("track-stations") -> "soundcloud:system-playlists:track-stations:$playlistId"
-                        else -> "soundcloud:playlists:$playlistId"
-                    }
+                    val targetUrn = urn ?: com.alananasss.kittytune.data.network.likeTargetUrn(playlistId, safePermalink)
                     val payload = com.alananasss.kittytune.data.network.PlaylistLikeRequest(
                         likes = listOf(com.alananasss.kittytune.data.network.PlaylistLikeItem(targetUrn))
                     )
@@ -470,6 +502,14 @@ object LikeRepository {
 
                     if (response.code() == 401) {
                         com.alananasss.kittytune.data.SessionManager.requestSessionRefresh(appContext, force = true)
+                    } else if (!response.isSuccessful) {
+                        // Shown as done, it would only vanish at the next refresh.
+                        android.util.Log.w("LikeRepository", "playlist like of $targetUrn refused: ${response.code()}")
+                        _likedPlaylists.update { if (isLiked) it - playlistId else it + playlistId }
+                        if (!isLiked) DownloadManager.clearDeletedPlaylistId(playlistId)
+                        kotlinx.coroutines.withContext(Dispatchers.Main) {
+                            android.widget.Toast.makeText(appContext, appContext.getString(com.alananasss.kittytune.R.string.playlist_like_refused), android.widget.Toast.LENGTH_LONG).show()
+                        }
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
@@ -507,6 +547,7 @@ object LikeRepository {
         }
 
         saveLikedTracks()
+        if (currentUserId != null) isInStepWithSoundCloud = true
         _isSyncing.value = false
         scope.launch {
             com.alananasss.kittytune.data.sync.SyncLikes.seedAllMissing()
@@ -520,6 +561,7 @@ object LikeRepository {
         val switchedAccount = syncUserBookkeeping(currentUserId)
         val fullReplace = switchedAccount || !outcome.baselineMatchedUser
         if (!fullReplace && !outcome.hasChanges) {
+            isInStepWithSoundCloud = true
             _isSyncing.value = false
             return
         }
@@ -550,7 +592,7 @@ object LikeRepository {
                 for (existing in currentLocalList) {
                     val isForeign = (existing.source != null && existing.source != "soundcloud") || existing.id <= 0L
                     if (existing.id in blacklist) continue
-                    if (!isForeign && existing.id in outcome.removedIds) continue
+                    if (!isForeign && outcome.canRemove(existing)) continue
                     val updatedTs = if (!isForeign) outcome.updatedTimestamps[existing.id] else null
                     val validTs = (updatedTs ?: existing.likedAt)?.takeIf { it in 1..maxAllowedTime }
                     val slimmed = if (!isForeign && (existing.media != null || existing.description != null || existing.tagList != null)) {
@@ -581,6 +623,7 @@ object LikeRepository {
         }
 
         saveLikedTracks()
+        isInStepWithSoundCloud = true
         _isSyncing.value = false
         if (fullReplace || outcome.addedTracks.isNotEmpty()) {
             scope.launch {
@@ -707,11 +750,14 @@ object LikeRepository {
     }
 
     fun clear() {
+        isInStepWithSoundCloud = false
         com.alananasss.kittytune.data.sync.SyncLikes.discardPendingLikes()
         pendingSaves.request()
         cachedUserId = null
         _recentPlaylistLikes.value = emptyList()
         updateLikedTracks { emptyList() }
+        com.alananasss.kittytune.ui.widget.CommunityWidgetRepo.clear(appContext)
+        com.alananasss.kittytune.ui.widget.CommunityWidget.refresh(appContext, force = false)
         _likedPlaylists.value = emptySet()
         _isSyncing.value = false
         prefs.edit()

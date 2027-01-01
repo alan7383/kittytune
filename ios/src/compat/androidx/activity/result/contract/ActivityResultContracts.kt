@@ -19,6 +19,7 @@ object ActivityResultContracts {
     /** Only asked for what iOS has no screen for: the answer is always no. */
     class StartActivityForResult : ActivityResultContract<android.content.Intent, androidx.activity.result.ActivityResult>() { override fun launch(input: android.content.Intent, done: (androidx.activity.result.ActivityResult) -> Unit) = done(androidx.activity.result.ActivityResult(android.app.Activity.RESULT_CANCELED, null)) }
     class GetContent : ActivityResultContract<String, Uri?>() { override fun launch(input: String, done: (Uri?) -> Unit) = Pickers.file(listOf(input), done) }
+    class GetMultipleContents : ActivityResultContract<String, List<Uri>>() { override fun launch(input: String, done: (List<Uri>) -> Unit) = Pickers.files(listOf(input), done) }
     class OpenDocument : ActivityResultContract<Array<String>, Uri?>() { override fun launch(input: Array<String>, done: (Uri?) -> Unit) = Pickers.file(input.toList(), done) }
     class OpenDocumentTree : ActivityResultContract<Uri?, Uri?>() { override fun launch(input: Uri?, done: (Uri?) -> Unit) = Pickers.folder(done) }
     class CreateDocument(private val mimeType: String) : ActivityResultContract<String, Uri?>() { override fun launch(input: String, done: (Uri?) -> Unit) = Pickers.create(input, done) }

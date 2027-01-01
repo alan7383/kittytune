@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.util.Base64
 import android.util.Log
 import com.alananasss.kittytune.ui.common.QrCodeGenerator
-import com.my.kizzy.rpc.KizzyRPC
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -85,7 +84,7 @@ class DiscordRemoteAuthManager {
         private const val LOGIN_ENDPOINT = "https://discord.com/api/v9/users/@me/remote-auth/login"
         private const val USERS_ME_ENDPOINT = "https://discord.com/api/v9/users/@me"
         private const val ORIGIN_HEADER = "https://discord.com"
-        private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        internal const val USER_AGENT = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
         private val sharedHttpClient: OkHttpClient by lazy {
             ZapretManager.newBuilder()
@@ -389,12 +388,6 @@ class DiscordRemoteAuthManager {
                     username = me.username
                     if (me.avatarUrl != null) {
                         resolvedAvatarUrl = me.avatarUrl
-                    }
-                } else {
-                    val userInfoResult = KizzyRPC.getUserInfo(token)
-                    if (userInfoResult.isSuccess) {
-                        val info = userInfoResult.getOrNull()
-                        username = info?.name?.ifBlank { null } ?: info?.username
                     }
                 }
             } catch (e: Exception) {

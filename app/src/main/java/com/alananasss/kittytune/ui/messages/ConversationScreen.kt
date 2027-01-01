@@ -5,6 +5,19 @@
 
 package com.alananasss.kittytune.ui.messages
 
+import com.alananasss.kittytune.data.messages.MessageDrafts
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Block
+import com.alananasss.kittytune.ui.player.reportUrl
+import com.alananasss.kittytune.ui.player.CommentActionGroups
+import com.alananasss.kittytune.ui.player.CommentAction
+import com.alananasss.kittytune.ui.common.FirstMessageNotice
+import com.alananasss.kittytune.ui.common.BlockedConversationNotice
+import com.alananasss.kittytune.ui.common.BlockPersonDialog
+import com.alananasss.kittytune.data.DownloadManager
+import com.alananasss.kittytune.data.AccountBlocks
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -108,6 +121,7 @@ import com.alananasss.kittytune.ui.player.PlayerViewModel
 import com.alananasss.kittytune.ui.profile.artistGutter
 import com.alananasss.kittytune.ui.theme.animatePaletteColor
 import com.alananasss.kittytune.utils.LocaleUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -151,7 +165,14 @@ fun ConversationScreen(
     var loadingOlder by remember(target) { mutableStateOf(false) }
     var other by remember(target) { mutableStateOf<MessageUser?>(null) }
     var canSend by remember(target) { mutableStateOf<Boolean?>(null) }
-    var draft by remember(target) { mutableStateOf("") }
+    val draftKey = otherId?.toString() ?: target
+    var draft by remember(target) { mutableStateOf(MessageDrafts.read(myId, draftKey)) }
+    // Kept a moment after the last key, so closing the app loses nothing, and at once on leaving.
+    LaunchedEffect(target, draft) {
+        delay(500)
+        MessageDrafts.keep(myId, draftKey, draft)
+    }
+    DisposableEffect(target) { onDispose { MessageDrafts.keep(myId, draftKey, draft) } }
     var expandedTimeUrn by remember(target) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -169,33 +190,55 @@ fun ConversationScreen(
         val known = messages.mapTo(HashSet()) { it.urn }
         val fresh = MessagesRepository.deduplicateMessages(newest).filter { it.urn !in known }
         if (fresh.isEmpty()) return
-        fresh.forEach { f -> messages.removeAll { it.pending && it.text == f.text && f.senderId == myId } }
+        // A bubble still being sent is replaced by its own answer, not by any message with the same words.
         messages.addAll(0, fresh)
         messages.sortByDescending { it.sentAtMs }
+    }
+
+    val blocked = AccountBlocks.isBlocked(otherId)
+    var askBlock by remember(target) { mutableStateOf(false) }
+    if (askBlock && otherId != null) BlockPersonDialog(otherId, other?.username) { askBlock = false }
+    val links = LocalUriHandler.current
+    val report = { if (otherId != null) links.openUri(reportUrl(myId, "soundcloud:users:$otherId")) }
+    // Asked again after unblocking: SoundCloud answers no while they are blocked.
+    LaunchedEffect(otherId, blocked) {
+        if (otherId != null && !blocked) canSend = MessagesRepository.canSend(otherId)
     }
 
     LaunchedEffect(target) {
         otherId?.let { id ->
             launch { other = MessagesRepository.user(id) }
-            launch { canSend = MessagesRepository.canSend(id) }
         }
-        runCatching { MessagesRepository.messages(target) }.onSuccess { page ->
-            messages.clear()
-            messages.addAll(MessagesRepository.deduplicateMessages(page.items))
-            next = page.next
-        }
-        loading = false
-        conversationId?.let { MessagesRepository.markRead(it) }
+        var opened = false
+        var lastMarkedRead: String? = null
         while (true) {
-            delay(8_000)
-            val known = messages.mapTo(HashSet()) { it.urn }
-            runCatching { MessagesRepository.messagesSince(target, known) }.onSuccess { newer ->
-                val before = messages.firstOrNull()?.urn
-                merge(newer)
-                if (messages.firstOrNull()?.urn != before) conversationId?.let { MessagesRepository.markRead(it) }
+            try {
+                if (opened) {
+                    merge(MessagesRepository.messagesSince(target, messages.mapTo(HashSet()) { it.urn }))
+                } else {
+                    // Also after a failed opening: only the first page says where the older messages start.
+                    val page = MessagesRepository.messages(target)
+                    merge(page.items)
+                    next = page.next
+                    opened = true
+                }
+                val latest = messages.firstOrNull { !it.pending && !it.failed }?.urn
+                val id = conversationId
+                if (latest != null && id != null && latest != lastMarkedRead && MessagesRepository.markRead(id)) lastMarkedRead = latest
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Asked again below.
             }
+            loading = false
+            delay(8_000)
         }
     }
+
+    // Null until the library has answered, so the notice never flashes for somebody who is followed.
+    val followed by produceState<Boolean?>(null, otherId) { value = otherId?.let { DownloadManager.isArtistSaved(it) } }
+    var firstMessageSeen by remember(target) { mutableStateOf(target in dismissedFirstMessages) }
+    val firstMessage by remember(target, myId) { derivedStateOf { next == null && isFirstMessage(messages, myId) } }
 
     val nearTop by remember {
         derivedStateOf {
@@ -209,7 +252,7 @@ fun ConversationScreen(
             runCatching { MessagesRepository.messages(target, more) }.onSuccess { page ->
                 val known = messages.mapTo(HashSet()) { it.urn }
                 messages.addAll(MessagesRepository.deduplicateMessages(page.items).filter { it.urn !in known })
-                next = page.next
+                next = page.next?.takeIf { it != more }
             }
             loadingOlder = false
         }
@@ -258,6 +301,9 @@ fun ConversationScreen(
             other = other,
             showBack = showBackButton,
             onBack = onBack,
+            blocked = blocked,
+            onBlock = { askBlock = true },
+            onReport = report,
             onProfile = { other?.let { onNavigate(it.profileNavId) } },
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -292,19 +338,34 @@ fun ConversationScreen(
                 }
             }
         }
+        if (firstMessage && !blocked && followed == false && !firstMessageSeen) {
+            FirstMessageNotice(
+                other?.username ?: stringResource(R.string.messages_unknown_user),
+                onBlock = { askBlock = true },
+                onReport = report,
+                onClose = { dismissedFirstMessages += target; firstMessageSeen = true },
+                modifier = Modifier.padding(horizontal = gutter, vertical = 8.dp),
+            )
+        }
         val composerInsetMod = if (effectiveDockClearance > 0.dp) {
             Modifier.padding(bottom = effectiveDockClearance).imePadding()
         } else {
             Modifier.imePadding().navigationBarsPadding()
         }
         Box(composerInsetMod) {
-            if (canSend == false) {
+            if (blocked) {
+                BlockedConversationNotice(onUnblock = { askBlock = true }, modifier = Modifier.padding(gutter))
+            } else if (canSend == false) {
                 NotAllowedNotice(other)
             } else {
                 Composer(
                     draft = draft,
                     onDraft = { draft = it },
-                    onSend = { send(draft); draft = "" },
+                    onSend = {
+                    send(draft)
+                    draft = ""
+                    MessageDrafts.keep(myId, draftKey, "")
+                },
                     onShareNowPlaying = {
                         val link = playerViewModel.currentTrack?.permalinkUrl
                         if (!link.isNullOrBlank()) draft = if (draft.isBlank()) link else "${draft.trimEnd()} $link"
@@ -315,6 +376,12 @@ fun ConversationScreen(
         }
     }
 }
+
+/** Conversations whose first-message notice was closed, until the app is closed. */
+private val dismissedFirstMessages = HashSet<String>()
+
+/** They wrote, and this account has never answered. */
+internal fun isFirstMessage(messages: List<ChatMessage>, myId: Long): Boolean = messages.isNotEmpty() && messages.none { it.senderId == myId }
 
 private fun dayOf(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
 
@@ -353,12 +420,16 @@ private fun buildEntries(messages: List<ChatMessage>, myId: Long, context: Conte
 }
 
 @Composable
-private fun ConversationHeader(
+internal fun ConversationHeader(
     other: MessageUser?,
     showBack: Boolean,
     onBack: () -> Unit,
+    blocked: Boolean,
+    onBlock: () -> Unit,
+    onReport: () -> Unit,
     onProfile: () -> Unit,
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val locale = remember(context) { LocaleUtils.getLocale(context) }
@@ -418,6 +489,21 @@ private fun ConversationHeader(
         if (other != null) {
             FilledTonalIconButton(onClick = hapticAction(HapticKind.UI, onProfile), shapes = IconButtonDefaults.shapes()) {
                 Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = stringResource(R.string.messages_view_profile))
+            }
+            Box {
+                FilledTonalIconButton(onClick = hapticAction(HapticKind.UI) { menuOpen = true }, shapes = IconButtonDefaults.shapes()) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.messages_more))
+                }
+                DropdownMenuPopup(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    CommentActionGroups(
+                        listOf(
+                            listOf(
+                                CommentAction(stringResource(if (blocked) R.string.comment_unblock_user else R.string.comment_block_user), if (blocked) Icons.Rounded.PersonAdd else Icons.Rounded.Block, danger = !blocked, onClick = onBlock),
+                                CommentAction(stringResource(R.string.menu_report), Icons.Rounded.Flag, onClick = onReport),
+                            )
+                        )
+                    ) { menuOpen = false }
+                }
             }
         }
     }

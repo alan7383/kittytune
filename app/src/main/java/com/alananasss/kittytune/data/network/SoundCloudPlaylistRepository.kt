@@ -168,6 +168,20 @@ fun trackStationUrn(trackId: Long): String = "soundcloud:system-playlists:track-
 fun artistStationUrn(userId: Long): String = "soundcloud:system-playlists:artist-stations:$userId"
 
 /**
+ * What SoundCloud calls a liked playlist or station. The number of a station is read in its link: the library may
+ * file it under one of its own.
+ */
+fun likeTargetUrn(playlistId: Long, permalink: String?): String {
+    val station = permalink?.let { Regex("(track|artist)-stations(?::|%3A)(\\d+)", RegexOption.IGNORE_CASE).find(it) }
+    if (station != null) return "soundcloud:system-playlists:${station.groupValues[1].lowercase()}-stations:${station.groupValues[2]}"
+    return when {
+        permalink?.contains("artist-stations") == true -> artistStationUrn(playlistId)
+        permalink?.contains("track-stations") == true -> trackStationUrn(playlistId)
+        else -> playlistUrnForId(playlistId)
+    }
+}
+
+/**
  * Extracts a system-playlist URN directly from a `soundcloud.com/discover/sets/...` URL when the
  * slug is already a canonical station/playback identifier, avoiding an extra `/resolve` round-trip.
  */
@@ -901,6 +915,7 @@ class SoundCloudPlaylistFetcher(
                 old.setType != fresh.setType ||
                 old.playlistType != fresh.playlistType ||
                 old.releaseDate != fresh.releaseDate ||
+                old.releaseCountdown != fresh.releaseCountdown ||
                 old.lastModified != fresh.lastModified ||
                 old.permalinkUrl != fresh.permalinkUrl ||
                 old.user?.username != fresh.user?.username ||

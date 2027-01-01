@@ -5,9 +5,13 @@ import android.net.Uri
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import platform.AVFoundation.AVAsset
+import platform.AVFoundation.AVMetadataCommonKeyAlbumName
 import platform.AVFoundation.AVMetadataCommonKeyArtist
 import platform.AVFoundation.AVMetadataCommonKeyArtwork
+import platform.AVFoundation.AVMetadataCommonKeyCreationDate
+import platform.AVFoundation.AVMetadataCommonKeyCreator
 import platform.AVFoundation.AVMetadataCommonKeyTitle
+import platform.AVFoundation.AVMetadataCommonKeyType
 import platform.AVFoundation.AVMetadataItem
 import platform.AVFoundation.AVURLAsset
 import platform.AVFoundation.commonKey
@@ -28,11 +32,15 @@ class MediaMetadataRetriever {
         METADATA_KEY_TITLE -> item(AVMetadataCommonKeyTitle)?.stringValue
         METADATA_KEY_ARTIST -> item(AVMetadataCommonKeyArtist)?.stringValue
         METADATA_KEY_DURATION -> asset?.let { CMTimeGetSeconds(it.duration) }?.takeIf { it.isFinite() && it > 0 }?.let { (it * 1000).toLong().toString() }
+        METADATA_KEY_ALBUM -> item(AVMetadataCommonKeyAlbumName)?.stringValue
+        METADATA_KEY_GENRE -> item(AVMetadataCommonKeyType)?.stringValue
+        METADATA_KEY_COMPOSER -> item(AVMetadataCommonKeyCreator)?.stringValue
+        METADATA_KEY_YEAR -> item(AVMetadataCommonKeyCreationDate)?.stringValue?.take(4)
         else -> null
     }
     val embeddedPicture: ByteArray? get() = item(AVMetadataCommonKeyArtwork)?.dataValue?.let { d ->
         ByteArray(d.length.toInt()).also { b -> if (b.isNotEmpty()) b.usePinned { platform.posix.memcpy(it.addressOf(0), d.bytes, d.length) } }
     }
     fun release() { asset = null }
-    companion object { const val METADATA_KEY_ARTIST = 2; const val METADATA_KEY_TITLE = 7; const val METADATA_KEY_DURATION = 9 }
+    companion object { const val METADATA_KEY_ALBUM = 1; const val METADATA_KEY_COMPOSER = 4; const val METADATA_KEY_GENRE = 6; const val METADATA_KEY_YEAR = 8; const val METADATA_KEY_ARTIST = 2; const val METADATA_KEY_TITLE = 7; const val METADATA_KEY_DURATION = 9 }
 }

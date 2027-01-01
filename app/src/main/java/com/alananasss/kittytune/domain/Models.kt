@@ -91,10 +91,6 @@ data class Comment(
     }
 }
 
-data class RepostCaptionRequest(
-    val caption: String
-)
-
 data class ActivitiesResponse(val collection: List<ActivityItem>, val next_href: String?)
 
 data class ActivityItem(
@@ -336,7 +332,7 @@ data class GraphQlRepliesOptionsInput(
 )
 
 data class GraphQlCommentsOptionsInput(
-    @SerializedName("sort") val sort: String,
+    @SerializedName("sort") val sort: String?,
     @SerializedName("first") val first: Int = 25,
     @SerializedName("repliesSort") val repliesSort: String = "DESCENDING",
     @SerializedName("repliesFirst") val repliesFirst: Int = 3,
@@ -526,13 +522,15 @@ data class GraphQlLikesTrackUrn(
     @SerializedName("urn") val urn: String?
 )
 
+/** A genre or a mood SoundCloud sorted some of the likes into. */
 data class Vibe(
     val id: String,
     val displayName: String,
-    val color: String? = null,
-    val size: Int = 0,
     val trackIds: Set<Long> = emptySet()
 )
+
+/** "Hip Hop", "Hip-Hop" and "hiphop" are one vibe: SoundCloud writes its ids in several ways. */
+internal fun vibeKey(id: String): String = id.lowercase().replace("&", "n").filter { it in 'a'..'z' }
 
 data class GraphQlFollowsRequest(
     @SerializedName("operationName") val operationName: String,
@@ -1064,6 +1062,11 @@ data class PlaylistCreatePayload(
     @SerializedName("public") val isPublic: Boolean
 )
 
+data class PlaylistCopyRequest(
+    val title: String,
+    @SerializedName("public") val isPublic: Boolean
+)
+
 data class PlaylistUpdateRequest(
     @SerializedName("track_urns") val trackUrns: List<String> = emptyList(),
     val description: String = "",
@@ -1101,7 +1104,9 @@ data class Playlist(
     @SerializedName("release_date") val releaseDate: String? = null,
     @SerializedName("likes_count") val likesCount: Int? = 0,
     @SerializedName("duration") val durationMs: Long? = null,
-    @SerializedName("reposts_count") val repostsCount: Int? = null
+    @SerializedName("reposts_count") val repostsCount: Int? = null,
+    /** In seconds: when an announced album comes out. */
+    @SerializedName("release_time_for_countdown") val releaseCountdown: Long? = null
 ) {
     val isRealAlbum: Boolean
         get() = isAlbum || 
@@ -1528,4 +1533,8 @@ data class AddEmailRequest(
     @SerializedName("email") val email: String
 )
 
-
+/** One thing pinned to a profile: a track, or a playlist. */
+data class SpotlightItem(
+    @SerializedName("track") val track: Track? = null,
+    @SerializedName("playlist") val playlist: Playlist? = null,
+)

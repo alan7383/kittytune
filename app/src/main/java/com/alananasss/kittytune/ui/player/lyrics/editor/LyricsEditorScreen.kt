@@ -206,7 +206,7 @@ private fun LyricsEditorDialog(viewModel: PlayerViewModel, editor: LyricsEditorS
                     onClick = {
                         askPublish = false
                         val t = track
-                        if (!editor.isComplete || t == null) {
+                        if (!editor.prepareOutput(requireComplete = true) || t == null) {
                             Toast.makeText(context, incomplete, Toast.LENGTH_SHORT).show()
                         } else {
                             val lines = editor.build(viewModel.duration)

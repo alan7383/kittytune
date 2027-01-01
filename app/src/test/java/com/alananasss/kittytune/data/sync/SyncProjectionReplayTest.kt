@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SyncProjectionReplayTest {
+ @Test fun disablingFavoritesDefersRatherThanAcknowledgesTheProjection() = kotlinx.coroutines.runBlocking {
+  val replay = SyncProjectionReplay(); var applications = 0
+  replay.apply(enabled = false) { applications++ }
+  assertEquals(0, applications)
+  replay.apply(enabled = true) { applications++ }
+  replay.apply(enabled = true) { applications++ }
+  assertEquals(1, applications)
+ }
+
  @Test fun failedApplyRemainsDirty() = kotlinx.coroutines.runBlocking {
   val replay = SyncProjectionReplay(); var attempts = 0
   try { replay.apply { attempts++; error("database unavailable") } } catch (_: IllegalStateException) {}

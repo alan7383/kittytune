@@ -205,14 +205,9 @@ private class Reference(private val density: Float) {
         currentCornerRadius = lerp(targetCornerRadius, startCornerRadius, ip)
     }
 
-    /** `ActionBarLayout.drawChild`'s scrim colour computation, returning 0..255. */
-    fun scrimAlpha255(isDark: Boolean, innerTranslationX: Float): Int {
-        val base = ((if (isDark) 0.8f else 0.2f) * 255f * scrimAlphaMultiplier).toInt()
-        val width = startClosingRect.width()
-        val paddingRight = innerTranslationX.toInt()
-        val factor = min(max((width - paddingRight) / width, 0f), 0.8f)
-        return (base * factor).toInt()
-    }
+    /** `PredictiveBackAnimationHelper.getScrimAlpha(boolean)`, returning 0..255. */
+    fun scrimAlpha255(isDark: Boolean): Int =
+        ((if (isDark) 0.8f else 0.2f) * 255f * scrimAlphaMultiplier).toInt()
 }
 
 class AyuPredictiveBackGeometryTest {
@@ -274,7 +269,6 @@ class AyuPredictiveBackGeometryTest {
         assertClose("cornerRadius@end", max(84f, dp(TEST_DENSITY, 40f)), geo.cornerRadius)
         assertClose("closingScale@end", 0.85f, geo.closingScale, 1e-3f)
 
-        val slideAtCommit = geo.slideDistance
         ref.prepareCommit()
         geo.prepareCommit()
         for (t in floatArrayOf(0f, 0.2f, 0.5f, 0.8f, 1f)) {
@@ -285,11 +279,11 @@ class AyuPredictiveBackGeometryTest {
             assertClose("cornerRadius@commit=$t", ref.cornerRadius, geo.cornerRadius)
             assertClose("closingAlpha@commit=$t", ref.closingAlpha, geo.closingAlpha)
             assertClose("scrimMult@commit=$t", ref.scrimAlphaMultiplier, geo.scrimAlphaMultiplier)
-            val inner = slideAtCommit + (1080f - slideAtCommit) * t
             assertEquals(
                 "scrim@commit=$t",
-                ref.scrimAlpha255(true, inner),
-                (geo.scrimAlphaFraction(true, inner) * 255f).toInt()
+                ref.scrimAlpha255(true) / 255f,
+                geo.scrimAlpha(true),
+                0f
             )
         }
         assertEquals(0f, geo.closingAlpha, 1e-5f)

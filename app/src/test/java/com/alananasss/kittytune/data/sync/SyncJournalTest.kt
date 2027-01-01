@@ -17,6 +17,16 @@ class SyncJournalTest {
     private fun event(seq: Long, device: String = "phone", kind: String = SyncKinds.LISTEN) =
         SyncEvent(device, seq, 123L, kind, "{\"text\":\"caffè 🐱 中文 \\n $seq\"}")
 
+    @Test fun disabledFavoritesAreHeldBackBeforePagingWithoutSuppressingListens() {
+        val journal = SyncJournal(file())
+        journal.append(listOf(event(1, kind = SyncKinds.LIKE), event(2, kind = SyncKinds.PLAYLIST_LIKE), event(3)))
+        val before = journal.payloadReads
+        assertEquals(listOf(event(3)), journal.eventsToSend(emptyMap(), limit = 1, includeFavorites = false))
+        assertEquals(before + 1, journal.payloadReads)
+        val received = mapOf("phone" to listOf(SyncSeqRange(3, 3)))
+        assertEquals(listOf(1L, 2L), journal.eventsToSend(emptyMap(), peerRanges = received).map { it.seq })
+    }
+
     @Test fun `legacy unicode corrupt lines duplicates and unfinished tail retain first valid events`() {
         val first = event(1)
         val second = event(2, kind = SyncKinds.LIKE)

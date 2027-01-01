@@ -1,5 +1,6 @@
 package java.util
 
+import platform.Foundation.ISOCountryCodes
 import platform.Foundation.ISOLanguageCodes
 import platform.Foundation.NSLocale
 import platform.Foundation.countryCode
@@ -24,6 +25,13 @@ class Locale(val language: String, val country: String = "") {
     override fun hashCode() = toLanguageTag().hashCode()
     override fun toString() = if (country.isEmpty()) language else "${language}_$country"
 
+    class Builder {
+        private var language = ""; private var region = ""
+        fun setLanguage(value: String) = apply { language = value }
+        fun setRegion(value: String) = apply { region = value }
+        fun build() = Locale(language, region)
+    }
+
     companion object {
         val ROOT = Locale("")
         val ENGLISH = Locale("en")
@@ -37,6 +45,7 @@ class Locale(val language: String, val country: String = "") {
 
         private var chosen: Locale? = null
         fun setDefault(locale: Locale) { chosen = locale }
+        fun getISOCountries(): Array<String> = NSLocale.ISOCountryCodes.filterIsInstance<String>().toTypedArray()
         fun getISOLanguages(): Array<String> = NSLocale.ISOLanguageCodes.filterIsInstance<String>().filter { it.length == 2 }.toTypedArray()
         fun getDefault(): Locale = chosen ?: system()
 

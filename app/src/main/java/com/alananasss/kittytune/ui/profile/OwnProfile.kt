@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.rounded.Comment
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -289,6 +290,15 @@ private fun OwnProfileActions(playerViewModel: PlayerViewModel, onEdit: () -> Un
             Text(stringResource(R.string.upload_screen_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
         FilledTonalButton(
+            onClick = hapticAction(HapticKind.UI) { onNavigate("studio") },
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier.height(actionHeight),
+        ) {
+            Icon(Icons.Rounded.BarChart, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.studio_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        }
+        FilledTonalButton(
             onClick = hapticAction(HapticKind.UI, onEdit),
             shapes = ButtonDefaults.shapes(),
             modifier = Modifier.height(actionHeight),
@@ -485,7 +495,7 @@ internal fun LazyListScope.ownProfileBody(
         }
     }
     if (repostedTracks.isNotEmpty()) item(key = "own_reposts") {
-        val captions = profileViewModel.repostCaptions
+        val captions = profileViewModel.ownRepostCaptions()
         val shown = repostedTracks.take(20)
         val reserve = shown.any { !captions[it.id].isNullOrBlank() }
         Column {
@@ -546,4 +556,11 @@ internal fun LazyListScope.ownProfileBody(
             }
         }
     }
+}
+
+/** The words on the listener's own reposts, with what was just changed from a track's menu on top. */
+@Composable
+internal fun ProfileViewModel.ownRepostCaptions(): Map<Long, String> {
+    val current by com.alananasss.kittytune.data.RepostRepository.repostCaptions.collectAsState()
+    return repostCaptions + current
 }

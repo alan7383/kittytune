@@ -62,6 +62,7 @@ class ZoneOffset internal constructor(val totalSeconds: Int) : ZoneId(kotlinx.da
 
 class Instant internal constructor(internal val at: KInstant) : Comparable<Instant>, Temporal {
     fun toEpochMilli(): Long = at.toEpochMilliseconds()
+    fun truncatedTo(unit: java.time.temporal.ChronoUnit): Instant = unit.millis.let { ofEpochMilli(toEpochMilli().floorDiv(it) * it) }
     val epochSecond: Long get() = at.epochSeconds
     fun atZone(zone: ZoneId) = ZonedDateTime(at, zone)
     fun atOffset(offset: ZoneOffset) = OffsetDateTime(at, offset)
@@ -98,6 +99,11 @@ class ZonedDateTime internal constructor(private val at: KInstant, val zone: Zon
     val dayOfWeek get() = toLocalDate().dayOfWeek
     val hour get() = toLocalTime().hour
     val minute get() = toLocalTime().minute
+    private fun at(h: Int = hour, m: Int = minute, s: Int = toLocalTime().second, n: Int = toLocalTime().nano) = LocalDateTime(kotlinx.datetime.LocalDateTime(toLocalDate().value, kotlinx.datetime.LocalTime(h, m, s, n))).atZone(zone)
+    fun withHour(value: Int) = at(h = value)
+    fun withMinute(value: Int) = at(m = value)
+    fun withSecond(value: Int) = at(s = value)
+    fun withNano(value: Int) = at(n = value)
     fun format(f: DateTimeFormatter) = f.format(this)
     override fun toString() = toLocalDateTime().toString() + zone.zone.offsetAt(at)
     companion object { fun now(zone: ZoneId = ZoneId.systemDefault()) = Instant.now().atZone(zone) }
@@ -155,6 +161,7 @@ class LocalTime internal constructor(internal val value: kotlinx.datetime.LocalT
     val second get() = value.second
     val nano get() = value.nanosecond
     fun format(f: DateTimeFormatter) = f.format(LocalDate.now().atTime(this))
+    fun atDate(date: LocalDate) = date.atTime(this)
     fun toSecondOfDay() = value.toSecondOfDay()
     fun isBefore(other: LocalTime) = this < other
     fun isAfter(other: LocalTime) = this > other

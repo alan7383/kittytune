@@ -5,6 +5,7 @@ import kotlinx.atomicfu.locks.synchronized
 
 object Collections {
     fun <T> synchronizedList(list: MutableList<T>): MutableList<T> = LockedList(list)
+    fun <K, V> synchronizedMap(map: MutableMap<K, V>): MutableMap<K, V> = LockedMap(map)
     fun <T> synchronizedSet(set: MutableSet<T>): MutableSet<T> = LockedSet(set)
     fun <T> newSetFromMap(map: MutableMap<T, Boolean>): MutableSet<T> = LockedSet(object : AbstractMutableSet<T>() {
         override val size get() = map.size
@@ -26,6 +27,17 @@ private class LockedList<T>(private val list: MutableList<T>) : AbstractMutableL
     override fun add(element: T) = synchronized(lock) { list.add(element) }
     override fun removeAt(index: Int) = synchronized(lock) { list.removeAt(index) }
     override fun clear() = synchronized(lock) { list.clear() }
+}
+
+private class LockedMap<K, V>(private val map: MutableMap<K, V>) : AbstractMutableMap<K, V>() {
+    private val lock = SynchronizedObject()
+    override val size get() = synchronized(lock) { map.size }
+    override val entries: MutableSet<MutableMap.MutableEntry<K, V>> get() = synchronized(lock) { LinkedHashMap(map).entries }
+    override fun get(key: K) = synchronized(lock) { map[key] }
+    override fun put(key: K, value: V) = synchronized(lock) { map.put(key, value) }
+    override fun remove(key: K) = synchronized(lock) { map.remove(key) }
+    override fun containsKey(key: K) = synchronized(lock) { map.containsKey(key) }
+    override fun clear() = synchronized(lock) { map.clear() }
 }
 
 private class LockedSet<T>(private val set: MutableSet<T>) : AbstractMutableSet<T>() {

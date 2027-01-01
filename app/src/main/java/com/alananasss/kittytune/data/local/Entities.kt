@@ -27,7 +27,8 @@
         /** VK owner id — required to refresh a VK stream URL. */
         val ownerId: Long = 0L,
         /** VK hash bundle (`add/edit/action/delete/replace/url`) needed by `reload_audios`. */
-        val secretToken: String? = null
+        val secretToken: String? = null,
+        val importRevision: String? = null
     )
 
     @Entity(tableName = "downloaded_playlists")
@@ -45,7 +46,7 @@
         val isDownloaded: Boolean = false
     )
 
-    @Entity(tableName = "playlist_track_cross_ref", primaryKeys = ["playlistId", "trackId"])
+    @Entity(tableName = "playlist_track_cross_ref", primaryKeys = ["playlistId", "trackId"], indices = [Index("trackId")])
     data class PlaylistTrackCrossRef(
         val playlistId: Long,
         val trackId: Long,
@@ -61,7 +62,7 @@
         val savedAt: Long = System.currentTimeMillis()
     )
 
-    @Entity(tableName = "play_history")
+    @Entity(tableName = "play_history", indices = [Index("timestamp")])
     data class HistoryItem(
         @PrimaryKey val id: String,
         val numericId: Long,

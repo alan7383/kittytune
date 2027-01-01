@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -19,7 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The nine Material 3 styles on the real page, each drawn as a small player in its own colours. */
+/** The nine Material 3 styles on the real page, each a disc of the colours it makes. */
 @RunWith(AndroidJUnit4::class)
 class ThemeStylesDeviceTest {
     @get:Rule val compose = createComposeRule()
@@ -42,7 +42,7 @@ class ThemeStylesDeviceTest {
             }
         }
         listOf("Tonal Spot", "Neutral", "Vibrant", "Expressive", "Rainbow", "Fruit Salad", "Monochrome", "Fidelity", "Content").forEach {
-            compose.onNodeWithText(it).performScrollTo().assertExists()
+            compose.onNodeWithContentDescription(it).performScrollTo().assertExists()
         }
         compose.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()

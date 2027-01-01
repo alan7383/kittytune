@@ -81,6 +81,7 @@ import com.alananasss.kittytune.ui.profile.WrappedHubScreen
 import com.alananasss.kittytune.ui.profile.AllReleasesScreen
 import com.alananasss.kittytune.ui.profile.openArtistRelease
 import com.alananasss.kittytune.ui.profile.rememberVisibleArtistReleases
+import com.alananasss.kittytune.ui.profile.showArtistReleaseOptions
 import com.alananasss.kittytune.ui.common.AchievementNotification
 import com.alananasss.kittytune.ui.common.AchievementNotificationManager
 import com.alananasss.kittytune.ui.common.AchievementPopup
@@ -98,6 +99,7 @@ import com.alananasss.kittytune.R
 
 import com.alananasss.kittytune.ui.navigation.Screen
 import com.alananasss.kittytune.ui.navigation.clippedComposable
+import com.alananasss.kittytune.ui.navigation.AYU_BACK_KEEP_ALIVE_MS
 import com.alananasss.kittytune.ui.navigation.AyuBackGestureBridge
 import com.alananasss.kittytune.ui.navigation.AyuBackState
 import com.alananasss.kittytune.ui.navigation.LocalAyuBackState
@@ -108,7 +110,6 @@ import com.alananasss.kittytune.ui.profile.*
 import com.alananasss.kittytune.ui.profile.integrations.*
 import com.alananasss.kittytune.ui.musicimport.*
 import com.alananasss.kittytune.ui.recognition.RecognitionScreen
-import com.alananasss.kittytune.ui.upload.UploadScreen
 import com.alananasss.kittytune.ui.track.TrackDetailScreen
 import com.alananasss.kittytune.ui.common.rememberWindowSizeInfo
 import com.alananasss.kittytune.ui.navigation.KittyUnifiedBottomBar
@@ -135,6 +136,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import com.alananasss.kittytune.utils.Config
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.alananasss.kittytune.data.network.fetchTrackByIdMobile
@@ -144,15 +146,6 @@ private fun Context.findActivity(): Activity? = when (this) {
     is ContextWrapper -> baseContext.findActivity()
     else -> null
 }
-
-/**
- * How long `AnimatedContent` must keep the popped destination composed. AyuGram's commit animation
- * runs for 375ms ([com.alananasss.kittytune.ui.navigation.AyuBack.POST_COMMIT_DURATION_MS]).
- * 450ms = 375ms + ~1 frame startup delay + rendering jitter headroom on slow devices.
- * The closing screen must stay composed for the *entire* animation; if `AnimatedContent` disposes
- * it early, the dismissed screen flashes back on top of the revealed one for the remaining frames.
- */
-private const val AYU_BACK_KEEP_ALIVE_MS = 450
 
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
@@ -192,6 +185,7 @@ fun MainScreen(
     val scope = rememberCoroutineScope()
 
     val prefs = remember { PlayerPreferences(context) }
+    val trackSwipeAction by prefs.getTrackSwipeActionFlow().collectAsState(initial = prefs.getTrackSwipeAction())
 
     LaunchedEffect(lifecycleOwner, navController) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -392,17 +386,23 @@ fun MainScreen(
 
     LaunchedEffect(playerViewModel.navigateToPlaylistId) {
         playerViewModel.navigateToPlaylistId?.let { requested ->
+            // Asked for by the notification that started the app, this can come before there is anywhere to go from.
+            navController.currentBackStackEntryFlow.first()
             // A part of a longer playlist opens as that playlist, the one the library shows (issue #128).
             val destinationId = requested.toLongOrNull()
                 ?.let { com.alananasss.kittytune.data.PlaylistPartsStore.headOf(it)?.toString() } ?: requested
             playerViewModel.isPlayerExpanded = false
             when {
                 destinationId == "login" -> navController.navigate(Screen.Login.route)
+                destinationId == "app_icon_settings" -> navController.navigate("app_icon_settings")
+                destinationId == "library_settings" -> navController.navigate("library_settings")
                 destinationId == "expanded_queue" -> navController.navigate("expanded_queue")
                 destinationId == "together" -> navController.navigate("together")
                 destinationId.startsWith("together:") -> navController.navigate("together_room/${destinationId.removePrefix("together:")}")
                 destinationId == "your_mix" || destinationId == "my_wave" || destinationId == "home" -> navController.navigate(Screen.Home.route)
+                destinationId == "likes" -> navController.navigate("playlist_detail/likes")
                 destinationId == "charts" -> navController.navigate("charts")
+                destinationId == "alarms" -> navController.navigate("alarms") { launchSingleTop = true }
                 destinationId == "history" -> navController.navigate("history")
                 destinationId == "genres" -> navController.navigate("genres")
                 destinationId.startsWith("spotify_artist:") -> navController.navigate("spotify_artist/${destinationId.removePrefix("spotify_artist:")}")
@@ -431,7 +431,8 @@ fun MainScreen(
                 destinationId.startsWith("profile/") -> navController.navigate(destinationId)
                 destinationId.startsWith("tag:") -> navController.navigate("tag/${android.net.Uri.encode(destinationId.removePrefix("tag:"))}")
                 destinationId.startsWith("track_detail:") -> navController.navigate("track_detail/${destinationId.removePrefix("track_detail:")}")
-                destinationId.startsWith("edit_track:") -> navController.navigate(Screen.Upload.route)
+                destinationId.startsWith("studio_insights/") -> navController.navigate(destinationId)
+                destinationId.startsWith("edit_track:") -> navController.navigate("edit_track/${destinationId.removePrefix("edit_track:")}")
                 destinationId.startsWith("playlist_detail/") -> navController.navigate(destinationId)
                 else -> navController.navigate("playlist_detail/$destinationId")
             }
@@ -492,7 +493,13 @@ fun MainScreen(
         }
     }
 
-    BoxWithConstraints(
+    CompositionLocalProvider(
+        com.alananasss.kittytune.ui.common.LocalTrackSwipeAction provides trackSwipeAction,
+        com.alananasss.kittytune.ui.common.LocalPlayNextHandler provides { track ->
+            playerViewModel.insertNext(listOf(track))
+        },
+    ) {
+        BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             // Hardware keyboard shortcuts (tablets with keyboards, Chromebooks, TV remotes).
@@ -591,6 +598,7 @@ fun MainScreen(
                 currentRoute == "proxy_settings" ||
                 currentRoute == "zapret_settings" ||
                 currentRoute == "pet_settings" ||
+                currentRoute == "alarms" ||
                 currentRoute == "discord_login" ||
                 currentRoute == "vk_login" ||
                 currentRoute == "deezer_login" ||
@@ -955,6 +963,7 @@ fun MainScreen(
                                     id == "login_required" || id == "my_profile_menu" -> {
                                         showProfileMenu = true
                                     }
+                                    id == "upload" || id.startsWith("studio") || id.startsWith("edit_track/") -> navController.navigate(id)
                                     id == "yearly_playback" -> navController.navigate("wrapped_hub")
                                     id == "arcade" -> com.alananasss.kittytune.ui.game.ArcadeLauncher.open()
                                     id == "listening_stats" -> navController.navigate("listening_stats")
@@ -1221,20 +1230,21 @@ fun MainScreen(
 
                         clippedComposable("home_clips") {
                             val likes by com.alananasss.kittytune.data.LikeRepository.likedTracks.collectAsState()
-                            val shelfClips by com.alananasss.kittytune.data.artist.ArtistClips.homeClips.collectAsState()
+                            val artists = remember(likes) {
+                                com.alananasss.kittytune.data.artist.ArtistClips.homeClipArtists(
+                                    likes, com.alananasss.kittytune.data.artist.ArtistClips.HOME_ALL_CLIP_ARTISTS,
+                                )
+                            }
                             val expandedClips by com.alananasss.kittytune.data.artist.ArtistClips.allHomeClips.collectAsState()
                             var loading by remember { mutableStateOf(expandedClips.isEmpty()) }
-                            LaunchedEffect(likes) {
+                            LaunchedEffect(artists) {
                                 loading = true
                                 com.alananasss.kittytune.data.artist.ArtistClips.loadAllHomeClips(likes)
                                 loading = false
                             }
-                            val displayed = remember(expandedClips, shelfClips) {
-                                (expandedClips + shelfClips).distinctBy { it.url }
-                            }
                             com.alananasss.kittytune.ui.profile.AllClipsScreen(
                                 title = stringResource(R.string.home_clips_title),
-                                clips = displayed,
+                                clips = expandedClips,
                                 playerViewModel = playerViewModel,
                                 onBack = { navController.popBackStack() },
                                 isLoading = loading,
@@ -1280,6 +1290,7 @@ fun MainScreen(
                             AllReleasesScreen(
                                 title = title,
                                 releases = rememberVisibleArtistReleases(homeViewModel.artistReleases),
+                                onOptions = playerViewModel::showArtistReleaseOptions,
                                 onBack = { navController.popBackStack() },
                                 onOpen = { release ->
                                     playerViewModel.openArtistRelease(
@@ -1302,6 +1313,8 @@ fun MainScreen(
                                 onBackClick = { navController.popBackStack() },
                                 onNavigate = { id ->
                                     when {
+                                        id == "storage" -> navController.navigate("storage")
+                                        id == "library" -> if (!navController.popBackStack(Screen.Library.route, inclusive = false)) navController.navigate(Screen.Library.route)
                                         id.startsWith("tag:") -> {
                                             navController.navigate("tag/${id.removePrefix("tag:")}")
                                         }
@@ -1420,6 +1433,7 @@ fun MainScreen(
                                     when {
                                         id.startsWith("profile_section/") || id.startsWith("artist_clips/") || id.startsWith("chat/") -> navController.navigate(id)
                                         id == Screen.Upload.route || id == "upload" -> navController.navigate(Screen.Upload.route)
+                                        id == "studio" -> navController.navigate("studio")
                                         id == "history" || id == Screen.History.route -> navController.navigate(Screen.History.route)
                                         id == "wrapped_hub" || id == "listening_stats" -> navController.navigate(id)
                                         id == "notifications" -> navController.navigate("notifications")
@@ -1447,6 +1461,7 @@ fun MainScreen(
                                         }
                                         id.startsWith("followers:") -> navController.navigate("followers/${id.removePrefix("followers:")}")
                                         id.startsWith("followings:") -> navController.navigate("followings/${id.removePrefix("followings:")}")
+                                        id.startsWith("friends:") -> navController.navigate("friends/${id.removePrefix("friends:")}")
                                         id.startsWith("station:") || id.startsWith("station_artist:") -> navController.navigate("playlist_detail/$id")
                                         id.startsWith("tag:") -> navController.navigate("tag/${id.removePrefix("tag:")}")
                                         id.startsWith("playlist_detail/") || id.startsWith("profile/") -> navController.navigate(id)
@@ -1620,6 +1635,19 @@ fun MainScreen(
                             com.alananasss.kittytune.ui.profile.UserListScreen(
                                 userId = uidStr.toLongOrNull() ?: 0L,
                                 type = "followings",
+                                onBack = { navController.popBackStack() },
+                                onUserClick = { uid -> navController.navigate("profile/$uid") },
+                                onFriends = { navController.navigate("friends/$uidStr") }
+                            )
+                        }
+
+                        clippedComposable(
+                            route = "friends/{userId}",
+                            arguments = listOf(navArgument("userId") { type = NavType.StringType })
+                        ) {
+                            com.alananasss.kittytune.ui.profile.UserListScreen(
+                                userId = it.arguments?.getString("userId")?.toLongOrNull() ?: 0L,
+                                type = com.alananasss.kittytune.ui.profile.FRIENDS,
                                 onBack = { navController.popBackStack() },
                                 onUserClick = { uid -> navController.navigate("profile/$uid") }
                             )
@@ -2041,6 +2069,9 @@ fun MainScreen(
                                 playerViewModel = playerViewModel
                             )
                         }
+                        clippedComposable("alarms") {
+                            com.alananasss.kittytune.ui.alarm.AndroidAlarmsScreen(onBackClick = { navController.popBackStack() })
+                        }
                         clippedComposable(Screen.History.route) {
                             com.alananasss.kittytune.ui.history.HistoryScreen(
                                 onBackClick = { navController.popBackStack() },
@@ -2092,14 +2123,36 @@ fun MainScreen(
                         }
 
                         clippedComposable(Screen.Upload.route) {
-                            UploadScreen(
-                                onBackClick = {
-                                    playerViewModel.trackToEdit = null
-                                    navController.popBackStack()
-                                },
-                                onLoginClick = { navController.navigate(Screen.Login.route) },
-                                trackToEdit = playerViewModel.trackToEdit
-                            )
+                            com.alananasss.kittytune.ui.studio.UploadRoute(playerViewModel, navController::navigate, { navController.popBackStack() })
+                        }
+
+                        clippedComposable("edit_track/{trackId}", listOf(navArgument("trackId") { type = NavType.StringType })) {
+                            com.alananasss.kittytune.ui.studio.UploadRoute(playerViewModel, navController::navigate, { navController.popBackStack() }, it.arguments?.getString("trackId"))
+                        }
+
+                        clippedComposable("studio") {
+                            com.alananasss.kittytune.ui.studio.StudioRoute(playerViewModel, navController::navigate, { navController.popBackStack() }) { studio, links ->
+                                com.alananasss.kittytune.ui.studio.ArtistStudioScreen(studio, links)
+                            }
+                        }
+
+                        clippedComposable("studio_tracks/{access}", listOf(navArgument("access") { type = NavType.StringType })) {
+                            val access = com.alananasss.kittytune.data.studio.StudioAccess.entries.firstOrNull { entry -> entry.name == it.arguments?.getString("access") }
+                            com.alananasss.kittytune.ui.studio.StudioRoute(playerViewModel, navController::navigate, { navController.popBackStack() }) { studio, links ->
+                                com.alananasss.kittytune.ui.studio.StudioTracksScreen(studio, links, access)
+                            }
+                        }
+
+                        clippedComposable(
+                            "studio_insights/{metric}/{window}/{trackId}/{title}",
+                            listOf(navArgument("metric") { type = NavType.StringType }, navArgument("window") { type = NavType.StringType }, navArgument("trackId") { type = NavType.LongType }, navArgument("title") { type = NavType.StringType }),
+                        ) {
+                            val metric = com.alananasss.kittytune.data.studio.StudioMetric.entries.firstOrNull { entry -> entry.name == it.arguments?.getString("metric") } ?: com.alananasss.kittytune.data.studio.StudioMetric.PLAYS
+                            val window = com.alananasss.kittytune.data.studio.StudioWindow.entries.firstOrNull { entry -> entry.name == it.arguments?.getString("window") } ?: com.alananasss.kittytune.data.studio.StudioWindow.DAYS_7
+                            com.alananasss.kittytune.ui.studio.StudioRoute(playerViewModel, navController::navigate, { navController.popBackStack() }) { studio, links ->
+                                // Navigation has decoded the title already; only its mark is left to take off.
+                                com.alananasss.kittytune.ui.studio.InsightsScreen(studio, links, metric, window, it.arguments?.getLong("trackId") ?: 0L, it.arguments?.getString("title").orEmpty().removePrefix("-"))
+                            }
                         }
 
                         clippedComposable("music_import") {
@@ -2233,6 +2286,17 @@ fun MainScreen(
                         clippedComposable("appearance_settings") {
                             AppearanceSettingsScreen(
                                 onNavigateToAppIconSettings = { navController.navigate("app_icon_settings") },
+                                onBackClick = { navController.popBackStack() },
+                            )
+                        }
+
+                        clippedComposable("widget_settings") {
+                            com.alananasss.kittytune.ui.profile.WidgetSettingsScreen(
+                                onNavigateToWidgetConfig = {
+                                    val intent = android.content.Intent(context, com.alananasss.kittytune.ui.widget.WidgetConfigActivity::class.java)
+                                    context.startActivity(intent)
+                                },
+                                onNavigateToPetSettings = { navController.navigate("pet_settings") },
                                 onBackClick = { navController.popBackStack() },
                             )
                         }
@@ -2515,6 +2579,11 @@ fun MainScreen(
                                 onNavigateToLogin = { navController.navigate(Screen.Login.route) },
                                 onNavigateToProfile = { userId ->
                                     navController.navigate("profile/$userId")
+                                },
+                                onNavigateToNotifications = { navController.navigate("notifications") },
+                                onAccountDeleted = {
+                                    navController.navigate(Screen.Welcome.route) { popUpTo(0) { inclusive = true } }
+                                    homeViewModel.loadData()
                                 }
                             )
                         }
@@ -2838,6 +2907,12 @@ fun MainScreen(
                         playlistSharing = menuPlaylist.sharing,
                         isAlbum = menuPlaylist.isRealAlbum,
                         playlistAuthorName = menuPlaylist.user?.username,
+                        repostableId = menuPlaylist.id.takeIf {
+                            val owner = menuPlaylist.user?.id ?: 0L
+                            val link = menuPlaylist.permalinkUrl.orEmpty()
+                            owner > 0L && owner != playerViewModel.currentUserId && link.contains("soundcloud.com/") &&
+                                !link.contains("artist-stations") && !link.contains("track-stations")
+                        },
                     )
                     Spacer(Modifier.height(32.dp))
                 }
@@ -2947,6 +3022,7 @@ fun MainScreen(
                     },
                     onAchievementsClick = { navController.navigate("achievements") },
                     onListeningStatsClick = { navController.navigate("listening_stats") },
+                    onAlarmsClick = { navController.navigate("alarms") },
                     onKittyPetClick = { navController.navigate("pet_settings") },
                     onYearlyPlaybackClick = { navController.navigate("wrapped_hub") },
                     onMessagesClick = { navController.navigate("conversations") },
@@ -2969,6 +3045,10 @@ fun MainScreen(
         }
 
 
+
+        if (com.alananasss.kittytune.ui.account.AccountFarewell.shown) {
+            com.alananasss.kittytune.ui.account.AccountDeletedDialog { com.alananasss.kittytune.ui.account.AccountFarewell.shown = false }
+        }
 
         if (showCompletionScreen) {
             UltimateCompletionOverlay(onDismiss = { showCompletionScreen = false })
@@ -3060,6 +3140,9 @@ fun MainScreen(
         // "Like everything" asks for confirmation no matter where the request comes from (album or playlist):
         // a single host here, above the window.
         com.alananasss.kittytune.ui.library.LikeAllPromptHost()
+        com.alananasss.kittytune.ui.library.PlaylistRepostHost()
+        com.alananasss.kittytune.ui.library.CopyPlaylistHost()
+        com.alananasss.kittytune.ui.library.DownloadPromptHost()
 
         // "Eat this playlist": the snake game, asked from any playlist menu or the wave card,
         // one host above the window.
@@ -3210,6 +3293,7 @@ fun MainScreen(
         }
 
         com.alananasss.kittytune.ui.messages.SendToOverlay(playerViewModel.currentUserId)
+        }
     }
 }
 

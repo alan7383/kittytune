@@ -314,6 +314,9 @@
                         Log.e(TAG, "Error checking local file", e)
                     }
                     if (track.playbackKey().source == "local") return@run null
+                    if (!forDownload && !com.alananasss.kittytune.utils.NetworkUtils.isInternetAvailable(context)) {
+                        OfflineBackup.stream(context, track)?.let { return@run it }
+                    }
                     if (isYoutubeTrack(track)) {
                         Log.d(TAG, "Resolving YouTube track: ${track.title}")
                         val url = resolveFromYoutubeDirect(context, track)
@@ -455,10 +458,11 @@
                     }
                 }
 
-                if (!forDownload) {
-                    resolved?.let { com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.onStreamSource(track.id, it.source) }
-                }
-                resolved
+                if (forDownload) return@withContext resolved
+                // A network that is there but answers nothing is as good as none.
+                val playable = resolved?.also { OfflineBackup.remember(context, track, it) } ?: OfflineBackup.stream(context, track)
+                playable?.let { com.alananasss.kittytune.data.network.SoundCloudTelemetryTracker.onStreamSource(track.id, it.source) }
+                playable
             }
         }
 
@@ -887,7 +891,10 @@
             // capability: the API policy and license server enforce account entitlement.
             val allowDrm = !forceHighQualityNonDrm && isWidevineSupported &&
                 (!forDownload || prefs.getDownloadDrmStreamsEnabled())
-            val candidates = buildTranscodingCandidates(transcodings, qualityPref, forDownload, allowDrm)
+            val candidates = buildTranscodingCandidates(
+                transcodings, qualityPref, forDownload, allowDrm,
+                bestProtectedPlays = ProtectedRenditions.canPlayBest(context),
+            )
 
             if (candidates.isEmpty()) {
                 Log.w(TAG, "Track ${trackToUse.id} — no matching transcoding found!")
@@ -928,12 +935,11 @@
                     streamInfoResponse = streamClient.newCall(buildStreamInfoRequest(urlWithParams, token)).execute()
 
                     if (!streamInfoResponse.isSuccessful && streamInfoResponse.code !in 300..399 && isAuthFailure(streamInfoResponse.code)) {
-                        Log.w(TAG, "Track ${track.id} — auth failure (${streamInfoResponse.code}), refreshing token...")
-                        val refreshedToken = SessionManager.awaitFreshAccessToken(
-                            context = context,
-                            staleToken = token,
-                            force = true
-                        )
+                        Log.w(TAG, "Track ${track.id} — refused (${streamInfoResponse.code})")
+                        // A 403 is about this track, not about the session.
+                        val refreshedToken = if (streamInfoResponse.code == 401) {
+                            SessionManager.awaitFreshAccessToken(context = context, staleToken = token, force = true)
+                        } else token
 
                         if (!refreshedToken.isNullOrEmpty() && refreshedToken != token) {
                             streamInfoResponse.close()
@@ -1119,7 +1125,7 @@
 
             val oauthToken = kotlinx.coroutines.runBlocking { SessionManager.awaitFreshAccessToken(context) }
             var (code, token) = request(oauthToken)
-            if (token == null && isAuthFailure(code)) {
+            if (token == null && code == 401) {
                 val refreshed = kotlinx.coroutines.runBlocking {
                     SessionManager.awaitFreshAccessToken(context, staleToken = oauthToken, force = true)
                 }
@@ -1170,7 +1176,8 @@
             transcodings: List<com.alananasss.kittytune.domain.Transcoding>,
             qualityPref: String,
             forDownload: Boolean,
-            allowDrm: Boolean
+            allowDrm: Boolean,
+            bestProtectedPlays: Boolean = true,
         ): List<com.alananasss.kittytune.domain.Transcoding> {
             val candidates = mutableListOf<com.alananasss.kittytune.domain.Transcoding>()
             // Exclude snipped transcodings so preview teasers (~30s) are never played as full tracks
@@ -1214,13 +1221,15 @@
                 // SoundCloud only includes Widevine PSSH in ctr-encrypted-hls manifests
                 // (cbc-encrypted-hls is FairPlay for Apple).
                 val cencPresets = if (qualityPref == "LOW") listOf("aac_96k", "aac_160k", "abr_sq") else listOf("aac_256k", "aac_160k", "aac_96k", "abr_sq")
+                    .filter { bestProtectedPlays || it != ProtectedRenditions.BEST }
                 for (preset in cencPresets) {
                     playableTranscodings.filter { it.preset == preset && it.format?.protocol == "ctr-encrypted-hls" }.forEach {
                         if (it !in candidates) candidates.add(it)
                     }
                 }
-                // Retain new presets, but never select FairPlay's CBC rendition.
-                playableTranscodings.filter { it.format?.protocol == "ctr-encrypted-hls" }.forEach {
+                // Retain new presets, but never select FairPlay's CBC rendition. The best one is among them when
+                // this device cannot play it: last, for the song that has no other.
+                playableTranscodings.filter { it.format?.protocol == "ctr-encrypted-hls" }.sortedBy { it.preset == ProtectedRenditions.BEST }.forEach {
                     if (it !in candidates) candidates.add(it)
                 }
             }

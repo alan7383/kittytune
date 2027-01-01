@@ -34,7 +34,6 @@ import com.alananasss.kittytune.ui.common.SettingsScaffold
 import com.alananasss.kittytune.ui.common.SettingsGroupTitle
 import com.alananasss.kittytune.ui.common.AutoScrollToHighlightedItem
 import com.alananasss.kittytune.ui.common.getSettingsShape
-import com.my.kizzy.rpc.KizzyRPC
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,16 +86,6 @@ fun DiscordSettingsScreen(
                     prefs.setDiscordAvatarUrl(me.avatarUrl)
                     com.alananasss.kittytune.data.together.Together.discordAvatarUrl = me.avatarUrl
                 }
-            } else if (username.isNullOrEmpty()) {
-                val res = withContext(Dispatchers.IO) { KizzyRPC.getUserInfo(token!!) }
-                if (res.isSuccess) {
-                    val info = res.getOrNull()
-                    val uname = info?.name?.ifBlank { null } ?: info?.username
-                    if (!uname.isNullOrEmpty()) {
-                        prefs.setDiscordUsername(uname)
-                        username = uname
-                    }
-                }
             }
         }
     }
@@ -145,19 +134,13 @@ fun DiscordSettingsScreen(
                         tokenLoading = true
                         scope.launch {
                             val me = DiscordRemoteAuthManager.fetchDiscordMe(clean)
-                            val userInfoResult = if (me == null) {
-                                withContext(Dispatchers.IO) {
-                                    KizzyRPC.getUserInfo(clean)
-                                }
-                            } else null
                             tokenLoading = false
-                            if (me != null || userInfoResult?.isSuccess == true) {
-                                val info = userInfoResult?.getOrNull()
-                                val uname = me?.username ?: info?.name?.ifBlank { null } ?: info?.username
+                            if (me != null) {
+                                val uname = me.username
                                 prefs.setDiscordToken(clean)
                                 uname?.let { prefs.setDiscordUsername(it) }
-                                prefs.setDiscordAvatarUrl(me?.avatarUrl)
-                                com.alananasss.kittytune.data.together.Together.discordAvatarUrl = me?.avatarUrl
+                                prefs.setDiscordAvatarUrl(me.avatarUrl)
+                                com.alananasss.kittytune.data.together.Together.discordAvatarUrl = me.avatarUrl
                                 prefs.setDiscordRpcEnabled(true)
                                 token = clean
                                 username = uname

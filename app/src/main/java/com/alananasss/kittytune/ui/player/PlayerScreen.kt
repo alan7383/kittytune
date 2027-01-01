@@ -1,6 +1,10 @@
 package com.alananasss.kittytune.ui.player
 
+import androidx.compose.material.icons.rounded.BarChart
+import com.alananasss.kittytune.data.RepostRepository
 import androidx.compose.foundation.clickable
+import com.alananasss.kittytune.ui.player.cover.MusicVideoBackground
+import com.alananasss.kittytune.ui.player.cover.rememberMusicVideo
 import com.alananasss.kittytune.ui.player.lyrics.lyricsSwitchTransitionSpec
 import com.alananasss.kittytune.ui.common.EmojiImage
 import com.alananasss.kittytune.ui.common.EmojiText
@@ -1058,7 +1062,8 @@ fun NewPlayerScreen(
     }
     val backgroundStyle = viewModel.fullPlayerBgStyle
     val fadeUiEnabled by prefs.getAnimatedCoversFadeUiFlow().collectAsState(initial = prefs.getAnimatedCoversFadeUiEnabled())
-    val backdropAnimatedUrl = if (fadeUiEnabled) {
+    val musicVideo = rememberMusicVideo(viewModel, covered = viewModel.showLyricsSheet || viewModel.showNightScreen)
+    val backdropAnimatedUrl = if (fadeUiEnabled && !musicVideo.isShowing) {
         viewModel.currentAnimatedCoverTallUrl ?: viewModel.currentAnimatedCoverUrl
     } else null
     var showLyricsButtonEnabled by remember { mutableStateOf(prefs.getShowLyricsButtonEnabled()) }
@@ -1224,7 +1229,7 @@ fun NewPlayerScreen(
                     artworkUrl = track.fullResArtwork,
                     modifier = Modifier.fillMaxSize(),
                     motionSuppressed = viewModel.showNightScreen,
-                    animate = viewModel.uiIsPlaying
+                    animate = viewModel.uiIsPlaying && !musicVideo.isShowing
                 ) {
                     AsyncImage(
                         model = track.fullResArtwork,
@@ -1256,6 +1261,11 @@ fun NewPlayerScreen(
                 )
             }
         }
+        MusicVideoBackground(
+            musicVideo,
+            viewModel,
+            scrim = if (isBlurMode) Color.Black else MaterialTheme.colorScheme.background,
+        )
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val windowSizeInfo = rememberWindowSizeInfo(maxWidth, maxHeight)
@@ -1909,7 +1919,7 @@ fun PlayerHeader(
     subContentColor: Color,
     accentColor: Color
 ) {
-    val context = viewModel.currentContext
+    val context = viewModel.uiCurrentContext
 
     val textShadow = androidx.compose.ui.graphics.Shadow(
         color = Color.Black.copy(alpha = 0.5f),
@@ -2192,35 +2202,62 @@ fun SelectArtistDialog(
     )
 }
 
+@Composable
+private fun RepostCaptionField(caption: String, onChange: (String) -> Unit) {
+    val maxChars = 140
+    OutlinedTextField(
+        value = caption,
+        onValueChange = { if (it.length <= maxChars || it.length < caption.length) onChange(it) },
+        placeholder = { Text(stringResource(R.string.dialog_repost_caption_hint)) },
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+        ),
+        trailingIcon = {
+            Text(
+                text = "${caption.length}/$maxChars",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+        }
+    )
+}
+
+/** One's own repost: its words can be changed, or the repost taken back. */
+@Composable
+internal fun OwnRepostDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit, onRemove: () -> Unit) {
+    var caption by remember(current) { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.repost_caption_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RepostCaptionField(caption) { caption = it }
+                TextButton(
+                    onClick = onRemove,
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.repost_remove)) }
+            }
+        },
+        confirmButton = { Button(onClick = { onSave(caption) }, shapes = ButtonDefaults.shapes(), enabled = caption.trim() != current.trim()) { Text(stringResource(R.string.btn_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.btn_cancel)) } },
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RepostDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var caption by remember { mutableStateOf("") }
-    val maxChars = 140
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.dialog_repost_title)) },
         text = {
             Column {
-                OutlinedTextField(
-                    value = caption,
-                    onValueChange = { if (it.length <= maxChars) caption = it },
-                    placeholder = { Text(stringResource(R.string.dialog_repost_caption_hint)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                    ),
-                    trailingIcon = {
-                        Text(
-                            text = "${caption.length}/$maxChars",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(end = 8.dp)
-                        )
-                    }
-                )
+                RepostCaptionField(caption) { caption = it }
             }
         },
         confirmButton = { Button(onClick = { onConfirm(caption) }) { Text(stringResource(R.string.dialog_repost_confirm)) } },
@@ -2439,7 +2476,7 @@ fun MenuSheetContent(viewModel: PlayerViewModel) {
 
     val isReposted = viewModel.isTrackReposted(track.id)
     var showRepostDialog by remember { mutableStateOf(false) }
-    var showDeleteRepostConfirm by remember { mutableStateOf(false) }
+    var showOwnRepost by remember { mutableStateOf(false) }
 
     val isSpotify = track.source == "spotify" || track.user?.urn?.startsWith("spotify") == true
 
@@ -2475,24 +2512,13 @@ fun MenuSheetContent(viewModel: PlayerViewModel) {
             })
     }
 
-    if (showDeleteRepostConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteRepostConfirm = false },
-            title = { Text(stringResource(R.string.dialog_repost_delete_title)) },
-            text = { Text(stringResource(R.string.dialog_repost_delete_msg)) },
-            confirmButton = {
-                TextButton(onClick = { viewModel.deleteRepost(track.id); showDeleteRepostConfirm = false; viewModel.showMenuSheet = false
-                }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                    Text(
-                        stringResource(R.string.btn_delete)
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = hapticAction(HapticKind.UI) {
-                    showDeleteRepostConfirm = false
-                }) { Text(stringResource(R.string.btn_cancel)) }
-            }
+    if (showOwnRepost) {
+        val captions by RepostRepository.repostCaptions.collectAsState()
+        OwnRepostDialog(
+            current = captions[track.id].orEmpty(),
+            onDismiss = { showOwnRepost = false },
+            onSave = { RepostRepository.editRepostCaption(track.id, it); showOwnRepost = false; viewModel.showMenuSheet = false },
+            onRemove = { viewModel.deleteRepost(track.id); showOwnRepost = false; viewModel.showMenuSheet = false },
         )
     }
 
@@ -2583,7 +2609,7 @@ fun MenuSheetContent(viewModel: PlayerViewModel) {
                 )
             }
         }
-        if (!isLocalFile && track.source != "youtube" && !isSpotify) {
+        if (track.hasSoundCloudComments()) {
             add(
                 DockOptionItem(
                     Icons.AutoMirrored.Rounded.Comment,
@@ -2598,7 +2624,7 @@ fun MenuSheetContent(viewModel: PlayerViewModel) {
                         Icons.Rounded.Repeat,
                         stringResource(R.string.menu_reposted),
                         id = "repost"
-                    ) { withInternet { showDeleteRepostConfirm = true } })
+                    ) { withInternet { showOwnRepost = true } })
             } else {
                 add(DockOptionItem(Icons.Rounded.Repeat, stringResource(R.string.menu_repost), id = "repost") {
                     withInternet { showRepostDialog = true }
@@ -2623,6 +2649,15 @@ fun MenuSheetContent(viewModel: PlayerViewModel) {
                     id = "edit_track"
                 ) {
                     withInternet { viewModel.navigateToEditTrack(track) }
+                }
+            )
+            add(
+                DockOptionItem(
+                    Icons.Rounded.BarChart,
+                    stringResource(R.string.menu_track_insights),
+                    id = "track_insights"
+                ) {
+                    withInternet { viewModel.navigateToTrackInsights(track) }
                 }
             )
         }
@@ -2762,6 +2797,16 @@ fun MenuSheetContent(viewModel: PlayerViewModel) {
             // needs a playhead to mark from (issue #33).
             add(
                 DockOptionItem(
+                    Icons.Rounded.Alarm,
+                    stringResource(R.string.alarm_wake_up_with),
+                    id = "alarm"
+                ) {
+                    viewModel.showMenuSheet = false
+                    com.alananasss.kittytune.data.alarm.AlarmCenter.draftSource.value = com.alananasss.kittytune.ui.alarm.AlarmLibrary.source(track)
+                    viewModel.navigateToPlaylistId = "alarms"
+                })
+            add(
+                DockOptionItem(
                     Icons.Rounded.ContentCut,
                     stringResource(R.string.trim_title),
                     id = "trim"
@@ -2789,6 +2834,13 @@ fun MenuSheetContent(viewModel: PlayerViewModel) {
             val blockedArtistIds by com.alananasss.kittytune.data.BlockManager.blockedArtistIdsFlow.collectAsState()
             val isArtistBlocked = artistId?.let { it in blockedArtistIds } ?: false
             val context = LocalContext.current
+            if (track.hasSoundCloudComments() && viewModel.currentUserId != 0L && artistId != viewModel.currentUserId) {
+                val links = androidx.compose.ui.platform.LocalUriHandler.current
+                add(DockOptionItem(Icons.Rounded.Flag, stringResource(R.string.menu_report), id = "report") {
+                    viewModel.showMenuSheet = false
+                    links.openUri(reportUrl(viewModel.currentUserId, "soundcloud:tracks:$trackId", track.secretToken))
+                })
+            }
             add(
                 DockOptionItem(
                     if (isTrackBlocked) Icons.Rounded.VisibilityOff else Icons.Rounded.Block,
@@ -2875,7 +2927,11 @@ fun MenuSheetContent(viewModel: PlayerViewModel) {
     val hiddenMenuTiles = remember(viewModel.showMenuSheet) { menuPrefs.getHiddenMenuTiles(com.alananasss.kittytune.data.local.PlayerPreferences.MENU_TRACK) }
     val menuOrder = remember(viewModel.showMenuSheet) { menuPrefs.getMenuTileOrder(com.alananasss.kittytune.data.local.PlayerPreferences.MENU_TRACK) }
     val arrangedGridItems = remember(gridItems, hiddenMenuTiles, menuOrder) {
-        com.alananasss.kittytune.ui.player.MenuTiles.arrange(gridItems, menuOrder, hiddenMenuTiles) { it.id }
+        com.alananasss.kittytune.ui.player.MenuTiles.arrange(
+            gridItems,
+            com.alananasss.kittytune.ui.player.MenuTiles.withNewTiles(com.alananasss.kittytune.data.local.PlayerPreferences.MENU_TRACK, menuOrder),
+            hiddenMenuTiles,
+        ) { it.id }
     }
 
     LazyVerticalGrid(
@@ -3047,6 +3103,9 @@ fun ChoosePlaylistContent(
     var showCreateInput by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var holding by remember(singleTrack?.id) { mutableStateOf(emptySet<Long>()) }
+    LaunchedEffect(singleTrack?.id) {
+        com.alananasss.kittytune.data.DownloadManager.trackPutBack.collect { if (it.track.id == singleTrack?.id) holding = holding + it.playlistId }
+    }
     LaunchedEffect(singleTrack?.id, bulkTracks == null) {
         if (singleTrack != null && bulkTracks == null) holding = DownloadManager.playlistsHolding(singleTrack.id)
     }
@@ -4585,8 +4644,12 @@ fun WaveformPlayerProgress(
                     )
                 }
             }
-            if (matchingUser != null) {
-                viewModel.activeWaveformReaction = matchingUser
+            // Those lists only hold the latest people: the rest of the track has its emoji asked for by the minute.
+            val passing = matchingUser ?: viewModel.uiCurrentTrack?.takeIf { viewModel.uiIsPlaying && it.hasSoundCloudComments() }
+                ?.let { viewModel.reactionMoments.at(it.id, currentSecond) }
+                ?.let { PlayerViewModel.WaveformReactionParticle(emoji = it, avatarUrl = null, timestamp = currentSecond * 1000L) }
+            if (passing != null) {
+                viewModel.activeWaveformReaction = passing
             }
         }
     }
@@ -5278,12 +5341,8 @@ private fun PlayerSlotButton(
 ) {
     val view = LocalView.current
     val currentTrack = viewModel.uiCurrentTrack
-    val isSpotifyCurrent = currentTrack?.let {
-        it.source == "spotify" || it.user?.urn?.startsWith("spotify") == true || it.artists?.isNotEmpty() == true
-    } ?: false
-    val isYoutubeCurrent = currentTrack?.source == "youtube"
 
-    val effectiveSlot = if ((isSpotifyCurrent || isYoutubeCurrent) && slot == PlayerActionButtonSlot.COMMENTS) {
+    val effectiveSlot = if (currentTrack?.hasSoundCloudComments() == false && slot == PlayerActionButtonSlot.COMMENTS) {
         PlayerActionButtonSlot.AUDIO_FX
     } else {
         slot
@@ -9619,29 +9678,27 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
     val context = LocalContext.current
     val myId = viewModel.currentUserId
     val isGuest = myId == 0L
-    val replyingTo = viewModel.replyingToComment
     val targetTrack = viewModel.selectedTrackForSheet ?: viewModel.uiCurrentTrack
-    var commentText by remember(targetTrack?.id) { viewModel.commentDraft(targetTrack?.id ?: 0L) }
+    val composer = remember(targetTrack?.id) { SheetCommentComposer(viewModel.commentDraft(targetTrack?.id ?: 0L)) }
+    val replyingTo = composer.reply
+    val commentText = composer.text
     var commentToDelete by remember { mutableStateOf<Comment?>(null) }
     val commentSort = viewModel.commentSort
-    val tabs = remember { CommentSort.values() }
+    val tabs = viewModel.popularComments.sorts
     var isSortMenuExpanded by remember { mutableStateOf(false) }
 
     var isViewingReactions by remember { mutableStateOf(false) }
     var selectedReactionTabIndex by remember { mutableIntStateOf(0) }
-    val reactionEmojis = remember { listOf("🔥", "👏", "🥹", "❤️") }
 
     LaunchedEffect(targetTrack?.id) {
         targetTrack?.let {
-            viewModel.bindCommentsComposer(it.id)
             viewModel.loadTrackReactions(it.id)
             viewModel.loadComments(refresh = true, specificTrack = it)
         }
     }
 
-    val allStandardEmojis = remember { listOf("🔥", "👏", "🥹", "❤️") }
     val availableEmojis = remember(viewModel.trackReactionCounts) {
-        val list = allStandardEmojis.filter { emoji -> (viewModel.trackReactionCounts[emoji] ?: 0) > 0 }
+        val list = shownReactions(viewModel.trackReactionCounts).filter { emoji -> (viewModel.trackReactionCounts[emoji] ?: 0) > 0 }
         if (list.isNotEmpty()) list else listOf("🔥")
     }
     val safeTabIndex = selectedReactionTabIndex.coerceIn(0, (availableEmojis.size - 1).coerceAtLeast(0))
@@ -9655,14 +9712,6 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
         }
     }
 
-    LaunchedEffect(replyingTo) {
-        if (replyingTo != null) {
-            val username = replyingTo.user?.username ?: ""
-            if (username.isNotBlank() && !commentText.startsWith("@$username")) {
-                commentText = com.alananasss.kittytune.data.network.sanitizeCommentInput("@$username ")
-            }
-        }
-    }
     val isPosting = viewModel.isPostingComment
 
     val organizedComments = remember(comments.toList()) {
@@ -9670,7 +9719,14 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
     }
 
     commentToDelete?.let { comment ->
-        DeleteCommentDialog(onConfirm = { viewModel.deleteComment(comment) }, onClose = { commentToDelete = null })
+        DeleteCommentDialog(
+            onConfirm = {
+                viewModel.deleteComment(comment) {
+                    if (composer.reply?.id == comment.id) composer.cancel()
+                }
+            },
+            onClose = { commentToDelete = null },
+        )
     }
 
     if (isViewingReactions) {
@@ -9695,12 +9751,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                    PrimaryTabRow(
-                        selectedTabIndex = safeTabIndex,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                        divider = {}
-                    ) {
+                    val emojiTabs: @Composable () -> Unit = {
                         availableEmojis.forEachIndexed { index, emoji ->
                             Tab(
                                 selected = safeTabIndex == index,
@@ -9709,6 +9760,19 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                             )
                         }
                     }
+                    if (availableEmojis.size <= 5) PrimaryTabRow(
+                        selectedTabIndex = safeTabIndex,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        divider = {},
+                        tabs = emojiTabs
+                    ) else PrimaryScrollableTabRow(
+                        selectedTabIndex = safeTabIndex,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        divider = {},
+                        tabs = emojiTabs
+                    )
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                 }
             },
@@ -9735,6 +9799,9 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                     contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
                 ) {
                     items(items = apiUsers, key = { it.id }) { item ->
+                        if (item.id == apiUsers.last().id) LaunchedEffect(apiUsers.size) {
+                            targetTrack?.let { viewModel.loadMoreReactionUsers(it.id, currentEmoji) }
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -9897,12 +9964,14 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            val targetUser = replyingTo?.user?.username?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.comment_anonymous)
                             Text(
-                                text = stringResource(R.string.comment_replying_to, replyingTo?.user?.username ?: ""),
+                                text = stringResource(R.string.comment_replying_to, targetUser),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             ); IconButton(
-                            onClick = { viewModel.cancelReplying(); commentText = "" },
+                            onClick = { composer.cancel(); viewModel.clearCommentsActionError() },
                             modifier = Modifier.size(24.dp)
                         ) { Icon(Icons.Default.Close, null, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
                         }
@@ -9950,7 +10019,7 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                                     value = commentText,
                                     onValueChange = {
                                         viewModel.clearCommentsActionError()
-                                        commentText = com.alananasss.kittytune.data.network.sanitizeCommentInput(it)
+                                        composer.text = com.alananasss.kittytune.data.network.sanitizeCommentInput(it)
                                     },
                                     placeholder = { Text(if (replyingTo != null) "Write a reply..." else stringResource(R.string.add_comment_hint)) },
                                     modifier = Modifier.weight(1f),
@@ -9966,14 +10035,22 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                                     keyboardActions = KeyboardActions(onSend = {
                                         val target = targetTrack
-                                        if (target != null) viewModel.postComment(commentText, null, target)
+                                        if (target != null && commentText.isNotBlank()) {
+                                            viewModel.postComment(commentText, null, target, reply = replyingTo) {
+                                                composer.sent(replyingTo)
+                                            }
+                                        }
                                     })
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 IconButton(
                                     onClick = hapticAction(HapticKind.UI) {
                                         val target = targetTrack
-                                        if (target != null) viewModel.postComment(commentText, null, target)
+                                        if (target != null && commentText.isNotBlank()) {
+                                            viewModel.postComment(commentText, null, target, reply = replyingTo) {
+                                                composer.sent(replyingTo)
+                                            }
+                                        }
                                     },
                                     enabled = !isPosting && commentText.isNotBlank(),
                                     modifier = Modifier.size(48.dp).background(
@@ -10196,6 +10273,12 @@ fun CommentsSheetContent(viewModel: PlayerViewModel, onClose: () -> Unit) {
                         myId = myId,
                         isGuest = isGuest,
                         onDeleteComment = { commentToDelete = it },
+                        onReply = {
+                            if (!isPosting) {
+                                viewModel.clearCommentsActionError()
+                                composer.start(it)
+                            }
+                        },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)
                     )
                 }
@@ -10222,6 +10305,7 @@ fun CommentThreadCard(
     myId: Long = viewModel.currentUserId,
     isGuest: Boolean = (myId == 0L),
     onDeleteComment: (Comment) -> Unit = {},
+    onReply: ((Comment) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     CommentItemUI(
@@ -10231,6 +10315,7 @@ fun CommentThreadCard(
         isGuest = isGuest,
         isReply = false,
         onDeleteComment = onDeleteComment,
+        onReply = onReply,
         modifier = modifier
     )
 }
@@ -10243,6 +10328,7 @@ fun CommentItemUI(
     isGuest: Boolean = (myId == 0L),
     isReply: Boolean = false,
     onDeleteComment: (Comment) -> Unit = {},
+    onReply: ((Comment) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (isReply) {
@@ -10252,7 +10338,8 @@ fun CommentItemUI(
             myId = myId,
             isGuest = isGuest,
             isReply = true,
-            onDeleteComment = onDeleteComment
+            onDeleteComment = onDeleteComment,
+            onReply = onReply
         )
     } else {
         Surface(
@@ -10267,7 +10354,8 @@ fun CommentItemUI(
                     myId = myId,
                     isGuest = isGuest,
                     isReply = false,
-                    onDeleteComment = onDeleteComment
+                    onDeleteComment = onDeleteComment,
+                    onReply = onReply
                 )
             }
         }
@@ -10281,7 +10369,8 @@ private fun CommentThread(
     myId: Long,
     isGuest: Boolean,
     isReply: Boolean,
-    onDeleteComment: (Comment) -> Unit
+    onDeleteComment: (Comment) -> Unit,
+    onReply: ((Comment) -> Unit)?
 ) {
     val avatar = if (isReply) 26.dp else 38.dp
     val folded = foldedComment(comment, viewModel)
@@ -10324,7 +10413,8 @@ private fun CommentThread(
                         viewModel = viewModel,
                         myId = myId,
                         isGuest = isGuest,
-                        onDelete = { onDeleteComment(comment) }
+                        onDelete = { onDeleteComment(comment) },
+                        onReply = onReply
                     )
                 }
             }
@@ -10343,14 +10433,17 @@ private fun CommentThread(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     comment.replies.orEmpty().forEach { reply ->
-                        CommentItemUI(
-                            comment = reply,
-                            viewModel = viewModel,
-                            myId = myId,
-                            isGuest = isGuest,
-                            isReply = true,
-                            onDeleteComment = onDeleteComment
-                        )
+                        androidx.compose.runtime.key(reply.id) {
+                            CommentItemUI(
+                                comment = reply,
+                                viewModel = viewModel,
+                                myId = myId,
+                                isGuest = isGuest,
+                                isReply = true,
+                                onDeleteComment = onDeleteComment,
+                                onReply = onReply
+                            )
+                        }
                     }
                     MoreReplies(comment, viewModel)
                 }
@@ -10443,7 +10536,8 @@ private fun CommentActions(
     viewModel: PlayerViewModel,
     myId: Long,
     isGuest: Boolean,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onReply: ((Comment) -> Unit)?
 ) {
     val loginToInteractMsg = stringResource(R.string.login_to_interact)
     val isMine = myId != 0L && comment.user?.id == myId
@@ -10480,6 +10574,7 @@ private fun CommentActions(
         CommentActionPill(
             onClick = hapticAction(HapticKind.UI) {
                 if (isGuest) viewModel.promptLoginForComment(loginToInteractMsg)
+                else if (onReply != null) onReply(comment)
                 else viewModel.startReplying(comment)
             },
             tint = if (isGuest) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f) else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -11226,6 +11321,13 @@ fun DetailsSheetContent(track: Track, onClose: () -> Unit, onOpenComments: () ->
                         onClick = hapticAction(HapticKind.UI) { viewModel.navigateToTrackDetails(track.id, 1) }
                     )
                 }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                ) {
+                    TrackHonoursPills(viewModel, track)
+                    TrackSupportPill(viewModel, track)
+                }
                 Spacer(Modifier.height(24.dp))
             }
             item {
@@ -11542,7 +11644,8 @@ fun OldPlayerScreen(
     }
     val backgroundStyle = viewModel.fullPlayerBgStyle
     val fadeUiEnabled by prefs.getAnimatedCoversFadeUiFlow().collectAsState(initial = prefs.getAnimatedCoversFadeUiEnabled())
-    val backdropAnimatedUrl = if (fadeUiEnabled) {
+    val musicVideo = rememberMusicVideo(viewModel, covered = viewModel.showLyricsSheet || viewModel.showNightScreen)
+    val backdropAnimatedUrl = if (fadeUiEnabled && !musicVideo.isShowing) {
         viewModel.currentAnimatedCoverTallUrl ?: viewModel.currentAnimatedCoverUrl
     } else null
     var showLyricsButtonEnabled by remember { mutableStateOf(prefs.getShowLyricsButtonEnabled()) }
@@ -11705,7 +11808,7 @@ fun OldPlayerScreen(
                     artworkUrl = track.fullResArtwork,
                     modifier = Modifier.fillMaxSize(),
                     motionSuppressed = viewModel.showNightScreen,
-                    animate = viewModel.uiIsPlaying
+                    animate = viewModel.uiIsPlaying && !musicVideo.isShowing
                 ) {
                     AsyncImage(
                         model = track.fullResArtwork,
@@ -11737,6 +11840,11 @@ fun OldPlayerScreen(
                 )
             }
         }
+        MusicVideoBackground(
+            musicVideo,
+            viewModel,
+            scrim = if (isBlurMode) Color.Black else MaterialTheme.colorScheme.background,
+        )
 
         // Orientation MUST come from the real layout constraints, not LocalConfiguration:
         // on several tablets Configuration keeps reporting the natural (landscape) width/height
@@ -13379,6 +13487,7 @@ fun PlayerQueueSideContent(viewModel: PlayerViewModel) {
     val queueState = viewModel.uiQueueState
     val currentTrack = viewModel.uiCurrentTrack
     val listState = rememberLazyListState()
+    val autoplayFrom = viewModel.rememberAutoplayStart()
 
     LaunchedEffect(currentTrack) {
         if (currentTrack != null && queueState.isNotEmpty()) {
@@ -13395,6 +13504,7 @@ fun PlayerQueueSideContent(viewModel: PlayerViewModel) {
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         itemsIndexed(queueState, key = { index, item -> "${item.id}_$index" }) { index, track ->
+            if (index == autoplayFrom) AutoplayHeader(viewModel, hasSongs = true, Modifier.padding(bottom = 4.dp))
             val isCurrent = track.id == currentTrack?.id
             Surface(
                 onClick = hapticAction(HapticKind.UI) { viewModel.skipToQueueItem(index) },
@@ -13443,6 +13553,9 @@ fun PlayerQueueSideContent(viewModel: PlayerViewModel) {
                     }
                 }
             }
+        }
+        if (autoplayFrom == queueState.size && queueState.isNotEmpty()) {
+            item(key = "queue_header_autoplay") { AutoplayHeader(viewModel, hasSongs = false) }
         }
     }
 }
@@ -13823,9 +13936,9 @@ fun PhoneLandscapePlayerView(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp
                     )
-                    if (viewModel.currentContext != null) {
+                    if (viewModel.uiCurrentContext != null) {
                         Text(
-                            text = viewModel.currentContext?.displayText ?: "",
+                            text = viewModel.uiCurrentContext?.displayText ?: "",
                             style = MaterialTheme.typography.labelSmall,
                             color = subContentColor,
                             maxLines = 1,
@@ -14744,7 +14857,7 @@ fun SoundCloudPlayerView(
                         StaticWaveformPlaceholder(track = pageTrack, viewModel = viewModel)
                     }
 
-                    if (showReactionsBar && !isSpotifyTrack && pageTrack.source != "youtube") {
+                    if (showReactionsBar && pageTrack.hasSoundCloudComments()) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Surface(
                             shape = RoundedCornerShape(28.dp),
@@ -14774,13 +14887,29 @@ fun SoundCloudPlayerView(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    listOf("🔥", "👏", "🥹", "❤️").forEach { emoji ->
+                                    // Two more at most, for the comment field to keep its room; the rest are in the list.
+                                    val creator = pageTrack.user?.id?.takeIf { it > 0L && it != viewModel.currentUserId }
+                                    LaunchedEffect(creator, isCurrentPage) { if (isCurrentPage) viewModel.artistSupport.load(creator) }
+                                    val offer = viewModel.artistSupport.offerOf(creator)
+                                    val freeSupport = prefs.getFreeSupportEmoji()
+                                    var showSupport by remember(pageTrack.id) { mutableStateOf(false) }
+                                    if (showSupport && offer != null && creator != null) SupportArtistDialog(
+                                        artist = pageTrack.user?.username.orEmpty(),
+                                        offer = offer,
+                                        opening = viewModel.artistSupport.opening,
+                                        onPay = { viewModel.supportArtist(creator, pageTrack.id, it) { showSupport = false } },
+                                        onClose = { showSupport = false },
+                                        onEmojiOnly = if (freeSupport) ({ showSupport = false; viewModel.sendQuickReaction(SUPPORT_REACTION, pageTrack) }) else null,
+                                    )
+                                    // 💸 is there for an artist who takes support, and for those who send it unpaid.
+                                    val support = listOf(SUPPORT_REACTION).filter { offer != null || freeSupport }
+                                    (viewModel.reactionsFor(pageTrack.id).filter { it != SUPPORT_REACTION }.take(5 - support.size) + support).forEach { emoji ->
                                         EmojiImage(
                                             emoji,
                                             size = 22.dp,
                                             modifier = Modifier.clickable {
                                                 view.performAppHaptic(HapticFeedbackConstants.CLOCK_TICK)
-                                                viewModel.toggleQuickReaction(emoji, pageTrack)
+                                                if (emoji == SUPPORT_REACTION && offer != null) showSupport = true else viewModel.sendQuickReaction(emoji, pageTrack)
                                             }
                                         )
                                     }
@@ -14804,7 +14933,7 @@ fun SoundCloudPlayerView(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 slots.forEach { slot ->
-                    val effectiveSlot = if ((isSpotifyTrack || pageTrack.source == "youtube") && slot == PlayerActionButtonSlot.COMMENTS) {
+                    val effectiveSlot = if (!pageTrack.hasSoundCloudComments() && slot == PlayerActionButtonSlot.COMMENTS) {
                         if (!slots.contains(PlayerActionButtonSlot.AUDIO_FX)) {
                             PlayerActionButtonSlot.AUDIO_FX
                         } else if (!slots.contains(PlayerActionButtonSlot.LYRICS)) {

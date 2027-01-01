@@ -1,7 +1,6 @@
 package com.alananasss.kittytune.ui.navigation
 
 import android.graphics.Path
-import android.os.Build
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.Interpolator
 import android.view.animation.PathInterpolator
@@ -28,9 +27,6 @@ import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -39,14 +35,15 @@ import kotlin.math.min
 /**
  * Faithful port of AyuGram's back-navigation animations.
  *
- * Sources — decompiled from `vanilla-AyuGram-full-20261005.apk`, code only:
- *  - `com.exteragram.messenger.utils.ui.PredictiveBackAnimationHelper` (classes.dex)
+ * Sources — AyuGram 13.5.0 (74949), checked against the bytecode where the decompiler gave up
+ * (`drawChild`, `onBackStarted`):
+ *  - `com.exteragram.messenger.utils.ui.predictiveback.PredictiveBackAnimationHelper`
  *  - `org.telegram.ui.ActionBar.ActionBarLayout`, methods `onBackStarted`, `onBackProgress`,
  *    `onBackInvoked`, `onBackCancelled`, `animateBackEndAnimation`,
  *    `animatePredictiveBackEndAnimation`, `applySpringProgress`, `drawChild`, `dispatchDraw`,
- *    `setInnerTranslationX` (classes3.dex)
- *  - `org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT` (classes3.dex)
- *  - `org.telegram.messenger.Utilities.clamp/clamp01`, `AndroidUtilities.lerp/dp` (classes.dex)
+ *    `setInnerTranslationX`
+ *  - `org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT`
+ *  - `org.telegram.messenger.Utilities.clamp/clamp01`, `AndroidUtilities.lerp/dp`
  *
  * Constants are copied verbatim. The Android `PathInterpolator` / `DecelerateInterpolator` classes
  * are reused as-is so the curves are identical to AyuGram's (Material's "emphasized" easing is
@@ -58,15 +55,6 @@ internal object AyuBack {
 
     /** AyuGram ViewPagerFixed manual scroll duration: 320ms (`ViewPagerActivityPagerLayout.getManualScrollDuration() = 320L`). */
     const val TAB_SCROLL_DURATION_MS = 320
-
-    /**
-     * `drawChild()`, second scrim base alpha:
-     * `int i4 = ExteraConfig.getSpringSwipeback() ? 102 : 120;`
-     *
-     * `getSpringSwipeback()` is `transitionAnimation != DEFAULT`, and AyuGram ships
-     * `transitionAnimation = SPRING`, so the constant in use is **102**.
-     */
-    const val SPRING_SCRIM_BASE = 102f
 
     /** `ActionBarLayout.animatePredictiveBackEndAnimation(true)`: `max(120, progress * 220)`. */
     const val CANCEL_MIN_DURATION_MS = 120
@@ -82,19 +70,15 @@ internal object AyuBack {
     const val SPRING_STIFFNESS = 900f
     const val SPRING_DAMPING_RATIO = 1f
 
+    /**
+     * Where `SpringAnimation` calls the spring settled: `FloatValueHolder`'s minimum visible change
+     * (`1`) times `THRESHOLD_MULTIPLIER` (`0.75`). Compose's default of `0.01` would keep the
+     * transition, and everything that waits for its end, running well after it looks finished.
+     */
+    const val SPRING_VISIBILITY_THRESHOLD = 0.75f
+
     /** `AndroidUtilities.dp()` = `ceil(density * value)`. */
     fun dp(density: Float, value: Float): Float = ceil(density * value)
-
-    /** `AndroidUtilities.dpf2()` = `density * value` as a float (no `ceil`, unlike [dp]). */
-    fun dpf2(density: Float, value: Float): Float = if (value == 0f) 0f else density * value
-
-    /**
-     * `ActionBarLayout.drawChild` RTL (`isRightLayout`) branch: only the entering screen's
-     * *left* corners fade with the slide, as
-     * `Utilities.clamp01(abs((int) innerTranslationX) / dpf2(12))`.
-     */
-    fun pushRtlLeftFactor(density: Float, innerTranslationX: Float): Float =
-        clamp01(abs(innerTranslationX.toInt()).toFloat() / dpf2(density, 12f))
 
     /** `Utilities.clamp(value, upperBound, lowerBound)` = `max(min(value, upper), lower)`. */
     fun clamp(value: Float, upper: Float, lower: Float): Float {
@@ -312,39 +296,25 @@ internal class AyuPredictiveBackGeometry(
     }
 
     /**
-     * `ActionBarLayout.drawChild()`:
-     * `Color.argb((int) (getScrimAlpha(dark) * clamp((width - paddingRight) / width, 0f, 0.8f)), 0, 0, 0)`
-     * with `paddingRight = (int) innerTranslationX + getPaddingRight()`.
+     * `getScrimAlpha(boolean)`: `(int) ((dark ? 0.8f : 0.2f) * 255f * scrimAlphaMultiplier)`.
      *
-     * This is the *predictive* branch of `drawChild` (`newBackTransitions() && view == foreground`),
-     * and it is driven by `innerTranslationX`, which `applyPredictiveBackProgress` keeps at
-     * `getSlideDistance()` — so the dim tracks the finger and fades out while the gesture runs.
+     * While a gesture, its commit or its cancel runs (`newBackTransitions()`), `drawChild` paints
+     * exactly this: it does not depend on how far the screen has moved.
      */
-    fun scrimAlphaFraction(
-        isDark: Boolean,
-        innerTranslationX: Float,
-        multiplier: Float = scrimAlphaMultiplier
-    ): Float {
-        val base = ((if (isDark) 0.8f else 0.2f) * 255f * multiplier).toInt()
-        val width = startClosingRect.width()
-        val paddingRight = innerTranslationX.toInt()
-        val factor = AyuBack.clampMinMax((width - paddingRight) / width, 0f, 0.8f)
-        return (base * factor).toInt() / 255f
-    }
+    fun scrimAlpha(isDark: Boolean, multiplier: Float = scrimAlphaMultiplier): Float =
+        scrimAlpha255(isDark, multiplier) / 255f
 
     /**
-     * `getScrimAlpha(boolean)` alone, i.e. the full-screen scrim `drawChild` draws for the
-     * foreground view when no predictive gesture is running:
-     * `Color.argb((int) ((dark ? 0.8f : 0.2f) * 255f * scrimAlphaMultiplier), 0, 0, 0)`.
-     *
-     * That is the forward-open and the back-press spring: the screen underneath stays dimmed at a
-     * constant 0.8 (dark) / 0.2 (light) for the whole transition, and the fragment view that draws
-     * it is removed when the animation ends — so there is nothing to fade.
+     * The same scrim for the open and close springs (`springRouteBackgroundDrawable != null`):
+     * `(int) (getScrimAlpha(dark) * clamp((width - (int) innerTranslationX) / width, 0f, 0.8f))`.
      */
-    fun scrimAlpha(isDark: Boolean, multiplier: Float = scrimAlphaMultiplier): Float {
-        val base = ((if (isDark) 0.8f else 0.2f) * 255f * multiplier).toInt()
-        return base / 255f
+    fun springScrimAlpha(isDark: Boolean, width: Float, innerTranslationX: Float): Float {
+        val factor = AyuBack.clampMinMax((width - innerTranslationX.toInt()) / width, 0f, 0.8f)
+        return (scrimAlpha255(isDark, 1f) * factor).toInt() / 255f
     }
+
+    private fun scrimAlpha255(isDark: Boolean, multiplier: Float): Int =
+        ((if (isDark) 0.8f else 0.2f) * 255f * multiplier).toInt()
 
     /** Full-screen width the animation works with, i.e. `containerView.getMeasuredWidth()`. */
     val containerWidth: Float get() = startClosingRect.width()
@@ -398,20 +368,18 @@ internal class AyuScreenFrame(
     /** Pre-divided by [scale], like `getCornerRadius() / getClosingScale()`. */
     val cornerRadius: Float,
     val alpha: Float,
-    /** Only non-zero for the *foreground* screen; drawn *under* it, *over* the screen below. */
+    /**
+     * Only non-zero for the *foreground* screen. `drawChild` paints it over the whole layout just
+     * before that screen: on top of the screen below and of the gaps around it, untouched by either
+     * screen's translation, scale or clip.
+     */
     val scrimAlpha: Float,
     /**
      * The predictive paths do `canvas.translate(rect.left, rect.top); canvas.scale(s, s)`, i.e. they
      * scale about the top-left corner. The spring path instead uses `View.setScaleX/Y`, which
      * pivots on the view centre.
      */
-    val centerPivot: Boolean = false,
-    /**
-     * `ActionBarLayout.drawChild` only clips the containers to a rounded rect in the predictive
-     * (`zNewBackTransitions`) and pre-API-31 paths — on API 31+ the system already clips the window,
-     * so the spring path must not clip at all or you get visible cut-off corners.
-     */
-    val clip: Boolean = true
+    val centerPivot: Boolean = false
 ) {
     companion object {
         val Identity = AyuScreenFrame(0f, 0f, 1f, 0f, 1f, 0f)
@@ -555,13 +523,6 @@ internal class AyuBackState(
     private var cancelFrom = 0f
 
     /**
-     * `lambda$animatePredictiveBackEndAnimation$5`: the slide distance the commit starts from,
-     * captured in `animatePredictiveBackEndAnimation(false)` before the animator is started:
-     * `setInnerTranslationX(slideDistance + (width - slideDistance) * fraction)`.
-     */
-    private var commitStartSlideDistance = 0f
-
-    /**
      * Whether the closing screen must stay invisible once its animation is over.
      *
      * `AnimatedContent` keeps the popped destination composed for the whole length of its own
@@ -609,29 +570,51 @@ internal class AyuBackState(
         else -> AyuScreenRole.None
     }
 
-    fun isPushTarget(entryId: String): Boolean = entryId == pushEnteringEntryId
+    /**
+     * `dispatchDraw` fills the layout with the previous page's background (`getTransitionBackground`)
+     * before any screen; the lowest of the two screens is the one that paints it here.
+     */
+    fun drawsBackdrop(entryId: String): Boolean = phase != AyuBackPhase.Idle &&
+        (entryId == enteringEntryId || entryId == pushExitingEntryId)
+
+    /** The scrim an opening screen paints under itself, over the screen it covers. */
+    fun scrimBelow(entryId: String, isDark: Boolean): Float =
+        if (roleFor(entryId) == AyuScreenRole.PushEntering) {
+            frame(AyuScreenRole.PushEntering, isDark, entryId, isOnStack(entryId)).scrimAlpha
+        } else {
+            0f
+        }
+
+    /** The scrim a revealed screen paints over itself, under the one being dismissed. */
+    fun scrimAbove(entryId: String, isDark: Boolean): Float =
+        if (roleFor(entryId) == AyuScreenRole.Entering) {
+            frame(AyuScreenRole.Closing, isDark).scrimAlpha
+        } else {
+            0f
+        }
 
     /**
-     * Whether a back gesture may start now: only from [AyuBackPhase.Idle], and only when no
-     * navigation is still in flight (tap-then-swipe race — AyuGram's synchronous transition flag
-     * would already be set).
+     * Whether a back gesture may start now.
+     *
+     * `onBackStarted` ends a running commit or cancel (`backAnimator.end()`) and follows the new
+     * gesture, but turns it down while an open or close spring runs (`checkTransitionAnimation()`).
+     * A navigation that is still in flight (tap-then-swipe) counts as such a transition.
      */
     fun shouldStartGesture(liveStackIds: List<String>): Boolean =
-        phase == AyuBackPhase.Idle && liveStackIds == syncedStackIds
+        canInterruptWithGesture && liveStackIds == syncedStackIds
+
+    private val canInterruptWithGesture: Boolean
+        get() = phase == AyuBackPhase.Idle || phase == AyuBackPhase.Commit || phase == AyuBackPhase.Cancel
 
     /**
-     * Whether back input must be swallowed: in AyuGram, onBackPressed / closeLastFragment only
-     * bails if a close transition is already in progress (`closeLastFragment`:
-     * `onCloseAnimationEndRunnable != null && checkTransitionAnimation()`), or if a pop has
-     * already been submitted to the back stack (`liveStackIds.size < syncedStackIds.size`).
-     * It NEVER vetoes back during an open transition (Push): AyuGram snaps the open and starts the
-     * close spring immediately.
+     * Whether back input must be swallowed. `onBackPressed` never ignores a back because a screen is
+     * still opening or closing: `transitionBlocksNavigation()` snaps that transition to its end and
+     * the next screen closes at once. Only a pop that was submitted but not animated yet, and a tab
+     * slide, hold it back.
      */
-    fun shouldVetoBack(liveStackIds: List<String>): Boolean {
-        if (phase == AyuBackPhase.Spring || phase == AyuBackPhase.Commit || phase == AyuBackPhase.TabSwitch) return true
-        if (syncedStackIds.isNotEmpty() && liveStackIds.size < syncedStackIds.size) return true
-        return false
-    }
+    fun shouldVetoBack(liveStackIds: List<String>): Boolean =
+        phase == AyuBackPhase.TabSwitch ||
+            (syncedStackIds.isNotEmpty() && liveStackIds.size < syncedStackIds.size)
 
     /**
      * A forward navigation added [enteringId] on top of [exitingId]. Starts the shared open
@@ -743,9 +726,7 @@ internal class AyuBackState(
         closingEntryId: String?,
         enteringEntryId: String?
     ) {
-        // AyuGram's `onBackStarted` returns false while any transition runs
-        // (`animationInProgress`): a back gesture started mid-animation is rejected outright.
-        if (phase != AyuBackPhase.Idle) return
+        if (!canInterruptWithGesture) return
         if (!hasSize) return
         val fromLeft = touchX < (width / 2f) // `predictiveBackLeft = touchX < displaySize.x / 2`
         geometry.start(width, height, touchY, fromLeft, cornerRadiusPx)
@@ -754,6 +735,8 @@ internal class AyuBackState(
         this.closingEntryId = closingEntryId
         this.enteringEntryId = enteringEntryId
         enteringEntryId?.let { hiddenEntryIds.remove(it) }
+        // Stops the commit or cancel this gesture may have interrupted from writing its progress.
+        animEpoch++
         this.phase = AyuBackPhase.Gesture
     }
 
@@ -784,7 +767,6 @@ internal class AyuBackState(
         if (phase == AyuBackPhase.Gesture || phase == AyuBackPhase.Cancel) {
             if (!hasSize) return
             geometry.update(progress, touchY)
-            commitStartSlideDistance = geometry.slideDistance
             geometry.prepareCommit()
             progress = 0f
             this.closingEntryId = closingEntryId
@@ -813,7 +795,8 @@ internal class AyuBackState(
         cancelFrom = progress
         animEpoch++
         closingHiddenWhenIdle = false
-        phase = AyuBackPhase.Cancel
+        // The system usually brings the progress back to 0 itself before it reports the cancel.
+        phase = if (progress > 0f) AyuBackPhase.Cancel else AyuBackPhase.Idle
     }
 
     /**
@@ -832,8 +815,8 @@ internal class AyuBackState(
     }
 
     /** Writes the animated value for the running phase (called from the frame clock). */
-    internal fun setProgressInternal(value: Float) {
-        progress = value
+    internal fun setProgressInternal(value: Float, expectedEpoch: Int = animEpoch) {
+        if (animEpoch == expectedEpoch) progress = value
     }
 
     fun frame(
@@ -842,6 +825,9 @@ internal class AyuBackState(
         entryId: String? = null,
         onStack: Boolean = true
     ): AyuScreenFrame {
+        // `hiddenEntryIds` is a plain set that only changes along with an epoch: reading the epoch
+        // is what makes the layer that calls this refresh when it does.
+        animEpoch
         // AnimatedContent keeps a popped destination composed for the length of its own exit
         // transition, and Navigation draws it ABOVE the screen revealed underneath (a pop lowers
         // the zIndex of its target). It must therefore stay invisible unless a close animation
@@ -894,11 +880,7 @@ internal class AyuBackState(
 
             AyuBackPhase.Commit -> {
                 geometry.updateCommitProgress(progress)
-                // `setInnerTranslationX(slideDistance + (containerWidth - slideDistance) * t)`:
-                // the geometric part of the scrim fades out over the commit as well.
-                val innerTranslationX = commitStartSlideDistance +
-                    (geometry.containerWidth - commitStartSlideDistance) * progress
-                buildFrame(role, isDark, innerTranslationX)
+                buildFrame(role, isDark)
             }
 
             AyuBackPhase.Spring -> buildSpringFrame(role, isDark)
@@ -929,8 +911,7 @@ internal class AyuBackState(
                     cornerRadius = 0f,
                     alpha = 1f,
                     scrimAlpha = 0f,
-                    centerPivot = false,
-                    clip = false
+                    centerPivot = false
                 )
             }
 
@@ -943,8 +924,7 @@ internal class AyuBackState(
                     cornerRadius = 0f,
                     alpha = 1f,
                     scrimAlpha = 0f,
-                    centerPivot = false,
-                    clip = false
+                    centerPivot = false
                 )
             }
 
@@ -956,10 +936,8 @@ internal class AyuBackState(
      * `ActionBarLayout.applySpringProgress` for the forward-open (layout, non-preview) case, which
      * vanilla AyuGram runs with `TransitionAnimation.SPRING`: the entering screen goes
      * `translationX = (1 - p) * width` with scale `lerp(0.85, 1, p)` about its centre while the
-     * screen underneath shifts to `-0.35 * width`. `drawChild` then draws a full-screen scrim
-     * *under* the entering screen (`getScrimAlpha(dark) * clamp(p, 0, 0.8)`) and clips both
-     * screens to the cached (device) corner radii — on every API level, since
-     * `springRouteBackgroundDrawable` is set.
+     * screen underneath shifts to `-0.35 * width`. `drawChild` paints the scrim between the two and
+     * clips both to the device's corner radii.
      */
     private fun buildPushFrame(role: AyuScreenRole, isDark: Boolean): AyuScreenFrame {
         val q = AyuBack.clamp01(progress / 1000f) // applySpringProgress(): clamp01(f / 1000f)
@@ -973,27 +951,20 @@ internal class AyuBackState(
                     scale = scale,
                     cornerRadius = cornerRadiusPx / max(0.01f, scale),
                     alpha = 1f,
-                    // The entering screen slides in from the right: it is the foreground view and has NO scrim.
-                    scrimAlpha = 0f,
-                    centerPivot = true,
-                    clip = true
+                    scrimAlpha = geometry.springScrimAlpha(isDark, w, (1f - q) * w),
+                    centerPivot = true
                 )
             }
 
             AyuScreenRole.PushExiting -> {
-                // The screen underneath shifts left by 35% and dims smoothly from 0 to 0.8 * base
-                val base = if (isDark) 0.8f else 0.2f
-                val factor = AyuBack.clampMinMax(q, 0f, 0.8f)
-                val scrim = base * factor
                 AyuScreenFrame(
                     translationX = -q * 0.35f * w,
                     translationY = 0f,
                     scale = 1f,
                     cornerRadius = cornerRadiusPx,
                     alpha = 1f,
-                    scrimAlpha = scrim,
-                    centerPivot = true,
-                    clip = true
+                    scrimAlpha = 0f,
+                    centerPivot = true
                 )
             }
 
@@ -1008,7 +979,6 @@ internal class AyuBackState(
      */
     private fun buildSpringFrame(role: AyuScreenRole, isDark: Boolean): AyuScreenFrame {
         val closing = role == AyuScreenRole.Closing
-        val entering = role == AyuScreenRole.Entering
         val p = AyuBack.clamp01(progress / 1000f) // applySpringProgress(): clamp01(f / 1000f)
         val w = geometry.containerWidth
         val scale = if (closing) AyuBack.lerp(1f, 0.85f, p) else 1f
@@ -1019,59 +989,28 @@ internal class AyuBackState(
             scale = scale,
             cornerRadius = cornerRadiusPx / max(0.01f, scale),
             alpha = 1f,
-            // Drawn over the revealed view (Entering) after its own content — fading out from 32% to 0
-            scrimAlpha = if (entering) springScrimAlpha() else 0f,
-            centerPivot = true,
-            // `ActionBarLayout.drawChild` only reaches the rounded clip path when
-            // `Build.VERSION.SDK_INT < 31`; above that the window clip does the job.
-            clip = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+            // The closing screen stays on top until the spring ends: `bringChildToFront` only runs in
+            // `closeLastFragmentInternalRemoveOld`, once it is over.
+            scrimAlpha = if (closing) geometry.springScrimAlpha(isDark, w, w * p) else 0f,
+            centerPivot = true
         )
-    }
-
-    /**
-     * `drawChild()`, second scrim — the one drawn *on top of* the revealed screen:
-     * `Color.argb((int) (i4 * clamp((width - innerTranslationX) / width, 0f, 0.8f)), 0, 0, 0)`
-     * with `i4 = 102` while `ExteraConfig.getSpringSwipeback()` holds (AyuGram's default, since
-     * `transitionAnimation != DEFAULT`), and `innerTranslationX = width * p` as
-     * `applySpringProgress()` pushes it with `setInnerTranslationX()`.
-     *
-     * Unlike `getScrimAlpha(dark)` this one is not themed — the same faint veil on light and
-     * dark. It starts at 32% black on a still screen and fades to 0 as the old screen leaves.
-     */
-    private fun springScrimAlpha(): Float {
-        val p = AyuBack.clamp01(progress / 1000f)
-        val w = geometry.containerWidth
-        val innerTranslationX = w * p // setInnerTranslationX(measuredWidth * f)
-        val factor = AyuBack.clampMinMax((w - innerTranslationX) / w, 0f, 0.8f)
-        return (AyuBack.SPRING_SCRIM_BASE * factor).toInt() / 255f
     }
 
     private fun buildFrame(
         role: AyuScreenRole,
         isDark: Boolean,
-        innerTranslationX: Float = geometry.slideDistance,
         forcedScrimMultiplier: Float? = null
     ): AyuScreenFrame {
         val closing = role == AyuScreenRole.Closing
-        val entering = role == AyuScreenRole.Entering
         val rect = if (closing) geometry.closingRect else geometry.enteringRect
-        // In AyuGram: the scrim is drawn OVER the background/entering screen (containerViewBack).
-        // The closing screen (foreground view in the user's hand) is NOT dimmed.
-        // It starts at full scrim (0.8 dark / 0.2 light * 0.8 clamp = 0.64 dark / 0.16 light)
-        // and tracks innerTranslationX as the gesture runs.
-        val scrim = if (entering) {
-            if (phase == AyuBackPhase.Gesture && progress == 0f) {
-                // `predictiveBackHasProgress` is false at exactly 0, so no branch draws a scrim.
-                0f
-            } else {
-                geometry.scrimAlphaFraction(
-                    isDark = isDark,
-                    innerTranslationX = innerTranslationX,
-                    multiplier = forcedScrimMultiplier ?: geometry.scrimAlphaMultiplier
-                )
-            }
-        } else {
-            0f
+        val scrim = when {
+            !closing -> 0f
+            // `predictiveBackHasProgress` is false at exactly 0, so no branch draws a scrim.
+            phase == AyuBackPhase.Gesture && progress == 0f -> 0f
+            else -> geometry.scrimAlpha(
+                isDark,
+                forcedScrimMultiplier ?: geometry.scrimAlphaMultiplier
+            )
         }
         val scale = if (closing) geometry.closingScale else geometry.enteringScale
         return AyuScreenFrame(
@@ -1135,25 +1074,18 @@ internal fun AyuBackGestureBridge(
         // ignoring its remainder (`predictiveInput` stays false for the whole gesture), so latch
         // it instead of jumping onto the finger mid-flight once the transition ends.
         var suppressed = false
-        var cancelJob: Job? = null
         dispatcher?.transitionState?.collect { transitionState ->
             val gesture = transitionState as? NavigationEventTransitionState.InProgress
             if (gesture == null || gesture.direction != NavigationEventTransitionState.TRANSITIONING_BACK) {
                 suppressed = false
                 if (state.phase == AyuBackPhase.Gesture) {
-                    // `onBackCompleted` pops the back stack before the dispatcher goes idle, but under
-                    // rapid navigation or recomposition load, currentBackStack collection can take
-                    // more than one frame. Debounce cancel so an incoming pop can commit cleanly.
-                    cancelJob?.cancel()
-                    cancelJob = launch {
-                        delay(60)
-                        if (state.phase == AyuBackPhase.Gesture) state.onCancel()
-                    }
+                    // `onBackCompleted` pops the back stack before the dispatcher goes idle, so a stack
+                    // that moved means a commit, which `syncWithBackStack` is about to start.
+                    val liveIds = navController.currentBackStack.value.map { it.id }
+                    if (liveIds == state.syncedStackIds) state.onCancel()
                 }
                 return@collect
             }
-            cancelJob?.cancel()
-            cancelJob = null
             if (!effectiveGesturesEnabled) {
                 // The gesture belongs to the overlay or a child BackHandler, not to NavHost: drop it.
                 // Recover a half-started gesture gracefully instead of leaving it stuck.
@@ -1230,7 +1162,7 @@ internal fun AyuBackGestureBridge(
                         AyuBack.POST_COMMIT_DURATION_MS,
                         easing = LinearEasing
                     )
-                ) { value, _ -> state.setProgressInternal(value) }
+                ) { value, _ -> state.setProgressInternal(value, capturedEpoch) }
                 state.onFinished(capturedEpoch)
             }
 
@@ -1245,7 +1177,7 @@ internal fun AyuBackGestureBridge(
                     0f,
                     animationSpec = tween(duration, easing = AyuBack.easeOutQuintEasing)
                 ) { value, _ ->
-                    state.setProgressInternal(value)
+                    state.setProgressInternal(value, capturedEpoch)
                 }
                 state.onFinished(capturedEpoch)
             }
@@ -1259,9 +1191,10 @@ internal fun AyuBackGestureBridge(
                     1000f,
                     animationSpec = spring(
                         dampingRatio = AyuBack.SPRING_DAMPING_RATIO,
-                        stiffness = AyuBack.SPRING_STIFFNESS
+                        stiffness = AyuBack.SPRING_STIFFNESS,
+                        visibilityThreshold = AyuBack.SPRING_VISIBILITY_THRESHOLD
                     )
-                ) { value, _ -> state.setProgressInternal(value) }
+                ) { value, _ -> state.setProgressInternal(value, capturedEpoch) }
                 state.onFinished(capturedEpoch)
             }
 
@@ -1275,7 +1208,7 @@ internal fun AyuBackGestureBridge(
                         easing = AyuBack.easeOutQuintEasing
                     )
                 ) { value, _ ->
-                    state.setProgressInternal(value)
+                    state.setProgressInternal(value, capturedEpoch)
                 }
                 state.onFinished(capturedEpoch)
             }

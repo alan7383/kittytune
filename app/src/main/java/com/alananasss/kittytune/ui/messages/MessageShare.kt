@@ -24,7 +24,8 @@ object MessageShare {
         pending.value = item
     }
 
-    fun dismiss() {
-        pending.value = null
+    /** Closes [item] only: another one may have been opened while it was being sent. */
+    fun dismiss(item: ShareInMessage) {
+        if (pending.value === item) pending.value = null
     }
 }

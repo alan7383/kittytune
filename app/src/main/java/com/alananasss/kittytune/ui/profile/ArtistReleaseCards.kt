@@ -1,6 +1,7 @@
 package com.alananasss.kittytune.ui.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +42,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +64,7 @@ import java.time.LocalDate
 internal fun ArtistReleaseStrip(
     releases: List<ArtistRelease>,
     onOpen: (ArtistRelease) -> Unit,
+    onOptions: (ArtistRelease) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val today = LocalDate.now()
@@ -69,7 +74,7 @@ internal fun ArtistReleaseStrip(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(releases, key = { it.key }) { release ->
-            ArtistReleaseTile(release, today, { onOpen(release) }, Modifier.width(178.dp))
+            ArtistReleaseTile(release, today, { onOpen(release) }, { onOptions(release) }, Modifier.width(178.dp))
         }
     }
 }
@@ -79,14 +84,24 @@ internal fun ArtistReleaseTile(
     release: ArtistRelease,
     today: LocalDate,
     onClick: () -> Unit,
+    onOptions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
     Surface(
-        onClick = hapticAction(action = onClick),
         shape = RoundedCornerShape(22.dp),
         color = scheme.surfaceContainer,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .combinedClickable(
+                onClick = hapticAction(action = onClick),
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onOptions()
+                },
+            ),
     ) {
         Column {
             Box(Modifier.fillMaxWidth().aspectRatio(1.15f).background(scheme.surfaceContainerHigh)) {
@@ -210,6 +225,14 @@ internal fun PlayerViewModel.openArtistRelease(
     }
 }
 
+/** The menu of a release: a song's own, or the one of the record it is. */
+internal fun PlayerViewModel.showArtistReleaseOptions(release: ArtistRelease) {
+    when (release) {
+        is ArtistRelease.Song -> showTrackOptions(release.track)
+        is ArtistRelease.Record -> showPlaylistOptions(release.playlist)
+    }
+}
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun AllReleasesScreen(
@@ -217,6 +240,7 @@ internal fun AllReleasesScreen(
     releases: List<ArtistRelease>,
     onBack: () -> Unit,
     onOpen: (ArtistRelease) -> Unit,
+    onOptions: (ArtistRelease) -> Unit,
     isLoading: Boolean = false,
 ) {
     var newestFirst by rememberSaveable { mutableStateOf(true) }
@@ -270,7 +294,7 @@ internal fun AllReleasesScreen(
                 }
             }
             items(ordered, key = { it.key }) { release ->
-                ArtistReleaseTile(release, today, { onOpen(release) })
+                ArtistReleaseTile(release, today, { onOpen(release) }, { onOptions(release) })
             }
         }
     }

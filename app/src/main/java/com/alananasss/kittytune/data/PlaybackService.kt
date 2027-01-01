@@ -176,7 +176,16 @@ class PlaybackService : MediaLibraryService() {
             }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 super.onPositionDiscontinuity(oldPosition, newPosition, reason)
-                requestUpdate(delayed = false)
+                // A seek changes the remote playhead, but neither widget shows a position.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK &&
+                    oldPosition.mediaItemIndex == newPosition.mediaItemIndex &&
+                    oldPosition.mediaItem == newPosition.mediaItem
+                ) {
+                    discordPresence.refresh()
+                    com.alananasss.kittytune.wear.WearableStatePublisher.publishCurrentState(this@PlaybackService)
+                } else {
+                    requestUpdate(delayed = false)
+                }
             }
             override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
                 super.onPlaybackParametersChanged(playbackParameters)
@@ -478,6 +487,10 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        // The alarm's screen closes itself once it is answered, which is not the app being closed: "stop and keep
+        // listening" would end there. Nor does closing the app silence an alarm.
+        if (com.alananasss.kittytune.data.alarm.AlarmCenter.ringing.value != null) return
+        if (rootIntent?.component?.className == com.alananasss.kittytune.ui.alarm.AlarmActivity::class.java.name) return
         // Clearing the phone's task must not end the session controlling another renderer.
         if (ConnectManager.selectedDevice.value != null) return
         if (prefs.getStopOnTaskClear()) {
@@ -553,6 +566,7 @@ class PlaybackService : MediaLibraryService() {
             // loop was hammering the lyrics providers (and the radio's data plan) forever on
             // tracks that simply have no lyrics. A track change resets the attempt.
             var networkFetchAttemptedForMediaId: String? = null
+        var timeline: com.alananasss.kittytune.data.auto.AndroidAutoLyrics.Timeline? = null
 
             while (serviceScope.isActive && generation == automotiveLyricsGeneration) {
                 val currentTrack = MusicManager.currentTrack
@@ -565,6 +579,7 @@ class PlaybackService : MediaLibraryService() {
                 val mediaId = currentTrack.id.toString()
                 if (mediaId != currentMediaId) {
                     currentMediaId = mediaId
+                    timeline = null
                     originalSubtitle = currentTrack.displayArtist.ifBlank { currentTrack.user?.username ?: getString(R.string.unknown_artist) }
                     lastSegmentKey = null
                     lastSubtitle = null
@@ -572,7 +587,8 @@ class PlaybackService : MediaLibraryService() {
 
                 var lines = MusicManager.currentLyricsFlow.value
                 if (lines.isEmpty()) {
-                    val cached = LyricsCache.get(currentTrack.id, null)
+                    val cached = LyricsCache.get(currentTrack.id, prefs.getLyricsProvider().name)
+                        ?.takeIf { it.lines.isNotEmpty() } ?: LyricsCache.get(currentTrack.id, null)
                     if (cached != null && cached.found && cached.lines.isNotEmpty()) {
                         MusicManager.currentLyricsFlow.value = cached.lines
                         lines = cached.lines
@@ -628,12 +644,9 @@ class PlaybackService : MediaLibraryService() {
                 val trackDurationMs = player.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET && it > 0L }
                 val positionMs = player.currentPosition.coerceAtLeast(0L)
 
-                val currentLine = com.alananasss.kittytune.data.auto.AndroidAutoLyrics.currentLine(
-                    lines = lines,
-                    positionMs = positionMs,
-                    offsetMs = lyricsOffsetMs,
-                    trackDurationMs = trackDurationMs
-                )
+                val activeTimeline = timeline?.takeIf { it.lines === lines }
+                    ?: com.alananasss.kittytune.data.auto.AndroidAutoLyrics.Timeline(lines).also { timeline = it }
+                val currentLine = activeTimeline.at(positionMs, lyricsOffsetMs, trackDurationMs)
 
                 val isLyric = currentLine != null
                 val subtitle = currentLine?.text ?: originalSubtitle

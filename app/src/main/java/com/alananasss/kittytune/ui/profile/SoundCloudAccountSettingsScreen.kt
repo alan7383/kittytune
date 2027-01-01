@@ -44,6 +44,8 @@ import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.hapticClickable
 import com.alananasss.kittytune.domain.User
+import com.alananasss.kittytune.ui.account.AccountPrivacyGroups
+import com.alananasss.kittytune.ui.account.DeleteAccountDialog
 import com.alananasss.kittytune.ui.common.SettingsGroup
 import com.alananasss.kittytune.ui.common.SettingsItem
 import com.alananasss.kittytune.ui.common.SettingsScaffold
@@ -56,6 +58,8 @@ fun SoundCloudAccountSettingsScreen(
     onBackClick: () -> Unit,
     onNavigateToLogin: () -> Unit,
     onNavigateToProfile: (Long) -> Unit,
+    onNavigateToNotifications: () -> Unit,
+    onAccountDeleted: () -> Unit,
     accountViewModel: SoundCloudAccountViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -141,6 +145,20 @@ fun SoundCloudAccountSettingsScreen(
             }
         )
     }
+
+    var askDelete by remember { mutableStateOf(false) }
+    if (askDelete && user != null) DeleteAccountDialog(user.username.orEmpty(), accountViewModel.deleting, subscribed = accountViewModel.configuration?.let { it.creatorPlan?.isActivePlan == true || it.consumerPlan?.isActivePlan == true } == true, onClose = { askDelete = false }, onDelete = {
+        accountViewModel.deleteAccount { result ->
+            if (result == com.alananasss.kittytune.data.account.AccountDeletion.DELETED) {
+                askDelete = false
+                onAccountDeleted()
+            } else Toast.makeText(
+                context,
+                if (result == com.alananasss.kittytune.data.account.AccountDeletion.UNKNOWN) R.string.scacc_delete_unknown else R.string.scacc_delete_failed,
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    })
 
     if (showLogoutDialog) {
         AlertDialog(
@@ -442,6 +460,11 @@ fun SoundCloudAccountSettingsScreen(
 
 
 
+                item {
+                    LaunchedEffect(user.id) { accountViewModel.settings.open(user.id) }
+                    Column { AccountPrivacyGroups(accountViewModel.settings, onNavigateToProfile, onNavigateToNotifications) }
+                }
+
                 // Identity & Personal Credentials
                 item {
                     SettingsGroup(
@@ -686,6 +709,18 @@ fun SoundCloudAccountSettingsScreen(
                                     iconTint = MaterialTheme.colorScheme.error,
                                     titleColor = MaterialTheme.colorScheme.error,
                                     onClick = hapticAction(HapticKind.UI) { showLogoutDialog = true }
+                                )
+                            },
+                            { shape ->
+                                SettingsItem(
+                                    shape = shape,
+                                    title = stringResource(R.string.scacc_delete_title),
+                                    subtitle = stringResource(R.string.scacc_delete_sub),
+                                    icon = Icons.Rounded.DeleteForever,
+                                    iconContainerColor = MaterialTheme.colorScheme.errorContainer,
+                                    iconTint = MaterialTheme.colorScheme.error,
+                                    titleColor = MaterialTheme.colorScheme.error,
+                                    onClick = hapticAction(HapticKind.UI) { askDelete = true }
                                 )
                             }
                         )

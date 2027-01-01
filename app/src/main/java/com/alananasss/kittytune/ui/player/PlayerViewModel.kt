@@ -126,6 +126,7 @@ enum class CommentSort(val value: String, @param:StringRes val labelResId: Int) 
     NEWEST("newest", R.string.sort_newest),
     TIMESTAMP("track-timestamp", R.string.sort_timestamp),
     OLDEST("oldest", R.string.sort_oldest),
+    POPULAR("popular", R.string.profile_tab_popular),
 }
 
 enum class LyricsMode { SYNCED, PLAIN }
@@ -323,11 +324,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         return com.alananasss.kittytune.data.WaveformRepository.getWaveform(context, track, api)
     }
 
+    private var queueWaveforms: Job? = null
+
     fun prefetchWaveformsForQueue(centerIndex: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
+        queueWaveforms?.cancel()
+        queueWaveforms = viewModelScope.launch(Dispatchers.IO) {
             val start = (centerIndex - 2).coerceAtLeast(0)
             val end = (centerIndex + 5).coerceAtMost(_queue.size - 1)
             for (i in start..end) {
+                if (!isActive) return@launch
                 _queue.getOrNull(i)?.let { t ->
                     com.alananasss.kittytune.data.WaveformRepository.prefetchWaveform(context, t, api)
                 }
@@ -391,6 +396,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var isReactionsLoading by mutableStateOf(false)
 
     var currentContext by mutableStateOf<PlaybackContext?>(null)
+    val uiCurrentContext: PlaybackContext? get() = autoplayContext() ?: currentContext
 
     val automixDebugInfo = com.alananasss.kittytune.audio.automix.AutomixManager.automixDebugInfo
     val isAutomixing = com.alananasss.kittytune.audio.automix.AutomixManager.isAutomixing
@@ -471,7 +477,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var shuffleEnabled by mutableStateOf(playerPrefs.getLastShuffleEnabled())
     var isQueuePreserveUpcomingEnabled by mutableStateOf(playerPrefs.getQueuePreserveUpcomingOnJump())
     var isQueueAutoArchiveEnabled by mutableStateOf(playerPrefs.getQueueAutoArchiveEnabled())
-    private var isAutoplayRadioLoading by mutableStateOf(false)
+    private val radioOwner = QueueRadioOwner()
     private var boundPlayer: ExoPlayer? = null
 
     fun toggleQueuePreserveUpcoming(enabled: Boolean? = null) {
@@ -581,7 +587,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var trackForMenu by mutableStateOf<Track?>(null)
     var playlistForMenu by mutableStateOf<Playlist?>(null)
     var showPlaylistOptionsSheet by mutableStateOf(false)
-    var trackToEdit by mutableStateOf<Track?>(null)
     var menuContextPlaylistId by mutableStateOf<Long?>(null)
     var menuContextQueueIndex by mutableStateOf<Int?>(null)
     var isMenuContextFromPlayer by mutableStateOf(false)
@@ -624,7 +629,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var isPostingComment by mutableStateOf(false)
 
     var replyingToComment by mutableStateOf<Comment?>(null)
-    private var commentsComposerTrackId: Long? = null
 
     private var _showAddToPlaylistSheet by mutableStateOf(false)
     var showAddToPlaylistSheet: Boolean
@@ -644,6 +648,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     var playlistAddNotice by mutableStateOf<PlaylistAddNotice?>(null)
         private set
     private var playlistAddCount = 0
+
+    /** The last track taken out of a playlist, for as long as that can be undone. */
+    var trackRemovalNotice by mutableStateOf<com.alananasss.kittytune.data.TrackRemovalNotice?>(null)
+        private set
+    private var trackRemovalCount = 0
 
     /** The add being corrected from its notice, while the sheet asks where the track should go instead. */
     private var noticeToMove: PlaylistAddNotice? = null
@@ -1221,6 +1230,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         /** How close to the end of a song an error can come from the one after it. */
         private const val UPCOMING_ERROR_WINDOW_MS = 3_000L
         private const val WAVE_LOW_WATER = 4
+        private const val AUTOPLAY_AHEAD_DELAY_MS = 1_200L
 
         /** One source gets this long to answer before the parallel lyrics race moves on without it. */
         private const val LYRICS_SOURCE_TIMEOUT_MS = 7_000L
@@ -1398,9 +1408,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         if (trimWatchJob != null) return
         trimWatchJob = viewModelScope.launch {
             while (isActive) {
-                if (!isPlaying || trimJumpInProgress || currentTrim.isEmpty) {
-                    delay(500L)
-                    continue
+                if (!isPlaying || currentTrim.isEmpty) {
+                    snapshotFlow { isPlaying && !currentTrim.isEmpty }.first { it }
                 }
                 delay(TRIM_TICK_MS)
                 if (!isPlaying || trimJumpInProgress || currentTrim.isEmpty) continue
@@ -1677,7 +1686,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
         @UnstableApi
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-            Log.e("PlayerViewModel", "ExoPlayer error: ${error.errorCodeName}", error)
+            val failedItem = player.currentMediaItem
+            // The address without its signature: it names the rendition that failed.
+            val failedSource = failedItem?.localConfiguration?.uri?.toString()?.substringBefore('?')
+            com.alananasss.kittytune.utils.AppLogManager.recordError(
+                "PlayerViewModel", "ExoPlayer error: ${error.errorCodeName} on ${failedItem?.mediaId} ($failedSource)", error
+            )
             SoundCloudTelemetryTracker.onPlaybackError(currentPosition)
 
             val cause = error.cause
@@ -1716,11 +1730,25 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             // 6000..6999 is Media3's range for DRM errors.
             val isDrmError = error.errorCode in 6000..6999 ||
                 cause is androidx.media3.exoplayer.drm.DrmSession.DrmSessionException
+            // Keys the device cannot use surface as either a DRM or a decoder error, depending on the device.
+            val isProtected = player.currentMediaItem?.localConfiguration?.drmConfiguration != null
+            val isProtectedAudioError = isProtected && (isDrmError || isDecodeOrDrmError)
+            // Not a rendition's fault: the license server or the network did not answer, or time ran out.
+            val isLicenseError = error.errorCode in listOf(
+                androidx.media3.common.PlaybackException.ERROR_CODE_DRM_PROVISIONING_FAILED,
+                androidx.media3.common.PlaybackException.ERROR_CODE_DRM_LICENSE_ACQUISITION_FAILED,
+                androidx.media3.common.PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED,
+            )
+            if (isProtectedAudioError && !isLicenseError) {
+                com.alananasss.kittytune.data.ProtectedRenditions.onFailure(
+                    context, track.id, player.currentMediaItem?.localConfiguration?.uri?.toString()
+                )
+            }
             // Remembered even without a retry, or the next press on play would reopen the same download
             // with the same dead license.
             // False when nothing else can be tried: the user's own file is all there is of that song.
             suspend fun noteDownloadFailure(): Boolean =
-                noteDownloadFailure(track, playsFile, isAuthError || isGone || isSourceError || isParseError, isDrmError)
+                noteDownloadFailure(track, playsFile, isAuthError || isGone || isSourceError || isParseError, isDrmError || isProtectedAudioError)
             playbackErrorPositionMs = currentPosition
             if (retryable && MusicManager.playWhenReadyRequested &&
                 _queue.getOrNull(retryIndex)?.playbackKey() == selectedKey &&
@@ -1784,6 +1812,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 }
             }
 
+            var advanced = false
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 if (repeatMode == RepeatMode.ONE) {
                     return
@@ -1800,7 +1829,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                         } catch (_: Exception) {
                         }
                     }
-                    preloadNextTrack()
+                    advanced = true
                 }
             }
 
@@ -1863,6 +1892,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     commentCount = 0,
                     source = source
                 )
+            }
+            if (advanced) {
+                preloadNextTrack()
+                keepAutoplayAhead()
             }
         }
     }
@@ -2193,9 +2226,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         viewModelScope.launch(Dispatchers.Default) {
             snapshotFlow {
                 val trackId = currentTrack?.id ?: 0L
-                val queueSize = queueState.size
                 val idx = currentQueueIndex
-                Triple(trackId, queueSize, idx)
+                val q = queueState
+                Triple(trackId, q.getOrNull(idx + 1)?.playbackKey() to q.getOrNull(idx + 2)?.playbackKey(), idx)
             }.collect { (_, _, idx) ->
                 if (AiDetectionManager.isModelReady(context)) {
                     val q = queueState
@@ -2270,28 +2303,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                             val crossfadeEnabled = playerPrefs.getCrossfadeEnabled()
                             playTrackAtIndex(0, addToHistory = false, isCrossfade = crossfadeEnabled)
                         } else {
-                            val autoPlayEnabled = playerPrefs.getAutoplayEnabled()
                             val radioKind = RadioEligibility.radioKind(currentTrack)
-                            val isYoutube = radioKind == RadioEligibility.Kind.YOUTUBE
-                            if ((autoPlayEnabled || isYoutube) && radioKind != RadioEligibility.Kind.NONE) {
-                                viewModelScope.launch {
-                                    val youtubeFallback = playerPrefs.getYouTubeFallbackEnabled()
-                                    when (radioKind) {
-                                        RadioEligibility.Kind.SPOTIFY -> fetchAndQueueSpotifyRadio()
-                                        RadioEligibility.Kind.TIDAL -> fetchAndQueueTidalRadio()
-                                        RadioEligibility.Kind.DEEZER -> fetchAndQueueDeezerRadio()
-                                        RadioEligibility.Kind.QOBUZ -> fetchAndQueueQobuzRadio()
-                                        RadioEligibility.Kind.YOUTUBE -> fetchAndPlayYoutubeRadio()
-                                        RadioEligibility.Kind.SOUND_CLOUD -> {
-                                            if (currentTrack?.source == "soundcloud" && youtubeFallback) {
-                                                fetchAndPlayYoutubeRadio()
-                                            } else {
-                                                fetchAndQueueRadio()
-                                            }
-                                        }
-                                        RadioEligibility.Kind.NONE -> Unit
-                                    }
-                                }
+                            if (RadioEligibility.mayAutoplay(playerPrefs.getAutoplayEnabled(), radioKind)) {
+                                queueAutoplayRadio(radioKind)
                             } else {
                                 resetPlaybackState(closePlayer = true)
                             }
@@ -2444,6 +2458,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 userPlaylists.addAll(sorted)
             }
         }
+        com.alananasss.kittytune.data.sync.RemoteQueueArtwork.prepare()
         ConnectManager.configure(::connectSnapshot, ::handleConnectCommand)
         observeConnectPlayer()
         restoreSession()
@@ -2600,22 +2615,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun repostTrack(track: Track, caption: String?) {
         com.alananasss.kittytune.audio.haptics.HapticUtil.performConfirmHaptic(context)
-        RepostRepository.syncLocalState(track.id, true)
+        RepostRepository.repostTrack(track.id, caption)
         emitUiEvent(getString(R.string.repost_success))
-
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val trimmedCaption = caption?.trim()?.takeIf { it.isNotEmpty() }
-                val body = if (trimmedCaption != null) mapOf("caption" to trimmedCaption) else emptyMap()
-                val response = api.repostTrack(track.id, body)
-                if (!response.isSuccessful) {
-                    RepostRepository.syncLocalState(track.id, false)
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                RepostRepository.syncLocalState(track.id, false)
-            }
-        }
     }
 
     fun deleteRepost(trackId: Long) {
@@ -3295,7 +3296,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         val notice = status.providerId to failure
         if (!asked && noticedFailure == notice) return
         noticedFailure = notice
-        viewModelScope.launch { emitUiEvent(str(failure.messageKey, status.provider.label)) }
+        viewModelScope.launch { emitUiEvent(str(failure.messageKey, status.serviceLabel)) }
     }
 
     /** The button next to the status: finish what is missing, or, when all is there, translate every line afresh. */
@@ -3375,12 +3376,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * the answer, and prefetches the next track so the lyrics are on screen the moment it starts rather than
      * ten seconds in.
      */
-    private fun loadLyrics(displayedTrack: Track?) {
+    private fun loadLyrics(displayedTrack: Track?, retryMiss: Boolean = false) {
         if (displayedTrack?.playbackKey() != uiCurrentTrack?.playbackKey()) return
         val track = displayedTrack?.let {
             if (isRemotePlayback && uiDuration > it.actualDurationMs) it.copy(fullDuration = uiDuration) else it
         }
         lyricsJob?.cancel()
+        lyricsPrefetchJob?.cancel()
         lyricsSync = com.alananasss.kittytune.data.LyricsSync.NONE
         MusicManager.lyricsOffsetMs = 0L
         showLyricsOffsetControls = false
@@ -3452,6 +3454,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     lyricsSelection = null
                     lyricsRevision++
                 }
+            }
+
+            // Debounce misses briefly. An offline lookup must not suppress retries for the full 12-hour TTL.
+            if (cached != null && !retryMiss && System.currentTimeMillis() - cached.savedAtMs in 0L..60_000L) {
+                withContext(Dispatchers.Main) {
+                    applyLyricsPayload(LyricsPayload(emptyList(), null, null), preloadOptions = false)
+                }
+                prefetchQueueLyrics()
+                return@launch
             }
 
             val payload = resolveLyrics(track, queries)
@@ -3635,6 +3646,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      * round of searching.
      */
     private fun prefetchQueueLyrics() {
+        lyricsPrefetchJob?.cancel()
         val next = _queue.getOrNull(currentQueueIndex + 1) ?: return
         if (next.id == currentTrack?.id) return
         val preference = lyricsProvider.name
@@ -3646,7 +3658,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
             return
         }
 
-        lyricsPrefetchJob?.cancel()
         lyricsPrefetchJob = viewModelScope.launch(Dispatchers.IO) {
             var found = cached?.let { LyricsPayload(it.lines, it.plain, it.provider, it.resultId, it.noLyrics) }
             val lines = if (cached != null) cached.lines else {
@@ -3809,7 +3820,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                 val results = if (providerId == PreferredLyricsProvider.UNISON) {
                     listOfNotNull(ManualLyricsSearch.lookupUnison(lookup, target.title, target.artist))
                 } else {
-                    ManualLyricsSearch.searchSimpMusic("${target.title} ${target.artist}", trackDurationMs, target)
+                    ManualLyricsSearch.searchSimpMusic(
+                        query = "${target.title} ${target.artist}",
+                        durationMs = trackDurationMs,
+                        target = target,
+                        videoId = track.id.toString(),
+                    )
                 }
                 ManualLyricsSearch.merge(emptyList(), results, target)
                     .firstOrNull {
@@ -4010,7 +4026,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun reloadLyrics() {
-        uiCurrentTrack?.let { loadLyrics(it) }
+        uiCurrentTrack?.let { loadLyrics(it, retryMiss = true) }
     }
 
     // ─── Lyrics editor ─────────────────────────────────────────────────────────────────────────────
@@ -4071,6 +4087,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     /** Keeps the lyrics for the track and shows them; they win over every provider from now on. */
     fun saveLyricsEditor() {
         val editor = lyricsEditor ?: return
+        if (!editor.prepareOutput(requireComplete = false)) {
+            lyricsEditorPreview = false
+            emitUiEvent(getString(R.string.lyrics_editor_retime_before_save))
+            return
+        }
         val lines = editor.build(duration)
         if (lines.isEmpty()) return
         val yaml = com.alananasss.kittytune.ui.player.lyrics.editor.LyricsEditorExport.toYaml(lines)
@@ -4451,11 +4472,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
         }
     }
 
+    /** The Artist Studio's statistics for one of the listener's own tracks. */
+    fun navigateToTrackInsights(track: Track) {
+        if (track.id <= 0) return
+        showDetailsSheet = false
+        showMenuSheet = false
+        isPlayerExpanded = false
+        navigateToPlaylistId = "studio_insights/PLAYS/ALL_TIME/${track.id}/${com.alananasss.kittytune.ui.studio.encodeTitle(track.title.orEmpty())}"
+    }
+
     fun navigateToEditTrack(track: Track) {
         showMenuSheet = false
         showDetailsSheet = false
         isPlayerExpanded = false
-        trackToEdit = track
         navigateToPlaylistId = "edit_track:${track.id}"
     }
 
@@ -4505,6 +4534,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
 
     fun openComments(targetTrack: Track? = null) {
         val target = targetTrack ?: selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
+        if (!target.hasSoundCloudComments()) return
         selectedTrackForSheet = target
         showMenuSheet = false
         showDetailsSheet = false
@@ -4951,7 +4981,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
     }
 
     fun navigateToContext() {
-        val context = currentContext
+        val context = uiCurrentContext
         if (context != null) {
             var destination = context.navigationId
             if (destination.isBlank()) return
@@ -5036,74 +5066,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                     CommentSort.NEWEST -> "NEWEST"
                     CommentSort.OLDEST -> "OLDEST"
                     CommentSort.TIMESTAMP -> "TIMESTAMP"
+                    CommentSort.POPULAR -> null
                 }
 
                 if (refresh || (cursor != null && nextHref?.startsWith("graphql_cursor:") == true)) {
                     try {
-                        val query = """
-query CommentsWithReactions(
-  ${'$'}trackUrn: ID!
-  ${'$'}creatorUrn: String
-  ${'$'}options: TrackCommentsOptionsInput
-) {
-  trackComments(trackUrn: ${'$'}trackUrn, options: ${'$'}options) {
-    comments {
-      body
-      trackTime
-      createdAtTimestamp
-      urn
-      user {
-        urn
-        username
-        permalink
-        userAvatarUrlTemplate
-        verified
-      }
-      reactions {
-        creatorReaction(creatorUrn: ${'$'}creatorUrn)
-        reactionCounts {
-          reactionTypeValueUrn
-          count
-        }
-        userReaction
-      }
-      replies {
-        comments {
-          body
-          trackTime
-          createdAtTimestamp
-          urn
-          user {
-            urn
-            username
-            permalink
-            userAvatarUrlTemplate
-            verified
-          }
-          reactions {
-            creatorReaction(creatorUrn: ${'$'}creatorUrn)
-            reactionCounts {
-              reactionTypeValueUrn
-              count
-            }
-            userReaction
-          }
-        }
-        total
-        pageInfo {
-          endCursor
-          hasNextPage
-        }
-      }
-    }
-    pageInfo {
-      endCursor
-      hasNextPage
-    }
-  }
-}
-                        """.trimIndent()
-
                         val options = GraphQlCommentsOptionsInput(
                             sort = gqlSort,
                             first = 20,
@@ -5117,7 +5084,7 @@ query CommentsWithReactions(
                             creatorUrn = creatorUrn,
                             options = options
                         )
-                        val request = GraphQlRequest("CommentsWithReactions", query, variables)
+                        val request = commentsRequest(sort, variables, replies = sort != CommentSort.POPULAR || popularComments.withReplies)
                         val responseJson = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
                         if (!commentPageRequests.isCurrent(requestId)) return@launch
                         val data = gson.fromJson(responseJson, GraphQlCommentsResponse::class.java)
@@ -5129,6 +5096,7 @@ query CommentsWithReactions(
                             val mappedComments = rawComments.map { it.toComment(creatorArtwork, creatorName) }
                             val newComments = unseenComments(mappedComments)
                             commentsList.addAll(newComments)
+                            if (rawComments.isNotEmpty()) popularComments.check(trackUrn, t.secretToken)
 
                             val pageInfo = trackComments.pageInfo
                             if (pageInfo?.hasNextPage == true && !pageInfo.endCursor.isNullOrBlank()) {
@@ -5194,47 +5162,6 @@ query CommentsWithReactions(
         commentsList.updateComment(commentId, change)
     }
 
-    fun emojiToCodepoint(emoji: String): String {
-        val trimmed = emoji.trim()
-        return when (trimmed) {
-            "🔥" -> "1f525"
-            "👏" -> "1f44f"
-            "🥹" -> "1f979"
-            "❤️" -> "2764"
-            "😍" -> "1f60d"
-            else -> {
-                try {
-                    trimmed.codePoints()
-                        .filter { it != 0xFE0F }
-                        .mapToObj { Integer.toHexString(it) }
-                        .toArray()
-                        .joinToString("-")
-                } catch (e: Exception) {
-                    trimmed
-                }
-            }
-        }
-    }
-
-    fun codepointToEmoji(codepoint: String): String {
-        val clean = codepoint.removePrefix("sc:interactiontypevalue:").trim().lowercase()
-        return when (clean) {
-            "1f525" -> "🔥"
-            "1f44f" -> "👏"
-            "1f979" -> "🥹"
-            "2764", "2764-fe0f" -> "❤️"
-            "1f60d" -> "😍"
-            else -> {
-                try {
-                    val cps = clean.split("-").map { it.toInt(16) }
-                    String(cps.toIntArray(), 0, cps.size)
-                } catch (e: Exception) {
-                    clean
-                }
-            }
-        }
-    }
-
     private fun parseTimestampFromUrn(urn: String?): Long {
         if (urn == null) return 0L
         val clean = urn.removePrefix("ts:").trim()
@@ -5253,12 +5180,91 @@ query CommentsWithReactions(
 
     private var reactionsTrackId = 0L
 
+    /** Where the rest of the people who left an emoji starts, for those with more than one page of them. */
+    private val nextReactionUsers = mutableMapOf<String, String>()
+    private val loadingMoreReactionUsers = mutableSetOf<String>()
+    val reactionMoments = ReactionMoments(viewModelScope, api)
+    val repostReactions = RepostReactions(viewModelScope, api)
+    val popularComments = PopularComments(viewModelScope) { api.postGraphQl("https://graph.soundcloud.com/graphql", it) }
+    val topFanSteps = TopFanSteps(viewModelScope, api, onMe = { currentUser = it }, onFailed = ::sayItFailed)
+
+    internal fun newTrackHonours() = TrackHonours(viewModelScope, api, ::sayItFailed)
+
+    private fun sayItFailed() = android.widget.Toast.makeText(getApplication(), getString(R.string.error_generic), android.widget.Toast.LENGTH_SHORT).show()
+
+    val artistSupport: ArtistSupport = ArtistSupport(
+        viewModelScope, api,
+        openPage = ::openSupportPage,
+        pending = { PendingSupport.of(playerPrefs.getPendingSupport()) },
+        keepPending = { playerPrefs.setPendingSupport(it?.toString()) },
+        onEnd = { end ->
+            sayHowSupportEnded(end)
+            if (reactionsTrackId > 0L) loadTrackReactions(reactionsTrackId)
+        },
+    )
+
+    private fun sayHowSupportEnded(end: ArtistSupport.Outcome) {
+        val text = when (end) {
+            ArtistSupport.Outcome.NOT_OPENED -> R.string.error_generic
+            ArtistSupport.Outcome.PAID -> R.string.support_thanks
+            ArtistSupport.Outcome.NOT_PAID -> R.string.support_not_paid
+            ArtistSupport.Outcome.FAILED -> R.string.support_unchecked
+        }
+        android.widget.Toast.makeText(getApplication(), getString(text), android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    val trackSupport: TrackSupport = TrackSupport(
+        viewModelScope, api,
+        openPage = ::openSupportPage,
+        pending = { playerPrefs.getPendingPurchase() },
+        keepPending = { playerPrefs.setPendingPurchase(it) },
+        onEnd = ::sayHowSupportEnded,
+        onDownloadFailed = ::trackSupportFailed,
+    )
+
+    internal fun trackSupportFailed() = sayItFailed()
+
+    /** Opens the payment page for a track its artist sells, unless signed out. */
+    fun buyTrack(trackId: Long, extra: Int, onOpened: () -> Unit) {
+        if (requireSignedInForCommentAction(getString(R.string.login_to_interact))) trackSupport.buy(trackId, extra, onOpened)
+    }
+
+    private fun openSupportPage(url: String) {
+        val tab = androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build()
+        tab.intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        tab.launchUrl(getApplication(), android.net.Uri.parse(url))
+    }
+
+    /** Opens the payment page for [amount], unless signed out. The emoji goes on the second being played, as [sendQuickReaction]'s do. */
+    fun supportArtist(creatorId: Long, trackId: Long, amount: Int, onOpened: () -> Unit) {
+        if (!requireSignedInForCommentAction(getString(R.string.login_to_interact))) return
+        val second = if (trackId > 0L && trackId == uiCurrentTrack?.id) (currentPosition / 1000L).coerceAtLeast(0L) else 0L
+        artistSupport.pay(PendingSupport(creatorId, trackId, second), amount, onOpened)
+    }
+
+    /** The emoji to offer for [trackId]: SoundCloud's three, then any other left on it when it is the one loaded. */
+    fun reactionsFor(trackId: Long): List<String> =
+        shownReactions(if (trackId == reactionsTrackId) trackReactionCounts else emptyMap())
+
+    fun toggleRepostReaction(repost: Repost, loaded: RepostEmoji, emoji: String) {
+        if (!requireSignedInForCommentAction(getString(R.string.login_to_interact))) return
+        repostReactions.toggle(repost, loaded, emoji) { android.widget.Toast.makeText(getApplication(), commentErrorText(classifySoundCloudCommentError(it, null)), android.widget.Toast.LENGTH_SHORT).show() }
+    }
+
+    /** The next page of the people who left [emoji], when there is one. */
+    fun loadMoreReactionUsers(trackId: Long, emoji: String) {
+        val cursor = nextReactionUsers[emoji] ?: return
+        if (trackId == reactionsTrackId && loadingMoreReactionUsers.add(emoji)) loadReactionUsersForEmoji(trackId, emoji, cursor)
+    }
+
     fun loadTrackReactions(trackId: Long) {
         if (trackId != reactionsTrackId) {
             // Not the previous track's, not even while these load or if they never come (guests get none).
             reactionsTrackId = trackId
             trackReactionCounts = emptyMap()
             trackReactionUsers = emptyMap()
+            nextReactionUsers.clear()
+            loadingMoreReactionUsers.clear()
         }
         viewModelScope.launch {
             try {
@@ -5268,21 +5274,8 @@ query CommentsWithReactions(
                 val variables = GraphQlVariablesReactionCounts(parentUrn = parentUrn)
                 val request = GraphQlRequest("InteractionCountsByParent", query, variables)
                 val responseJson = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
-                val countsMap = mutableMapOf<String, Int>()
                 if (trackId != reactionsTrackId) return@launch
-                val data = responseJson.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: return@launch
-                val parentObj = data.getAsJsonObject("interactionCountsByParent")
-                val countsArray = parentObj?.getAsJsonArray("interactionCounts")
-                countsArray?.forEach { el ->
-                    val obj = el.asJsonObject
-                    val urn = obj.get("interactionTypeValueUrn")?.asString ?: ""
-                    val count = obj.get("count")?.asInt ?: 0
-                    val rawCodepoint = urn.substringAfter("sc:interactiontypevalue:", "")
-                    val emoji = codepointToEmoji(rawCodepoint)
-                    if (emoji.isNotEmpty() && count > 0) {
-                        countsMap[emoji] = count
-                    }
-                }
+                val countsMap = responseJson.reactionCounts()
                 trackReactionCounts = countsMap
                 if (countsMap.isEmpty()) {
                     trackReactionUsers = emptyMap()
@@ -5297,19 +5290,19 @@ query CommentsWithReactions(
         }
     }
 
-    fun loadReactionUsersForEmoji(trackId: Long, emoji: String) {
+    fun loadReactionUsersForEmoji(trackId: Long, emoji: String, cursor: String = "") {
         viewModelScope.launch {
             try {
                 isReactionsLoading = true
                 val parentUrn = "soundcloud:tracks:$trackId"
-                val codepoint = emojiToCodepoint(emoji)
-                val interactionTypeValueUrn = "sc:interactiontypevalue:$codepoint"
+                val interactionTypeValueUrn = emoji.reactionUrn()
                 val query =
                     "query PaginatedReactionUsers(" + '$' + "interactionTypeValueUrn: String!, " + '$' + "parentUrn: String!, " + '$' + "interactionTypeUrn: String!, " + '$' + "cursor: String!, " + '$' + "limit: Int!) { parentInteractions(interactionTypeValueUrn: " + '$' + "interactionTypeValueUrn, parentUrn: " + '$' + "parentUrn, interactionTypeUrn: " + '$' + "interactionTypeUrn, limit: " + '$' + "limit, cursor: " + '$' + "cursor) { pageInfo { endCursor, hasNextPage } interactions { targetUrn, user { urn, username, userAvatarUrlTemplate } } } }"
                 val variables = GraphQlVariablesReactionUsers(
                     parentUrn = parentUrn,
                     interactionTypeValueUrn = interactionTypeValueUrn,
-                    limit = 50
+                    limit = 50,
+                    cursor = cursor,
                 )
                 val request = GraphQlRequest("PaginatedReactionUsers", query, variables)
                 val responseJson = api.postGraphQl("https://graph.soundcloud.com/graphql", request)
@@ -5329,7 +5322,7 @@ query CommentsWithReactions(
                     val timestampMs = parseTimestampFromUrn(targetUrn)
                     users.add(
                         TrackReactionUserItem(
-                            id = "${urn}_${targetUrn}_$index",
+                            id = "${urn}_$targetUrn",
                             username = username,
                             avatarUrl = avatarUrl,
                             timestampSeconds = timestampMs
@@ -5338,11 +5331,14 @@ query CommentsWithReactions(
                 }
                 if (trackId != reactionsTrackId) return@launch
                 val updated = trackReactionUsers.toMutableMap()
-                updated[emoji] = users
+                val next = responseJson.nextReactionCursor("parentInteractions")
+                if (next == null || next == cursor) nextReactionUsers.remove(emoji) else nextReactionUsers[emoji] = next
+                updated[emoji] = (if (cursor.isEmpty()) users else updated[emoji].orEmpty() + users).distinctBy { it.id }
                 trackReactionUsers = updated
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
+                loadingMoreReactionUsers.remove(emoji)
                 isReactionsLoading = false
             }
         }
@@ -5350,10 +5346,12 @@ query CommentsWithReactions(
 
     fun startReplying(comment: Comment) {
         replyingToComment = comment
+        clearCommentsActionError()
     }
 
     fun cancelReplying() {
         replyingToComment = null
+        clearCommentsActionError()
     }
 
     fun dismissConfirmEmailDialog() {
@@ -5426,13 +5424,6 @@ query CommentsWithReactions(
         }
     }
 
-    fun bindCommentsComposer(trackId: Long) {
-        if (commentsComposerTrackId == trackId) return
-        commentsComposerTrackId = trackId
-        cancelReplying()
-        clearCommentsActionError()
-    }
-
     private fun commentErrorText(error: SoundCloudCommentError): String = when (error) {
         SoundCloudCommentError.Network -> getString(R.string.error_comment_network)
         SoundCloudCommentError.Disabled -> getString(R.string.error_comments_disabled)
@@ -5452,7 +5443,13 @@ query CommentsWithReactions(
         return if (isAuth) SoundCloudCommentError.Unauthorized else SoundCloudCommentError.Server
     }
 
-    fun postComment(body: String, timestamp: Long?, targetTrack: Track): Boolean {
+    fun postComment(
+        body: String,
+        timestamp: Long?,
+        targetTrack: Track,
+        reply: Comment?,
+        onSuccess: () -> Unit = {},
+    ): Boolean {
         clearCommentsActionError()
         if (!requireSignedInForCommentAction()) return false
         if (targetTrack.commentable == false) {
@@ -5460,35 +5457,40 @@ query CommentsWithReactions(
             return false
         }
         val normalizedBody = normalizeMobileCommentBody(body)
-        if (normalizedBody.isBlank() || isPostingComment || commentsComposerTrackId != targetTrack.id) return false
-        val reply = replyingToComment
+        if (normalizedBody.isBlank() || isPostingComment) return false
+        if (!isReplyAllowed(commentPageTrack?.id, targetTrack.id, reply)) {
+            setCommentActionError(SoundCloudCommentError.NotAllowed)
+            return false
+        }
         if (ensureReplyMention(normalizedBody, reply).length > MAX_SOUNDCLOUD_COMMENT_LENGTH) {
             setCommentActionError(SoundCloudCommentError.TooLong)
             return false
         }
-        val request = commentPostRequest(
-            trackId = targetTrack.id,
-            secretToken = targetTrack.secretToken,
-            body = body,
-            explicitTimestamp = timestamp,
-            playingTrackId = uiCurrentTrack?.id,
-            playingPosition = uiCurrentPosition,
-            parentId = reply?.let { child ->
-                commentsList.firstOrNull { root -> root.replies.orEmpty().any { it.id == child.id } }?.id ?: child.id
-            },
-            parentTimestamp = reply?.trackTimestamp,
+        val request = composerRequest(
+            targetTrack.id,
+            targetTrack.secretToken,
+            body,
+            timestamp,
+            uiCurrentTrack?.id,
+            uiCurrentPosition,
+            reply,
+            commentsList,
         )
-        submitComment(request, targetTrack)
+        submitComment(request, reply, targetTrack, onSuccess)
         return true
     }
 
-    private fun submitComment(request: CommentPostRequest, targetTrack: Track? = null) {
-        val submittedReply = replyingToComment
+    private fun submitComment(
+        request: CommentPostRequest,
+        reply: Comment?,
+        targetTrack: Track? = null,
+        onSuccess: () -> Unit = {},
+    ) {
         if (isPostingComment) return
         isPostingComment = true
         viewModelScope.launch {
             try {
-                val wireBody = ensureReplyMention(request.body, submittedReply)
+                val wireBody = ensureReplyMention(request.body, reply)
                 val wireTrackTime = resolveMobileCommentTrackTime(request.timestamp)
                 val response = api.postComment(
                     trackId = request.trackId,
@@ -5508,9 +5510,7 @@ query CommentsWithReactions(
                     isLiked = false,
                     replies = emptyList(),
                 )
-                val draft = drafts[request.trackId]
-                val unchanged = draft != null && draft.value == request.body
-                if (unchanged) draft.value = ""
+                onSuccess()
                 clearCommentsActionError()
                 if (commentPageTrack?.id == request.trackId) {
                     if (isCommentsLoading) {
@@ -5519,7 +5519,6 @@ query CommentsWithReactions(
                         loadComments(refresh = true, specificTrack = commentPageTrack)
                     }
                 }
-                if (unchanged && commentsComposerTrackId == request.trackId && replyingToComment === submittedReply) cancelReplying()
                 emitUiEvent(getString(R.string.success_generic))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -5538,32 +5537,20 @@ query CommentsWithReactions(
         }
     }
 
-    var userReactedItems by mutableStateOf<Set<String>>(emptySet())
+    /** When an emoji was last left on a track, by track and emoji. */
+    private val reactionSentAt = mutableMapOf<Pair<Long, String>, Long>()
 
-    fun isUserReacted(emoji: String, trackId: Long, second: Long): Boolean {
-        val key = "${trackId}_${emoji}_$second"
-        if (userReactedItems.contains(key)) return true
-        val users = trackReactionUsers[emoji]
-        if (currentUserId > 0L && users != null) {
-            return users.any { it.timestampSeconds / 1000L == second && it.id.contains(currentUserId.toString()) }
-        }
-        return false
-    }
-
-    fun toggleQuickReaction(emoji: String, targetTrack: Track? = null) {
+    /**
+     * Leaves the emoji on this second. As in SoundCloud's own app, a tap never takes one back (that is done from the
+     * list of who reacted), and the same emoji is only sent again after [REACTION_COOLDOWN_MS].
+     */
+    fun sendQuickReaction(emoji: String, targetTrack: Track? = null) {
         if (!requireSignedInForCommentAction(getString(R.string.login_to_interact))) return
         val t = targetTrack ?: selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
-        val pos = currentPosition
-        val seconds = (pos / 1000L).coerceAtLeast(0L)
-        if (isUserReacted(emoji, t.id, seconds)) {
-            removeQuickReaction(emoji, t, seconds)
-        } else {
-            sendQuickReaction(emoji, t)
-        }
-    }
-
-    fun sendQuickReaction(emoji: String, targetTrack: Track? = null) {
-        val t = targetTrack ?: selectedTrackForSheet ?: trackForMenu ?: currentTrack ?: return
+        val key = t.id to emoji
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (reactionSentAt[key]?.let { now - it < REACTION_COOLDOWN_MS } == true) return
+        reactionSentAt[key] = now
         val pos = currentPosition
         val seconds = (pos / 1000L).coerceAtLeast(0L)
         val userAvatar = currentUser?.avatarUrl
@@ -5574,37 +5561,14 @@ query CommentsWithReactions(
             timestamp = pos
         )
 
-        val key = "${t.id}_${emoji}_$seconds"
-        userReactedItems = userReactedItems + key
-
         viewModelScope.launch {
             try {
-                val parentUrn = "soundcloud:tracks:${t.id}"
-                val targetUrn = "ts:$seconds"
-                val codepoint = emojiToCodepoint(emoji)
-                val interactionTypeValueUrn = "sc:interactiontypevalue:$codepoint"
-                val mutation = """
-                    mutation UpsertInteraction(${'$'}input: InteractionInput!) {
-                        upsertInteraction(input: ${'$'}input) {
-                            interactionTypeUrn
-                        }
-                    }
-                """.trimIndent()
-                val variables = GraphQlVariablesInteraction(
-                    input = InteractionInput(
-                        parentUrn = parentUrn,
-                        targetUrn = targetUrn,
-                        interactionTypeUrn = "sc:interactiontype:trackreaction",
-                        interactionTypeValueUrn = interactionTypeValueUrn
-                    )
-                )
-                val request = GraphQlRequest("UpsertInteraction", mutation, variables)
-                check(api.postGraphQl("https://graph.soundcloud.com/graphql", request).commentLikeAccepted(true)) { "SoundCloud refused the reaction" }
+                api.writeReaction(true, TRACK_REACTION, "soundcloud:tracks:${t.id}", reactionTarget(seconds), emoji)
                 loadTrackReactions(t.id)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                userReactedItems = userReactedItems - key
+                reactionSentAt.remove(key)
                 setCommentActionError(classifySoundCloudCommentError(e, t))
             }
         }
@@ -5615,39 +5579,17 @@ query CommentsWithReactions(
         val pos = currentPosition
         val seconds = timestampSeconds ?: (pos / 1000L).coerceAtLeast(0L)
 
-        val key = "${t.id}_${emoji}_$seconds"
-        val wasSentHere = key in userReactedItems
-        userReactedItems = userReactedItems - key
-
         viewModelScope.launch {
             try {
                 val parentUrn = "soundcloud:tracks:${t.id}"
                 // Reactions sent by older versions were written differently, and have to be named as they were.
                 val legacyUrn = "$parentUrn#secondsTimestamp=$seconds"
-                val isLegacy = trackReactionUsers[emoji].orEmpty().any { legacyUrn in it.id && it.id.startsWith("soundcloud:users:${currentUserId}_") }
-                val targetUrn = if (isLegacy) legacyUrn else "ts:$seconds"
-                val codepoint = emojiToCodepoint(emoji)
-                val interactionTypeValueUrn = "sc:interactiontypevalue:$codepoint"
-                val mutation = """
-                    mutation RemoveInteraction(${'$'}input: InteractionInput!) {
-                        removeInteraction(input: ${'$'}input)
-                    }
-                """.trimIndent()
-                val variables = GraphQlVariablesInteraction(
-                    input = InteractionInput(
-                        parentUrn = parentUrn,
-                        targetUrn = targetUrn,
-                        interactionTypeUrn = "sc:interactiontype:trackreaction",
-                        interactionTypeValueUrn = interactionTypeValueUrn
-                    )
-                )
-                val request = GraphQlRequest("RemoveInteraction", mutation, variables)
-                check(api.postGraphQl("https://graph.soundcloud.com/graphql", request).commentLikeAccepted(false)) { "SoundCloud refused to remove the reaction" }
+                val isLegacy = trackReactionUsers[emoji].orEmpty().any { it.id == "soundcloud:users:${currentUserId}_$legacyUrn" }
+                api.writeReaction(false, TRACK_REACTION, parentUrn, if (isLegacy) legacyUrn else reactionTarget(seconds), emoji)
                 loadTrackReactions(t.id)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (wasSentHere) userReactedItems = userReactedItems + key
                 setCommentActionError(classifySoundCloudCommentError(e, t))
                 loadTrackReactions(t.id)  // puts back the line the list already dropped
             }
@@ -5658,9 +5600,7 @@ query CommentsWithReactions(
         private set
     var reportedComments by mutableStateOf(playerPrefs.getReportedComments())
         private set
-    var blockedUsers by mutableStateOf<Set<Long>>(emptySet())
-        private set
-    private var blockedUsersOf = 0L
+    val blockedUsers: Set<Long> get() = com.alananasss.kittytune.data.AccountBlocks.ids
 
     private fun creatorUrn(t: Track): String? =
         (t.user?.id?.takeIf { it > 0L } ?: parseSoundCloudUrnId(t.user?.urn)).takeIf { it > 0L }?.let { "soundcloud:users:$it" }
@@ -5709,23 +5649,8 @@ query CommentsWithReactions(
         }
     }
 
-    private fun loadBlockedUsers() {
-        val me = if (tokenManager.isGuestMode()) 0L else currentUserId
-        if (blockedUsersOf == me) return
-        blockedUsersOf = me
-        blockedUsers = emptySet()
-        if (me == 0L) return
-        viewModelScope.launch {
-            try {
-                val ids = api.getBlockedUsers().mapNotNullTo(HashSet()) { urn -> parseSoundCloudUrnId(urn).takeIf { it > 0L } }
-                if (blockedUsersOf == me) blockedUsers = blockedUsers + ids
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                if (blockedUsersOf == me) blockedUsersOf = 0L  // asked again with the next comments
-            }
-        }
-    }
+    private fun loadBlockedUsers() =
+        com.alananasss.kittytune.data.AccountBlocks.load(if (tokenManager.isGuestMode()) 0L else currentUserId)
 
     /** Runs one change to a comment on SoundCloud, then [onDone] once it is accepted. */
     private fun changeComment(comment: Comment, send: suspend () -> retrofit2.Response<Unit>, onDone: () -> Unit) {
@@ -5753,8 +5678,9 @@ query CommentsWithReactions(
         if (replyingToComment?.id == comment.id) cancelReplying()
     }
 
-    fun deleteComment(comment: Comment) = changeComment(comment, { api.deleteComment(comment.id) }) {
+    fun deleteComment(comment: Comment, onSuccess: () -> Unit = {}) = changeComment(comment, { api.deleteComment(comment.id) }) {
         dropComment(comment)
+        onSuccess()
         emitUiEvent(getString(R.string.comment_deleted))
     }
 
@@ -5771,10 +5697,7 @@ query CommentsWithReactions(
 
     fun setCommentAuthorBlocked(comment: Comment, blocked: Boolean) {
         val author = comment.user?.id?.takeIf { it > 0L } ?: return
-        changeComment(comment, { if (blocked) api.blockUser(author) else api.unblockUser(author) }) {
-            blockedUsers = if (blocked) blockedUsers + author else blockedUsers - author
-            if (blocked) emitUiEvent(getString(R.string.comment_user_blocked)) else emitUiEvent(getString(R.string.comment_user_unblocked))
-        }
+        if (requireSignedInForCommentAction()) com.alananasss.kittytune.data.AccountBlocks.set(author, blocked)
     }
 
     fun toggleCommentLike(comment: Comment) {
@@ -5821,6 +5744,7 @@ query CommentsWithReactions(
     fun fetchUserProfile() {
         if (tokenManager.isGuestMode() || tokenManager.getAccessToken().isNullOrEmpty()) {
             com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = null
+            com.alananasss.kittytune.data.AccountBlocks.load(0L)
             return
         }
 
@@ -5828,13 +5752,19 @@ query CommentsWithReactions(
             try {
                 val me = api.getMePreferMobile()
                 currentUserId = me.id
+                loadBlockedUsers()
                 currentUser = me
                 playerPrefs.setCachedUserId(me.id)
+                withContext(Dispatchers.IO) {
+                    runCatching { com.alananasss.kittytune.data.sync.SyncLog.resumeAccountSession(me.id) }
+                }
                 playerPrefs.setCachedUsername(me.username)
                 playerPrefs.setCachedAvatarUrl(me.avatarUrl)
                 com.alananasss.kittytune.data.together.Together.defaultName = me.username
                 com.alananasss.kittytune.data.together.Together.soundCloudAvatarUrl = me.avatarUrl
                 SoundCloudTelemetryTracker.updateCurrentUserId(me.id)
+                com.alananasss.kittytune.ui.widget.LikesWidget.refresh(getApplication())
+                com.alananasss.kittytune.ui.widget.CommunityWidget.refresh(getApplication())
             } catch (_: Exception) {
             }
         }
@@ -5937,6 +5867,7 @@ query CommentsWithReactions(
             isPlayerExpanded = false
         }
         SoundCloudTelemetryTracker.onQueueReset()
+        notePicked(null)
         archiveQueueIfNeeded(cleanTracks)
         _originalQueue.clear(); _originalQueue.addAll(cleanTracks)
         _queue.clear()
@@ -6081,8 +6012,9 @@ query CommentsWithReactions(
             val cleanTracks = BlockManager.filterBlocked(tracks)
             if (cleanTracks.isEmpty()) return@launch
             val context = com.alananasss.kittytune.data.QueueHistoryRepository.deserializeContext(entry.contextJson)
-            val targetIndex = entry.currentIndex.coerceIn(0, cleanTracks.lastIndex)
-            val targetPosition = entry.currentPositionMs
+            val (targetIndex, targetPosition) = historyPlaybackTarget(tracks, entry.currentIndex, entry.currentPositionMs) {
+                !BlockManager.isBlocked(it)
+            } ?: return@launch
 
             withContext(Dispatchers.Main) {
                 val currentTracks = if (_queue.isNotEmpty()) _queue.toList() else _originalQueue.toList()
@@ -6098,6 +6030,7 @@ query CommentsWithReactions(
                 }
 
                 SoundCloudTelemetryTracker.onQueueReset()
+                notePicked(null)
                 _originalQueue.clear()
                 _originalQueue.addAll(cleanTracks)
                 _queue.clear()
@@ -6105,11 +6038,7 @@ query CommentsWithReactions(
                 currentContext = context
                 MusicManager.updateContext(context)
 
-                playTrackAtIndex(targetIndex, addToHistory = false, autoPlay = true)
-                if (targetPosition > 0L) {
-                    pendingSeekPosition = targetPosition
-                    seekTo(targetPosition)
-                }
+                playTrackAtIndex(targetIndex, addToHistory = false, autoPlay = true, startAtPositionMs = targetPosition)
                 updateQueueState()
                 saveStateAsync(saveQueue = true)
                 showQueueHistorySheet = false
@@ -6166,6 +6095,9 @@ query CommentsWithReactions(
             currentContext = null
             return
         }
+        // Whatever starts now wins over a station still loading for the end of the previous queue.
+        radioOwner.invalidate()
+        playbackFailed = false
         val candidate = _queue[index]
         if (BlockManager.isBlocked(candidate)) {
             _queue.removeAt(index)
@@ -6241,6 +6173,7 @@ query CommentsWithReactions(
 
         currentTrack = trackToPlay; MusicManager.currentTrack = trackToPlay
         currentStreamSource = trackToPlay.source
+        keepAutoplayAhead()
         cachePlayerArtwork(trackToPlay)
         djFlowController.onTrackChanged(trackToPlay)
         feedHapticBeatGrid(trackToPlay)
@@ -6391,7 +6324,10 @@ query CommentsWithReactions(
      * the analysis cache, and the bar position is only passed on when the downbeat was actually
      * trusted — a wrong "this is beat 1" drives the strongest pulse in the bar.
      */
+    private var hapticLookup: Job? = null
+
     private fun feedHapticBeatGrid(track: Track?) {
+        hapticLookup?.cancel()
         val haptics = com.alananasss.kittytune.audio.haptics.PlayerHapticManager.getInstance(context)
         if (track == null) {
             haptics.clearTrackBeatGrid()
@@ -6399,7 +6335,7 @@ query CommentsWithReactions(
         }
         haptics.clearTrackBeatGrid()
         haptics.onPositionDiscontinuity(0L)
-        viewModelScope.launch(Dispatchers.IO) {
+        hapticLookup = viewModelScope.launch(Dispatchers.IO) {
             val info = try {
                 AppDatabase.getDatabase(context).beatInfoDao().getBeatInfo(track.id.toString())
             } catch (_: Exception) {
@@ -6409,6 +6345,7 @@ query CommentsWithReactions(
 
             val trust = info.gridTrust
             withContext(Dispatchers.Main) {
+                if (currentTrack?.playbackKey() != track.playbackKey()) return@withContext
                 haptics.onTrackBeatGrid(
                     bpm = info.bpm,
                     anchorMs = info.trustedAnchorMs,
@@ -6518,7 +6455,7 @@ query CommentsWithReactions(
             return
         }
         if (manual && routeRemote("next")) return
-        if (isAutoplayRadioLoading) return
+        if (radioOwner.busy) return
         if (manual) {
             SyncPlayback.claimLocal()
             sessionSuperseded = true
@@ -6574,30 +6511,9 @@ query CommentsWithReactions(
                 playTrackAtIndex(0, addToHistory = false, isCrossfade = blend, autoPlay = true)
             } else {
                 if (interruptedMix) cancelTrackTransition()
-                val autoPlayEnabled = playerPrefs.getAutoplayEnabled()
                 val radioKind = RadioEligibility.radioKind(currentTrack)
-                val isYoutube = radioKind == RadioEligibility.Kind.YOUTUBE
-
-                if ((autoPlayEnabled || isYoutube) && radioKind != RadioEligibility.Kind.NONE) {
-                    viewModelScope.launch {
-                        val youtubeFallback = playerPrefs.getYouTubeFallbackEnabled()
-
-                        when (radioKind) {
-                            RadioEligibility.Kind.SPOTIFY -> fetchAndQueueSpotifyRadio()
-                            RadioEligibility.Kind.TIDAL -> fetchAndQueueTidalRadio()
-                            RadioEligibility.Kind.DEEZER -> fetchAndQueueDeezerRadio()
-                            RadioEligibility.Kind.QOBUZ -> fetchAndQueueQobuzRadio()
-                            RadioEligibility.Kind.YOUTUBE -> fetchAndPlayYoutubeRadio()
-                            RadioEligibility.Kind.SOUND_CLOUD -> {
-                                if (currentTrack?.source == "soundcloud" && youtubeFallback) {
-                                    fetchAndPlayYoutubeRadio()
-                                } else {
-                                    fetchAndQueueRadio()
-                                }
-                            }
-                            RadioEligibility.Kind.NONE -> Unit
-                        }
-
+                if (RadioEligibility.mayAutoplay(playerPrefs.getAutoplayEnabled(), radioKind)) {
+                    queueAutoplayRadio(radioKind) {
                         val newNextIndex = currentQueueIndex + 1
                         if (newNextIndex < _queue.size) {
                             playTrackAtIndex(
@@ -6622,25 +6538,35 @@ query CommentsWithReactions(
         }
     }
 
-    private suspend fun fetchAndPlayYoutubeRadio() {
-        val lastTrack = currentTrack ?: return
-        isAutoplayRadioLoading = true
-        try {
-            val videoId = lastTrack.permalinkUrl?.substringAfter("v=")?.substringBefore("&") ?: return
-            val radioUrl = "https://www.youtube.com/watch?v=$videoId&list=RD$videoId"
-
-            withContext(Dispatchers.Main) {
-                val ctx = PlaybackContext(
-                    displayText = "YouTube Mix • ${lastTrack.title}",
-                    navigationId = "yt_radio:${Uri.encode(lastTrack.permalinkUrl)}",
-                    imageUrl = lastTrack.fullResArtwork,
-                    artistName = lastTrack.displayArtist.ifBlank { lastTrack.user?.username.orEmpty() },
-                    isVerified = false
-                )
-                currentContext = ctx
-                MusicManager.updateContext(ctx)
-                saveStateAsync(saveQueue = false)
+    /** Extends the finished queue with a station around its last song, then runs [then] unless something else took over. */
+    private fun queueAutoplayRadio(kind: RadioEligibility.Kind, then: () -> Unit = {}) {
+        val ticket = radioOwner.begin()
+        val seedId = currentTrack?.id
+        val stillCurrent = { radioOwner.owns(ticket) && currentTrack?.id == seedId }
+        viewModelScope.launch {
+            try {
+                if (!stillCurrent()) return@launch
+                when (kind) {
+                    RadioEligibility.Kind.SPOTIFY -> fetchAndQueueSpotifyRadio(stillCurrent)
+                    RadioEligibility.Kind.TIDAL -> fetchAndQueueTidalRadio(stillCurrent)
+                    RadioEligibility.Kind.DEEZER -> fetchAndQueueDeezerRadio(stillCurrent)
+                    RadioEligibility.Kind.QOBUZ -> fetchAndQueueQobuzRadio(stillCurrent)
+                    RadioEligibility.Kind.YOUTUBE -> fetchAndPlayYoutubeRadio(stillCurrent)
+                    RadioEligibility.Kind.SOUND_CLOUD -> fetchAndQueueRadio(stillCurrent)
+                    RadioEligibility.Kind.NONE -> Unit
+                }
+                if (stillCurrent()) then()
+            } finally {
+                radioOwner.finish(ticket)
             }
+        }
+    }
+
+    private suspend fun fetchAndPlayYoutubeRadio(stillCurrent: () -> Boolean) {
+        val lastTrack = currentTrack ?: return
+        try {
+            val videoId = AutoplayStation.youtubeVideoId(lastTrack.permalinkUrl) ?: return
+            val radioUrl = "https://www.youtube.com/watch?v=$videoId&list=RD$videoId"
 
             val youtubeService = ServiceList.YouTube
             val extractor = youtubeService.getPlaylistExtractor(radioUrl)
@@ -6667,7 +6593,22 @@ query CommentsWithReactions(
                 )
             }
 
+            if (!stillCurrent()) return
             if (radioTracks.isNotEmpty()) {
+                withContext(Dispatchers.Main) {
+                    if (!stillCurrent()) return@withContext
+                    val ctx = PlaybackContext(
+                        displayText = "YouTube Mix • ${lastTrack.title}",
+                        navigationId = "yt_radio:${Uri.encode(lastTrack.permalinkUrl)}",
+                        imageUrl = lastTrack.fullResArtwork,
+                        artistName = lastTrack.displayArtist.ifBlank { lastTrack.user?.username.orEmpty() },
+                        isVerified = false
+                    )
+                    currentContext = ctx
+                    MusicManager.updateContext(ctx)
+                    saveStateAsync(saveQueue = false)
+                }
+
                 val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
                 val newTracks = radioTracks.filter { track -> track.id !in queuedIds && !BlockManager.isBlocked(track) }
                 val existingSignatures = _queue.map { "${normalizeStationTitle(it.title)}|${it.displayArtist.lowercase().trim()}" }.toMutableSet()
@@ -6683,21 +6624,147 @@ query CommentsWithReactions(
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
-    private suspend fun fetchAndQueueRadio() {
+    /** The songs autoplay put in the queue, as opposed to those the listener picked. Kept with the saved queue. */
+    private val autoplayAddedIds by lazy { LinkedHashSet(playerPrefs.getAutoplayAddedIds()) }
+    private var autoplayAheadJob: Job? = null
+
+    /** Autoplay as the queue shows it: whether it is on, what it added, and whether it is looking for more. */
+    var autoplayEnabled by mutableStateOf(playerPrefs.getAutoplayEnabled())
+        private set
+    var autoplaySongIds by mutableStateOf(playerPrefs.getAutoplayAddedIds())
+        private set
+    var isAutoplaySearching by mutableStateOf(false)
+        private set
+
+    /**
+     * Whether autoplay has a say in this queue. Another device's queue does not tell what was added to it, a repeated
+     * queue never ends, and a mix or a listening party goes on by itself.
+     */
+    val showsAutoplaySection: Boolean
+        get() = !isRemotePlayback && repeatMode != RepeatMode.ALL && !isYourMixActive && !isMyWaveActive &&
+            com.alananasss.kittytune.data.together.Together.active.value == null
+
+    /** The setting can be changed on screens that do not go through the player. */
+    fun refreshAutoplaySetting() { autoplayEnabled = playerPrefs.getAutoplayEnabled() }
+
+    private fun autoplayAddedChanged() {
+        playerPrefs.setAutoplayAddedIds(autoplayAddedIds)
+        autoplaySongIds = autoplayAddedIds.toSet()
+    }
+
+    /** The station the playing song comes from when autoplay added it: it is no part of the playlist before it. */
+    private fun autoplayContext(): PlaybackContext? {
+        val playing = currentTrack?.takeUnless { isRemotePlayback || isYourMixActive || isMyWaveActive } ?: return null
+        val from = AutoplayStation.followedFrom(_queue, playing.id, autoplayAddedIds) ?: return null
+        return PlaybackContext(getString(R.string.context_station, from.title ?: ""), "station:${from.id}", from.fullResArtwork)
+    }
+
+    private fun noteAutoplayAdded(tracks: List<Track>) {
+        if (autoplayAddedIds.addAll(tracks.map { it.id })) autoplayAddedChanged()
+    }
+
+    /** [tracks] were picked by the listener, or with null the whole queue is a new one. */
+    private fun notePicked(tracks: List<Track>?) {
+        val changed = if (tracks == null) autoplayAddedIds.isNotEmpty().also { autoplayAddedIds.clear() }
+        else autoplayAddedIds.removeAll(tracks.mapTo(HashSet()) { it.id })
+        if (changed) autoplayAddedChanged()
+    }
+
+    private suspend fun autoplaySongs(): List<Track> = AutoplayStation.fetch(
+        _queue.toList(), autoplayAddedIds.toSet(),
+        station = { seed ->
+            com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
+                .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.trackStationUrn(seed.id))
+                .playlist.tracks.orEmpty()
+        },
+        related = { seed -> api.getRelatedTracks(seed.id, limit = 30).collection },
+    )
+
+    /**
+     * Keeps [AutoplayStation.AHEAD] songs after the one playing, so what comes next is in sight before the queue runs
+     * out. Not while the whole queue repeats: it ends where the listener ended it. Queues of another service's songs
+     * are only continued once they end.
+     */
+    private fun keepAutoplayAhead() {
+        stopAutoplaySearch()
+        if (!playerPrefs.getAutoplayEnabled() || !playerPrefs.getAutoplayAheadEnabled() || repeatMode == RepeatMode.ALL) return
+        if (isYourMixActive || isMyWaveActive || com.alananasss.kittytune.data.together.Together.active.value != null) return
+        if (_queue.size - currentQueueIndex - 1 >= AutoplayStation.AHEAD) return
+        val lastPicked = _queue.lastOrNull { it.id !in autoplayAddedIds } ?: _queue.lastOrNull()
+        if (RadioEligibility.radioKind(lastPicked) != RadioEligibility.Kind.SOUND_CLOUD) return
+        val playing = _queue.getOrNull(currentQueueIndex)?.id
+        isAutoplaySearching = true
+        val search = viewModelScope.launch {
+            // Someone skipping through the queue asks for nothing until they settle on a song.
+            delay(AUTOPLAY_AHEAD_DELAY_MS)
+            val known = _queue.mapTo(HashSet()) { it.id }
+            val found = com.alananasss.kittytune.data.BlockManager.filterBlocked(autoplaySongs())
+                .filter { it.id !in known && !it.title.isNullOrBlank() }
+            if (_queue.getOrNull(currentQueueIndex)?.id != playing || repeatMode == RepeatMode.ALL) return@launch
+            val queued = _queue.mapTo(HashSet()) { it.id }
+            val room = AutoplayStation.AHEAD_REFILL - (_queue.size - currentQueueIndex - 1)
+            val songs = found.filter { it.id !in queued }.take(room.coerceAtLeast(0))
+            if (songs.isEmpty()) return@launch
+            noteAutoplayAdded(songs)
+            _queue.addAll(songs)
+            _originalQueue.addAll(songs)
+            updateQueueState()
+            refreshPreloadedNext()
+            saveStateAsync(saveQueue = true)
+        }
+        autoplayAheadJob = search
+        search.invokeOnCompletion { viewModelScope.launch { if (autoplayAheadJob === search) isAutoplaySearching = false } }
+    }
+
+    private fun stopAutoplaySearch() {
+        autoplayAheadJob?.cancel()
+        autoplayAheadJob = null
+        isAutoplaySearching = false
+    }
+
+    /** Takes out the songs autoplay put after the one playing. */
+    private fun dropAutoplayAhead(): Boolean {
+        stopAutoplaySearch()
+        val upcoming = _queue.drop(currentQueueIndex + 1).filter { it.id in autoplayAddedIds }.mapTo(HashSet()) { it.id }
+        if (upcoming.isEmpty()) return false
+        val kept = _queue.filterIndexed { i, track -> i <= currentQueueIndex || track.id !in upcoming }
+        val heard = kept.mapTo(HashSet()) { it.id }
+        _queue.clear(); _queue.addAll(kept)
+        _originalQueue.removeAll { it.id in upcoming && it.id !in heard }
+        autoplayAddedIds -= upcoming - heard
+        autoplayAddedChanged()
+        updateQueueState()
+        refreshPreloadedNext()
+        saveStateAsync(saveQueue = true)
+        return true
+    }
+
+    /** The whole queue repeating is the listener's songs over and over, without what autoplay had added after them. */
+    private fun repeatChanged() {
+        if (repeatMode == RepeatMode.ALL) dropAutoplayAhead() else keepAutoplayAhead()
+    }
+
+    fun setAutoplay(enabled: Boolean) {
+        playerPrefs.setAutoplayEnabled(enabled)
+        autoplayEnabled = enabled
+        if (enabled) keepAutoplayAhead() else dropAutoplayAhead()
+    }
+
+    fun setAutoplayAhead(enabled: Boolean) {
+        playerPrefs.setAutoplayAheadEnabled(enabled)
+        if (enabled) keepAutoplayAhead() else dropAutoplayAhead()
+    }
+
+    private suspend fun fetchAndQueueRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
         if (!RadioEligibility.canStartRadio(lastTrack)) return
-        isAutoplayRadioLoading = true
         try {
-            val station = com.alananasss.kittytune.data.network.SoundCloudPlaylistRepository.fetcher
-                .fetchPlaylistResult(api, com.alananasss.kittytune.data.network.trackStationUrn(lastTrack.id))
-                .playlist
-            val partialTracks = station.tracks
-            if (!partialTracks.isNullOrEmpty()) {
+            val partialTracks = autoplaySongs()
+            if (!stillCurrent()) return
+            if (partialTracks.isNotEmpty()) {
                 val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
                 val newTracks = partialTracks.filter { it.id !in queuedIds }
                 if (newTracks.isNotEmpty()) {
@@ -6705,6 +6772,7 @@ query CommentsWithReactions(
                     val hydratedMap = com.alananasss.kittytune.data.fetchTrackBatches<Track>(
                         missingIds, { it.id }
                     ) { api.fetchTracksByIdStringMobile(it) }
+                    if (!stillCurrent()) return
                     // Manual queue edits can arrive while the requests are suspended.
                     val currentIds = _queue.mapTo(hashSetOf()) { it.id }
                     val orderedFullTracks = newTracks.mapNotNull { hydratedMap[it.id] ?: it.takeIf { t -> !t.title.isNullOrBlank() } }
@@ -6715,6 +6783,7 @@ query CommentsWithReactions(
                         if (norm.isBlank()) true
                         else existingSignatures.add("$norm|${track.displayArtist.lowercase().trim()}")
                     }
+                    noteAutoplayAdded(dedupedTracks)
                     _queue.addAll(dedupedTracks); _originalQueue.addAll(dedupedTracks); updateQueueState()
                 }
                 if (currentContext == null) {
@@ -6728,14 +6797,11 @@ query CommentsWithReactions(
                 }
             }
         } catch (_: Exception) {
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
-    private suspend fun fetchAndQueueSpotifyRadio() {
+    private suspend fun fetchAndQueueSpotifyRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
-        isAutoplayRadioLoading = true
         try {
             val rawId = lastTrack.permalink?.takeIf { it.isNotBlank() && !it.contains("/") }
                 ?: lastTrack.permalinkUrl?.let { com.alananasss.kittytune.data.spotify.SpotifyRepository.extractId(it) }
@@ -6752,6 +6818,7 @@ query CommentsWithReactions(
                     spotifyId
                 )
 
+            if (!stillCurrent()) return
             val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
             val tracksToAdd =
                 rawTracks.drop(1).map { it.toTrack() }.filter { track -> track.id !in queuedIds && !BlockManager.isBlocked(track) }
@@ -6780,8 +6847,6 @@ query CommentsWithReactions(
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
@@ -6790,14 +6855,14 @@ query CommentsWithReactions(
      * around the seed, append its tracks (skipping the seed itself) and register
      * the station context so it lands in history like the other radios.
      */
-    private suspend fun fetchAndQueueTidalRadio() {
+    private suspend fun fetchAndQueueTidalRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
         val tidalId = com.alananasss.kittytune.data.tidal.TidalSearchRepository.extractTrackId(lastTrack) ?: return
-        isAutoplayRadioLoading = true
         try {
             val radioTracks = com.alananasss.kittytune.data.tidal.TidalSearchRepository
                 .getRadio(getApplication(), tidalId)
 
+            if (!stillCurrent()) return
             val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
             val tracksToAdd = radioTracks
                 .filter { it.id != lastTrack.id }
@@ -6829,8 +6894,6 @@ query CommentsWithReactions(
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
@@ -6839,13 +6902,13 @@ query CommentsWithReactions(
      * artist radio around the seed and append its tracks, so the queue keeps
      * playing music of the same kind instead of stopping dead.
      */
-    private suspend fun fetchAndQueueDeezerRadio() {
+    private suspend fun fetchAndQueueDeezerRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
         val artistId = deezerArtistId(lastTrack) ?: return
-        isAutoplayRadioLoading = true
         try {
             val radioTracks = com.alananasss.kittytune.data.deezer.DeezerSearchRepository.getRadio(artistId)
 
+            if (!stillCurrent()) return
             val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
             val tracksToAdd = radioTracks
                 .filter { it.id != lastTrack.id }
@@ -6871,8 +6934,6 @@ query CommentsWithReactions(
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
@@ -6881,13 +6942,13 @@ query CommentsWithReactions(
      * the seed from Qobuz's own catalogue (the album it belongs to, the artist,
      * and the artists Qobuz lists as similar) and append it to the queue.
      */
-    private suspend fun fetchAndQueueQobuzRadio() {
+    private suspend fun fetchAndQueueQobuzRadio(stillCurrent: () -> Boolean) {
         val lastTrack = currentTrack ?: return
         val trackId = qobuzTrackId(lastTrack) ?: return
-        isAutoplayRadioLoading = true
         try {
             val radioTracks = com.alananasss.kittytune.data.qobuz.QobuzSearchRepository.getRadio(trackId)
 
+            if (!stillCurrent()) return
             val queuedIds = _queue.mapTo(hashSetOf()) { it.id }
             val tracksToAdd = radioTracks
                 .filter { it.id != lastTrack.id }
@@ -6913,8 +6974,6 @@ query CommentsWithReactions(
             }
         } catch (e: Exception) {
             e.printStackTrace()
-        } finally {
-            isAutoplayRadioLoading = false
         }
     }
 
@@ -6997,8 +7056,11 @@ query CommentsWithReactions(
     fun toggleShuffle() {
         if (routeRemote("shuffle", if (uiShuffleEnabled) 0 else 1)) return
         com.alananasss.kittytune.audio.haptics.HapticUtil.performMediumHaptic(context)
-        shuffleEnabled =
-            !shuffleEnabled; if (shuffleEnabled) applyShuffle() else revertShuffle(); updateQueueState()
+        shuffleEnabled = !shuffleEnabled
+        // Only what the listener picked is mixed up; autoplay goes on after it.
+        if (shuffleEnabled) { dropAutoplayAhead(); applyShuffle() } else revertShuffle()
+        updateQueueState()
+        keepAutoplayAhead()
         refreshPreloadedNext()
         saveStateAsync(saveQueue = true)
     }
@@ -7049,6 +7111,7 @@ query CommentsWithReactions(
             RepeatMode.ONE -> RepeatMode.NONE
         }
         applyRepeatMode()
+        repeatChanged()
         refreshPreloadedNext()
         saveStateAsync(saveQueue = false)
     }
@@ -7064,6 +7127,9 @@ query CommentsWithReactions(
     fun moveQueueItem(from: Int, to: Int) {
         if (routeRemote("move", from.toLong(), to.toLong())) return
         if (from == to || from !in _queue.indices || to !in _queue.indices) return
+        // A suggestion put among the picked songs is one of them from then on.
+        val picked = AutoplayStation.endOfPicked(_queue, currentQueueIndex, autoplayAddedIds)
+        if (from >= picked && to < picked) notePicked(listOf(_queue[from]))
 
         if (from < queueState.size && to < queueState.size) {
             val mut = queueState.toMutableList()
@@ -7170,7 +7236,7 @@ query CommentsWithReactions(
             insertNext(listOf(track))
         } else {
             val queue = uiQueueState
-            val selected = if (queue.getOrNull(index) === track) index else queue.indexOfFirst { it === track }
+            val selected = menuQueueIndex(queue, index, track)
             if (selected >= 0) playQueueItemNext(selected)
         }
         showMenuSheet = false
@@ -7200,6 +7266,7 @@ query CommentsWithReactions(
 
         val uniqueTracks = cleanTracks.map { it.copy() }
 
+        notePicked(uniqueTracks)
         _queue.addAll(insertIndex, uniqueTracks)
         // Shuffled, the original order has the playing track somewhere else entirely.
         val playingInOriginal = matchingQueueIndex(_queue, currentQueueIndex, _originalQueue)
@@ -8000,6 +8067,7 @@ query CommentsWithReactions(
     fun toggleNormalization() {
         val n = !effectsState.isNormalizationEnabled; effectsState =
             effectsState.copy(isNormalizationEnabled = n); applyEffectsAndSave()
+        updateLoudnessPlan()
     }
 
     fun setNormalizationLevel(level: com.alananasss.kittytune.ui.player.NormalizationLevel) {
@@ -8870,6 +8938,7 @@ query CommentsWithReactions(
             val alreadyThere = DownloadManager.isTrackInPlaylist(playlistId, track.id)
             val added = DownloadManager.addTrackToPlaylist(playlistId, track)
             val notice = PlaylistAddNotice(track, playlistId, playlistTitle, alreadyThere, ++playlistAddCount, added)
+            trackRemovalNotice = null
             playlistAddNotice = notice
             launch {
                 kotlinx.coroutines.delay(PLAYLIST_ADD_NOTICE_MS)
@@ -8905,8 +8974,27 @@ query CommentsWithReactions(
         if (playlistAddNotice?.playlistId == playlistId) playlistAddNotice = null
     }
 
-    /** From the add-to-playlist sheet, for a song that is already in [playlistId] (desktop issue #208). */
-    fun removeFromPlaylist(playlistId: Long, track: Track) = DownloadManager.removeTrackFromPlaylist(playlistId, track.id)
+    /** Takes [track] out of [playlistId] and offers to undo it. */
+    fun removeFromPlaylist(playlistId: Long, track: Track, syncToCloud: Boolean = true) {
+        playlistAddNotice = null
+        val removal = DownloadManager.removeTrackFromPlaylist(playlistId, track.id, syncToCloud)
+        val notice = com.alananasss.kittytune.data.TrackRemovalNotice(track, removal, ++trackRemovalCount)
+        trackRemovalNotice = notice
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(PLAYLIST_ADD_NOTICE_MS)
+            hideTrackRemovalNotice(notice)
+        }
+    }
+
+    fun undoTrackRemoval() {
+        val notice = trackRemovalNotice ?: return
+        trackRemovalNotice = null
+        DownloadManager.undoTrackRemoval(notice.removal, notice.track)
+    }
+
+    fun hideTrackRemovalNotice(notice: com.alananasss.kittytune.data.TrackRemovalNotice) {
+        if (trackRemovalNotice?.number == notice.number) trackRemovalNotice = null
+    }
 
     fun addTracksToPlaylist(playlistId: Long, tracks: List<Track>, playlistTitle: String? = null) {
         rememberLastUsedPlaylist(playlistId, playlistTitle)
@@ -8962,7 +9050,10 @@ query CommentsWithReactions(
         } else {
             val syncToCloud =
                 playlistId > 0 && currentContext?.navigationId?.startsWith("downloaded_section:") != true && currentContext?.navigationId != "downloads"
-            DownloadManager.removeTrackFromPlaylist(playlistId, track.id, syncToCloud = syncToCloud)
+            // Its own notice says it, with the way back.
+            removeFromPlaylist(playlistId, track, syncToCloud)
+            showMenuSheet = false
+            return
         }
         showMenuSheet = false
         emitUiEvent(getString(R.string.success_generic))
@@ -8982,8 +9073,13 @@ query CommentsWithReactions(
 
         // The player only ever holds the track playing and the one after it; queued tracks used to be
         // appended to it too, and the player then went on to them instead of the queue's next (issue #72).
-        _queue.addAll(uniqueTracks)
-        _originalQueue.addAll(uniqueTracks)
+        // Before the songs autoplay is keeping ready, which come after everything that was picked.
+        val playingInOriginal = matchingQueueIndex(_queue, currentQueueIndex, _originalQueue)
+        val end = AutoplayStation.endOfPicked(_queue, currentQueueIndex, autoplayAddedIds)
+        val originalEnd = AutoplayStation.endOfPicked(_originalQueue, playingInOriginal, autoplayAddedIds)
+        notePicked(uniqueTracks)
+        _queue.addAll(end, uniqueTracks)
+        _originalQueue.addAll(originalEnd, uniqueTracks)
         updateQueueState()
         refreshPreloadedNext()
         saveStateAsync(saveQueue = true)
@@ -9065,6 +9161,7 @@ query CommentsWithReactions(
                 val target = when (command.value) { 0L -> RepeatMode.NONE; 1L -> RepeatMode.ALL; 2L -> RepeatMode.ONE; else -> error("Invalid repeat mode") }
                 repeatMode = target
                 applyRepeatMode()
+                repeatChanged()
             }
             "like" -> {
                 val shouldLike = command.value == 1L
@@ -9532,7 +9629,7 @@ query CommentsWithReactions(
                 }
 
                 sleepTimerRemainingMs = remaining
-                delay(PlayerPreferences.SLEEP_TIMER_FADE_UPDATE_INTERVAL_MS.milliseconds)
+                delay(sleepTimerTickMs(remaining, fadeDurationMs, PlayerPreferences.SLEEP_TIMER_FADE_UPDATE_INTERVAL_MS))
             }
         }
     }
@@ -9562,6 +9659,32 @@ query CommentsWithReactions(
         showSleepTimerIslandNotification(isStarted = true, durationText = getString(R.string.sleep_timer_end_of_track))
         emitUiEvent(getString(R.string.sleep_timer_started))
         ConnectManager.publish(connectSnapshot())
+    }
+
+    /** Whether the current song was given up on, after every source and retry. */
+    internal var playbackFailed = false
+        private set
+
+    private var alarmDrivesVolume = false
+
+    /**
+     * An alarm drives the volume from here to [endAlarmPlayback], as a sleep timer's fade does: the one there was
+     * comes back afterwards.
+     */
+    internal fun beginAlarmPlayback() {
+        cancelSleepTimer()
+        preFadeVolume = player.volume
+        alarmDrivesVolume = true
+    }
+
+    internal fun setAlarmLevel(level: Float) {
+        if (alarmDrivesVolume) player.volume = level.coerceIn(0f, 1f)
+    }
+
+    internal fun endAlarmPlayback() {
+        if (!alarmDrivesVolume) return
+        alarmDrivesVolume = false
+        player.volume = preFadeVolume
     }
 
     fun cancelSleepTimer() {
@@ -9679,6 +9802,7 @@ query CommentsWithReactions(
                                 duration = cleanTrack.actualDurationMs
                                 if (currentQueueIndex >= 0) {
                                     playRobustly(currentQueueIndex, autoPlay = false, startPosition = lastPosition)
+                                    SoundCloudTelemetryTracker.onTrackRestored(cleanTrack, currentContext, lastPosition, currentQueueIndex)
                                 }
                             }
                         }
@@ -9832,15 +9956,7 @@ query CommentsWithReactions(
     }
 
     private fun cachePlayerArtwork(track: Track) {
-        val url = track.fullResArtwork
-        if (url.isBlank() || url.contains("picsum.photos")) return
-        viewModelScope.launch(Dispatchers.IO) {
-            val cache = com.alananasss.kittytune.utils.PlayerArtworkCache
-            if (cache.pathOrNull(context, track.id) != null) return@launch
-            val bitmap = loadBitmap(url) ?: return@launch
-            runCatching { cache.store(context, track.id, bitmap) }
-                .onFailure { Log.w("PlayerViewModel", "Unable to cache artwork for the widget", it) }
-        }
+        com.alananasss.kittytune.ui.widget.MusicWidget.ensureArtwork(context, track)
     }
 
     private fun startServiceSafe(context: Context, intent: Intent) {
@@ -10092,6 +10208,12 @@ query CommentsWithReactions(
             }
 
             if (resolvedUrl == null) {
+                val saved = findLocalTrack(trackToPlay)?.localAudioPath?.substringBefore(':')
+                com.alananasss.kittytune.utils.AppLogManager.recordError(
+                    "PlayerViewModel",
+                    "Nothing to play for ${trackToPlay.id}: source=${trackToPlay.source}, policy=${trackToPlay.policy}, " +
+                        "download=${saved?.ifEmpty { "none" } ?: "not found"}",
+                )
                 withContext(Dispatchers.Main) {
                     if (currentQueueIndex == index && currentTrack?.playbackKey() == selectedKey) {
                         val message = if (StreamResolver.isKnownRestricted(trackToPlay)) {
@@ -10276,6 +10398,9 @@ query CommentsWithReactions(
     /** Real playback again: earlier failures no longer count against the queue or this song. */
     private fun notePlaybackHealthy(positionMs: Long) {
         if (skippedFailuresInARow > 0 && positionMs >= PLAYBACK_HEALTHY_MS) skippedFailuresInARow = 0
+        if (positionMs - playbackErrorPositionMs >= PLAYBACK_HEALTHY_MS) {
+            currentTrack?.id?.let(com.alananasss.kittytune.data.ProtectedRenditions::onPlaying)
+        }
         if (playbackErrorPositionMs > 0 && positionMs - playbackErrorPositionMs >= RETRIES_RESTORED_MS) {
             playbackErrorPositionMs = 0L
             playbackRecoveryBudget.reset()
@@ -10318,13 +10443,14 @@ query CommentsWithReactions(
     private suspend fun canPlayOffline(track: Track): Boolean = withContext(Dispatchers.IO) {
         val path = findLocalTrack(track)?.let { com.alananasss.kittytune.data.DownloadHealth.playablePath(context, it) }
         when {
-            path == null -> false
+            path == null -> com.alananasss.kittytune.data.OfflineBackup.stream(context, track) != null
             path.startsWith("exo_cache://") -> com.alananasss.kittytune.data.OfflineDrmLicenses.resolve(context, path) != null
             else -> true
         }
     }
 
     private fun stopOnPlaybackFailure(track: Track, message: String) {
+        playbackFailed = true
         skippedFailuresInARow = 0
         dropPreloadedNext()
         MusicManager.cancelCrossfade()
@@ -10375,19 +10501,7 @@ query CommentsWithReactions(
         preloadNextTrack()
     }
 
-    /**
-     * Gives the player the queue's next track as its following item, for a gapless start.
-     *
-     * Resolving the stream takes a while, and queue edits made meanwhile ("play next" twice, then a drag)
-     * used to start one preload each. Whichever finished first was added, often a track that was no longer
-     * next, so the player went on to the wrong song: skipped, played twice, or heard under another title
-     * (issue #72). Only the latest preload may finish now, and only if its track is still the one due next.
-     */
-    private fun preloadNextTrack() {
-        // Nothing waits behind the song while its lyrics are being timed: it must stop at its end.
-        if (lyricsEditorHold) return
-        preloadJob?.cancel()
-        preloadJob = null
+    private fun updateLoudnessPlan() {
         // Measure loudness ahead: the track playing first, if it was never met (a drop later in it is
         // then known before it comes), then the coming tracks, so each starts at its gain. Whether or
         // not the next is preloaded below: crossfades need it as much as gapless switches do.
@@ -10411,8 +10525,26 @@ query CommentsWithReactions(
                 com.alananasss.kittytune.audio.normalization.LoudnessPreAnalyzer.prepare(
                     context, listOfNotNull(_queue.getOrNull(currentQueueIndex)) + upcoming,
                 )
+                return
             }
         }
+        com.alananasss.kittytune.audio.normalization.LoudnessPreAnalyzer.prepare(context, emptyList())
+    }
+
+    /**
+     * Gives the player the queue's next track as its following item, for a gapless start.
+     *
+     * Resolving the stream takes a while, and queue edits made meanwhile ("play next" twice, then a drag)
+     * used to start one preload each. Whichever finished first was added, often a track that was no longer
+     * next, so the player went on to the wrong song: skipped, played twice, or heard under another title
+     * (issue #72). Only the latest preload may finish now, and only if its track is still the one due next.
+     */
+    private fun preloadNextTrack() {
+        // Nothing waits behind the song while its lyrics are being timed: it must stop at its end.
+        if (lyricsEditorHold) return
+        preloadJob?.cancel()
+        preloadJob = null
+        updateLoudnessPlan()
         if (playerPrefs.getCrossfadeEnabled()) return
 
         val targetIndex = upcomingQueueIndex() ?: return
@@ -10422,6 +10554,9 @@ query CommentsWithReactions(
 
         preloadJob = viewModelScope.launch(Dispatchers.IO) {
             try {
+                val db = com.alananasss.kittytune.data.local.AppDatabase.getDatabase(context).downloadDao()
+                val localTrack = db.getTrack(nextTrack.id)?.takeIf { it.matchesPlayback(nextTrack) }
+                val savedAudio = localTrack?.let { com.alananasss.kittytune.data.DownloadHealth.playablePath(context, it) }
                 val nextNeedsHydration = nextTrack.user == null ||
                     nextTrack.user?.id == 0L ||
                     nextTrack.media == null ||
@@ -10430,7 +10565,7 @@ query CommentsWithReactions(
                     ((nextTrack.isGoPlus || nextTrack.isSnipped) && nextTrack.fullDuration == null) ||
                     (nextTrack.durationMs != null && nextTrack.durationMs in 1..45000L && nextTrack.fullDuration == null)
 
-                if (nextTrack.isSoundCloudCatalogTrack && nextNeedsHydration) {
+                if (savedAudio == null && nextTrack.isSoundCloudCatalogTrack && nextNeedsHydration) {
                     try {
                         val fullTrackList = listOfNotNull(api.fetchTrackByIdMobile(nextTrack.id, nextTrack.secretToken))
                         if (fullTrackList.isNotEmpty()) {
@@ -10446,9 +10581,6 @@ query CommentsWithReactions(
                 var resolvedUrl: String? = null
                 var offlineKeySetId: ByteArray? = null
 
-                val db = com.alananasss.kittytune.data.local.AppDatabase.getDatabase(context).downloadDao()
-                val localTrack = db.getTrack(nextTrack.id)?.takeIf { it.matchesPlayback(nextTrack) }
-                val savedAudio = localTrack?.let { com.alananasss.kittytune.data.DownloadHealth.playablePath(context, it) }
                 if (savedAudio != null) {
                     if (savedAudio.startsWith("exo_cache://")) {
                         val download = com.alananasss.kittytune.data.OfflineDrmLicenses.resolve(context, savedAudio)

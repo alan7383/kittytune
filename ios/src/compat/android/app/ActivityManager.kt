@@ -7,7 +7,7 @@ import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 
 /** Whether the app is on screen. UIApplication only answers on the main thread, so its notices are kept. */
 object ActivityManager {
-    @Volatile private var foreground = true
+    @Volatile internal var foreground = true; private set
     init {
         val center = NSNotificationCenter.defaultCenter
         center.addObserverForName(UIApplicationDidBecomeActiveNotification, null, null) { foreground = true }

@@ -11,6 +11,7 @@ import androidx.navigation.NavController
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.data.discord.DiscordPresenceOption
 import com.alananasss.kittytune.data.local.PlayerPreferences
+import com.alananasss.kittytune.data.local.TrackSwipeAction
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 
 @Composable
@@ -49,6 +50,8 @@ internal fun rememberSettingsSearchCatalog(
         var pureBlack = prefs.getPureBlack()
         var animatedCovers = prefs.getAnimatedCoversEnabled()
         var animatedCoversFadeUi = prefs.getAnimatedCoversFadeUiEnabled()
+        var musicVideo = prefs.getMusicVideoBackgroundEnabled()
+        var musicVideoBlur = prefs.getMusicVideoBlurEnabled()
         var feedOfficialOnly = prefs.getFeedOfficialOnlyEnabled()
         var feedVideoSamples = prefs.getFeedVideoSamplesEnabled()
         var animatedArtistProfiles = prefs.getAnimatedArtistProfilesEnabled()
@@ -61,6 +64,7 @@ internal fun rememberSettingsSearchCatalog(
         var crossfade = prefs.getCrossfadeEnabled()
         var automix = prefs.getAutomixEnabled()
         var autoplay = prefs.getAutoplayEnabled()
+        var autoplayAhead = prefs.getAutoplayAheadEnabled()
         var stopOnTaskClear = prefs.getStopOnTaskClear()
         var persistentQueue = prefs.getPersistentQueueEnabled()
         var savePosition = prefs.getSavePositionEnabled()
@@ -81,6 +85,7 @@ internal fun rememberSettingsSearchCatalog(
         var verifiedFilterEnabled = prefs.getVerifiedFilterEnabled()
         var showPlaylistTotalDuration = prefs.getShowPlaylistTotalDuration()
         var trackRemovalMethod = prefs.getTrackRemovalMethod()
+        var trackSwipeAction = prefs.getTrackSwipeAction()
         var customFontEnabled = prefs.getCustomFontEnabled()
         var showHomeListeningStats = prefs.getShowHomeListeningStats()
         var showHomeYourMix = prefs.getShowHomeYourMix()
@@ -189,6 +194,16 @@ internal fun rememberSettingsSearchCatalog(
                 icon = Icons.Rounded.TextFields,
                 route = "appearance_settings",
                 keywords = listOf("appearance", "font")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.settings_widgets_title,
+                subtitleRes = R.string.settings_widgets_sub,
+                categoryName = catAppearance,
+                icon = Icons.Rounded.Widgets,
+                route = "widget_settings",
+                keywords = listOf("widget", "widgets", "home screen", "écran d'accueil", "likes", "community", "communauté", "pin", "épingler")
             ),
             createSearchEntry(
                 context = context,
@@ -330,6 +345,17 @@ internal fun rememberSettingsSearchCatalog(
                 icon = Icons.Rounded.Translate,
                 route = "translation_settings",
                 keywords = listOf("translation", "translate", "traduction", "deepl", "google", "openrouter", "ai", "api key")
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.translation_smart,
+                subtitleRes = R.string.translation_smart_sub,
+                categoryName = catPlayer,
+                icon = Icons.Rounded.Translate,
+                route = "translation_settings",
+                highlightKey = "translation_smart",
+                keywords = listOf("translation", "traduction", "automatic", "fallback", "order", "deepl", "google")
             ),
             createSearchEntry(
                 context = context,
@@ -600,6 +626,42 @@ internal fun rememberSettingsSearchCatalog(
             createSearchEntry(
                 context = context,
                 englishContext = englishContext,
+                titleRes = R.string.pref_music_video_background,
+                subtitleRes = R.string.pref_music_video_background_desc,
+                categoryName = catAppearance,
+                icon = Icons.Rounded.Movie,
+                route = "covers_settings",
+                highlightKey = "pref_music_video_background",
+                keywords = listOf("music video", "clip", "clip vidéo", "youtube", "background", "fond", "клип"),
+                hasSwitch = true,
+                switchState = musicVideo,
+                onSwitchChange = {
+                    musicVideo = it
+                    prefs.setMusicVideoBackgroundEnabled(it)
+                    onPreferenceChange()
+                }
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.pref_music_video_blur,
+                subtitleRes = R.string.pref_music_video_blur_desc,
+                categoryName = catAppearance,
+                icon = Icons.Rounded.BlurOn,
+                route = "covers_settings",
+                highlightKey = if (musicVideo) "pref_music_video_blur" else "pref_music_video_background",
+                keywords = listOf("blur", "flou", "clip"),
+                hasSwitch = true,
+                switchState = musicVideoBlur,
+                onSwitchChange = {
+                    musicVideoBlur = it
+                    prefs.setMusicVideoBlurEnabled(it)
+                    onPreferenceChange()
+                }
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
                 titleRes = R.string.pref_animated_artist_profiles,
                 subtitleRes = R.string.pref_animated_artist_profiles_desc,
                 categoryName = catAppearance,
@@ -673,6 +735,25 @@ internal fun rememberSettingsSearchCatalog(
                 route = "library_settings",
                 highlightKey = "pref_library_category_layout",
                 keywordsRes = R.string.keywords_library_layout
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.pref_track_swipe_action_title,
+                subtitleRes = R.string.pref_track_swipe_action_subtitle,
+                categoryName = catHome,
+                icon = Icons.Rounded.SwipeRight,
+                route = "library_settings",
+                highlightKey = "pref_track_swipe_action",
+                keywords = listOf("swipe", "glisser", "play next", "lire ensuite", "queue", "next", "remove", "playlist", "track", "titre"),
+                hasSwitch = true,
+                switchState = trackSwipeAction == TrackSwipeAction.PLAY_NEXT,
+                onSwitchChange = { enabled ->
+                    val nextAction = if (enabled) TrackSwipeAction.PLAY_NEXT else TrackSwipeAction.REMOVE
+                    trackSwipeAction = nextAction
+                    prefs.setTrackSwipeAction(nextAction)
+                    onPreferenceChange()
+                }
             ),
             createSearchEntry(
                 context = context,
@@ -962,6 +1043,24 @@ internal fun rememberSettingsSearchCatalog(
                 onSwitchChange = {
                     autoplay = it
                     prefs.setAutoplayEnabled(it)
+                    onPreferenceChange()
+                }
+            ),
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.pref_autoplay_ahead,
+                subtitleRes = R.string.pref_autoplay_ahead_sub,
+                categoryName = catSound,
+                icon = Icons.Rounded.PlayArrow,
+                route = "audio_playback_settings",
+                highlightKey = "pref_autoplay_ahead",
+                keywordsRes = R.string.keywords_autoplay,
+                hasSwitch = true,
+                switchState = autoplayAhead,
+                onSwitchChange = {
+                    autoplayAhead = it
+                    prefs.setAutoplayAheadEnabled(it)
                     onPreferenceChange()
                 }
             ),
@@ -1491,6 +1590,16 @@ internal fun rememberSettingsSearchCatalog(
             ),
 
             // PRIVACY
+            createSearchEntry(
+                context = context,
+                englishContext = englishContext,
+                titleRes = R.string.scacc_title,
+                subtitleRes = R.string.scacc_sub,
+                categoryName = catContent,
+                icon = Icons.Rounded.ManageAccounts,
+                route = "soundcloud_account_settings",
+                keywords = listOf("soundcloud", "privacy", "confidentialité", "security", "sécurité", "account", "compte", "top fans", "email", "delete account")
+            ),
             createSearchEntry(
                 context = context,
                 englishContext = englishContext,

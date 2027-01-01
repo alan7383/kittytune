@@ -92,7 +92,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private enum class TranslationDialog { PROVIDER, KEY, SIGN_IN, ENDPOINT, MODEL, LANGUAGE, FORMALITY, PROMPT }
+internal enum class TranslationDialog { PROVIDER, ADD, KEY, SIGN_IN, ENDPOINT, MODEL, LANGUAGE, FORMALITY, PROMPT }
 
 @Composable
 fun TranslationSettingsScreen(onBackClick: () -> Unit, playerViewModel: PlayerViewModel) {
@@ -110,24 +110,49 @@ fun TranslationSettingsPage(playerViewModel: PlayerViewModel) {
     val provider = config.provider
     // Kept across a recreation: signing in goes through the browser, and the code is pasted on the way back.
     var dialog by rememberSaveable { mutableStateOf<TranslationDialog?>(null) }
+    // The service the open dialog is about, when it is one of the list and not the only one.
+    var editedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val steps by TranslationSettings.steps.collectAsState()
+    val edited = remember(config, steps, editedId) { editedId?.let { TranslationSettings.configOf(TranslationProvider.find(it)) } ?: config }
+    val services = config.services.map { it.provider }
+    fun open(which: TranslationDialog, about: TranslationProvider? = null) {
+        editedId = about?.id
+        dialog = which
+    }
     var testing by remember(config) { mutableStateOf(false) }
     var tested by remember(config) { mutableStateOf<TranslationOutcome?>(null) }
     val scope = rememberCoroutineScope()
 
     when (dialog) {
-        TranslationDialog.PROVIDER -> TranslationProviderDialog(config) { dialog = null }
-        TranslationDialog.KEY -> ApiKeyDialog(config) { dialog = null }
+        TranslationDialog.PROVIDER -> TranslationProviderDialog(str("translation_provider"), TranslationProvider.all, config.providerId, { dialog = null }) {
+            TranslationSettings.selectProvider(it)
+            dialog = null
+        }
+        TranslationDialog.ADD -> TranslationProviderDialog(
+            str("translation_smart_add"), TranslationProvider.all.filter { provider -> steps.none { it.provider == provider } }, null, { dialog = null },
+        ) { added ->
+            TranslationSettings.addStep(added)
+            // Straight on to what it still needs, or it would sit in the list and never be asked.
+            when {
+                TranslationSettings.configOf(added).isReady -> dialog = null
+                added.editableEndpoint -> open(TranslationDialog.ENDPOINT, added)
+                added.supportsSignIn -> open(TranslationDialog.SIGN_IN, added)
+                else -> open(TranslationDialog.KEY, added)
+            }
+        }
+        TranslationDialog.KEY -> ApiKeyDialog(edited) { dialog = null }
         TranslationDialog.SIGN_IN -> OpenRouterDialog { dialog = null }
-        TranslationDialog.ENDPOINT -> EndpointDialog(config) { dialog = null }
-        TranslationDialog.MODEL -> ModelDialog(config) { dialog = null }
+        TranslationDialog.ENDPOINT -> EndpointDialog(edited) { dialog = null }
+        TranslationDialog.MODEL -> ModelDialog(edited) { dialog = null }
         TranslationDialog.LANGUAGE -> TranslationLanguagePicker(playerViewModel) { dialog = null }
         TranslationDialog.FORMALITY -> FormalityDialog(config) { dialog = null }
         TranslationDialog.PROMPT -> PromptDialog(config) { dialog = null }
         null -> Unit
     }
 
-    SettingsGroup(
-        title = str("translation_group_service"),
+    TranslationAutomaticSection(config.isAutomatic, steps, playerViewModel.lyricsTranslationLang, ::open)
+
+    if (!config.isAutomatic) SettingsGroup(
         items = buildList {
             add { shape ->
                 SettingsItem(
@@ -135,7 +160,7 @@ fun TranslationSettingsPage(playerViewModel: PlayerViewModel) {
                     title = str("translation_provider"),
                     subtitle = "${provider.label} · ${providerNote(provider)}",
                     icon = Icons.Rounded.Translate,
-                    onClick = { dialog = TranslationDialog.PROVIDER },
+                    onClick = { open(TranslationDialog.PROVIDER) },
                     highlightKey = "translation_provider",
                 )
             }
@@ -145,7 +170,7 @@ fun TranslationSettingsPage(playerViewModel: PlayerViewModel) {
                     title = str("translation_signin"),
                     subtitle = str("translation_signin_sub"),
                     icon = Icons.Rounded.Login,
-                    onClick = { dialog = TranslationDialog.SIGN_IN },
+                    onClick = { open(TranslationDialog.SIGN_IN) },
                 )
             }
             if (provider.takesKey) add { shape ->
@@ -158,7 +183,7 @@ fun TranslationSettingsPage(playerViewModel: PlayerViewModel) {
                         else -> str("translation_key_missing")
                     },
                     icon = Icons.Rounded.Key,
-                    onClick = { dialog = TranslationDialog.KEY },
+                    onClick = { open(TranslationDialog.KEY) },
                     titleColor = if (config.isReady || provider.editableEndpoint) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
                 )
             }
@@ -168,7 +193,7 @@ fun TranslationSettingsPage(playerViewModel: PlayerViewModel) {
                     title = str("translation_endpoint"),
                     subtitle = config.endpoint.ifBlank { str("translation_endpoint_missing") },
                     icon = Icons.Rounded.Dns,
-                    onClick = { dialog = TranslationDialog.ENDPOINT },
+                    onClick = { open(TranslationDialog.ENDPOINT) },
                     titleColor = if (config.endpoint.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
                 )
             }
@@ -180,7 +205,7 @@ fun TranslationSettingsPage(playerViewModel: PlayerViewModel) {
                         provider.curatedModel(id)?.info?.name ?: id
                     },
                     icon = Icons.Rounded.AutoAwesome,
-                    onClick = { dialog = TranslationDialog.MODEL },
+                    onClick = { open(TranslationDialog.MODEL) },
                 )
             }
             add { shape ->
@@ -219,7 +244,7 @@ fun TranslationSettingsPage(playerViewModel: PlayerViewModel) {
                     title = str("translation_language"),
                     subtitle = TranslationLanguages.nameOf(playerViewModel.lyricsTranslationLang),
                     icon = Icons.Rounded.Language,
-                    onClick = { dialog = TranslationDialog.LANGUAGE },
+                    onClick = { open(TranslationDialog.LANGUAGE) },
                     highlightKey = "translation_language",
                 )
             }
@@ -247,16 +272,16 @@ fun TranslationSettingsPage(playerViewModel: PlayerViewModel) {
                     highlightKey = "translation_prefer_source",
                 )
             }
-            if (provider.id == TranslationProvider.DEEPL || provider.id == TranslationProvider.DEEPL_FREE) add { shape ->
+            if (services.any { it.id == TranslationProvider.DEEPL || it.id == TranslationProvider.DEEPL_FREE }) add { shape ->
                 SettingsItem(
                     shape = shape,
                     title = str("translation_formality"),
                     subtitle = formalityLabel(config.formality),
                     icon = Icons.Rounded.Tune,
-                    onClick = { dialog = TranslationDialog.FORMALITY },
+                    onClick = { open(TranslationDialog.FORMALITY) },
                 )
             }
-            if (provider.isAi) add { shape ->
+            if (services.any { it.isAi }) add { shape ->
                 SettingsItem(
                     shape = shape,
                     title = str("translation_pronunciation"),
@@ -267,22 +292,27 @@ fun TranslationSettingsPage(playerViewModel: PlayerViewModel) {
                     onSwitchChange = { TranslationSettings.setStyle(if (it) TranslationStyle.PRONUNCIATION else TranslationStyle.MEANING) },
                 )
             }
-            if (provider.isAi) add { shape ->
+            if (services.any { it.isAi }) add { shape ->
                 SettingsItem(
                     shape = shape,
                     title = str("translation_prompt"),
                     subtitle = str(if (config.prompt.isBlank()) "translation_prompt_default" else "translation_prompt_custom"),
                     icon = Icons.Rounded.EditNote,
-                    onClick = { dialog = TranslationDialog.PROMPT },
+                    onClick = { open(TranslationDialog.PROMPT) },
                 )
             }
         },
     )
 }
 
+/** Who translates, for the rows that lead here. */
+@Composable
+fun translationServiceLabel(config: TranslationConfig): String =
+    if (config.isAutomatic) "${str("translation_smart_short")} · ${config.provider.label}" else config.provider.label
+
 /** What a service asks of the user, in a few words. */
 @Composable
-private fun providerNote(provider: TranslationProvider): String = str(
+internal fun providerNote(provider: TranslationProvider): String = str(
     when {
         provider.id == TranslationProvider.GOOGLE || provider.id == TranslationProvider.DEEPL_FREE || provider.id == TranslationProvider.YANDEX || provider.id == TranslationProvider.MICROSOFT -> "translation_note_unofficial"
         provider.editableEndpoint -> "translation_note_custom"
@@ -343,13 +373,19 @@ private fun ScrollableDialogList(maxHeight: Dp, content: LazyListScope.() -> Uni
 }
 
 @Composable
-private fun TranslationProviderDialog(config: TranslationConfig, onDismiss: () -> Unit) {
+private fun TranslationProviderDialog(
+    title: String,
+    providers: List<TranslationProvider>,
+    selectedId: String?,
+    onDismiss: () -> Unit,
+    onPick: (TranslationProvider) -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("translation_provider")) },
+        title = { Text(title) },
         text = {
             ScrollableDialogList(460.dp) {
-                ProviderGroup.entries.forEach { group ->
+                ProviderGroup.entries.filter { group -> providers.any { it.group == group } }.forEach { group ->
                     item(key = group.name) {
                         Text(
                             str(
@@ -366,11 +402,8 @@ private fun TranslationProviderDialog(config: TranslationConfig, onDismiss: () -
                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                         )
                     }
-                    items(TranslationProvider.all.filter { it.group == group }, key = { it.id }) { provider ->
-                        ChoiceItem(provider.label, provider.id == config.providerId, providerNote(provider)) {
-                            TranslationSettings.selectProvider(provider)
-                            onDismiss()
-                        }
+                    items(providers.filter { it.group == group }, key = { it.id }) { provider ->
+                        ChoiceItem(provider.label, provider.id == selectedId, providerNote(provider)) { onPick(provider) }
                     }
                 }
             }
@@ -402,11 +435,11 @@ private fun ApiKeyDialog(config: TranslationConfig, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { TranslationSettings.setApiKey(key); onDismiss() }) { Text(str("btn_save")) }
+            TextButton(onClick = { TranslationSettings.setApiKey(config.providerId, key); onDismiss() }) { Text(str("btn_save")) }
         },
         dismissButton = {
             if (config.apiKey.isNotBlank()) {
-                TextButton(onClick = { TranslationSettings.setApiKey(""); onDismiss() }) { Text(str("translation_key_remove")) }
+                TextButton(onClick = { TranslationSettings.setApiKey(config.providerId, ""); onDismiss() }) { Text(str("translation_key_remove")) }
             }
             CancelButton(onDismiss)
         },
@@ -451,7 +484,7 @@ private fun OpenRouterDialog(onDismiss: () -> Unit) {
                         try {
                             val key = Translator.openRouter.exchange(TranslationSettings.pendingSignIn, code)
                             TranslationSettings.pendingSignIn = null
-                            TranslationSettings.setApiKey(key)
+                            TranslationSettings.setApiKey(TranslationProvider.OPENROUTER, key)
                             onDismiss()
                         } catch (cancelled: CancellationException) {
                             throw cancelled
@@ -485,7 +518,7 @@ private fun EndpointDialog(config: TranslationConfig, onDismiss: () -> Unit) {
                 OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), singleLine = true)
             }
         },
-        confirmButton = { TextButton(onClick = { TranslationSettings.setEndpoint(address); onDismiss() }) { Text(str("btn_save")) } },
+        confirmButton = { TextButton(onClick = { TranslationSettings.setEndpoint(config.providerId, address); onDismiss() }) { Text(str("btn_save")) } },
         dismissButton = { CancelButton(onDismiss) },
     )
 }
@@ -517,7 +550,7 @@ private fun ModelDialog(config: TranslationConfig, onDismiss: () -> Unit) {
         models.filter { model -> (!freeOnly || model.free) && words.all { it in model.id.lowercase() || it in model.name.lowercase() } }
     }
     fun choose(id: String) {
-        TranslationSettings.setModel(id)
+        TranslationSettings.setModel(config.providerId, id)
         onDismiss()
     }
 

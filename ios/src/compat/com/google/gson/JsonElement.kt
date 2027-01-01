@@ -32,7 +32,7 @@ abstract class JsonElement {
 class JsonNull private constructor() : JsonElement() {
     override fun deepCopy() = this
     override fun write(out: StringBuilder, nulls: Boolean, html: Boolean) { out.append("null") }
-    companion object { val INSTANCE = JsonNull() }
+    companion object { val INSTANCE = JsonNull(); internal val WRITTEN = JsonNull() }
 }
 
 class JsonPrimitive private constructor(private val value: Any) : JsonElement() {
@@ -126,7 +126,7 @@ class JsonObject : JsonElement() {
         out.append('{')
         var first = true
         members.forEach { (k, v) ->
-            if (v is JsonNull && !nulls) return@forEach
+            if (v === JsonNull.INSTANCE && !nulls) return@forEach
             if (!first) out.append(',')
             first = false
             JsonPrimitive.quote(out, k, html); out.append(':'); v.write(out, nulls, html)

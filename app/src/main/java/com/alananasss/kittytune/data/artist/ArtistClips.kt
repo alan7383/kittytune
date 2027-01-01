@@ -15,11 +15,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -92,52 +95,50 @@ object ArtistClips {
     internal fun splitNames(credit: String): List<String> =
         credit.split(NAME_SEPARATOR).map { it.trim() }.filter { it.isNotEmpty() }
 
-    suspend fun loadHomeClips(likes: List<Track>): List<Clip> {
-        val artists = likes.mapNotNull { it.displayArtist.takeIf { name -> name.isNotBlank() } }
+    fun homeClipArtists(likes: List<Track>, limit: Int = HOME_CLIP_ARTISTS): List<String> =
+        likes.mapNotNull { it.displayArtist.takeIf { name -> name.isNotBlank() } }
             .groupingBy { it }.eachCount()
             .entries.sortedByDescending { it.value }
-            .take(HOME_CLIP_ARTISTS).map { it.key }
-        if (artists.isEmpty()) return emptyList()
+            .take(limit).map { it.key }
+
+    // Whose clips the two lists hold.
+    private var homeClipsFor: List<String>? = null
+    private var allHomeClipsFor: List<String>? = null
+
+    suspend fun loadHomeClips(likes: List<Track>): List<Clip> {
+        val artists = homeClipArtists(likes)
         val clips = withContext(Dispatchers.IO) {
             coroutineScope { artists.map { async { clipsFor(it).take(HOME_CLIPS_EACH) } }.awaitAll().flatten() }
         }.distinctBy { it.url }
             .let(::orderHomeClipsByDate)
             .take(HOME_CLIPS_MAX)
-        if (clips.isNotEmpty()) {
-            _homeClips.value = clips
-        }
+        currentCoroutineContext().ensureActive()
+        // Clips of artists no longer liked must go, but the shelf stays up until its successor is ready,
+        // and a refresh of the same artists that finds nothing (offline) does not empty it.
+        if (clips.isNotEmpty() || artists != homeClipsFor) _homeClips.value = clips
+        homeClipsFor = artists
         return clips
     }
 
-    /** Full list behind the home "Clips" heading: streams clips incrementally as each liked artist resolves. */
+    /** Full list behind the Home Clips heading; only this selection can contribute results. */
     suspend fun loadAllHomeClips(likes: List<Track>): List<Clip> {
-        val artists = likes.mapNotNull { it.displayArtist.takeIf { name -> name.isNotBlank() } }
-            .groupingBy { it }.eachCount()
-            .entries.sortedByDescending { it.value }
-            .take(HOME_ALL_CLIP_ARTISTS).map { it.key }
-        if (artists.isEmpty()) return _homeClips.value
-        val collected = java.util.Collections.synchronizedList(mutableListOf<Clip>())
-        collected.addAll(_homeClips.value)
-        if (collected.isNotEmpty() && _allHomeClips.value.isEmpty()) {
-            _allHomeClips.value = orderHomeClipsByDate(collected.distinctBy { it.url }).take(HOME_ALL_CLIPS_MAX)
-        }
+        val artists = homeClipArtists(likes, HOME_ALL_CLIP_ARTISTS)
+        if (artists != allHomeClipsFor) _allHomeClips.value = emptyList()
+        allHomeClipsFor = artists
         withContext(Dispatchers.IO) {
             coroutineScope {
                 artists.forEach { artist ->
                     launch {
                         val artistClips = clipsFor(artist)
-                        if (artistClips.isNotEmpty()) {
-                            collected.addAll(artistClips)
-                            val merged = synchronized(collected) {
-                                orderHomeClipsByDate(collected.distinctBy { it.url }).take(HOME_ALL_CLIPS_MAX)
-                            }
-                            _allHomeClips.value = merged
+                        currentCoroutineContext().ensureActive()
+                        _allHomeClips.update { existing ->
+                            orderHomeClipsByDate((existing + artistClips).distinctBy { it.url }).take(HOME_ALL_CLIPS_MAX)
                         }
                     }
                 }
             }
         }
-        return _allHomeClips.value.ifEmpty { _homeClips.value }
+        return _allHomeClips.value
     }
 
     /** Newest clip on the left, oldest on the far right; undated entries stay at the end. */

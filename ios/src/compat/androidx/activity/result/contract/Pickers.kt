@@ -72,26 +72,32 @@ internal object Pickers {
         show(PHPickerViewController(setup).also { it.delegate = answer }, answer)
     }
 
-    private class Documents(private val done: (NSURL?) -> Unit) : NSObject(), UIDocumentPickerDelegateProtocol {
-        override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) { delegate = null; done(didPickDocumentsAtURLs.firstOrNull() as? NSURL) }
-        override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) { delegate = null; done(null) }
+    private class Documents(private val done: (List<NSURL>) -> Unit) : NSObject(), UIDocumentPickerDelegateProtocol {
+        override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) { delegate = null; done(didPickDocumentsAtURLs.filterIsInstance<NSURL>()) }
+        override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) { delegate = null; done(emptyList()) }
     }
 
+    private fun types(mimeTypes: List<String>) = mimeTypes.map { m -> when (m) { "image/*" -> UTTypeImage; "audio/*" -> UTTypeAudio; "video/*" -> UTTypeMovie; "text/*" -> UTTypeText; "*/*" -> UTTypeItem; else -> UTType.typeWithMIMEType(m) ?: UTTypeItem } }.distinct()
+
     fun file(mimeTypes: List<String>, done: (Uri?) -> Unit) = main {
-        val types = mimeTypes.map { m -> when (m) { "image/*" -> UTTypeImage; "audio/*" -> UTTypeAudio; "video/*" -> UTTypeMovie; "text/*" -> UTTypeText; "*/*" -> UTTypeItem; else -> UTType.typeWithMIMEType(m) ?: UTTypeItem } }.distinct()
-        val answer = Documents { url -> done(url?.let(::keep)) }
-        show(UIDocumentPickerViewController(forOpeningContentTypes = types, asCopy = true).also { it.delegate = answer }, answer)
+        val answer = Documents { urls -> done(urls.firstOrNull()?.let(::keep)) }
+        show(UIDocumentPickerViewController(forOpeningContentTypes = types(mimeTypes), asCopy = true).also { it.delegate = answer }, answer)
+    }
+
+    fun files(mimeTypes: List<String>, done: (List<Uri>) -> Unit) = main {
+        val answer = Documents { urls -> done(urls.mapNotNull(::keep)) }
+        show(UIDocumentPickerViewController(forOpeningContentTypes = types(mimeTypes), asCopy = true).also { it.delegate = answer; it.allowsMultipleSelection = true }, answer)
     }
 
     fun folder(done: (Uri?) -> Unit) = main {
-        val answer = Documents { url -> url?.let(Folders::remember); done(url?.path?.let { Uri.fromFile(File(it)) }) }
+        val answer = Documents { urls -> val url = urls.firstOrNull(); url?.let(Folders::remember); done(url?.path?.let { Uri.fromFile(File(it)) }) }
         show(UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypeFolder), asCopy = false).also { it.delegate = answer }, answer)
     }
 
     /** The empty file is placed where the user says, and the app then writes into it. */
     fun create(name: String, done: (Uri?) -> Unit) = main {
         val empty = File(fresh(), name.replace('/', '-')).apply { writeBytes(ByteArray(0)) }
-        val answer = Documents { url -> url?.startAccessingSecurityScopedResource(); done(url?.path?.let { Uri.fromFile(File(it)) }) }
+        val answer = Documents { urls -> val url = urls.firstOrNull(); url?.startAccessingSecurityScopedResource(); done(url?.path?.let { Uri.fromFile(File(it)) }) }
         show(UIDocumentPickerViewController(forExportingURLs = listOf(NSURL.fileURLWithPath(empty.path)), asCopy = true).also { it.delegate = answer }, answer)
     }
 

@@ -206,8 +206,23 @@
             }
         }
 
+        private val timeCounters = definitions.filter { it.category == AchievementCategory.TIME }
+
         fun addPlayTime(seconds: Int, isGuest: Boolean, speed: Float) {
-            definitions.filter { it.category == AchievementCategory.TIME }.forEach { increment(it.id, seconds) }
+            // Publish duration counters together. Unlocks keep their immediate side effects.
+            val updates = mutableMapOf<String, AchievementProgress>()
+            for (def in timeCounters) {
+                val current = _progressFlow.value[def.id] ?: AchievementProgress(def.id, 0, false)
+                if (current.isUnlocked) continue
+                val value = current.currentValue + seconds
+                if (value >= def.targetValue) {
+                    unlock(def.id)
+                } else {
+                    queueCounterWrite("curr_${def.id}", value)
+                    updates[def.id] = current.copy(currentValue = value)
+                }
+            }
+            if (updates.isNotEmpty()) _progressFlow.update { it + updates }
             if (isGuest) increment("ghost", seconds)
 
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -325,6 +340,7 @@
                 }
             }
 
+            synchronized(pendingWrites) { pendingWrites.remove("curr_$id") }
             prefs.edit()
                 .putInt("curr_$id", def.targetValue)
                 .putBoolean("unlocked_$id", true)

@@ -660,7 +660,7 @@ private fun CarouselShelf(
 }
 
 @Composable
-private fun ShelfRow(gap: Dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+internal fun ShelfRow(gap: Dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = homeGutter()),
         horizontalArrangement = Arrangement.spacedBy(gap),
@@ -674,7 +674,7 @@ private fun ShelfRow(gap: Dp, content: androidx.compose.foundation.lazy.LazyList
 private fun PlayingBadge(playing: Boolean, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     if (!playing) return
     Box(
-        Modifier
+        modifier
             .size(size)
             .clip(MaterialShapes.Cookie9Sided.toShape())
             .background(MaterialTheme.colorScheme.primary),
@@ -1486,6 +1486,14 @@ private fun RepostCard(item: Any, note: HomeItemNote?, section: HomeSection, pla
         }
         Spacer(Modifier.height(6.dp))
         ShelfCard(item, null, section, playerViewModel, width = cardWidth)
+        if (note?.repostUrn != null && note.repostOf != null) {
+            com.alananasss.kittytune.ui.player.RepostReactionsRow(
+                playerViewModel,
+                com.alananasss.kittytune.ui.player.Repost(note.repostUrn, note.repostOf),
+                com.alananasss.kittytune.ui.player.RepostEmoji(note.reactions.orEmpty(), note.myReactions.orEmpty().toSet()),
+                Modifier.padding(top = 6.dp),
+            )
+        }
     }
 }
 

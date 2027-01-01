@@ -7,6 +7,7 @@ annotation class PATCH(val value: String = "")
 annotation class DELETE(val value: String = "")
 annotation class HEAD(val value: String = "")
 annotation class Url
+annotation class Streaming
 annotation class Body
 annotation class FormUrlEncoded
 annotation class Headers(vararg val value: String)

@@ -13,6 +13,7 @@ class DocumentFile private constructor(private val file: File) {
     val type: String? get() = if (isDirectory) null else android.content.ContentResolver.getType(uri)
     fun exists() = file.exists()
     fun length() = file.length()
+    fun lastModified() = file.lastModified()
     fun delete() = file.deleteRecursively()
     fun listFiles(): Array<DocumentFile> = file.listFiles().orEmpty().map { DocumentFile(it) }.toTypedArray()
     fun findFile(name: String): DocumentFile? = File(file, name).takeIf { it.exists() }?.let { DocumentFile(it) }

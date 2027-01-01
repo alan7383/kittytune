@@ -234,7 +234,28 @@ object ConnectManager {
         links.values.forEach { it.sendState(snapshot) }
         if (!playing) followActivePeer()
     }
-    fun localState(): PlaybackSnapshot? = local
+    /**
+     * What this device plays, with the playhead where it is now. [local] is only refreshed every few seconds, and
+     * sent as it was it put the controller up to five seconds back each time it asked for the state again.
+     */
+    fun localState(): PlaybackSnapshot? = local?.projectedTo(System.currentTimeMillis())
+    /** Devices to ask for a sync as soon as they are linked. */
+    private val syncAsks: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /**
+     * Asks [peerId] to start a sync with this device: now when it is linked, else once it is.
+     *
+     * @return whether it was asked now. A version that does not know the message ignores it.
+     */
+    fun askToSync(peerId: String): Boolean {
+        val link = links[peerId]
+        if (link == null || _peers.value[peerId]?.connected != true) { askToSyncOnceLinked(peerId); return false }
+        link.sendMessage("sync")
+        return true
+    }
+
+    fun askToSyncOnceLinked(peerId: String) { syncAsks += peerId }
+
     fun hasLivePeer(): Boolean = _peers.value.values.any { it.connected }
     @Volatile private var wearControlActive = false
     private var wearControlExpiry: Job? = null
@@ -666,7 +687,9 @@ object ConnectManager {
                             snapshot = if (it.connected) it.snapshot else it.snapshot?.copy(isPlaying = false))
                     }
                     sendState(localState(), force = true)
+                    if (syncAsks.remove(peer.deviceId)) sendMessage("sync")
                 }
+                "sync" -> SyncScheduler.triggerImmediateSync(SyncScheduler.ASKED_BY_PEER)
                 "resync" -> { partsOut.reset(); sendState(localState(), force = true) }
                 "queue_part" -> if (!partsIn.accept(message.queueVersion, message.value.toInt(), message.value2.toInt(),
                         message.keys, message.tracks)) requestResync()

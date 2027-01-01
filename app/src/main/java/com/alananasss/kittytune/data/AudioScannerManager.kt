@@ -56,12 +56,14 @@ object AudioScannerManager {
         val dao = AppDatabase.getDatabase(context).downloadDao()
         // Downloads scanned before the player kept its own record: hand their figures over, so they
         // start at the right level like the rest.
-        dao.getAllStoredTracksList().forEach { rememberLoudness(it) }
+        dao.scannedLevels().forEach { rememberLoudness(it.id, it.lufs, it.truePeak) }
         val tracks = dao.getTracksWithNullLufs()
 
         for (track in tracks) {
             try {
                 scanTrack(context, track, dao)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to scan track ${track.id}: ${e.message} - will retry later")
             }
@@ -143,15 +145,21 @@ object AudioScannerManager {
 
             val bufferInfo = MediaCodec.BufferInfo()
             var eos = false
+            var inputEnded = false
+            var decoded = false
+            var lastProgress = android.os.SystemClock.elapsedRealtime()
             var localFloatBuffer = FloatArray(16384 * channels)
 
             while (!eos) {
-                val inIndex = decoder.dequeueInputBuffer(10000)
+                currentCoroutineContext().ensureActive()
+                check(android.os.SystemClock.elapsedRealtime() - lastProgress < 30_000L) { "Decoder stalled" }
+                val inIndex = if (inputEnded) -1 else decoder.dequeueInputBuffer(10000)
                 if (inIndex >= 0) {
                     val inputBuffer = decoder.getInputBuffer(inIndex)
                     if (inputBuffer != null) {
                         val sampleSize = extractor.readSampleData(inputBuffer, 0)
                         if (sampleSize < 0) {
+                            inputEnded = true
                             decoder.queueInputBuffer(inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                         } else {
                             val time = extractor.sampleTime
@@ -182,6 +190,8 @@ object AudioScannerManager {
                                     } else 0f
                                 }
                                 nativeAddFramesFloat(nativeHandle, localFloatBuffer, numFrames)
+                                decoded = true
+                                lastProgress = android.os.SystemClock.elapsedRealtime()
                             }
                         }
                         decoder.releaseOutputBuffer(outIndex, false)
@@ -204,15 +214,15 @@ object AudioScannerManager {
             val lufs = nativeGetAnalyzedLoudness(nativeHandle)
             val truePeak = nativeGetAnalyzedTruePeakDb(nativeHandle)
 
-            if (lufs > -70f) {
-                val updated = track.copy(lufs = lufs, truePeak = truePeak)
-                dao.updateTrackLoudness(track.id, lufs, truePeak)
-                rememberLoudness(updated)
-                Log.d(TAG, "Successfully scanned track ${track.id}: LUFS=${"%.1f".format(lufs)}, TP=${"%.1f".format(truePeak)} dB")
-            } else {
-                Log.w(TAG, "Track ${track.id} returned invalid LUFS ($lufs), will retry later")
+            // A complete, silent stream has no gated loudness. Never apply the
+            // sentinel as gain, or persist an empty/failed decode as silence.
+            if (decoded && lufs in -70f..0f && truePeak.isFinite()) {
+                if (dao.saveScanResult(track.id, track.localAudioPath, track.importRevision, lufs, truePeak) == 1) {
+                    rememberLoudness(track.id, lufs, truePeak)
+                }
             }
-
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Error scanning track ${track.id}: ${e.message}", e)
         } finally {
@@ -235,13 +245,12 @@ object AudioScannerManager {
     }
 
     /** A whole-file scan is the best figure there is; the player uses it for the normalization gain. */
-    private fun rememberLoudness(track: LocalTrack) {
-        val lufs = track.lufs ?: return
-        if (lufs <= -70f) return
+    private fun rememberLoudness(id: Long, lufs: Float?, peak: Float?) {
+        if (lufs == null || lufs <= -70f) return
         com.alananasss.kittytune.audio.normalization.LoudnessStore.put(
-            track.id.toString(),
+            id.toString(),
             com.alananasss.kittytune.audio.normalization.LoudnessStore.Entry(
-                lufs, track.truePeak ?: -120f, Float.MAX_VALUE,
+                lufs, peak ?: -120f, Float.MAX_VALUE,
                 com.alananasss.kittytune.audio.normalization.LoudnessStore.Source.FULL,
             ),
         )
@@ -270,7 +279,7 @@ object AudioScannerManager {
                 }
             }
             val lufs = nativeGetAnalyzedLoudness(handle)
-            return if (lufs > -70f) lufs to nativeGetAnalyzedTruePeakDb(handle) else null
+            return if (lufs > -70f && lufs <= 0f) lufs to nativeGetAnalyzedTruePeakDb(handle) else null
         } finally {
             nativeDestroyAnalyzer(handle)
         }

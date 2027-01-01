@@ -21,12 +21,12 @@ class Network internal constructor(internal val id: Int) {
     override fun hashCode() = id
 }
 
-class NetworkCapabilities internal constructor(private val transports: Set<Int>) {
+class NetworkCapabilities internal constructor(private val transports: Set<Int>, private val metered: Boolean = false) {
     fun hasTransport(transport: Int) = transport in transports
-    fun hasCapability(capability: Int) = if (capability == NET_CAPABILITY_NOT_VPN) TRANSPORT_VPN !in transports else true
+    fun hasCapability(capability: Int) = when (capability) { NET_CAPABILITY_NOT_VPN -> TRANSPORT_VPN !in transports; NET_CAPABILITY_NOT_METERED -> !metered; else -> true }
     companion object {
         const val TRANSPORT_CELLULAR = 0; const val TRANSPORT_WIFI = 1; const val TRANSPORT_ETHERNET = 3; const val TRANSPORT_VPN = 4
-        const val NET_CAPABILITY_INTERNET = 12; const val NET_CAPABILITY_NOT_VPN = 15; const val NET_CAPABILITY_VALIDATED = 16
+        const val NET_CAPABILITY_NOT_METERED = 11; const val NET_CAPABILITY_INTERNET = 12; const val NET_CAPABILITY_NOT_VPN = 15; const val NET_CAPABILITY_VALIDATED = 16
     }
 }
 
@@ -71,7 +71,7 @@ class ConnectivityManager internal constructor() {
                 // The system also reports small changes of the same network; a new one here would hang up on every paired device.
                 val where = runCatching { java.net.NetworkInterface.getNetworkInterfaces().filter { it.isUp && !it.isLoopback }.flatMap { i -> i.inetAddresses.map { "${i.name} ${it.hostAddress}" } }.toSet() }.getOrDefault(emptySet())
                 val same = before.network?.takeIf { before.where == where && before.kinds == kinds }
-                State(same ?: Network(++count), NetworkCapabilities(kinds), nw_path_is_expensive(path), where, kinds)
+                State(same ?: Network(++count), NetworkCapabilities(kinds, nw_path_is_expensive(path)), nw_path_is_expensive(path), where, kinds)
             }
             callbacks.keys.forEach { tell(it, before, state) }
         }

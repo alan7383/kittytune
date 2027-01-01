@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.feed
 
+import com.alananasss.kittytune.data.followed
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -266,15 +267,14 @@ class FeedViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Optimistic toggle; rolls back if the server rejects it. */
-    fun toggleFollow(userId: Long) {
+    fun toggleFollow(userId: Long, name: String? = null) {
         val isFollowing = followState[userId] ?: return
         if (!followChangesInFlight.add(userId)) return
         followState = followState + (userId to !isFollowing)
         mobileFollowedIds = mobileFollowedIds?.let { if (isFollowing) it - userId else it + userId }
         viewModelScope.launch {
             val ok = try {
-                val response = if (isFollowing) api.unfollowUser(userId) else api.followUser(userId)
-                response.isSuccessful
+                if (isFollowing) api.unfollowUser(userId).isSuccessful else api.followUser(userId).followed(name)
             } catch (e: Exception) {
                 e.printStackTrace()
                 false

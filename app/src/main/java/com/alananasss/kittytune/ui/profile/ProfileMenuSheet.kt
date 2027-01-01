@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -44,6 +45,7 @@ fun ProfileMenuSheet(
     onViewProfile: () -> Unit,
     onAchievementsClick: () -> Unit,
     onListeningStatsClick: () -> Unit,
+    onAlarmsClick: () -> Unit,
     onKittyPetClick: () -> Unit = {},
     onYearlyPlaybackClick: () -> Unit = {},
     onMessagesClick: () -> Unit = {},
@@ -72,6 +74,15 @@ fun ProfileMenuSheet(
                 icon = Icons.Rounded.BarChart,
                 compact = true,
                 onClick = { onDismiss(); onListeningStatsClick() }
+            )
+        }
+        add { shape ->
+            SettingsItem(
+                shape = shape,
+                title = stringResource(R.string.alarms_title),
+                icon = Icons.Rounded.Alarm,
+                compact = true,
+                onClick = { onDismiss(); onAlarmsClick() }
             )
         }
         add { shape ->

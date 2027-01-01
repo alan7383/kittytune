@@ -38,7 +38,18 @@ import java.util.Locale
 object AppLogManager {
 
     private const val CRASH_FILE_NAME = "last_crash.log"
+    private const val MAX_LOGCAT_LINES = 6000
+    private const val MAX_RECORDED_ERRORS = 50
     private var isInitialized = false
+
+    /** Kept apart from logcat, whose small buffer the system can overwrite within seconds. */
+    private val recordedErrors = ArrayDeque<String>()
+
+    /** What Android's decoders and views write by the hundred each second, drowning the app's own lines. */
+    private val NOISY_LINE = Regex(
+        "^\\S+ \\S+ (?:[VDI]/(?:CCodec|MediaCodec|PipelineWatcher|ReflectedParamUpdater|AidlBufferPool|SkJpegCodec|HWUI|" +
+            "MIUIInput|VRI\\[|AudioTrackImpl|xlog_client)|[VDIW]/RenderInspector)"
+    )
 
     private val SENSITIVE_PATTERNS = listOf(
         Regex("(?i)(authorization\\s*:\\s*bearer\\s+)[a-zA-Z0-9_.-]+"),
@@ -46,7 +57,9 @@ object AppLogManager {
         Regex("(?i)(oauth_token=)[a-zA-Z0-9_.-]+"),
         Regex("(?i)(cookie\\s*:\\s*)[^\\r\\n]+"),
         Regex("(?i)(token=)[a-zA-Z0-9_.-]+"),
-        Regex("(?i)(password=)[^&\\s\\r\\n]+")
+        Regex("(?i)(password=)[^&\\s\\r\\n]+"),
+        // The same secrets in a JSON answer: "user_auth_token":"…"
+        Regex("(?i)(\"[a-z_]*(?:token|secret|password)\"\\s*:\\s*\")(?:[^\"\\\\]|\\\\.)+")
     )
 
     fun init(context: Context) {
@@ -255,7 +268,27 @@ object AppLogManager {
         }
     }
 
-    suspend fun getLogcatLines(maxLines: Int = 1200): List<String> = withContext(Dispatchers.IO) {
+    /** Logs an error that a bug report must contain, however much is logged after it. */
+    fun recordError(tag: String, message: String, error: Throwable? = null) {
+        android.util.Log.e(tag, message, error)
+        val time = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
+        val entry = "$time E/$tag: $message" + error?.let { "\n" + it.stackTraceToString().trimEnd() }.orEmpty()
+        synchronized(recordedErrors) {
+            if (recordedErrors.size >= MAX_RECORDED_ERRORS) recordedErrors.removeFirst()
+            recordedErrors.addLast(entry)
+        }
+    }
+
+    internal fun recordedErrorLines(): List<String> {
+        val entries = synchronized(recordedErrors) { recordedErrors.toList() }
+        if (entries.isEmpty()) return emptyList()
+        return listOf("=== RECORDED ERRORS (${entries.size}) ===") +
+            entries.flatMap { it.lines() }.map(::sanitizeLogLine) + "=== LOGCAT ==="
+    }
+
+    internal fun isNoise(line: String): Boolean = NOISY_LINE.containsMatchIn(line)
+
+    suspend fun getLogcatLines(maxLines: Int = MAX_LOGCAT_LINES): List<String> = withContext(Dispatchers.IO) {
         val pid = Process.myPid()
         val lines = mutableListOf<String>()
 
@@ -263,7 +296,7 @@ object AppLogManager {
             val reader = BufferedReader(InputStreamReader(process.inputStream))
             var line = reader.readLine()
             while (line != null) {
-                lines.add(sanitizeLogLine(line))
+                if (!isNoise(line)) lines.add(sanitizeLogLine(line))
                 line = reader.readLine()
             }
             reader.close()
@@ -285,7 +318,8 @@ object AppLogManager {
                 val reader = BufferedReader(InputStreamReader(p2.inputStream))
                 var line = reader.readLine()
                 while (line != null) {
-                    if (line.contains(pidString) || line.contains(pidColon) || line.contains("KittyTune") || line.contains("ExoPlayer")) {
+                    val isOurs = line.contains(pidString) || line.contains(pidColon) || line.contains("KittyTune") || line.contains("ExoPlayer")
+                    if (isOurs && !isNoise(line)) {
                         lines.add(sanitizeLogLine(line))
                     }
                     line = reader.readLine()
@@ -297,7 +331,7 @@ object AppLogManager {
             }
         }
 
-        if (lines.isEmpty()) {
+        recordedErrorLines() + if (lines.isEmpty()) {
             listOf("No logcat entries available for process PID $pid.")
         } else if (lines.size > maxLines) {
             lines.takeLast(maxLines)
@@ -306,7 +340,7 @@ object AppLogManager {
         }
     }
 
-    suspend fun getLogcat(maxLines: Int = 1200): String {
+    suspend fun getLogcat(maxLines: Int = MAX_LOGCAT_LINES): String {
         return getLogcatLines(maxLines).joinToString("\n")
     }
 

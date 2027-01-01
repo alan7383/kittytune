@@ -49,6 +49,12 @@ object SyncKinds {
 
     /** One playlist liked or unliked. Payload: [PlaylistLikePayload]. */
     const val PLAYLIST_LIKE = "playlist_like"
+
+    /** A change in a playlist the user made. Payload: [PlaylistPayload]. */
+    const val PLAYLIST = "playlist"
+
+    /** The account a device is signed in to. Payload: [AccountPayload]. */
+    const val ACCOUNT = "account"
 }
 
 /**

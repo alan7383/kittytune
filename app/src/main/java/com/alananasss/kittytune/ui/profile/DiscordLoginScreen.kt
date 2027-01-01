@@ -52,7 +52,6 @@ import com.alananasss.kittytune.data.PlaybackService
 import com.alananasss.kittytune.data.discord.DiscordRemoteAuthManager
 import com.alananasss.kittytune.data.discord.RemoteAuthState
 import com.alananasss.kittytune.data.local.PlayerPreferences
-import com.my.kizzy.rpc.KizzyRPC
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -353,19 +352,13 @@ fun DiscordLoginScreen(
                         manualTokenLoading = true
                         scope.launch {
                             val me = DiscordRemoteAuthManager.fetchDiscordMe(clean)
-                            val userInfoResult = if (me == null) {
-                                withContext(Dispatchers.IO) {
-                                    KizzyRPC.getUserInfo(clean)
-                                }
-                            } else null
                             manualTokenLoading = false
-                            if (me != null || userInfoResult?.isSuccess == true) {
-                                val info = userInfoResult?.getOrNull()
-                                val uname = me?.username ?: info?.name?.ifBlank { null } ?: info?.username
+                            if (me != null) {
+                                val uname = me.username
                                 prefs.setDiscordToken(clean)
                                 uname?.let { prefs.setDiscordUsername(it) }
-                                prefs.setDiscordAvatarUrl(me?.avatarUrl)
-                                com.alananasss.kittytune.data.together.Together.discordAvatarUrl = me?.avatarUrl
+                                prefs.setDiscordAvatarUrl(me.avatarUrl)
+                                com.alananasss.kittytune.data.together.Together.discordAvatarUrl = me.avatarUrl
                                 prefs.setDiscordRpcEnabled(true)
                                 context.startService(Intent(context, PlaybackService::class.java).apply {
                                     action = PlaybackService.ACTION_FORCE_UPDATE
@@ -519,10 +512,6 @@ fun DiscordLoginScreen(
                                                         me.username?.let { prefs.setDiscordUsername(it) }
                                                         prefs.setDiscordAvatarUrl(me.avatarUrl)
                                                         com.alananasss.kittytune.data.together.Together.discordAvatarUrl = me.avatarUrl
-                                                    } else {
-                                                        val info = KizzyRPC.getUserInfo(cleanToken).getOrNull()
-                                                        val uname = info?.name?.ifBlank { null } ?: info?.username
-                                                        uname?.let { prefs.setDiscordUsername(it) }
                                                     }
                                                 } catch (_: Exception) {}
                                                 context.startService(Intent(context, PlaybackService::class.java).apply {

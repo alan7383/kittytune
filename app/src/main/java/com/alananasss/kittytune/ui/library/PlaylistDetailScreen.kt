@@ -5,6 +5,7 @@ import com.alananasss.kittytune.audio.haptics.performAppHaptic
 import com.alananasss.kittytune.ui.common.HapticKind
 import com.alananasss.kittytune.ui.common.hapticAction
 import com.alananasss.kittytune.ui.common.hapticClickable
+import com.alananasss.kittytune.ui.common.hapticCombinedClickable
 import com.alananasss.kittytune.ui.common.rememberAppHaptics
 import com.alananasss.kittytune.ui.game.SnakeGameLauncher
 import com.alananasss.kittytune.ui.game.SnakeGameMode
@@ -106,7 +107,9 @@ import com.alananasss.kittytune.ui.common.viewableCover
 import com.alananasss.kittytune.R
 import com.alananasss.kittytune.ui.theme.meltsIntoPage
 import com.alananasss.kittytune.ui.theme.solidBackground
+import com.alananasss.kittytune.data.AutoDownloadLibrary
 import com.alananasss.kittytune.data.DownloadManager
+import com.alananasss.kittytune.data.LocalPlaylistCopy
 import com.alananasss.kittytune.data.LikeRepository
 import com.alananasss.kittytune.data.TokenManager
 import com.alananasss.kittytune.data.local.AppDatabase
@@ -125,11 +128,16 @@ import com.alananasss.kittytune.ui.common.ShimmerLine
 import com.alananasss.kittytune.ui.common.ShimmerTone
 import com.alananasss.kittytune.ui.common.TrackListItemShimmer
 import com.alananasss.kittytune.ui.common.MiniSocialProofAvatars
+import com.alananasss.kittytune.ui.common.LocalPlayNextHandler
+import com.alananasss.kittytune.ui.common.LocalTrackSwipeAction
 import com.alananasss.kittytune.ui.common.SwipeToDeleteItem
+import com.alananasss.kittytune.ui.common.SwipeToPlayNextItem
+import com.alananasss.kittytune.data.local.TrackSwipeAction
 import com.alananasss.kittytune.data.SocialProofRepository
 import com.alananasss.kittytune.ui.player.PlaybackContext
 import com.alananasss.kittytune.ui.player.PlayerViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -182,9 +190,10 @@ fun PlaylistDetailScreen(
     val view = LocalView.current
     val density = LocalDensity.current
     val prefs = remember { com.alananasss.kittytune.data.local.PlayerPreferences(context) }
-    val showTotalDuration by prefs.getShowPlaylistTotalDurationFlow().collectAsState(initial = prefs.getShowPlaylistTotalDuration())
-    val trackRemovalMethod by prefs.getTrackRemovalMethodFlow().collectAsState(initial = prefs.getTrackRemovalMethod())
-    val isSwipeRemovalEnabled = trackRemovalMethod.isSwipeEnabled
+    val showTotalDuration by remember(prefs) { prefs.getShowPlaylistTotalDurationFlow() }.collectAsState(initial = prefs.getShowPlaylistTotalDuration())
+    val trackRemovalMethod by remember(prefs) { prefs.getTrackRemovalMethodFlow() }.collectAsState(initial = prefs.getTrackRemovalMethod())
+    val trackSwipeAction by remember(prefs) { prefs.getTrackSwipeActionFlow() }.collectAsState(initial = prefs.getTrackSwipeAction())
+    val isSwipeRemovalEnabled = trackRemovalMethod.isSwipeEnabled && trackSwipeAction == TrackSwipeAction.REMOVE
     val isTrackRemovalAllowed = trackRemovalMethod.isRemovalAllowed
     val storageTrigger by DownloadManager.storageTrigger.collectAsState()
     val isYoutubeRadio = playlistId.startsWith("yt_radio:")
@@ -214,6 +223,7 @@ fun PlaylistDetailScreen(
     var playlistGenre by remember(playlistId) { mutableStateOf<String?>(cachedSnapshot?.playlistGenre) }
     var playlistSetType by remember(playlistId) { mutableStateOf<String?>(cachedSnapshot?.playlistSetType) }
     var playlistReleaseDate by remember(playlistId) { mutableStateOf<String?>(cachedSnapshot?.playlistReleaseDate) }
+    var playlistCountdown by remember(playlistId) { mutableStateOf(cachedSnapshot?.playlistCountdown) }
     var playlistPermalink by remember(playlistId) { mutableStateOf<String?>(cachedSnapshot?.playlistPermalink) }
     var playlistUrn by remember(playlistId) { mutableStateOf<String?>(cachedSnapshot?.playlistUrn) }
     var playlistLikes by remember(playlistId) { mutableStateOf<Int?>(cachedSnapshot?.playlistLikes) }
@@ -229,7 +239,7 @@ fun PlaylistDetailScreen(
     var hasSavedRadio by remember(playlistId) { mutableStateOf(false) }
 
     val downloadProgress by DownloadManager.downloadProgress.collectAsState()
-    val playlistDownloadProgress by DownloadManager.playlistDownloadProgress.collectAsState()
+    val downloadBatches by DownloadManager.batches.collectAsState()
     val downloadedIds by DownloadManager.downloadedIds.collectAsState()
 
 
@@ -308,6 +318,7 @@ fun PlaylistDetailScreen(
      * where it was liked from. External routes now use the canonical hash so
      * one playlist is one library entry; SoundCloud keeps the historic logic.
      */
+    val suggestions = remember(currentIdLong) { PlaylistSuggestions(currentIdLong) }
     val stableId = remember(playlistId, cleanIdStr, currentIdLong, isSystemPlaylistRoute) {
         val lowerRoute = decodedPlaylistId.lowercase()
         when {
@@ -389,14 +400,21 @@ fun PlaylistDetailScreen(
         }
     }
 
-    val playlistInDbCanonical by DownloadManager.isPlaylistInLibraryFlow(stableId).collectAsState(initial = null)
-    val playlistInDbLegacy by DownloadManager.isPlaylistInLibraryFlow(legacyStableId).collectAsState(initial = null)
-    val playlistInDb = playlistInDbCanonical ?: playlistInDbLegacy
+    val playlistInDbCanonical by remember(stableId) {
+        DownloadManager.isPlaylistInLibraryFlow(stableId)
+    }.collectAsState(initial = null)
+    val playlistInDb = playlistInDbCanonical ?: if (legacyStableId != stableId) {
+        remember(legacyStableId) {
+            DownloadManager.isPlaylistInLibraryFlow(legacyStableId)
+        }.collectAsState(initial = null).value
+    } else null
 
     val effectiveBatchId = if (playlistId == "likes") DownloadManager.LIKES_BATCH_ID else stableId
 
-    val isPlaylistDownloading = DownloadManager.isPlaylistDownloading(effectiveBatchId)
-    val currentPlaylistProgress = playlistDownloadProgress[effectiveBatchId]
+    val downloadBatch = downloadBatches[effectiveBatchId]
+    val autoLikes by AutoDownloadLibrary.likesOn.collectAsState(initial = AutoDownloadLibrary.isLikesOn())
+    val autoPlaylists by AutoDownloadLibrary.playlists.collectAsState(initial = emptyMap())
+    val isPlaylistDownloading = downloadBatch != null
 
     var isUserCreated by remember { mutableStateOf(false) }
     var isLocalPlaylist by remember { mutableStateOf(false) }
@@ -407,6 +425,8 @@ fun PlaylistDetailScreen(
     var showTrackRemovalDialog by remember { mutableStateOf(false) }
 
     var playlistPermalinkUrl by remember { mutableStateOf<String?>(null) }
+    val isAlbumOrPlaylist = if (stableId < 0) playlistInDb?.isUserCreated == true && !isYoutubeRadio
+    else stableId != 0L && stableId == currentIdLong && LocalPlaylistCopy.isOnSoundCloud(stableId, playlistPermalinkUrl, playlistUrn) && playlistUrn?.contains("system-playlists") != true
 
     /**
      * Where tapping the creator's name should go, or null when there is nothing
@@ -587,9 +607,22 @@ fun PlaylistDetailScreen(
         }
     }
 
+    // The order each removed track was taken from, to put it back there if that is undone.
+    val removedFrom = remember(playlistId) { HashMap<Long, List<Long>>() }
+    LaunchedEffect(stableId, playlistId) {
+        DownloadManager.trackPutBack.collect { back ->
+            if (back.playlistId != stableId || tracks.any { it.id == back.track.id }) return@collect
+            val order = com.alananasss.kittytune.data.PlaylistTrackEdits.putBack(
+                tracks.map { it.id }, back.track.id, removedFrom.remove(back.track.id) ?: back.order,
+            )
+            tracks.add(order.indexOf(back.track.id), back.track)
+            PlaylistDetailCache.invalidate(playlistId)
+        }
+    }
     LaunchedEffect(stableId, playlistId) {
         DownloadManager.trackRemovedFromPlaylist.collect { (targetPlaylistId, removedTrackId) ->
             if (targetPlaylistId == stableId || (playlistId == "downloads" && targetPlaylistId == -2L)) {
+                if (tracks.any { it.id == removedTrackId }) removedFrom[removedTrackId] = tracks.map { it.id }
                 tracks.removeAll { it.id == removedTrackId }
                 PlaylistDetailCache.invalidate(playlistId)
             }
@@ -711,7 +744,13 @@ fun PlaylistDetailScreen(
 
     var playlistSearchQuery by remember { mutableStateOf("") }
     var isSearchExpanded by remember { mutableStateOf(false) }
-    var playlistSortBy by remember { mutableStateOf(TrackSortBy.RECENTLY_ADDED) }
+    var playlistSortBy by remember(playlistId) {
+        mutableStateOf(if (playlistId == "downloads") DownloadsChoices.sort(context) else TrackSortBy.RECENTLY_ADDED)
+    }
+    var downloadsFilter by remember(playlistId) { mutableStateOf(DownloadsChoices.filter(context)) }
+    // Closed every time the page opens, like the vibes of the likes.
+    var showDownloadsFilter by remember(playlistId) { mutableStateOf(false) }
+    val chooseDownloadsFilter: (DownloadsFilter) -> Unit = { downloadsFilter = it; DownloadsChoices.save(context, it) }
 
     // --- Playlist Mix (Spotify-Mix mode) ---------------------------------------------
     // Mix Mode turns every row into an analyzed DJ card (tempo + Camelot badge + duration),
@@ -743,7 +782,9 @@ fun PlaylistDetailScreen(
     val mixReferenceKey = mixReferenceProfile?.camelot
 
     val vibes by com.alananasss.kittytune.data.VibesRepository.vibes.collectAsState()
-    var selectedVibeId by remember { mutableStateOf<String?>(null) }
+    var selectedVibeId by remember(playlistId) { mutableStateOf<String?>(null) }
+    // Closed every time the page opens: the list comes first.
+    var showVibes by remember(playlistId) { mutableStateOf(false) }
 
     LaunchedEffect(playlistId, likedTracksRepo.size, isGuest) {
         if (playlistId == "likes" && !isGuest) {
@@ -753,32 +794,27 @@ fun PlaylistDetailScreen(
 
     val rawTracks = if (playlistId == "likes") likedTracksRepo else tracks
 
-    val tracksFilteredByVibe = remember(rawTracks, selectedVibeId, vibes, playlistId, reorderTick) {
-        if (selectedVibeId == null || playlistId != "likes") {
-            rawTracks
-        } else {
-            val selectedVibe = vibes.find { it.id == selectedVibeId }
-            if (selectedVibe != null && selectedVibe.trackIds.isNotEmpty()) {
-                rawTracks.filter { selectedVibe.trackIds.contains(it.id) }
-            } else if (selectedVibe != null) {
-                val idLower = selectedVibe.id.lowercase()
-                val nameLower = selectedVibe.displayName.lowercase()
-                rawTracks.filter { t ->
-                    val genre = t.genre.orEmpty().lowercase()
-                    val tagList = t.tagList.orEmpty().lowercase()
-                    val title = t.title.orEmpty().lowercase()
-                    genre.contains(idLower) || genre.contains(nameLower) || tagList.contains(idLower) || tagList.contains(
-                        nameLower
-                    ) || title.contains(idLower) || title.contains(nameLower)
-                }
-            } else {
-                rawTracks
-            }
+    val vibeChoices = remember(rawTracks, vibes, playlistId, reorderTick) { if (playlistId == "likes") vibeChoices(vibes, rawTracks) else emptyList() }
+    val selectedChoice = vibeChoices.firstOrNull { it.vibe.id == selectedVibeId }
+    val selectedVibe = selectedChoice?.vibe
+    val tracksFilteredByVibe = remember(rawTracks, selectedVibe, reorderTick) {
+        if (selectedVibe == null) rawTracks else rawTracks.filter { it.id in selectedVibe.trackIds }
+    }
+
+    val downloadedLikes = if (playlistId != "downloads") 0 else remember(likedTracksRepo, downloadedIds) { likedTracksRepo.count { it.id in downloadedIds } }
+    val likesTitle = stringResource(R.string.lib_liked_tracks)
+    // A page of downloads shows playlists too, so what it keeps is worked out apart from the plain lists.
+    val downloads by remember(playlistId, rawTracks, downloadedPlaylists, downloadedLikes, likesTitle) {
+        derivedStateOf {
+            if (playlistId != "downloads") NO_DOWNLOADS
+            else downloadsView(rawTracks, downloadedPlaylists, downloadedLikes, likesTitle, downloadsFilter, playlistSearchQuery, playlistSortBy)
         }
     }
 
-    val tracksToDisplay = remember(tracksFilteredByVibe, playlistSearchQuery, playlistSortBy, mixOrderedIds, reorderTick) {
-        val base = if (playlistSearchQuery.isEmpty() && playlistSortBy == TrackSortBy.RECENTLY_ADDED) {
+    val tracksToDisplay = remember(tracksFilteredByVibe, playlistSearchQuery, playlistSortBy, mixOrderedIds, reorderTick, downloads) {
+        val base = if (playlistId == "downloads") {
+            downloads.tracks
+        } else if (playlistSearchQuery.isEmpty() && playlistSortBy == TrackSortBy.RECENTLY_ADDED) {
             tracksFilteredByVibe
         } else {
             val filtered = if (playlistSearchQuery.isEmpty()) {
@@ -909,7 +945,7 @@ fun PlaylistDetailScreen(
     val totalDurationMs = remember(tracksToDisplay, playlistDurationMs, playlistSearchQuery, showTotalDuration) {
         if (!showTotalDuration) 0L
         else playlistDurationMs?.takeIf { it > 0L && playlistSearchQuery.isEmpty() }
-            ?: tracksToDisplay.sumOf { it.actualDurationMs }
+            ?: (if (playlistId == "downloads") rawTracks else tracksToDisplay).sumOf { it.actualDurationMs }
     }
 
     val isFullyDownloaded = remember(
@@ -1617,6 +1653,7 @@ fun PlaylistDetailScreen(
                                         playlistGenre = diskCached.genre
                                         playlistSetType = diskCached.setType
                                         playlistReleaseDate = diskCached.releaseDate
+                                        playlistCountdown = diskCached.releaseCountdown
                                         playlistPermalink = diskCached.permalink
                                         playlistPermalinkUrl = diskCached.permalinkUrl
                                         playlistUrn = diskCached.urn
@@ -1782,6 +1819,7 @@ fun PlaylistDetailScreen(
                             playlistGenre = playlistObj.genre
                             playlistSetType = playlistObj.setType
                             playlistReleaseDate = playlistObj.releaseDate
+                            playlistCountdown = playlistObj.releaseCountdown
                             playlistPermalink = playlistObj.permalink
                             playlistUrn = playlistObj.urn
                             playlistDurationMs = playlistObj.durationMs
@@ -1856,7 +1894,9 @@ fun PlaylistDetailScreen(
                 val droppedRefs = ownedRemoteTrackIds?.let { remoteIds ->
                     DownloadManager.reconcileOwnedPlaylistRefs(stableId, remoteIds, ownedRemoteFetchedAt)
                 }.orEmpty()
-                val localDbTracks = db.getTracksForPlaylistSync(stableId).filter { it.id !in droppedRefs }
+                val localDbTracks = db.getTracksForPlaylistSync(stableId).filter {
+                    it.id !in droppedRefs && (!isDownloadedView || it.localAudioPath.isNotEmpty())
+                }
                 if (localDbTracks.isNotEmpty()) {
                     val localMappedTracks = localDbTracks.map { local -> local.toTrack() }
                     if (newTracks.isEmpty()) {
@@ -1920,6 +1960,7 @@ fun PlaylistDetailScreen(
                             playlistTagList = playlistTagList,
                             playlistSetType = playlistSetType,
                             playlistReleaseDate = playlistReleaseDate,
+                            playlistCountdown = playlistCountdown,
                             playlistPermalink = playlistPermalink,
                             playlistPermalinkUrl = playlistPermalinkUrl,
                             playlistUrn = playlistUrn,
@@ -2140,6 +2181,7 @@ fun PlaylistDetailScreen(
                             .clickable {
                                 view.performAppHaptic(HapticFeedbackConstants.KEYBOARD_TAP)
                                 playlistSortBy = sortType
+                                if (playlistId == "downloads") DownloadsChoices.save(context, sortType)
                                 showPlaylistSortSheet = false
                             }
                             .padding(horizontal = 24.dp, vertical = 16.dp),
@@ -2456,7 +2498,8 @@ fun PlaylistDetailScreen(
                                         playlistId.startsWith("yt_radio:") -> stringResource(R.string.radio) + " • YouTube"
                                         isLoading && playlistId != "likes" -> "..."
                                         else -> {
-                                            val count = tracksToDisplay.size
+                                            // The page of downloads says what there is in all, whatever its filter leaves.
+                                            val count = if (playlistId == "downloads") rawTracks.size else tracksToDisplay.size
                                             if (count == 0 && playlistSearchQuery.isNotEmpty()) {
                                                 stringResource(R.string.no_tracks_found_filter)
                                             } else {
@@ -2619,168 +2662,77 @@ fun PlaylistDetailScreen(
                                         }
 
                                         if (!isYoutubeRadio && playlistId != "downloads" && tracksToDisplay.isNotEmpty()) {
-                                            IconButton(
-                                                onClick = hapticAction(HapticKind.UI) {
-                                                    val targetBatchId =
-                                                        if (playlistId == "likes") DownloadManager.LIKES_BATCH_ID else stableId
-
-                                                    if (isPlaylistDownloading) {
-                                                        DownloadManager.cancelBatch(targetBatchId)
-                                                    } else if (isFullyDownloaded) {
-                                                        showRemoveDownloadDialog = true
-                                                    } else {
-                                                        if (playlistId == "likes") {
-                                                            DownloadManager.downloadBatch(
-                                                                tracksToDisplay,
-                                                                DownloadManager.LIKES_BATCH_ID
-                                                            )
-                                                        } else if (stableId != 0L) {
-                                                            val fakePlaylist = Playlist(
-                                                                id = stableId,
-                                                                title = playlistTitle,
-                                                                artworkUrl = playlistCover,
-                                                                calculatedArtworkUrl = null,
-                                                                trackCount = tracks.size,
-                                                                user = playlistUser,
-                                                                tracks = null,
-                                                                permalinkUrl = playlistPermalinkUrl,
-                                                                urn = playlistUrn,
-                                                                isAlbum = isAlbum
-                                                            )
-                                                            DownloadManager.downloadPlaylist(
-                                                                fakePlaylist,
-                                                                tracks.toList()
-                                                            )
-                                                        }
+                                            Spacer(Modifier.width(8.dp))
+                                            DownloadSplitButton(
+                                                title = playlistTitle,
+                                                shown = tracksToDisplay,
+                                                savedIds = downloadedIds,
+                                                batch = downloadBatch,
+                                                isFullyDownloaded = isFullyDownloaded,
+                                                // Whole or in part: fetching some songs or stopping early leaves a list half saved.
+                                                canRemove = isFullyDownloaded || (tracksToDisplay.any { it.id in downloadedIds } &&
+                                                    (playlistId == "likes" || playlistInDb?.isDownloaded == true)),
+                                                start = { chosen ->
+                                                    if (playlistId == "likes") {
+                                                        DownloadManager.downloadBatch(chosen, DownloadManager.LIKES_BATCH_ID, playlistTitle, chosen.first().artworkUrl)
+                                                    } else if (stableId != 0L) {
+                                                        val playlist = Playlist(
+                                                            id = stableId,
+                                                            title = playlistTitle,
+                                                            artworkUrl = playlistCover,
+                                                            calculatedArtworkUrl = null,
+                                                            trackCount = tracks.size,
+                                                            user = playlistUser,
+                                                            tracks = null,
+                                                            permalinkUrl = playlistPermalinkUrl ?: shareUrl.takeIf { "-stations:" in it },
+                                                            urn = playlistUrn,
+                                                            isAlbum = isAlbum
+                                                        )
+                                                        DownloadManager.downloadPlaylist(playlist, tracks.toList(), chosen)
                                                     }
                                                 },
-                                                shapes = IconButtonDefaults.shapes()
-                                            ) {
-                                                when {
-                                                    isPlaylistDownloading -> {
-                                                        Icon(Icons.Rounded.Close, stringResource(R.string.btn_cancel))
-                                                    }
-
-                                                    isFullyDownloaded -> {
-                                                        Icon(
-                                                            Icons.Rounded.DownloadDone,
-                                                            stringResource(R.string.btn_downloaded),
-                                                            tint = MaterialTheme.colorScheme.primary
-                                                        )
-                                                    }
-
-                                                    else -> {
-                                                        Icon(
-                                                            Icons.Rounded.Download,
-                                                            stringResource(R.string.btn_download),
-                                                            tint = MaterialTheme.colorScheme.onBackground
-                                                        )
-                                                    }
-                                                }
-                                            }
+                                                onRemove = { showRemoveDownloadDialog = true },
+                                                onOpenSettings = { onNavigate("storage") },
+                                                auto = when {
+                                                    playlistId == "likes" -> autoLikes
+                                                    // Radios and other services' lists change by themselves, or cannot be read again.
+                                                    isAlbumOrPlaylist -> stableId in autoPlaylists
+                                                    else -> null
+                                                },
+                                                onAutoChange = { on ->
+                                                    if (playlistId == "likes") AutoDownloadLibrary.setLikes(on)
+                                                    else if (on) AutoDownloadLibrary.keepPlaylist(Playlist(stableId, playlistTitle, playlistCover, null, tracks.size, playlistUser, null, permalinkUrl = playlistPermalinkUrl, urn = playlistUrn, isAlbum = isAlbum))
+                                                    else AutoDownloadLibrary.setPlaylist(stableId, on = false)
+                                                },
+                                            )
                                         }
                                     }
                                 }
+                            }
+
+                            if (playlistCountdown != null) item(key = "release_countdown") {
+                                com.alananasss.kittytune.ui.release.AlbumReleaseCountdown(playlistCountdown, playlistCover, Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp))
                             }
 
                             item {
-                                AnimatedVisibility(
-                                    visible = isPlaylistDownloading && currentPlaylistProgress != null,
-                                    enter = fadeIn() + expandVertically(),
-                                    exit = fadeOut() + shrinkVertically()
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 24.dp)
-                                            .padding(top = 8.dp, bottom = 24.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
+                                if (playlistId == "downloads") {
+                                    DownloadsInProgress(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp))
+                                } else {
+                                    // Kept while it folds away, when there is no batch to draw any more.
+                                    var lastBatch by remember { mutableStateOf(downloadBatch) }
+                                    if (downloadBatch != null) lastBatch = downloadBatch
+                                    AnimatedVisibility(
+                                        visible = isPlaylistDownloading,
+                                        enter = fadeIn() + expandVertically(),
+                                        exit = fadeOut() + shrinkVertically()
                                     ) {
-                                        val percentage = ((currentPlaylistProgress ?: 0f) * 100).toInt()
-                                        Text(
-                                            text = stringResource(R.string.playlist_downloading_progress, percentage),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(Modifier.height(8.dp))
-
-                                        LinearWavyProgressIndicator(
-                                            progress = { currentPlaylistProgress ?: 0f },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            color = MaterialTheme.colorScheme.primary,
-                                            trackColor = MaterialTheme.colorScheme.surfaceVariant
-                                        )
+                                        lastBatch?.let {
+                                            DownloadBatchCard(it, downloadProgress, Modifier.padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp))
+                                        }
                                     }
                                 }
                             }
 
-                            if (playlistId == "downloads" && downloadedPlaylists.isNotEmpty()) {
-                                item {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.lib_playlists),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        if (downloadedPlaylists.size > 4) {
-                                            TextButton(onClick = hapticAction(HapticKind.UI) { onNavigate("downloaded_playlists") }) {
-                                                Text(
-                                                    stringResource(R.string.btn_see_all),
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                val displayList =
-                                    if (downloadedPlaylists.size > 4) downloadedPlaylists.take(4) else downloadedPlaylists
-                                val chunkedPlaylists = displayList.chunked(2)
-
-                                items(chunkedPlaylists.size) { index ->
-                                    val rowPlaylists = chunkedPlaylists[index]
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                    ) {
-                                        for (playlist in rowPlaylists) {
-                                            Box(modifier = Modifier.weight(1f)) {
-                                                PlaylistSquareCard(playlist = playlist) {
-                                                    val id =
-                                                        if (playlist.id < 0) "local_playlist:${playlist.id}" else playlist.id.toString()
-                                                    onNavigate("downloaded_section:$id")
-                                                }
-                                            }
-                                        }
-                                        if (rowPlaylists.size == 1) {
-                                            Spacer(modifier = Modifier.weight(1f))
-                                        }
-                                    }
-                                }
-
-                                if (tracksToDisplay.isNotEmpty()) {
-                                    item {
-                                        Text(
-                                            text = stringResource(R.string.profile_tracks),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
-                                        )
-                                    }
-                                }
-                            }
                             if (isLoading && playlistId != "likes") {
                                 item(key = "playlist_tracks_shimmer") {
                                     ShimmerHost(Modifier.fillMaxWidth()) {
@@ -2820,7 +2772,8 @@ fun PlaylistDetailScreen(
                                             playlistId = playlistId,
                                             isUserCreated = isUserCreated,
                                             isNotFound = isNotFound,
-                                            onBackClick = onBackClick
+                                            onBackClick = onBackClick,
+                                            onOpenLibrary = { onNavigate("library") },
                                         )
                                     }
                                 } else {
@@ -2834,7 +2787,7 @@ fun PlaylistDetailScreen(
                                             }
                                         }
                                     }
-                                    if (rawTracks.isNotEmpty()) {
+                                    if (rawTracks.isNotEmpty() || playlistId == "downloads") {
                                         item(key = "search_and_buttons") {
                                             if (tracksToDisplay.isNotEmpty()) {
                                                 // In Mix mode the playlist's play control transforms into the
@@ -3006,6 +2959,14 @@ fun PlaylistDetailScreen(
                                                         ) {
                                                             Icon(Icons.Default.Search, "Search")
                                                         }
+                                                        if (playlistId == "downloads") {
+                                                            Spacer(Modifier.width(12.dp))
+                                                            DownloadsFilterButton(showDownloadsFilter, downloadsFilter, onToggle = { showDownloadsFilter = !showDownloadsFilter }, iconSize = 24.dp)
+                                                        }
+                                                        if (vibeChoices.isNotEmpty()) {
+                                                            Spacer(Modifier.width(12.dp))
+                                                            LikesVibeButton(showVibes, selectedChoice, onToggle = { showVibes = !showVibes }, iconSize = 24.dp)
+                                                        }
                                                         Spacer(Modifier.width(12.dp))
                                                         IconButton(
                                                             onClick = hapticAction(HapticKind.UI) { showPlaylistSortSheet = true },
@@ -3023,53 +2984,107 @@ fun PlaylistDetailScreen(
                                             Spacer(Modifier.height(16.dp))
                                         }
 
-                                        if (playlistId == "likes" && vibes.isNotEmpty() && !isGuest) {
-                                            item(key = "likes_vibes_row") {
-                                                androidx.compose.foundation.lazy.LazyRow(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(bottom = 16.dp),
-                                                    contentPadding = PaddingValues(horizontal = 24.dp),
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    items(vibes.size, key = { vibes[it].id }) { vibeIndex ->
-                                                        val vibe = vibes[vibeIndex]
-                                                        val isSelected = selectedVibeId == vibe.id
-
-                                                        Button(
-                                                            onClick = {
-                                                                view.performAppHaptic(HapticFeedbackConstants.KEYBOARD_TAP)
-                                                                selectedVibeId = if (isSelected) null else vibe.id
-                                                            },
-                                                            shapes = ButtonDefaults.shapes(),
-                                                            colors = ButtonDefaults.buttonColors(
-                                                                containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                                            ),
-                                                            contentPadding = PaddingValues(
-                                                                horizontal = 16.dp,
-                                                                vertical = 0.dp
-                                                            ),
-                                                            modifier = Modifier.height(40.dp)
-                                                        ) {
-                                                            Text(
-                                                                text = vibe.displayName.uppercase(java.util.Locale.getDefault()),
-                                                                style = MaterialTheme.typography.labelLarge,
-                                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                                            )
-                                                        }
-                                                    }
+                                        if (playlistId == "downloads") {
+                                            item(key = "downloads_filter") {
+                                                DownloadsFilterPanel(showDownloadsFilter, downloadsFilter, downloads.counts, chooseDownloadsFilter, Modifier.padding(horizontal = 16.dp))
+                                            }
+                                            if (downloads.state == DownloadsState.NOTHING_OF_KIND) {
+                                                item(key = "downloads_nothing") {
+                                                    DownloadsFilteredNote(downloadsFilter, nothing = true, onClear = { chooseDownloadsFilter(DownloadsFilter.ALL) })
                                                 }
                                             }
                                         }
+                                        if (vibeChoices.isNotEmpty()) {
+                                            item(key = "likes_vibes") {
+                                                LikesVibePanel(showVibes, vibeChoices, selectedVibeId, { selectedVibeId = it }, Modifier.padding(horizontal = 16.dp))
+                                            }
+                                        }
 
-                                        if (tracksToDisplay.isEmpty() && (playlistSearchQuery.isNotEmpty() || selectedVibeId != null)) {
+                                        if (if (playlistId == "downloads") downloads.state == DownloadsState.NO_RESULTS else tracksToDisplay.isEmpty() && (playlistSearchQuery.isNotEmpty() || selectedVibeId != null)) {
                                             item {
                                                 EmptyPlaylistView(
                                                     playlistId = playlistId,
                                                     isUserCreated = isUserCreated,
                                                     isEmptySearch = true
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (playlistId == "downloads" && downloads.showLikes) {
+                                        item(key = "downloaded_likes") {
+                                            DownloadedLikesRow(
+                                                pluralStringResource(R.plurals.playlist_num_tracks, downloadedLikes, downloadedLikes),
+                                                { onNavigate("likes") },
+                                                Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp),
+                                            )
+                                        }
+                                    }
+                                    // Folded to four only on the plain page: a filter or a search shows all it finds.
+                                    val foldsPlaylists = downloads.playlists.size > 4 && downloadsFilter == DownloadsFilter.ALL && playlistSearchQuery.isBlank()
+                                    if (playlistId == "downloads" && downloads.playlists.isNotEmpty()) {
+                                        item {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = com.alananasss.kittytune.core.str(if (downloadsFilter == DownloadsFilter.ALL) "lib_playlists" else downloadsFilter.label),
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (foldsPlaylists) {
+                                                    TextButton(onClick = hapticAction(HapticKind.UI) { onNavigate("downloaded_playlists") }) {
+                                                        Text(
+                                                            stringResource(R.string.btn_see_all),
+                                                            maxLines = 1,
+                                                            softWrap = false
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        val displayList =
+                                            if (foldsPlaylists) downloads.playlists.take(4) else downloads.playlists
+                                        val chunkedPlaylists = displayList.chunked(2)
+
+                                        items(chunkedPlaylists.size) { index ->
+                                            val rowPlaylists = chunkedPlaylists[index]
+
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                            ) {
+                                                for (playlist in rowPlaylists) {
+                                                    Box(modifier = Modifier.weight(1f)) {
+                                                        PlaylistSquareCard(playlist = playlist, onOptions = { playerViewModel.showPlaylistOptions(playlist) }) {
+                                                            val id =
+                                                                if (playlist.id < 0) "local_playlist:${playlist.id}" else playlist.id.toString()
+                                                            onNavigate("downloaded_section:$id")
+                                                        }
+                                                    }
+                                                }
+                                                if (rowPlaylists.size == 1) {
+                                                    Spacer(modifier = Modifier.weight(1f))
+                                                }
+                                            }
+                                        }
+
+                                        if (tracksToDisplay.isNotEmpty()) {
+                                            item {
+                                                Text(
+                                                    text = stringResource(R.string.profile_tracks),
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
                                                 )
                                             }
                                         }
@@ -3087,9 +3102,9 @@ fun PlaylistDetailScreen(
                                         // per-row flow also warms the analysis cache the smart sort
                                         // reads, so by the time it runs the profiles are mostly there.
                                         val mixProfile = if (isMixMode) {
-                                            com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer
-                                                .profileFlow(context, track)
-                                                .collectAsState(initial = null).value
+                                            remember(context, track) {
+                                                com.alananasss.kittytune.data.mix.MixPlaylistAnalyzer.profileFlow(context, track)
+                                            }.collectAsState(initial = null).value
                                         } else null
                                         val mixBadge = mixProfile?.let { profile ->
                                             MixBadgeUi(
@@ -3130,10 +3145,11 @@ fun PlaylistDetailScreen(
                                                         DownloadManager.deleteTrack(track.id)
                                                     }
                                                     else -> {
+                                                        removedFrom[track.id] = tracks.map { it.id }
                                                         tracks.removeAll { it.id == track.id }
-                                                        DownloadManager.removeTrackFromPlaylist(
+                                                        playerViewModel.removeFromPlaylist(
                                                             playlistId = stableId,
-                                                            trackId = track.id,
+                                                            track = track,
                                                             syncToCloud = isUserCreated && !isDownloadedView && currentIdLong > 0
                                                         )
                                                     }
@@ -3178,6 +3194,7 @@ fun PlaylistDetailScreen(
                                                         showLikeIndicator = playlistId != "likes",
                                                         horizontalPadding = 0.dp,
                                                         mixBadge = mixBadge,
+                                                        swipePlayNextEnabled = false,
                                                         // animateItem() is not needed here: ReorderableItem itself
                                                         // animates the placement of non-dragged rows —
                                                         // applying it twice conflicted with the drag offset.
@@ -3221,16 +3238,29 @@ fun PlaylistDetailScreen(
                                                     )
                                                 }
 
-                                                SwipeToDeleteItem(
-                                                    key = track.id,
-                                                    enabled = isSwipeEnabled && !isDragging,
-                                                    clipContent = !isDragging,
-                                                    endZoneIgnoreWidth = 104.dp,
-                                                    onDelete = onRemoveAction,
-                                                    shape = RoundedCornerShape(16.dp),
-                                                    horizontalPadding = 8.dp
-                                                ) {
-                                                    itemContent()
+                                                if (trackSwipeAction == TrackSwipeAction.PLAY_NEXT) {
+                                                    SwipeToPlayNextItem(
+                                                        key = track.id,
+                                                        enabled = !isDragging,
+                                                        endEdgeIgnoreWidth = 104.dp,
+                                                        onPlayNext = { playerViewModel.insertNext(listOf(track)) },
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        horizontalPadding = 8.dp
+                                                    ) {
+                                                        itemContent()
+                                                    }
+                                                } else {
+                                                    SwipeToDeleteItem(
+                                                        key = track.id,
+                                                        enabled = isSwipeEnabled && !isDragging,
+                                                        clipContent = !isDragging,
+                                                        endZoneIgnoreWidth = 104.dp,
+                                                        onDelete = onRemoveAction,
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        horizontalPadding = 8.dp
+                                                    ) {
+                                                        itemContent()
+                                                    }
                                                 }
                                             }
                                         } else {
@@ -3246,6 +3276,7 @@ fun PlaylistDetailScreen(
                                                     showLikeIndicator = playlistId != "likes",
                                                     horizontalPadding = 0.dp,
                                                     mixBadge = mixBadge,
+                                                    swipePlayNextEnabled = false,
                                                     modifier = Modifier.animateItem(),
                                                     onClick = hapticAction(HapticKind.UI) {
                                                         if (playlistSearchQuery.isNotBlank()) {
@@ -3268,16 +3299,29 @@ fun PlaylistDetailScreen(
                                                 )
                                             }
 
-                                            SwipeToDeleteItem(
-                                                key = track.id,
-                                                enabled = isSwipeEnabled,
-                                                clipContent = true,
-                                                endZoneIgnoreWidth = 56.dp,
-                                                onDelete = onRemoveAction,
-                                                shape = RoundedCornerShape(16.dp),
-                                                horizontalPadding = 8.dp
-                                            ) {
-                                                itemContent()
+                                            if (trackSwipeAction == TrackSwipeAction.PLAY_NEXT) {
+                                                SwipeToPlayNextItem(
+                                                    key = track.id,
+                                                    enabled = true,
+                                                    endEdgeIgnoreWidth = 56.dp,
+                                                    onPlayNext = { playerViewModel.insertNext(listOf(track)) },
+                                                    shape = RoundedCornerShape(16.dp),
+                                                    horizontalPadding = 8.dp
+                                                ) {
+                                                    itemContent()
+                                                }
+                                            } else {
+                                                SwipeToDeleteItem(
+                                                    key = track.id,
+                                                    enabled = isSwipeEnabled,
+                                                    clipContent = true,
+                                                    endZoneIgnoreWidth = 56.dp,
+                                                    onDelete = onRemoveAction,
+                                                    shape = RoundedCornerShape(16.dp),
+                                                    horizontalPadding = 8.dp
+                                                ) {
+                                                    itemContent()
+                                                }
                                             }
                                         }
 
@@ -3294,6 +3338,23 @@ fun PlaylistDetailScreen(
                                                 onClick = hapticAction(HapticKind.LIGHT) {
                                                     transitionEditor = track to nextTrack
                                                 },
+                                            )
+                                        }
+                                    }
+                                    if (playlistId == "downloads" && downloadsFilter != DownloadsFilter.ALL && downloads.state == DownloadsState.CONTENT) {
+                                        item(key = "downloads_filtered") {
+                                            DownloadsFilteredNote(downloadsFilter, nothing = false, onClear = { chooseDownloadsFilter(DownloadsFilter.ALL) })
+                                        }
+                                    }
+                                    if (isUserCreated && !isLocalPlaylist && !isAlbum && !isDownloadedView && currentIdLong > 0 &&
+                                        playlistSearchQuery.isBlank() && tracksToDisplay.isNotEmpty() && playerViewModel.currentUserId != 0L
+                                    ) {
+                                        item(key = "playlist_suggestions") {
+                                            PlaylistSuggestionsSection(
+                                                suggestions,
+                                                inPlaylist = rawTracks,
+                                                onPlay = { tracks, index -> playerViewModel.playPlaylist(tracks, index) },
+                                                onAdd = { track -> playerViewModel.addToPlaylist(currentIdLong, track, playlistTitle) },
                                             )
                                         }
                                     }
@@ -3401,10 +3462,15 @@ fun PlaylistDetailScreen(
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             ) {
                 PlaylistOptionsSheet(
-                    playlistId = stableId,
+                    playlistId = effectiveBatchId,
                     playlistTitle = playlistTitle,
                     playlistCover = playlistCover,
                     playlistAuthorName = playlistUser?.username,
+                    repostableId = currentIdLong.takeIf {
+                        !isLocalPlaylist && !isYoutubeRadio && !playlistId.startsWith("station") && !playlistId.startsWith("system_playlist:") &&
+                            !playlistId.startsWith("liked_by:") && playlistId != "likes" && playlistId != "downloads" &&
+                            playlistUser?.id != playerViewModel.currentUserId && shareUrl.contains("soundcloud.com/")
+                    },
                     defaultIcon = defaultIcon,
                     tracks = tracksToDisplay,
                     isLocal = isLocalPlaylist || playlistId == "downloads",
@@ -3487,6 +3553,17 @@ fun PlaylistDetailScreen(
                         showPlaylistOptionsSheet = false
                         showLinkedPlaylists = true
                     },
+                    onCopyClick = if (isYoutubeRadio) null else CopyPlaylistPrompt.action(
+                        route = decodedPlaylistId,
+                        id = currentIdLong,
+                        mine = isUserCreated,
+                        album = isAlbum,
+                        urn = playlistUrn,
+                        local = isLocalPlaylist,
+                        title = playlistTitle,
+                        songs = rawTracks,
+                        close = { showPlaylistOptionsSheet = false },
+                    ),
                 )
             }
         }
@@ -3572,8 +3649,10 @@ fun PlaylistDetailScreen(
 }
 
 @Composable
-fun PlaylistSquareCard(playlist: Playlist, onClick: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth().hapticClickable { onClick() }) {
+fun PlaylistSquareCard(playlist: Playlist, onOptions: (() -> Unit)? = null, onClick: () -> Unit) {
+    val press = if (onOptions == null) Modifier.hapticClickable { onClick() }
+    else Modifier.hapticCombinedClickable(onLongClick = onOptions, onClick = onClick)
+    Column(modifier = Modifier.fillMaxWidth().then(press)) {
         AsyncImage(
             model = playlist.fullResArtwork,
             contentDescription = null,
@@ -3592,7 +3671,13 @@ fun PlaylistSquareCard(playlist: Playlist, onClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             fontWeight = FontWeight.SemiBold
         )
-        val typeLabel = if (playlist.isRealAlbum) stringResource(R.string.release_kind_album) else stringResource(R.string.search_kind_playlist)
+        val typeLabel = stringResource(
+            when (playlist.downloadsKind()) {
+                DownloadsFilter.ALBUMS -> R.string.release_kind_album
+                DownloadsFilter.STATIONS -> R.string.lib_stations
+                else -> R.string.search_kind_playlist
+            }
+        )
         val trackCount = playlist.trackCount
         val subtitle = when {
             trackCount != null && trackCount > 0 -> "$typeLabel • ${pluralStringResource(R.plurals.playlist_num_tracks, trackCount, trackCount)}"
@@ -3643,9 +3728,23 @@ fun PlaylistOptionsSheet(
     playlistAuthorName: String? = null,
     /** Set for the account's own SoundCloud playlists: opens the playlists linked as its parts (issue #128). */
     onLinkedPlaylistsClick: (() -> Unit)? = null,
+    /** Set on a playlist's own page: makes a copy of it ([com.alananasss.kittytune.data.PlaylistCopy]). */
+    onCopyClick: (() -> Unit)? = null,
+    /** Set for someone else's playlist on SoundCloud, the only kind that can be reposted or reported. */
+    repostableId: Long? = null,
 ) {
     val context = LocalContext.current
+    val myId = playerViewModel.currentUserId
+    val repostId = repostableId?.takeIf { it > 0L && myId != 0L && !isUserOwned }
+    val reposted = repostId != null && isPlaylistReposted(repostId)
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
     var showRemoveDownloadDialog by remember { mutableStateOf(false) }
+    // Read here too: the sheet opened from a playlist card is not told about the download.
+    val downloadBatches by DownloadManager.batches.collectAsState()
+    val downloadRunning = isDownloading || playlistId in downloadBatches
+    val savedIds by DownloadManager.downloadedIds.collectAsState()
+    val savedCount = remember(tracks, savedIds) { tracks.count { it.id in savedIds } }
+    val savedPlaylist by remember(playlistId) { DownloadManager.isPlaylistInLibraryFlow(playlistId) }.collectAsState(initial = null)
 
     if (showRemoveDownloadDialog) {
         AlertDialog(
@@ -3716,7 +3815,7 @@ fun PlaylistOptionsSheet(
         }
         val primaryColor = MaterialTheme.colorScheme.primary
         val togetherCode by com.alananasss.kittytune.data.together.Together.active.collectAsState()
-        val items = remember(isLocal, playlistId, isYoutubeRadio, isUserOwned, playlistSharing, onDeleteClick, isAlbum, tracks, canRemoveTracks, trackRemovalMethod, primaryColor, togetherCode) {
+        val items = remember(isLocal, playlistId, isYoutubeRadio, isUserOwned, playlistSharing, onDeleteClick, isAlbum, tracks, canRemoveTracks, trackRemovalMethod, primaryColor, togetherCode, repostId, reposted, onCopyClick != null) {
             mutableListOf(
                 DockOptionItem(
                     Icons.Rounded.PlayArrow,
@@ -3817,6 +3916,27 @@ fun PlaylistOptionsSheet(
                         }
                     ))
                 }
+                if (repostId != null) {
+                    add(
+                        DockOptionItem(
+                            icon = Icons.Rounded.Repeat,
+                            text = context.getString(if (reposted) R.string.menu_reposted else R.string.menu_repost),
+                            tint = if (reposted) primaryColor else null,
+                            onClick = { PlaylistRepost.ask(repostId, reposted); onDismiss() }
+                        )
+                    )
+                    add(
+                        DockOptionItem(
+                            icon = Icons.Rounded.Flag,
+                            text = context.getString(R.string.menu_report),
+                            onClick = {
+                                val token = com.alananasss.kittytune.data.network.PlaylistSecretTokenStore.getForId(repostId)
+                                links.openUri(com.alananasss.kittytune.ui.player.reportUrl(myId, "soundcloud:playlists:$repostId", token))
+                                onDismiss()
+                            }
+                        )
+                    )
+                }
                 if (!isLocal && isUserOwned && playlistId > 0 && onLinkedPlaylistsClick != null) {
                     add(
                         DockOptionItem(
@@ -3825,6 +3945,9 @@ fun PlaylistOptionsSheet(
                             onClick = { onLinkedPlaylistsClick() }
                         )
                     )
+                }
+                if (onCopyClick != null) {
+                    add(DockOptionItem(Icons.Rounded.ContentCopy, context.getString(R.string.playlist_copy)) { onCopyClick() })
                 }
                 if (canRemoveTracks) {
                     add(
@@ -3889,23 +4012,28 @@ fun PlaylistOptionsSheet(
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.hapticClickable {
                         if (isFullyDownloaded) {
                             showRemoveDownloadDialog = true
-                        } else if (!isDownloading) {
+                        } else if (downloadRunning) {
+                            DownloadManager.cancelBatch(playlistId)
+                            onDismiss()
+                        } else {
                             if (playlistId == DownloadManager.LIKES_BATCH_ID) {
-                                DownloadManager.downloadBatch(tracks, DownloadManager.LIKES_BATCH_ID)
+                                DownloadPrompt.askLikes(playlistTitle, tracks)
                             } else {
                                 val fakePlaylist =
                                     Playlist(playlistId, playlistTitle, playlistCover, null, tracks.size, null, null)
-                                DownloadManager.downloadPlaylist(fakePlaylist, tracks)
+                                DownloadPrompt.ask(fakePlaylist, tracks)
                             }
                             onDismiss()
                         }
                     }) {
                         val icon =
-                            if (isFullyDownloaded) Icons.Rounded.DownloadDone else if (isDownloading) Icons.Rounded.Downloading else Icons.Rounded.Download
+                            if (isFullyDownloaded) Icons.Rounded.DownloadDone else if (downloadRunning) Icons.Rounded.Close else Icons.Rounded.Download
                         val tint =
                             if (isFullyDownloaded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         val text =
-                            if (isFullyDownloaded) stringResource(R.string.btn_downloaded) else stringResource(R.string.btn_download)
+                            if (isFullyDownloaded) stringResource(R.string.btn_downloaded)
+                            else if (downloadRunning) stringResource(R.string.playlist_menu_cancel_download)
+                            else stringResource(R.string.btn_download)
 
                         Icon(icon, null, modifier = Modifier.size(32.dp), tint = tint)
                         Spacer(Modifier.height(8.dp))
@@ -3914,6 +4042,26 @@ fun PlaylistOptionsSheet(
                             style = MaterialTheme.typography.labelMedium,
                             textAlign = TextAlign.Center,
                             color = tint
+                        )
+                    }
+                }
+            }
+
+            // Picking some songs or stopping early leaves a list half saved, which can be removed as well.
+            if (!isFullyDownloaded && !downloadRunning && savedCount > 0 && !isYoutubeRadio &&
+                (playlistId == DownloadManager.LIKES_BATCH_ID || savedPlaylist?.isDownloaded == true)
+            ) {
+                item {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.hapticClickable {
+                        showRemoveDownloadDialog = true
+                    }) {
+                        Icon(Icons.Rounded.Delete, null, modifier = Modifier.size(32.dp), tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.playlist_menu_remove_download),
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
@@ -3997,6 +4145,7 @@ fun TrackListItem(
     handleModifier: Modifier = Modifier,
     /** Mix-mode badge ("124 BPM • 8A"), or null to hide it. Coloured by harmonic fit. */
     mixBadge: MixBadgeUi? = null,
+    swipePlayNextEnabled: Boolean = true,
     onClick: () -> Unit,
     onOptionClick: () -> Unit,
     onLongClick: (() -> Unit)? = null
@@ -4017,8 +4166,11 @@ fun TrackListItem(
         if (showLikeIndicator) likedTrackIds.contains(track.id) else false
     }
 
-    val socialLikersMap by SocialProofRepository.socialLikersMap.collectAsState()
-    val socialLikers = socialLikersMap[track.id]
+    val socialLikers = key(track.id) {
+        remember(track.id) {
+            SocialProofRepository.socialLikersMap.map { it[track.id] }.distinctUntilChanged()
+        }.collectAsState(initial = SocialProofRepository.getLikersForTrack(track.id)).value
+    }
 
     LaunchedEffect(track.id) {
         if (track.id > 0 && track.source != "youtube") {
@@ -4026,11 +4178,24 @@ fun TrackListItem(
         }
     }
 
-    Surface(
+    val useSwipePlayNext = swipePlayNextEnabled &&
+        LocalTrackSwipeAction.current == TrackSwipeAction.PLAY_NEXT &&
+        handleModifier == Modifier
+    val onPlayNext = LocalPlayNextHandler.current
+
+    SwipeToPlayNextItem(
+        key = track.id,
+        enabled = useSwipePlayNext,
+        onPlayNext = { onPlayNext(track) },
         shape = RoundedCornerShape(16.dp),
-        color = Color.Transparent,
-        modifier = modifier.padding(horizontal = horizontalPadding)
+        horizontalPadding = horizontalPadding,
+        modifier = modifier,
     ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = Color.Transparent,
+            modifier = if (useSwipePlayNext) Modifier else Modifier.padding(horizontal = horizontalPadding)
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth().height(88.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -4199,6 +4364,7 @@ fun TrackListItem(
                             Spacer(Modifier.width(4.dp))
                             MiniSocialProofAvatars(likers = socialLikers)
                         }
+                        com.alananasss.kittytune.ui.common.SaleMark(track)
                     }
                 }
                 // Mix-mode metadata, to the right of the title: tempo on top, the Camelot wheel
@@ -4241,6 +4407,7 @@ fun TrackListItem(
             }
             Spacer(Modifier.width(8.dp))
         }
+    }
     }
 }
 
@@ -4416,7 +4583,8 @@ fun EmptyPlaylistView(
     isUserCreated: Boolean,
     isEmptySearch: Boolean = false,
     isNotFound: Boolean = false,
-    onBackClick: () -> Unit = {}
+    onBackClick: () -> Unit = {},
+    onOpenLibrary: () -> Unit = {},
 ) {
     val (kaomoji, title, subtitle) = when {
         isNotFound -> Triple(
@@ -4494,6 +4662,11 @@ fun EmptyPlaylistView(
                 )
             ) {
                 Text(text = stringResource(R.string.btn_close))
+            }
+        } else if (playlistId == "downloads" && !isEmptySearch) {
+            Spacer(Modifier.height(24.dp))
+            Button(onClick = hapticAction(HapticKind.LIGHT, onOpenLibrary), shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(R.string.downloads_go_library))
             }
         }
 
@@ -4574,7 +4747,14 @@ fun DownloadedPlaylistsScreen(
 
 /** Contextual search hint resource for [PlaylistDetailScreen] (#47): Liked Tracks uses its own label. */
 internal fun playlistSearchHintRes(playlistId: String): Int =
-    if (playlistId == "likes") R.string.search_liked_tracks_hint else R.string.search_playlist_hint
+    when (playlistId) {
+        "likes" -> R.string.search_liked_tracks_hint
+        "downloads" -> R.string.downloads_search_hint
+        else -> R.string.search_playlist_hint
+    }
+
+/** What the pages that are not the downloads see of them. */
+private val NO_DOWNLOADS = DownloadsView(emptyList(), emptyList(), false, DownloadsState.EMPTY, emptyMap())
 
 private fun com.alananasss.kittytune.data.local.DownloadedPlaylistSummary.asPlaylist() = Playlist(
     id = id,
@@ -4584,4 +4764,6 @@ private fun com.alananasss.kittytune.data.local.DownloadedPlaylistSummary.asPlay
     trackCount = downloadedCount,
     user = User(0, artist, null),
     tracks = null,
+    isAlbum = isAlbum,
+    permalinkUrl = permalinkUrl,
 )

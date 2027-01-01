@@ -54,6 +54,12 @@ abstract class PortedSources : DefaultTask() {
             .replace("options = listOf(RecognitionAudioSource.MIC, RecognitionAudioSource.DEVICE)", "options = listOf(RecognitionAudioSource.MIC)")
             .replace("!locales.isEmpty &&", "!locales.isEmpty() &&")
             .replace("effect.output", "effect.getOutput()")
+            // Widgets and alarms: see Widgets.kt and Alarms.kt.
+            .replace(Regex("""SettingsSubPage\.(WIDGETS|AUDIO_ALARMS),(?= ?SettingsSubPage|\s)"""), "")
+            .replace(Regex("""createSearchEntry\((?:(?!createSearchEntry)[\s\S])*?route = "widget_settings"[^\n]*\n[^\n]*\n\s*\),"""), "")
+            .replace(Regex("""add \{ shape ->\s+SettingsItem\(\s+shape = shape,\s+title = stringResource\(R\.string\.alarms_title\)[\s\S]*?\n        \}\n"""), "")
+            .replace(Regex("""add\(\s+DockOptionItem\(\s+Icons\.Rounded\.Alarm,[\s\S]*?\n                \}\)"""), "")
+            .replace("Tile(\"alarm\", R.string.alarm_wake_up_with),", "")
             // The name of an Android version, looked up by reflection.
             .replace("Build.VERSION_CODES::class.java.fields.getOrNull(Build.VERSION.SDK_INT)?.name", "(null as String?)")
             // Items reached by reflection on the JVM share a parent here.
@@ -127,7 +133,7 @@ val portedSources = tasks.register<PortedSources>("portedSources") {
     root = rootProject.file("app/src/main/java")
     sources.from(ported.map { root.file(it) })
     // The small libraries next to the app come whole.
-    modules.from(listOf("innertube", "lrclib", "kugou", "shazamkit", "kizzy").map { rootProject.fileTree("$it/src/main") { include("**/*.kt"); exclude("**/BrotliEncoder.kt") } })
+    modules.from(listOf("innertube", "lrclib", "kugou", "shazamkit").map { rootProject.fileTree("$it/src/main") { include("**/*.kt"); exclude("**/BrotliEncoder.kt") } })
     out = layout.buildDirectory.dir("ported")
 }
 

@@ -13,10 +13,10 @@ object TemporalAdjusters {
     fun lastDayOfMonth() = TemporalAdjuster { it.withDayOfMonth(it.lengthOfMonth()) }
 }
 
-enum class ChronoUnit {
-    DAYS, WEEKS, MONTHS, YEARS;
+enum class ChronoUnit(internal val millis: Long = 0) {
+    SECONDS(1_000), MINUTES(60_000), HOURS(3_600_000), DAYS(86_400_000), WEEKS, MONTHS, YEARS;
     fun between(a: LocalDate, b: LocalDate): Long = when (this) {
-        DAYS -> LocalDate.days(a, b); WEEKS -> LocalDate.days(a, b) / 7; MONTHS -> LocalDate.months(a, b); YEARS -> LocalDate.months(a, b) / 12
+        DAYS -> LocalDate.days(a, b); WEEKS -> LocalDate.days(a, b) / 7; MONTHS -> LocalDate.months(a, b); YEARS -> LocalDate.months(a, b) / 12; else -> LocalDate.days(a, b) * (DAYS.millis / millis)
     }
 }
 

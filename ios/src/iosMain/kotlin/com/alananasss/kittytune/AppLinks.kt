@@ -29,6 +29,9 @@ object AppLinks {
             data.getQueryParameter("data64")?.let { MusicApiAuth.fromData64(it) }?.let { MusicImportCoordinator.deliverAuth(it) }
             return
         }
+        // The end of SoundCloud's payment pages: supporting an artist, buying a track.
+        if (data.scheme == "soundcloud" && data.host == "creator-commerce") { KittyTuneApp.instance.playerViewModel.artistSupport.onReturn(link); return }
+        if (data.scheme == "soundcloud" && data.host == "paid-download") { KittyTuneApp.instance.playerViewModel.trackSupport.onReturn(link); return }
         data.getQueryParameter("code")?.let { com.alananasss.kittytune.data.AuthFlowManager.setAuthCode(it); return }
         ShareLinks.appUriToUrn(link)?.let { search.value = it; return }
         if (data.host?.lowercase() in ShareLinks.APP_HOSTS) search.value = link

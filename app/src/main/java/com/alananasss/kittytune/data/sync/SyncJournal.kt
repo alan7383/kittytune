@@ -92,6 +92,12 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
         return read(ids.mapNotNull { records[it]?.takeIf { row -> row.kind == SyncKinds.LISTEN } })
     }
 
+    /** The events of [kind] whose id is not in [known]; the others are not even read from the file. */
+    @Synchronized fun ofKindExcept(kind: String, known: Set<String>): List<SyncEvent> {
+        load()
+        return read(records.entries.filter { it.value.kind == kind && it.key !in known }.map { it.value })
+    }
+
     @Synchronized fun ofKind(kind: String): List<SyncEvent> { load(); return read(records.values.filter { it.kind == kind }) }
 
     @Synchronized fun ranges(): Map<String, List<SyncSeqRange>> {
@@ -103,11 +109,15 @@ internal class SyncJournal(private val file: File, private val gson: Gson = Gson
         peerMarks: Map<String, Long>, peerDeviceId: String? = null,
         limit: Int = SyncMerge.MAX_EVENTS_PER_EXCHANGE,
         peerRanges: Map<String, List<SyncSeqRange>> = emptyMap(),
+        includeFavorites: Boolean = true,
+        includePlaylists: Boolean = true,
     ): List<SyncEvent> {
         load()
         require(limit >= 0)
         val eligible: (Record) -> Boolean = {
             it.wellFormed && it.deviceId != peerDeviceId &&
+                (includeFavorites || (it.kind != SyncKinds.LIKE && it.kind != SyncKinds.PLAYLIST_LIKE)) &&
+                (includePlaylists || it.kind != SyncKinds.PLAYLIST) &&
                 it.seq > (peerMarks[it.deviceId] ?: 0L) &&
                 !syncRangeContains(peerRanges[it.deviceId], it.seq)
         }

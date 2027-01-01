@@ -141,6 +141,10 @@ fun PlayerCustomizationScreen(
     var showLyricsSideDialog by remember { mutableStateOf(false) }
     var commentsPopup by remember { mutableStateOf(prefs.getWaveformCommentsPopupEnabled()) }
     var reactionsBar by remember { mutableStateOf(prefs.getSoundCloudReactionsBarEnabled()) }
+    var topFansShown by remember { mutableStateOf(prefs.getPanelTopFansShown()) }
+    var badgesShown by remember { mutableStateOf(prefs.getPanelBadgesShown()) }
+    var supportShown by remember { mutableStateOf(prefs.getPanelSupportShown()) }
+    var freeSupport by remember { mutableStateOf(prefs.getFreeSupportEmoji()) }
     var parallax by remember { mutableStateOf(prefs.getSoundCloudParallaxEnabled()) }
 
     val slotCount = when (currentDesign) {
@@ -199,8 +203,7 @@ fun PlayerCustomizationScreen(
         if (stored.isEmpty()) {
             catalogue.map { it.id }
         } else {
-            stored.filter { id -> catalogue.any { it.id == id } } +
-                catalogue.map { it.id }.filter { it !in stored }
+            MenuTiles.withNewTiles(PlayerPreferences.MENU_TRACK, stored).filter { id -> catalogue.any { it.id == id } }
         }
     }
     val tileOrder = remember { mutableStateListOf<String>().apply { addAll(initialOrder) } }
@@ -990,6 +993,66 @@ fun PlayerCustomizationScreen(
                                 onSwitchChange = {
                                     reactionsBar = it
                                     prefs.setSoundCloudReactionsBarEnabled(it)
+                                    onUpdated()
+                                }
+                            )
+                        }
+                        if (reactionsBar) add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.free_support_title),
+                                subtitle = stringResource(R.string.free_support_sub),
+                                icon = Icons.Rounded.Favorite,
+                                hasSwitch = true,
+                                switchState = freeSupport,
+                                onSwitchChange = {
+                                    freeSupport = it
+                                    prefs.setFreeSupportEmoji(it)
+                                    onUpdated()
+                                }
+                            )
+                        }
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.top_fans_title),
+                                subtitle = stringResource(R.string.top_fans_setting_sub),
+                                icon = Icons.Rounded.EmojiEvents,
+                                hasSwitch = true,
+                                switchState = topFansShown,
+                                onSwitchChange = {
+                                    topFansShown = it
+                                    prefs.setPanelTopFansShown(it)
+                                    onUpdated()
+                                }
+                            )
+                        }
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.badges_title),
+                                subtitle = stringResource(R.string.badges_setting_sub),
+                                icon = Icons.Rounded.MilitaryTech,
+                                hasSwitch = true,
+                                switchState = badgesShown,
+                                onSwitchChange = {
+                                    badgesShown = it
+                                    prefs.setPanelBadgesShown(it)
+                                    onUpdated()
+                                }
+                            )
+                        }
+                        add { shape ->
+                            SettingsItem(
+                                shape = shape,
+                                title = stringResource(R.string.support_title),
+                                subtitle = stringResource(R.string.support_setting_sub),
+                                icon = Icons.Rounded.VolunteerActivism,
+                                hasSwitch = true,
+                                switchState = supportShown,
+                                onSwitchChange = {
+                                    supportShown = it
+                                    prefs.setPanelSupportShown(it)
                                     onUpdated()
                                 }
                             )

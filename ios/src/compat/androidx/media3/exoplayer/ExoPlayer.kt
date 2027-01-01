@@ -198,14 +198,14 @@ class ExoPlayer private constructor(b: Builder) : Player {
                     while (true) {
                         val next = made.read() ?: break
                         val buffer = ByteBuffer.wrap(next.bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-                        while (true) { val taken = synchronized(door) { if (stopped) return; sink.handleBuffer(buffer, offset + next.timeUs, 1) }; if (taken) break; fed = true; Thread.sleep(10) }
+                        while (true) { val taken = synchronized(door) { if (stopped) return; sink.handleBuffer(buffer, offset + next.timeUs, 1) }; if (taken) break; fed = true; Thread.sleep(if (real) DefaultAudioSink.restMs() else 10) }
                         end = next.timeUs + next.bytes.size / (2L * sound.channels) * 1_000_000 / sound.rate
                     }
                     made.close(); fed = true
                     var after = follower(entry)
                     if (after == null) {
                         synchronized(door) { if (stopped) return; sink.playToEndOfStream() }
-                        while (!stopped && !sink.isEnded()) { Thread.sleep(10); after = follower(entry); if (after != null) break }
+                        while (!stopped && !sink.isEnded()) { Thread.sleep(if (real) 20 else 10); after = follower(entry); if (after != null) break }
                         if (after == null) { finished = true; post { finish() }; return }
                     }
                     offset += end; start = 0; entry = after; follows = true; spans = spans + Span(after, offset, 0)
@@ -250,8 +250,10 @@ class ExoPlayer private constructor(b: Builder) : Player {
             deck = VideoDeck(entry.item, pictures.headers, held).also { it.volume(volume); it.tune(playbackParameters); texture?.player = it.player }
         } else load = Load(entry, held).also { it.start() }
         state(Player.STATE_BUFFERING)
-        ticker = scope.launch { while (isActive) { tick(); delay(40) } }
+        ticker = scope.launch { while (isActive) { tick(); delay(pace()) } }
     }
+    /** Each look wakes the processor: often only while something is about to start, rarely when nobody sees the screen. */
+    private fun pace() = when { playbackState != Player.STATE_READY -> 40L; android.app.ActivityManager.foreground || pictures != null -> 100L; else -> 250L }
     private var deckEntry: Entry? = null
     private fun protected(address: String, manager: DefaultDrmSessionManager, startUs: Long) {
         load?.stop(); load = null; held = startUs
@@ -299,7 +301,7 @@ class ExoPlayer private constructor(b: Builder) : Player {
     // region pictures
     private var shown = false
     private var texture: android.view.TextureView? = null
-    var videoSize = VideoSize.UNKNOWN; private set
+    override var videoSize = VideoSize.UNKNOWN; private set
     var videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
     fun setVideoTextureView(view: android.view.TextureView?) { if (texture !== view) texture?.player = null; texture = view; view?.player = (deck as? VideoDeck)?.player }
     fun clearVideoTextureView(view: android.view.TextureView?) { if (view === texture) { texture?.player = null; texture = null } }
@@ -385,6 +387,7 @@ class ExoPlayer private constructor(b: Builder) : Player {
     var skipSilenceEnabled: Boolean get() = sink.getSkipSilenceEnabled(); set(value) = sink.setSkipSilenceEnabled(value)
     /** iOS chooses the output; the person does it in Control Center. */
     fun setPreferredAudioDevice(device: android.media.AudioDeviceInfo?) = Unit
+    fun setAudioSessionId(id: Int) = Unit
     fun setSeekParameters(value: SeekParameters?) = Unit
     fun setHandleAudioBecomingNoisy(value: Boolean) = Unit
 

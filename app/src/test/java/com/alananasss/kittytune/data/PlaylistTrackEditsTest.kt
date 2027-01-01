@@ -14,6 +14,20 @@ import org.junit.Test
 /** Issue #171: playlist edits capped at SoundCloud's 500 and never lost to a concurrent edit. */
 class PlaylistTrackEditsTest {
 
+    /** An undone removal goes back to its place, whatever moved in the meantime. */
+    @Test fun aTrackGoesBackWhereItWas() {
+        val before = listOf(1L, 2L, 3L, 4L)
+        assertEquals(before, PlaylistTrackEdits.putBack(listOf(1L, 2L, 4L), 3L, before))
+        assertEquals(before, PlaylistTrackEdits.putBack(listOf(2L, 3L, 4L), 1L, before))
+        assertEquals(before, PlaylistTrackEdits.putBack(listOf(1L, 2L, 3L), 4L, before))
+        // The one before it left too, and another came.
+        assertEquals(listOf(1L, 3L, 4L, 9L), PlaylistTrackEdits.putBack(listOf(1L, 4L, 9L), 3L, before))
+        assertEquals(listOf(8L, 1L, 4L), PlaylistTrackEdits.putBack(listOf(8L, 4L), 1L, before))
+        assertEquals(before, PlaylistTrackEdits.putBack(before, 3L, before))
+        assertEquals(listOf(5L, 6L), PlaylistTrackEdits.putBack(listOf(5L), 6L, emptyList()))
+        assertEquals(listOf(3L), PlaylistTrackEdits.putBack(emptyList(), 3L, before))
+    }
+
     @Test fun appendFillsUpToTheLimitAndReportsTheRest() {
         val remote = (1L..499L).toList()
         val plan = PlaylistTrackEdits.planAppend(remote, listOf(1000L, 1001L, 1002L, 1003L))

@@ -1,6 +1,5 @@
 package com.alananasss.kittytune
 
-import com.alananasss.kittytune.ui.navigation.AyuBack
 import com.alananasss.kittytune.ui.navigation.AyuBackPhase
 import com.alananasss.kittytune.ui.navigation.AyuBackState
 import com.alananasss.kittytune.ui.navigation.AyuScreenRole
@@ -11,7 +10,7 @@ import org.junit.Test
 
 /**
  * Guards the forward-open port against the decompiled
- * `org.telegram.ui.ActionBar.ActionBarLayout` (`vanilla-AyuGram-full-20261005.apk`):
+ * `org.telegram.ui.ActionBar.ActionBarLayout` (AyuGram 13.5.0):
  * with `TransitionAnimation.SPRING` (the default) one shared 0..1000 spring
  * (`setStiffness(900)`, `setDampingRatio(1)`) drives `applySpringProgress(layout, opening)`.
  *
@@ -56,10 +55,8 @@ class AyuPushAnimationTest {
         assertEquals(0.85f, entering.scale, 1e-5f)
         assertEquals(PUSH_CORNERS / 0.85f, entering.cornerRadius, 1e-3f)
         assertEquals(1f, entering.alpha, 0f)
-        // Entering screen has no scrim overlay over it.
         assertEquals(0f, entering.scrimAlpha, 0f)
         assertTrue(entering.centerPivot)
-        assertTrue(entering.clip)
 
         val exiting = state.frame(AyuScreenRole.PushExiting, isDark = true)
         assertEquals(0f, exiting.translationX, 0f)
@@ -68,7 +65,6 @@ class AyuPushAnimationTest {
         assertEquals(PUSH_CORNERS, exiting.cornerRadius, 1e-3f)
         assertEquals(1f, exiting.alpha, 0f)
         assertEquals(0f, exiting.scrimAlpha, 0f)
-        assertTrue(exiting.clip)
     }
 
     @Test
@@ -79,13 +75,12 @@ class AyuPushAnimationTest {
         assertEquals(540f, entering.translationX, 1e-3f)
         assertEquals(0.925f, entering.scale, 1e-5f)
         assertEquals(PUSH_CORNERS / 0.925f, entering.cornerRadius, 1e-3f)
-        assertEquals(0f, entering.scrimAlpha, 0f)
+        assertEquals(102f / 255f, entering.scrimAlpha, 1e-6f)
 
         val exiting = state.frame(AyuScreenRole.PushExiting, isDark = true)
         assertEquals(-0.5f * 0.35f * PUSH_W, exiting.translationX, 1e-3f)
         assertEquals(1f, exiting.scale, 0f)
-        // At p=500, q=0.5, factor=0.5 -> 0.8 * 0.5 = 0.4
-        assertEquals(0.8f * 0.5f, exiting.scrimAlpha, 1e-6f)
+        assertEquals(0f, exiting.scrimAlpha, 0f)
     }
 
     @Test
@@ -96,15 +91,14 @@ class AyuPushAnimationTest {
         assertEquals(0f, enteringDark.translationX, 1e-3f)
         assertEquals(1f, enteringDark.scale, 1e-5f)
         assertEquals(PUSH_CORNERS, enteringDark.cornerRadius, 1e-3f)
-        assertEquals(0f, enteringDark.scrimAlpha, 0f)
+        assertEquals(163f / 255f, enteringDark.scrimAlpha, 1e-6f)
 
         val enteringLight = state.frame(AyuScreenRole.PushEntering, isDark = false)
-        assertEquals(0f, enteringLight.scrimAlpha, 0f)
+        assertEquals(40f / 255f, enteringLight.scrimAlpha, 1e-6f)
 
         val exitingDark = state.frame(AyuScreenRole.PushExiting, isDark = true)
         assertEquals(-0.35f * PUSH_W, exitingDark.translationX, 1e-3f)
-        // At p=1000, q=1.0, clamp(1.0, 0, 0.8) = 0.8 -> 0.8 * 0.8 = 0.64
-        assertEquals(0.8f * 0.8f, exitingDark.scrimAlpha, 1e-6f)
+        assertEquals(0f, exitingDark.scrimAlpha, 0f)
     }
 
     @Test
@@ -122,14 +116,9 @@ class AyuPushAnimationTest {
         state.onPush(enteringId = "new", exitingId = "old")
         state.setProgressInternal(500f)
         assertEquals(
-            0f,
+            102f / 255f,
             state.frame(AyuScreenRole.PushEntering, isDark = true).scrimAlpha,
-            0f
-        )
-        assertEquals(
-            0.8f * 0.5f,
-            state.frame(AyuScreenRole.PushExiting, isDark = true).scrimAlpha,
-            1e-5f
+            1e-6f
         )
     }
 
@@ -174,14 +163,44 @@ class AyuPushAnimationTest {
     }
 
     @Test
-    fun gestureStartIsRejectedWhileCommitRuns() {
+    fun gestureDuringCommitEndsItAndFollowsTheFinger() {
+        // `onBackStarted`: `if (animationInProgress) backAnimator.end()`, then the gesture starts.
         val state = AyuBackState(PUSH_DENSITY)
         state.updateSize(1080, 2340, PUSH_CORNERS)
         state.onGestureStart(100f, 1000f, 1f, "a", "b")
         state.onPop(closingEntryId = "a", enteringEntryId = "b")
-        assertEquals(AyuBackPhase.Commit, state.phase)
-        state.onGestureStart(100f, 1000f, 0.5f, "a", "b")
-        assertEquals(AyuBackPhase.Commit, state.phase)
+        val commitEpoch = state.animEpoch
+
+        state.onGestureStart(100f, 1000f, 0.5f, "b", "c")
+        assertEquals(AyuBackPhase.Gesture, state.phase)
+        assertEquals(AyuScreenRole.Closing, state.roleFor("b"))
+        assertEquals("the screen that had just left stays gone", 0f,
+            state.frame(state.roleFor("a"), isDark = true, entryId = "a", onStack = false).alpha, 0f)
+
+        // The interrupted commit may still deliver a frame: it must not move the new gesture.
+        state.setProgressInternal(0.9f, commitEpoch)
+        state.onFinished(commitEpoch)
+        assertEquals(AyuBackPhase.Gesture, state.phase)
+        assertEquals(0.5f, state.progress, 0f)
+    }
+
+    @Test
+    fun gestureStartIsRejectedWhileTheCloseSpringRuns() {
+        val state = AyuBackState(PUSH_DENSITY)
+        state.updateSize(1080, 2340, PUSH_CORNERS)
+        state.onPop(closingEntryId = "a", enteringEntryId = "b")
+        state.onGestureStart(100f, 1000f, 0.5f, "b", "c")
+        assertEquals(AyuBackPhase.Spring, state.phase)
+    }
+
+    @Test
+    fun closeSpringKeepsTheDeviceCorners() {
+        val state = AyuBackState(PUSH_DENSITY)
+        state.updateSize(1080, 2340, PUSH_CORNERS)
+        state.onPop(closingEntryId = "a", enteringEntryId = "b")
+        state.setProgressInternal(500f)
+        assertEquals(PUSH_CORNERS / 0.925f, state.frame(AyuScreenRole.Closing, true).cornerRadius, 1e-3f)
+        assertEquals(PUSH_CORNERS, state.frame(AyuScreenRole.Entering, true).cornerRadius, 1e-3f)
     }
 
     @Test
@@ -225,7 +244,7 @@ class AyuPushAnimationTest {
     }
 
     @Test
-    fun vetoCoversCloseAndUnabsorbedPop() {
+    fun vetoOnlyCoversAnUnabsorbedPop() {
         val state = AyuBackState(PUSH_DENSITY)
         state.updateSize(1080, 2340, PUSH_CORNERS)
         state.syncedStackIds = listOf("a")
@@ -235,12 +254,12 @@ class AyuPushAnimationTest {
         state.onPush(enteringId = "b", exitingId = "a")
         assertFalse("open push animation must not veto back", state.shouldVetoBack(listOf("a", "b")))
 
-        // Close spring animation DOES veto back (mirrors closeLastFragment returning if onCloseAnimationEndRunnable != null)
+        // Nor does a close: `transitionBlocksNavigation()` snaps it and the next screen closes.
         state.onPop(closingEntryId = "b", enteringEntryId = "a")
         assertEquals(AyuBackPhase.Spring, state.phase)
-        assertTrue("running close spring must veto back", state.shouldVetoBack(listOf("a")))
+        assertFalse("close spring must not veto back", state.shouldVetoBack(listOf("a")))
 
-        // Unabsorbed pop also vetoes back to prevent double-pop
+        // An unabsorbed pop vetoes back to prevent double-pop
         state.onFinished()
         state.syncedStackIds = listOf("a", "b")
         assertTrue("unabsorbed pop must veto back", state.shouldVetoBack(listOf("a")))
@@ -355,19 +374,5 @@ class AyuPushAnimationTest {
         state.syncedStackIds = listOf("a")
         assertFalse(state.isOnStack("b"))
         assertTrue(state.isOnStack("a"))
-    }
-
-    @Test
-    fun dpf2HasNoCeil() {
-        assertEquals(33f, AyuBack.dpf2(PUSH_DENSITY, 12f), 0f)
-        assertEquals(0f, AyuBack.dpf2(PUSH_DENSITY, 0f), 0f)
-    }
-
-    @Test
-    fun rtlLeftFactorMatchesDrawChild() {
-        // clamp01(abs((int) innerTX) / dpf2(12)) with dpf2 = 33 at this density.
-        assertEquals(1f, AyuBack.pushRtlLeftFactor(PUSH_DENSITY, 540f), 0f)
-        assertEquals(0f, AyuBack.pushRtlLeftFactor(PUSH_DENSITY, 0f), 0f)
-        assertEquals(16f / 33f, AyuBack.pushRtlLeftFactor(PUSH_DENSITY, 16.9f), 1e-6f)
     }
 }

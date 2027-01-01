@@ -1,10 +1,15 @@
 package com.alananasss.kittytune.ui.player
 
+import com.alananasss.kittytune.data.playbackKey
 import com.alananasss.kittytune.domain.Comment
 import com.alananasss.kittytune.domain.GraphQlCommentsVariables
 import com.alananasss.kittytune.domain.GraphQlRepliesOptionsInput
 import com.alananasss.kittytune.domain.GraphQlRepliesVariables
 import com.alananasss.kittytune.domain.GraphQlRequest
+import com.alananasss.kittytune.domain.Track
+
+/** Only SoundCloud songs have comments. An id of another service or of a local file must never be sent there. */
+internal fun Track.hasSoundCloudComments(): Boolean = id > 0L && playbackKey().source == "soundcloud"
 
 /** What the signed-in person may do with a comment, by the same rules as SoundCloud's own app. */
 internal data class CommentRights(
@@ -27,11 +32,23 @@ internal fun commentRights(myId: Long, authorId: Long?, artistId: Long?): Commen
     )
 }
 
-/** SoundCloud's report form for a comment, the page its own app opens. */
 internal fun commentReportUrl(myId: Long, commentId: Long, secretToken: String?): String =
-    "https://m.soundcloud.com/pages/report-content?reporter_urn=soundcloud:users:$myId" +
-        "&content_urn=soundcloud:comments:$commentId" +
+    reportUrl(myId, "soundcloud:comments:$commentId", secretToken)
+
+/** SoundCloud's report form for a comment, a track, a playlist or a profile, the page its own app opens. */
+internal fun reportUrl(myId: Long, contentUrn: String, secretToken: String? = null): String =
+    "https://m.soundcloud.com/pages/report-content?reporter_urn=soundcloud:users:$myId&content_urn=$contentUrn" +
         (secretToken?.takeIf { it.isNotBlank() }?.let { "&content_secret_token=$it" } ?: "")
+
+/**
+ * SoundCloud's own form to ask for a track or an album an artist does not have there, as its app opens it from a
+ * profile. The artist's name is filled in too, which its app leaves to type.
+ */
+internal fun missingMusicUrl(artistId: Long, artistName: String?, country: String?): String {
+    fun filled(value: String?) = java.net.URLEncoder.encode(value.orEmpty(), "UTF-8")
+    return "https://docs.google.com/forms/d/10hZkkX5zqywd0raUz170fmMZSqXcFd8ifx17f3ALwoY/viewform" +
+        "?entry.1872738834=$artistId&entry.1740345600=${filled(country)}&entry.1837262906=${filled(artistName)}"
+}
 
 /** Changes one comment, wherever it is in the threads. */
 internal fun MutableList<Comment>.updateComment(id: Long, change: (Comment) -> Comment) {

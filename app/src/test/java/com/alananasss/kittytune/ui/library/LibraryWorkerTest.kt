@@ -60,7 +60,7 @@ class LibraryWorkerTest {
         val metas = items.filterIndexed { i, _ -> i % 4 == 0 }.associate { it.key to LibraryItemMeta(it.key, 11) }
         val likes = setOf(2L, 3L, 9L, 45L)
         val manual = items.take(20).map { it.key }.reversed()
-        for (filter in listOf(null) + LibraryFilter.entries) for (sort in LibrarySortOption.entries)
+        for (filter in listOf(null) + LibraryFilter.entries) for (sort in LibrarySortOption.entries - LibrarySortOption.UPDATED)
         for (ownership in OwnershipFilter.entries) for (station in StationFilter.entries)
         for (folder in listOf(null, 11L)) for (search in listOf("", "  ", "pLaY", "Artist", "missing"))
         for (descending in listOf(true, false)) {

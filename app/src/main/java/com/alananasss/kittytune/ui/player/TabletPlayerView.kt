@@ -168,7 +168,7 @@ fun TabletFullScreenPlayerView(
                         color = subContentColor
                     )
                     Text(
-                        text = viewModel.currentContext?.displayText ?: track.title.orEmpty(),
+                        text = viewModel.uiCurrentContext?.displayText ?: track.title.orEmpty(),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = mainContentColor,
                         maxLines = 1,

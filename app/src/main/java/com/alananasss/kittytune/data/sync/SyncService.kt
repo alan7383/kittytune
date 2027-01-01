@@ -347,6 +347,8 @@ object SyncService {
             )
         )
 
+        SyncPlaylists.capture()
+        SyncPlaylists.publishSoon()
         return SyncExchange(
             deviceId = SyncLog.deviceId,
             deviceName = SyncLog.deviceName,
@@ -358,6 +360,22 @@ object SyncService {
             relayUrl = ConnectManager.relayUrl.ifBlank { null },
             internetControl = ConnectPlatform.internetControl,
         )
+    }
+
+    /** Docker, virtual machines and VPNs: no paired device is ever on those. */
+    internal fun isVirtual(ni: java.net.NetworkInterface): Boolean {
+        val name = ni.name.lowercase()
+        val display = ni.displayName.lowercase()
+        return ni.isVirtual ||
+            name.contains("docker") || name.startsWith("br-") || name.startsWith("veth") ||
+            name.contains("virbr") || name.contains("lxc") ||
+            name.contains("cni") || name.contains("flannel") ||
+            name.contains("calico") || name.contains("tailscale") ||
+            name.startsWith("tun") || name.startsWith("tap") ||
+            name.startsWith("wg") || name.contains("hamachi") ||
+            name.contains("zerotier") || name.contains("dummy") ||
+            display.contains("docker") || display.contains("virtual") ||
+            display.contains("wsl")
     }
 
     private data class ScoredAddress(val score: Int, val address: String)
@@ -375,18 +393,8 @@ object SyncService {
         for (ni in interfaces.asSequence()) {
             if (!ni.isUp || ni.isLoopback) continue
             val name = ni.name.lowercase()
-            val display = ni.displayName.lowercase()
 
-            val isVirtual = ni.isVirtual ||
-                name.contains("docker") || name.startsWith("veth") ||
-                name.contains("virbr") || name.contains("lxc") ||
-                name.contains("cni") || name.contains("flannel") ||
-                name.contains("calico") || name.contains("tailscale") ||
-                name.startsWith("tun") || name.startsWith("tap") ||
-                name.startsWith("wg") || name.contains("hamachi") ||
-                name.contains("zerotier") || name.contains("dummy") ||
-                display.contains("docker") || display.contains("virtual") ||
-                display.contains("wsl")
+            val isVirtual = isVirtual(ni)
 
             val isPhysicalLan = name.startsWith("wl") || name.startsWith("wi") ||
                 name.startsWith("en") || name.startsWith("eth") || name.startsWith("lan")
