@@ -56,6 +56,8 @@ abstract class PortedSources : DefaultTask() {
             .replace("effect.output", "effect.getOutput()")
             // Every frame is painted whole: see StillBlur.kt.
             .replace("import androidx.compose.ui.draw.blur\n", "import com.alananasss.kittytune.ui.modifiers.blur\n")
+            // A light ground behind a dark cover showed as a thin line around its corners.
+            .let { text -> if ("AnimatedArtwork(" !in text) text else text.replace(Regex("""(\.clip\(RoundedCornerShape\((\d+)\.dp\)\)\s+)\.background\(MaterialTheme\.colorScheme\.surfaceVariant\)""")) { "${it.groupValues[1]}.then(com.alananasss.kittytune.ui.modifiers.undercoat(MaterialTheme.colorScheme.surfaceVariant, ${it.groupValues[2]}.dp))" } }
             // What moves all along a song does so at a calmer pace: see Calm.kt.
             .replace("import androidx.compose.animation.core.rememberInfiniteTransition\n", "import com.alananasss.kittytune.ui.modifiers.rememberInfiniteTransition\n")
             .replace("androidx.compose.animation.core.rememberInfiniteTransition(", "com.alananasss.kittytune.ui.modifiers.rememberInfiniteTransition(")

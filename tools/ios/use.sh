@@ -54,6 +54,12 @@ must_play PlayTest "$out/PlayTest-app.txt"
 [ -f "$out/PlayTest-quiet.txt" ] && stalls PlayTest "$out/PlayTest-app.txt" $(cat "$out/PlayTest-quiet.txt")
 xcrun simctl terminate "$UDID" $app 2> /dev/null
 
+# For a person to look at: what moves in the player shows only in a film.
+xcrun simctl io "$UDID" recordVideo --codec h264 --force "$out/player.mp4" > /dev/null 2>&1 & film=$!
+try LookTest
+kill -INT $film; wait $film
+xcrun simctl terminate "$UDID" $app 2> /dev/null
+
 # A file, which plays without any network; a song from the network follows it.
 home=$(xcrun simctl get_app_container "$UDID" $app data)  # installing the test again may have moved it
 python3 - "$home/Documents/tone.wav" << 'PY'

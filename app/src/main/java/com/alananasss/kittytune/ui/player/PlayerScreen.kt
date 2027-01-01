@@ -191,6 +191,13 @@ import androidx.compose.ui.text.font.FontWeight
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
+/** A cover's colour used for text: a dark cover's would vanish on the dark player, so it moves towards [content]. */
+private fun Color.legibleBeside(content: Color): Color {
+    var color = this
+    repeat(12) { if (kotlin.math.abs(color.luminance() - content.luminance()) > 0.65f) color = androidx.compose.ui.graphics.lerp(color, content, 0.12f) }
+    return color
+}
+
 @Composable
 fun PremiumMarqueeText(
     text: String,
@@ -1962,7 +1969,7 @@ fun PlayerHeader(
                         fontWeight = FontWeight.Bold,
                         shadow = textShadow
                     ),
-                    color = accentColor,
+                    color = accentColor.legibleBeside(contentColor),
                     textAlign = TextAlign.Center,
                     edgeGradientWidth = 12.dp,
                     modifier = Modifier.hapticClickable { viewModel.navigateToContext() }
