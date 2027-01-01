@@ -50,6 +50,12 @@ abstract class PortedSources : DefaultTask() {
             .replace(Regex("""@(?:android\.webkit\.)?JavascriptInterface(\s+)fun (\w+)\(\)"""), "init { listen(\"$2\") { $2() } }$1fun $2()")
             .replace(Regex("""@(?:android\.webkit\.)?JavascriptInterface(\s+)fun (\w+)\((\w+: String\??)\)"""), "init { listen(\"$2\") { $2(it) } }$1fun $2($3)")
             .let { text -> if ("import android.webkit.WebView" !in text) text else text.replace(Regex("""\b(view|v|window): WebView\?(?=[,)])"""), "$1: WebView") }
+            // What is said of the device: an iPhone runs no Android.
+            .replace(Regex("""listOf\(\s*"Model" to "[^"]*",[\s\S]*?SUPPORTED_ABIS\.joinToString\(", "\)\s*\)"""), "AppleDevice.facts()")
+            .replace("\"Android \${android.os.Build.VERSION.RELEASE} (SDK \${android.os.Build.VERSION.SDK_INT})\"", "com.alananasss.kittytune.utils.AppleDevice.system")
+            .replace("\"\${android.os.Build.MANUFACTURER} \${android.os.Build.MODEL}\"", "com.alananasss.kittytune.utils.AppleDevice.model")
+            .replace("(Android \${android.os.Build.VERSION.RELEASE}, \${android.os.Build.MANUFACTURER} \${android.os.Build.MODEL})", "(\${com.alananasss.kittytune.utils.AppleDevice.system}, \${com.alananasss.kittytune.utils.AppleDevice.model})")
+            .replace(Regex(""",\s*\{ shape ->\s*var androidAutoLyrics[\s\S]*?\n {28}\}"""), "")
             // iOS lets no app hear the others.
             .replace("options = listOf(RecognitionAudioSource.MIC, RecognitionAudioSource.DEVICE)", "options = listOf(RecognitionAudioSource.MIC)")
             .replace("!locales.isEmpty &&", "!locales.isEmpty() &&")

@@ -65,6 +65,8 @@ jobs:
           done
       - name: Use it as a person would
         run: sh tools/ios/use.sh shots
+      - name: Show it on an iPad
+        run: sh tools/ios/ipad.sh shots
       - name: Find out why it closed
         if: failure()
         run: |
