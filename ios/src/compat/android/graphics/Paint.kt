@@ -99,7 +99,7 @@ class Typeface internal constructor(internal val skia: org.jetbrains.skia.Typefa
         val MONOSPACE by lazy { named("Menlo") }
         fun create(family: String?, style: Int) = when (family) { "cursive" -> named("Snell Roundhand", style); "monospace" -> named("Menlo", style); "serif" -> named("Times New Roman", style); else -> named(".AppleSystemUIFont", style) }
         fun create(from: Typeface?, style: Int) = from ?: DEFAULT
-        fun createFromFile(file: java.io.File): Typeface? = FontMgr.default.makeFromData(Data.makeFromBytes(file.readBytes()))?.let { Typeface(it) }
+        fun createFromFile(file: java.io.File): Typeface? = FontMgr.default.makeFromFile(file.path)?.let { Typeface(it) }
     }
 }
 

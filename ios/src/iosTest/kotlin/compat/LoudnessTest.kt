@@ -29,6 +29,16 @@ class LoudnessTest {
         assertEquals(-23.0, meter.integrated, 0.1)
     }
 
+    /** Asked at any moment, the running sums say what adding everything up again would. */
+    @Test fun followsALevelThatChanges() {
+        val rate = 44100; val loud = tone(rate, 4, 1000.0, -10.0); val quiet = tone(rate, 4, 1000.0, -40.0)
+        val meter = LoudnessMeter(2, rate)
+        for (part in listOf(loud, quiet)) for (from in 0 until part.size step 2048) meter.add(part.copyOfRange(from, minOf(from + 2048, part.size)), (minOf(from + 2048, part.size) - from) / 2)
+        assertEquals(-40.0, meter.momentary, 0.1); assertEquals(-40.0, meter.shortTerm, 0.1)
+        repeat(4) { meter.add(FloatArray(rate * 2), rate) }
+        assertTrue(meter.momentary.isNaN() && meter.shortTerm.isNaN(), "${meter.momentary} ${meter.shortTerm}")
+    }
+
     @Test fun silenceHasNoLoudness() { assertTrue(LoudnessMeter(2, 48000).apply { add(FloatArray(96000), 48000) }.integrated.isNaN()) }
 
     /** Tech 3341 case 16: samples 3 dB under the real peak of the wave. */

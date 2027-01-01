@@ -429,7 +429,7 @@ class DjFlowController(
         val generation = ++trackInfoGeneration
         trackInfoJob = scope.launch(Dispatchers.IO) {
             val info = getOrFetchBeatInfo(track)
-            if ((info == null || info.bpm <= 0f) && !com.alananasss.kittytune.data.MusicManager.isTransitionRunning()) {
+            if (_flowState.value.isActive && (info == null || info.bpm <= 0f) && !com.alananasss.kittytune.data.MusicManager.isTransitionRunning()) {
                 // A blend is in flight: decoding up to 40 s of audio right now would fight the
                 // two live decks for CPU (hissy/interrupted playback). The ticker retries the
                 // moment the transition is over.
@@ -766,6 +766,9 @@ class DjFlowController(
      */
     fun evaluateQueueAsync() {
         evaluationJob?.cancel()
+        // The same gate as in onQueueUpdated, for every caller: with DJ Flow off, each new track still had the
+        // fifteen after it downloaded and decoded in full, some sixty megabytes at a time.
+        if (!_flowState.value.isActive) return
         evaluationJob = scope.launch(Dispatchers.IO) {
             val curr = currentTrack ?: return@launch
             val queue = currentQueue

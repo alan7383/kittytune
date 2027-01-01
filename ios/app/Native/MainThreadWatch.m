@@ -79,7 +79,7 @@ static void *meter(void *unused) {
 }
 
 __attribute__((constructor)) static void start(void) {
-    Method draw = class_getInstanceMethod(CAMetalLayer.class, @selector(nextDrawable));
+    Method draw = class_getInstanceMethod(object_getClass([[CAMetalLayer alloc] init]), @selector(nextDrawable));
     if (draw) nextDrawable = method_setImplementation(draw, (IMP)counted);
     pthread_t measuring;
     pthread_create(&measuring, NULL, meter, NULL);

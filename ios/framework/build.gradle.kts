@@ -7,6 +7,9 @@ kotlin {
         target.binaries.framework {
             baseName = "KittyTuneKit"
             isStatic = true
+            // Every thread keeps pages of its own for each size of object, and the app has dozens of threads:
+            // at the usual 256 KB a page, most of the memory taken was never used.
+            binaryOption("fixedBlockPageSize", "16")
         }
     }
     sourceSets { iosMain { dependencies { implementation(project(":ios")) } } }

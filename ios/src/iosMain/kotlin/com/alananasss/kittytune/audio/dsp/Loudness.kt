@@ -21,6 +21,9 @@ internal class LoudnessMeter(private val channels: Int, private val sampleRate: 
     private val ring = DoubleArray(ringFrames * channels)
     private var at = 0
     private var needed = block
+    /** The sums of the last 0.4 and 3 seconds, kept up sample by sample: they are asked for at every buffer. */
+    private var short = 0.0
+    private var long = 0.0
     private val b = DoubleArray(5)
     private val a = DoubleArray(5)
     private val state = Array(channels) { DoubleArray(5) }
@@ -56,22 +59,26 @@ internal class LoudnessMeter(private val channels: Int, private val sampleRate: 
         for (i in 0 until frames * channels) { val v = abs(samples[i]); if (v > peak) peak = v }
         oversampler?.add(samples, frames)
         for (f in 0 until frames) {
+            val leaving = if (at >= block) at - block else at - block + ringFrames
             for (c in 0 until channels) {
                 if (weight[c] == 0.0) continue
                 val v = state[c]
+                val old = ring[at * channels + c]; val gone = ring[leaving * channels + c]
                 val x = samples[f * channels + c] - a[1] * v[1] - a[2] * v[2] - a[3] * v[3] - a[4] * v[4]
                 ring[at * channels + c] = b[0] * x + b[1] * v[1] + b[2] * v[2] + b[3] * v[3] + b[4] * v[4]
+                val new = ring[at * channels + c]; val in2 = new * new
+                short += (in2 - gone * gone) * weight[c]; long += (in2 - old * old) * weight[c]
                 v[4] = v[3]; v[3] = v[2]; v[2] = v[1]
                 // Silence decays into denormals, which are slow to compute with.
                 v[1] = if (abs(x) < 1.17549435e-38) 0.0 else x
             }
-            if (++at == ringFrames) at = 0
-            if (--needed == 0) { needed = tenth; energy(block).let { if (it >= EDGES[0]) histogram[bin(it)]++ } }
+            if (++at == ringFrames) { at = 0; long = total(ringFrames) }  // what rounding added is taken out again
+            if (--needed == 0) { needed = tenth; short = total(block); (short / block).let { if (it >= EDGES[0]) histogram[bin(it)]++ } }
         }
     }
 
-    val momentary: Double get() = loudness(energy(block))
-    val shortTerm: Double get() = loudness(energy(ringFrames))
+    val momentary: Double get() = loudness(short / block)
+    val shortTerm: Double get() = loudness(long / ringFrames)
     /** NaN until something louder than the absolute gate has been heard. */
     val integrated: Double get() {
         var count = 0L; var sum = 0.0
@@ -85,7 +92,7 @@ internal class LoudnessMeter(private val channels: Int, private val sampleRate: 
         return if (count == 0L) Double.NaN else loudness(sum / count)
     }
 
-    private fun energy(frames: Int): Double {
+    private fun total(frames: Int): Double {
         var total = 0.0
         for (c in 0 until channels) {
             if (weight[c] == 0.0) continue
@@ -95,10 +102,10 @@ internal class LoudnessMeter(private val channels: Int, private val sampleRate: 
             repeat(frames) { val v = ring[i * channels + c]; sum += v * v; if (++i == ringFrames) i = 0 }
             total += sum * weight[c]
         }
-        return total / frames
+        return total
     }
 
-    private fun loudness(energy: Double) = if (energy <= 0) Double.NaN else 10 * log10(energy) - 0.691
+    private fun loudness(energy: Double) = if (energy < 1e-14) Double.NaN else 10 * log10(energy) - 0.691
 
     private companion object {
         val ENERGIES = DoubleArray(1000) { 10.0.pow((it / 10.0 - 69.95 + 0.691) / 10) }
