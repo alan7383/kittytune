@@ -48,6 +48,7 @@ class LocaleUtilsTest {
         assertEquals("fr-FR,fr;q=0.9,en;q=0.8", LocaleUtils.getAcceptLanguageForLanguage(AppLanguage.FRENCH))
         assertEquals("en-US,en;q=0.9", LocaleUtils.getAcceptLanguageForLanguage(AppLanguage.ENGLISH))
         assertEquals("hu-HU,hu;q=0.9,en;q=0.8", LocaleUtils.getAcceptLanguageForLanguage(AppLanguage.HUNGARIAN))
+        assertEquals("it-IT,it;q=0.9,en;q=0.8", LocaleUtils.getAcceptLanguageForLanguage(AppLanguage.ITALIAN))
         assertEquals("ru-RU,ru;q=0.9,en;q=0.8", LocaleUtils.getAcceptLanguageForLanguage(AppLanguage.RUSSIAN))
         assertEquals("tr-TR,tr;q=0.9,en;q=0.8", LocaleUtils.getAcceptLanguageForLanguage(AppLanguage.TURKISH))
     }

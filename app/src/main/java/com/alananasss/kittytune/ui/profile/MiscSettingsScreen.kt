@@ -91,6 +91,7 @@ fun MiscGeneralSettingsScreen(
                     LanguageRadioButton(stringResource(R.string.lang_russian), AppLanguage.RUSSIAN, appLanguage, onSelected)
                     LanguageRadioButton(stringResource(R.string.lang_hungarian), AppLanguage.HUNGARIAN, appLanguage, onSelected)
                     LanguageRadioButton(stringResource(R.string.lang_vietnamese), AppLanguage.VIETNAMESE, appLanguage, onSelected)
+                    LanguageRadioButton(stringResource(R.string.lang_italian), AppLanguage.ITALIAN, appLanguage, onSelected)
                     LanguageRadioButton(stringResource(R.string.lang_turkish), AppLanguage.TURKISH, appLanguage, onSelected)
                     LanguageRadioButton(stringResource(R.string.lang_brazilian_portuguese), AppLanguage.BRAZILIAN_PORTUGUESE, appLanguage, onSelected)
                 }
@@ -139,6 +140,7 @@ fun MiscGeneralSettingsScreen(
                                     AppLanguage.HUNGARIAN -> stringResource(R.string.lang_hungarian)
                                     AppLanguage.RUSSIAN -> stringResource(R.string.lang_russian)
                                     AppLanguage.VIETNAMESE -> stringResource(R.string.lang_vietnamese)
+                                    AppLanguage.ITALIAN -> stringResource(R.string.lang_italian)
                                     AppLanguage.TURKISH -> stringResource(R.string.lang_turkish)
                                     AppLanguage.BRAZILIAN_PORTUGUESE -> stringResource(R.string.lang_brazilian_portuguese)
                                 },

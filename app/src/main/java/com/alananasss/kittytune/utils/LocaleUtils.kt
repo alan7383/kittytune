@@ -62,6 +62,7 @@ object LocaleUtils {
             AppLanguage.HUNGARIAN -> "hu-HU,hu;q=0.9,en;q=0.8"
             AppLanguage.RUSSIAN -> "ru-RU,ru;q=0.9,en;q=0.8"
             AppLanguage.VIETNAMESE -> "vi-VN,vi;q=0.9,en;q=0.8"
+            AppLanguage.ITALIAN -> "it-IT,it;q=0.9,en;q=0.8"
             AppLanguage.TURKISH -> "tr-TR,tr;q=0.9,en;q=0.8"
             AppLanguage.BRAZILIAN_PORTUGUESE -> "pt-BR,pt;q=0.9,en;q=0.8"
             AppLanguage.SYSTEM -> {
