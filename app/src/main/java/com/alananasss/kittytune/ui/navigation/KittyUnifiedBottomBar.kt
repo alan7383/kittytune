@@ -431,19 +431,7 @@ internal fun rememberDockProgress(viewModel: com.alananasss.kittytune.ui.player.
         snapshotFlow {
             viewModel.progressOf(viewModel.uiCurrentPosition.toFloat())
         }.collect { target ->
-            // Snap on a track change or a seek, glide in between, so the line does not stutter at
-            // the tick rate.
-            val delta = target - progress.value
-            val spec: androidx.compose.animation.core.TweenSpec<Float> =
-                if (kotlin.math.abs(delta) > 0.05f) {
-                    androidx.compose.animation.core.tween(150)
-                } else {
-                    androidx.compose.animation.core.tween(
-                        durationMillis = 1000,
-                        easing = androidx.compose.animation.core.LinearEasing
-                    )
-                }
-            progress.animateTo(target, animationSpec = spec)
+            com.alananasss.kittytune.ui.common.followSong(progress, target)
         }
     }
     return progress

@@ -4,6 +4,7 @@ import com.alananasss.kittytune.ui.common.PAUSED_FRAME_MS
 import com.alananasss.kittytune.ui.common.SLOW_FRAME_MS
 import com.alananasss.kittytune.ui.common.progressRestMs
 import com.alananasss.kittytune.ui.common.slowCycleAt
+import com.alananasss.kittytune.ui.common.songStep
 import com.alananasss.kittytune.utils.PhoneHeat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -31,5 +32,10 @@ class SlowMotionTest {
     @Test fun `a warm phone or a saved battery calls for rest`() {
         assertEquals(listOf(false, false, true, true), (0..3).map { PhoneHeat.rests(it, savesPower = false) })
         assertTrue(PhoneHeat.rests(0, savesPower = true))
+    }
+
+    @Test fun `a line gets where the song is in even steps`() {
+        assertEquals(0.505f, songStep(0.5f, 0.51f, 1), 1e-6f)
+        assertEquals(0.51f, songStep(0.5f, 0.51f, 2), 1e-6f)
     }
 }

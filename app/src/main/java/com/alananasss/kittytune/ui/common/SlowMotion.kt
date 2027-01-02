@@ -1,5 +1,8 @@
 package com.alananasss.kittytune.ui.common
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -9,6 +12,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.MotionDurationScale
 import com.alananasss.kittytune.utils.PhoneHeat
+import kotlin.math.abs
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 
@@ -64,3 +68,34 @@ internal suspend fun <R> progressFrame(playing: Boolean, dragging: Boolean, dura
     if (rest > 0) delay(rest)
     return withFrameMillis(onFrame)
 }
+
+/**
+ * Brings a line to where the song is. It grows by a pixel or two between two looks at the song, in two steps: gliding
+ * there kept the whole screen at the display's full rate on every page, for as long as music played. A jump glides.
+ */
+internal suspend fun followSong(progress: Animatable<Float, AnimationVector1D>, target: Float) {
+    val from = progress.value
+    if (abs(target - from) > SONG_JUMP) {
+        progress.animateTo(target, tween(150))
+        return
+    }
+    for (step in 1..SONG_STEPS) {
+        withFrameNanos { }
+        progress.snapTo(songStep(from, target, step))
+        if (step < SONG_STEPS) delay(SONG_STEP_MS)
+    }
+}
+
+internal fun songStep(from: Float, target: Float, step: Int): Float = from + (target - from) * step / SONG_STEPS
+
+/** The same for what is read as a state. */
+@Composable
+internal fun followingSong(target: Float, now: Boolean): State<Float> {
+    val shown = remember { Animatable(target) }
+    LaunchedEffect(target, now) { if (now) shown.snapTo(target) else followSong(shown, target) }
+    return shown.asState()
+}
+
+private const val SONG_JUMP = 0.05f
+private const val SONG_STEPS = 2
+private const val SONG_STEP_MS = 230L

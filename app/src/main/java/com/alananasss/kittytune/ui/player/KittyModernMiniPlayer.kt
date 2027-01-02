@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.collectLatest
 
 import android.os.Build
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -383,10 +382,7 @@ private fun ProgressRingThumbnail(
         androidx.compose.runtime.snapshotFlow {
             viewModel.progressOf(viewModel.uiCurrentPosition.toFloat())
         }.collectLatest { target ->
-            val delta = target - progress.value
-            val spec: androidx.compose.animation.core.TweenSpec<Float> =
-                if (abs(delta) > 0.05f) tween(150) else tween(1000, easing = LinearEasing)
-            progress.animateTo(target, animationSpec = spec)
+            com.alananasss.kittytune.ui.common.followSong(progress, target)
         }
     }
 

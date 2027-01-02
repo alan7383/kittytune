@@ -14284,11 +14284,7 @@ private fun SoundCloudParallaxArtwork(
         (positionProvider() / totalDuration.coerceAtLeast(1f)).coerceIn(0f, 1f)
     } else 0f
 
-    val animatedPanProgress by animateFloatAsState(
-        targetValue = progressFrac,
-        animationSpec = if (snapAnimation) snap() else tween(durationMillis = 1000, easing = LinearEasing),
-        label = "coverPan"
-    )
+    val animatedPanProgress by com.alananasss.kittytune.ui.common.followingSong(progressFrac, now = snapAnimation)
 
     val effectivePanFrac = if (enableParallax) (if (isScrubbing) progressFrac else animatedPanProgress) else 0f
     val pageProgressFrac = if (isCurrentPage) effectivePanFrac else 0f

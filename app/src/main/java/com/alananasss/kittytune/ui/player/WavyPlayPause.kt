@@ -1,12 +1,9 @@
 package com.alananasss.kittytune.ui.player
 
+import com.alananasss.kittytune.ui.common.rememberSlowCycle
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -23,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -207,13 +205,9 @@ fun WavyPlayPauseButton(
     }
 }
 
+/** It turns as long as the song plays, on every page: a turn of eight seconds needs no more than thirty pictures a second. */
 @Composable
-private fun wavyRotation(): State<Float> = rememberInfiniteTransition(label = "rotation").animateFloat(
-    initialValue = 0f,
-    targetValue = 360f,
-    animationSpec = infiniteRepeatable(
-        animation = tween(durationMillis = 8000, easing = LinearEasing),
-        repeatMode = RepeatMode.Restart
-    ),
-    label = "rotation"
-)
+private fun wavyRotation(): State<Float> {
+    val turn = rememberSlowCycle(8_000)
+    return remember(turn) { derivedStateOf { turn.value * 360f } }
+}
