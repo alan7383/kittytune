@@ -21,6 +21,9 @@ import com.alananasss.kittytune.utils.NetworkUtils
  * single pref flip changes the behaviour of every source at once.
  */
 object DataSaver {
+    internal fun budget(context: Context): NetworkBudget =
+        NetworkBudget.select(isActive(context), NetworkUtils.isMobileData(context))
+
 
     /**
      * Bottom rung of the Qobuz ladder (27 → 7 → 6 → 5): MP3 320 kbps. The provider's
