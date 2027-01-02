@@ -44,12 +44,27 @@ internal class Limiter(private val channels: Int, sampleRate: Int) {
         var peak = 0f
         for (c in 0 until channels) { val v = abs(f[offset + c]); if (v > peak) peak = v }
         val required = if (active && peak > THRESHOLD) THRESHOLD / peak else 1f
+        // Nothing to lower, now or in what is still to come out: nearly all there is to hear, so it costs a copy.
+        if (required == 1f && gain == 1f && (size == 0 || values[head] >= 1f)) {
+            values[head] = 1f; frames[head] = frame; size = 1
+            val from = at * channels
+            for (c in 0 until channels) {
+                val delayed = delay[from + c]
+                delay[from + c] = f[offset + c]
+                f[offset + c] = if (active) delayed.coerceIn(-THRESHOLD, THRESHOLD) else delayed
+            }
+            if (++at == lookahead) at = 0
+            frame++
+            return
+        }
         while (size > 0 && values[(head + size - 1) % room] >= required) size--
         val slot = (head + size) % room
         values[slot] = required; frames[slot] = frame; size++
         while (size > 0 && frames[head] <= frame - lookahead) { head = (head + 1) % room; size-- }
         val target = if (size > 0) values[head] else 1f
         gain += (target - gain) * if (target < gain) attack else release
+        // It would come ever closer without getting there; a hundredth of a decibel is not heard.
+        if (target == 1f && gain > 0.999f) gain = 1f
         val from = at * channels
         for (c in 0 until channels) {
             val delayed = delay[from + c]

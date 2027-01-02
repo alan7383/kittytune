@@ -55,4 +55,15 @@ class LoudnessTest {
         assertEquals(0.4f, f[2 * 1000], 1e-4f)
         assertEquals(0f, f[2 * 100])
     }
+
+    /** Before a peak and again after it the sound comes out as it went in, 5 ms later, with the limiter on or off. */
+    @Test fun leavesAloneWhatNeedsNoLimit() {
+        for (active in listOf(true, false)) {
+            val late = 240 * 2; val sound = tone(48000, 4, 440.0, -6.0).also { for (i in 48000..48400) it[i] *= 3f }
+            val f = sound.copyOf(); val limiter = Limiter(2, 48000)
+            for (i in 0 until f.size / 2) limiter.process(f, i * 2, active)
+            for (i in (late until 40000) + (300000 until f.size)) assertEquals(sound[i - late], f[i], "sample $i, active $active")
+            if (active) assertTrue(f.all { abs(it) <= 0.8912510f }) else assertEquals(sound[48200], f[48200 + late])
+        }
+    }
 }

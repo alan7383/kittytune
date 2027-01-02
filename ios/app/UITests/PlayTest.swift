@@ -102,7 +102,8 @@ final class SignInTest: Screen {
 /// The main pages on an iPad, upright and on its side, for a person to look at.
 final class PadTest: Screen {
     func testShowsThePages() {
-        XCTAssertTrue(labelled("Search tracks").waitForExistence(timeout: 60)); pause(12); keep("home")
+        let there = labelled("Search tracks").waitForExistence(timeout: 60)
+        pause(12); keep("home"); XCTAssertTrue(there, "The home did not show")
         tap(app.buttons["Library"].firstMatch, "library"); pause(5); keep("library")
         tap(app.buttons["Home"].firstMatch, "home"); pause(2)
         tap(labelled("Search tracks"), "search-field"); pause(3); app.typeText("Alan Walker Faded\n")

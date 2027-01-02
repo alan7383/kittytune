@@ -12,6 +12,8 @@ home=$(xcrun simctl get_app_container "$UDID" $app data); data=$home/Library/Pre
 xcrun simctl spawn "$UDID" defaults write "$data/soundtune_auth" is_guest_mode -bool true
 xcrun simctl spawn "$UDID" defaults write "$data/player_state" is_setup_completed -bool true
 xcrun simctl spawn "$UDID" defaults write "$data/whats_new" seen -string "$(sed -n 's/.*EDITION = "\(.*\)".*/\1/p' app/src/main/java/com/alananasss/kittytune/ui/common/WhatsNew.kt)"
+# The test installs the app once more: one that was never opened would lose what was just written for it.
+xcrun simctl launch --stderr="$PWD/$out/ipad.err" "$UDID" $app -AppleLanguages "(en)"; sleep 25; xcrun simctl io "$UDID" screenshot "$out/ipad.png"; xcrun simctl terminate "$UDID" $app
 run=$(ls build/xcode/Build/Products/*.xctestrun | head -1)
 TEST_RUNNER_SHOTS="$(cd "$out" && pwd)" TEST_RUNNER_HOME_OF_APP="$home" xcodebuild test-without-building -xctestrun "$run" -destination "id=$UDID" -parallel-testing-enabled NO \
   -only-testing KittyTuneUITests/PadTest > "$out/PadTest.log" 2>&1 || { grep -E 'error:|Not on screen' "$out/PadTest.log" | head; exit 1; }

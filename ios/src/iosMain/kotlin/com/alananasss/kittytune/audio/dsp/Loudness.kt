@@ -58,17 +58,21 @@ internal class LoudnessMeter(private val channels: Int, private val sampleRate: 
     fun add(samples: FloatArray, frames: Int) {
         for (i in 0 until frames * channels) { val v = abs(samples[i]); if (v > peak) peak = v }
         oversampler?.add(samples, frames)
+        val ring = ring; val b0 = b[0]; val b1 = b[1]; val b2 = b[2]; val b3 = b[3]; val b4 = b[4]
+        val a1 = a[1]; val a2 = a[2]; val a3 = a[3]; val a4 = a[4]
         for (f in 0 until frames) {
             val leaving = if (at >= block) at - block else at - block + ringFrames
             for (c in 0 until channels) {
-                if (weight[c] == 0.0) continue
-                val v = state[c]
+                val w = weight[c]
+                if (w == 0.0) continue
+                val v = state[c]; val v1 = v[1]; val v2 = v[2]; val v3 = v[3]; val v4 = v[4]
                 val old = ring[at * channels + c]; val gone = ring[leaving * channels + c]
-                val x = samples[f * channels + c] - a[1] * v[1] - a[2] * v[2] - a[3] * v[3] - a[4] * v[4]
-                ring[at * channels + c] = b[0] * x + b[1] * v[1] + b[2] * v[2] + b[3] * v[3] + b[4] * v[4]
-                val new = ring[at * channels + c]; val in2 = new * new
-                short += (in2 - gone * gone) * weight[c]; long += (in2 - old * old) * weight[c]
-                v[4] = v[3]; v[3] = v[2]; v[2] = v[1]
+                val x = samples[f * channels + c] - a1 * v1 - a2 * v2 - a3 * v3 - a4 * v4
+                val new = b0 * x + b1 * v1 + b2 * v2 + b3 * v3 + b4 * v4
+                ring[at * channels + c] = new
+                val in2 = new * new
+                short += (in2 - gone * gone) * w; long += (in2 - old * old) * w
+                v[4] = v3; v[3] = v2; v[2] = v1
                 // Silence decays into denormals, which are slow to compute with.
                 v[1] = if (abs(x) < 1.17549435e-38) 0.0 else x
             }
