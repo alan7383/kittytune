@@ -1,11 +1,6 @@
 package com.alananasss.kittytune.ui.player
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import com.alananasss.kittytune.ui.common.rememberSlowCycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,34 +35,9 @@ fun LiveMeshBackground(
 ) {
     val context = LocalContext.current
 
-    val infiniteTransition = rememberInfiniteTransition(label = "liveMeshRotation")
-    val anchorRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = -360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 80_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "anchorRotation"
-    )
-    val fastRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 40_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "fastRotation"
-    )
-    val slowRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 60_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "slowRotation"
-    )
+    val anchorTurn by rememberSlowCycle(80_000)
+    val fastTurn by rememberSlowCycle(40_000)
+    val slowTurn by rememberSlowCycle(60_000)
 
     Box(modifier = modifier.fillMaxSize()) {
         if (thumbnailUrl != null) {
@@ -99,7 +69,7 @@ fun LiveMeshBackground(
                     modifier = Modifier
                         .fillMaxSize()
                         .blur(100.dp / BLURRED_BACKGROUND_DOWNSCALE)
-                        .graphicsLayer { rotationZ = anchorRotation }
+                        .graphicsLayer { rotationZ = -360f * anchorTurn }
                 )
                 AsyncImage(
                     model = model,
@@ -111,7 +81,7 @@ fun LiveMeshBackground(
                         .fillMaxSize()
                         .blur(120.dp / BLURRED_BACKGROUND_DOWNSCALE)
                         .graphicsLayer {
-                            rotationZ = fastRotation
+                            rotationZ = 360f * fastTurn
                             alpha = 0.6f
                         }
                 )
@@ -125,7 +95,7 @@ fun LiveMeshBackground(
                         .fillMaxSize()
                         .blur(120.dp / BLURRED_BACKGROUND_DOWNSCALE)
                         .graphicsLayer {
-                            rotationZ = slowRotation
+                            rotationZ = 360f * slowTurn
                             alpha = 0.5f
                         }
                 )

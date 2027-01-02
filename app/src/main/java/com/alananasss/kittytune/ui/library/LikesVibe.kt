@@ -1,13 +1,9 @@
 package com.alananasss.kittytune.ui.library
 
+import com.alananasss.kittytune.ui.common.rememberSlowCycle
 import android.content.Context
 import android.graphics.drawable.BitmapDrawable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -93,15 +89,9 @@ internal fun LikesAura(
         AuraPalette.of(swatches.map { it.color to it.tracks.size }, listOf(scheme.primary, scheme.tertiary, scheme.secondary))
     }
 
-    val transition = rememberInfiniteTransition(label = "likesAuraDrift")
     // A whole turn, started over: the blobs go round by whole turns of it (see below), so the loop has no seam.
-    val drift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(AURA_PERIOD_MS, easing = LinearEasing), RepeatMode.Restart),
-        label = "likesAuraPhase",
-    )
-    AuraCanvas(palette, intensity, drift, modifier)
+    val cycle by rememberSlowCycle(AURA_PERIOD_MS)
+    AuraCanvas(palette, intensity, cycle * (2 * PI).toFloat(), modifier)
 }
 
 /** The aura itself: [drift] is a phase from 0 to a full turn, [intensity] how much of it is shown. */

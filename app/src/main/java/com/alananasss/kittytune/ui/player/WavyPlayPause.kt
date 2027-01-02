@@ -21,6 +21,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -92,16 +94,8 @@ fun MiniWavyPlayPauseButton(
         label = "miniCookieIndent"
     )
 
-    val infiniteTransition = rememberInfiniteTransition(label = "miniRotation")
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 8000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "miniRotation"
-    )
+    // A circle looks the same however far it has turned: it turns only while it has waves.
+    val rotation = if (wavyEnabled && (isPlaying || cookieIndent > 0f)) wavyRotation() else remember { mutableFloatStateOf(0f) }
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -130,7 +124,7 @@ fun MiniWavyPlayPauseButton(
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
-                    rotationZ = if (wavyEnabled) rotation else 0f
+                    rotationZ = rotation.value
                     clip = true
                     shape = WavyCookieShape(sides = 9, indent = cookieIndent)
                 }
@@ -167,16 +161,8 @@ fun WavyPlayPauseButton(
         label = "cookieIndent"
     )
 
-    val infiniteTransition = rememberInfiniteTransition(label = "rotation")
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 8000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotation"
-    )
+    // A circle looks the same however far it has turned: it turns only while it has waves.
+    val rotation = if (wavyEnabled && (isPlaying || cookieIndent > 0f)) wavyRotation() else remember { mutableFloatStateOf(0f) }
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -187,7 +173,7 @@ fun WavyPlayPauseButton(
     )
 
     val shape = if (wavyEnabled && cookieIndent > 0f) {
-        WavyCookieShape(sides = 9, indent = cookieIndent, rotationDegrees = rotation)
+        WavyCookieShape(sides = 9, indent = cookieIndent, rotationDegrees = rotation.value)
     } else {
         androidx.compose.foundation.shape.CircleShape
     }
@@ -220,3 +206,14 @@ fun WavyPlayPauseButton(
         )
     }
 }
+
+@Composable
+private fun wavyRotation(): State<Float> = rememberInfiniteTransition(label = "rotation").animateFloat(
+    initialValue = 0f,
+    targetValue = 360f,
+    animationSpec = infiniteRepeatable(
+        animation = tween(durationMillis = 8000, easing = LinearEasing),
+        repeatMode = RepeatMode.Restart
+    ),
+    label = "rotation"
+)

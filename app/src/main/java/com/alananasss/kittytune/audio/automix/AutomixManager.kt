@@ -173,6 +173,8 @@ object AutomixManager {
 
     fun maybeAnalyzeBeat(track: Track, priority: BeatAnalysisPriority = BeatAnalysisPriority.IMMEDIATE) {
         val context = appContext ?: return
+        // Downloading and decoding whole songs ahead is what warms a phone most; it can wait until it has cooled.
+        if (priority == BeatAnalysisPriority.LOOKAHEAD && com.alananasss.kittytune.utils.PhoneHeat.shouldRest) return
         val songId = track.id.toString()
         val lastFailed = synchronized(failedSongIds) { failedSongIds[songId] }
         if (lastFailed != null && android.os.SystemClock.elapsedRealtime() - lastFailed < 45_000L) return

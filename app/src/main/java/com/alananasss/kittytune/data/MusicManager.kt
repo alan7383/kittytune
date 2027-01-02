@@ -1039,6 +1039,7 @@ object MusicManager {
                     false
                 )
                 .setHandleAudioBecomingNoisy(true)
+                .setLoadControl(BurstLoadControl())
                 .setWakeMode(C.WAKE_MODE_NETWORK)
                 .build()
                 .also { it.addAnalyticsListener(createAudioTrackAnalytics(index)) }

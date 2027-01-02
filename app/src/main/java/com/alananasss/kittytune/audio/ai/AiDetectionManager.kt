@@ -541,6 +541,7 @@ object AiDetectionManager {
      * Caches verdicts ahead of time so songs play with zero AI detection latency or false triggers.
      */
     fun preAnalyzeQueue(context: Context, tracks: List<Track>) {
+        if (com.alananasss.kittytune.utils.PhoneHeat.shouldRest) return
         if (!isModelReady(context)) return
         init(context)
 

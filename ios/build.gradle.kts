@@ -74,7 +74,7 @@ abstract class PortedSources : DefaultTask() {
             // What moves all along a song does so at a calmer pace: see Calm.kt.
             .replace("import androidx.compose.animation.core.rememberInfiniteTransition\n", "import com.alananasss.kittytune.ui.modifiers.rememberInfiniteTransition\n")
             .replace("androidx.compose.animation.core.rememberInfiniteTransition(", "com.alananasss.kittytune.ui.modifiers.rememberInfiniteTransition(")
-            .replace("rememberInfiniteTransition(label = \"playing_bars\")", "rememberInfiniteTransition(\"playing_bars\", if (isPlaying) 100L else 5_000L)")
+            .replace("rememberInfiniteTransition(label = \"playing_bars\")", "rememberInfiniteTransition(\"playing_bars\", 100L)")
             .replace("delay(FRAME_TICK_MS)", "delay(FRAME_TICK_MS); com.alananasss.kittytune.ui.modifiers.onScreen()")
             .replace("            withFrameNanos { now ->\n                shown.longValue = clock.step(", "            com.alananasss.kittytune.ui.modifiers.calmFrame(if (clock.isGliding) 16L else 66L) { now ->\n                shown.longValue = clock.step(")
             .replace("if (viewModel.uiIsPlaying) withFrameNanos { } else", "if (viewModel.uiIsPlaying) com.alananasss.kittytune.ui.modifiers.calmFrame { } else")
@@ -94,8 +94,7 @@ abstract class PortedSources : DefaultTask() {
             .replace(Regex("""add \{ shape ->\s+SettingsItem\(\s+shape = shape,\s+title = stringResource\(R\.string\.alarms_title\)[\s\S]*?\n        \}\n"""), "")
             .replace(Regex("""add\(\s+DockOptionItem\(\s+Icons\.Rounded\.Alarm,[\s\S]*?\n                \}\)"""), "")
             .replace("Tile(\"alarm\", R.string.alarm_wake_up_with),", "")
-            // A paired device is on the same Wi-Fi or nowhere: on a drive it was looked for at every song, thirty seconds each time.
-            .replace("if (devices.isEmpty() || SyncLog.sessionPaused) return@withLock 0", "if (devices.isEmpty() || SyncLog.sessionPaused || reason != \"button\" && !ConnectPlatform.canUseLan() && !ConnectPlatform.vpnActive()) return@withLock 0")
+            // Apple has one time limit for a whole request: see Knock.kt.
             .replace("            http.newCall(request).execute().use { response ->\n                if (response.code == 401) {\n                    NetLog.w(\"sync\"", "            knock(targetHost, targetPort)\n            http.newCall(request).execute().use { response ->\n                if (response.code == 401) {\n                    NetLog.w(\"sync\"")
             // The cat lives in the app only, where it is not announced as something for the home screen.
             .replace("com.alananasss.kittytune.ui.widget.pet.PetConfig.shouldAnnounce(context, prefs.isSetupCompleted())", "false")

@@ -25,6 +25,7 @@ import com.alananasss.kittytune.ui.profile.releaseNoticesOf
 import com.alananasss.kittytune.utils.LocaleUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /** "Just released: Habits", the words under the artist's name. */
@@ -46,6 +47,8 @@ object AppNotifiers {
     private const val CHANNEL_ACTIVITIES = "kittytune_activities"
     private const val CHANNEL_RELEASES = "kittytune_releases"
     private const val POLL_MS = 45_000L
+    /** With the app off screen, each look wakes the phone and its radio for it. */
+    private const val AWAY_POLL_MS = 3 * 60_000L
     private const val RELEASES_MS = 5 * 60_000L
 
     private val seenConversations = HashMap<String, String>()
@@ -67,7 +70,7 @@ object AppNotifiers {
                 seenConversations.clear()
                 activitiesSeeded = false
                 newestActivityMs = 0L
-                delay(POLL_MS)
+                rest()
                 continue
             }
             runCatching { checkMessages(appContext, prefs, myId) }
@@ -76,7 +79,15 @@ object AppNotifiers {
                 releasesAt = android.os.SystemClock.elapsedRealtime()
                 runCatching { checkReleases(appContext, myId) }
             }
+            rest()
+        }
+    }
+
+    /** Until the next look: at once when the app comes back after a while. */
+    private suspend fun rest() {
+        kotlinx.coroutines.withTimeoutOrNull(AWAY_POLL_MS) {
             delay(POLL_MS)
+            com.alananasss.kittytune.data.sync.ConnectManager.visible.first { it }
         }
     }
 

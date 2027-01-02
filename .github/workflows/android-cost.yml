@@ -1,0 +1,73 @@
+name: Android cost
+# What the app costs on an emulator, built as people get it, beside the version on main. Publishes nothing.
+on:
+  push:
+    branches: [feat/ios]
+    paths: ['app/src/main/**', 'tools/android/**', '.github/workflows/android-cost.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-cost-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 75
+    strategy:
+      matrix:
+        include:
+          - { name: before, ref: main }
+          - { name: after, ref: '' }
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ matrix.ref }}' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install the project Android toolchain
+        shell: bash
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKMANAGER" --licenses <<< "$(printf 'y\n%.0s' {1..100})"
+          "$SDKMANAGER" --install "platforms;android-37.2" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+      - name: Build the release and sign it with a key made here
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease -x lintVitalRelease --console=plain --no-daemon --max-workers=2 \
+            '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.compiler.execution.strategy=in-process
+          keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias test -keyalg RSA -dname CN=test -validity 30
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks test.jks --ks-pass pass:android --out ${{ matrix.name }}.apk \
+            "$(ls app/build/outputs/apk/release/app-x86_64-release*.apk | head -1)"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'apk-${{ matrix.name }}', path: '${{ matrix.name }}.apk', compression-level: 0, retention-days: 7 }
+  cost:
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'apk-*', merge-multiple: true }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Measure both versions
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 3
+          ram-size: 4096M
+          disable-animations: false
+          script: bash tools/android/cost.sh cost before=before.apk after=after.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: cost, path: cost/, retention-days: 7 }

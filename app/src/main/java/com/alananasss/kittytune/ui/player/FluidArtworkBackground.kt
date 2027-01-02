@@ -329,6 +329,10 @@ fun FluidArtworkBackground(
             // whole time this background was on screen. `delay` wakes on a timer and asks for
             // nothing, and the published value is throttled to FRAME_SECONDS either way.
             delay(FRAME_TICK_MS)
+            while (com.alananasss.kittytune.utils.PhoneHeat.shouldRest) {
+                delay(5_000L)
+                last = System.nanoTime()
+            }
             val now = System.nanoTime()
             val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
             pending += dt * motion.step(dt, playing)

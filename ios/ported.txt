@@ -431,6 +431,7 @@ com/alananasss/kittytune/ui/common/SettingsAppBar.kt
 com/alananasss/kittytune/ui/common/SettingsComponents.kt
 com/alananasss/kittytune/ui/common/SettingsHighlightManager.kt
 com/alananasss/kittytune/ui/common/Shimmer.kt
+com/alananasss/kittytune/ui/common/SlowMotion.kt
 com/alananasss/kittytune/ui/common/SocialProofComponents.kt
 com/alananasss/kittytune/ui/common/SwipeToDeleteItem.kt
 com/alananasss/kittytune/ui/common/SwipeToPlayNext.kt

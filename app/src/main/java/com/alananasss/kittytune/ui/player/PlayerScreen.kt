@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.player
 
+import com.alananasss.kittytune.ui.common.progressFrame
 import androidx.compose.material.icons.rounded.BarChart
 import com.alananasss.kittytune.data.RepostRepository
 import androidx.compose.foundation.clickable
@@ -127,7 +128,6 @@ import java.util.Locale
 import java.util.regex.Pattern
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
-import androidx.compose.runtime.withFrameMillis
 import kotlin.math.*
 import com.alananasss.kittytune.ui.player.audio.drivePosition
 import com.alananasss.kittytune.ui.player.audio.driveValue
@@ -4158,12 +4158,12 @@ private fun ClassicPlayerProgress(viewModel: PlayerViewModel, textColor: Color) 
         var lastSampleMs = anchorMs
         val playbackSpeed = viewModel.uiPlaybackSpeed
         while (true) {
-            // withFrameMillis' lambda is a plain (non-suspend) callback, so the suspend
+            // progressFrame's lambda is a plain (non-suspend) callback, so the suspend
             // snapTo() must NOT run inside it. The frame lambda computes the target and
             // returns it; snapTo() then runs in the LaunchedEffect coroutine, which is
             // resumed immediately after the same frame tick — per-frame behaviour is
             // identical, and the code compiles.
-            val frameTarget = withFrameMillis {
+            val frameTarget = progressFrame(viewModel.uiIsPlaying, isDragging, totalDuration) {
                 val now = System.currentTimeMillis()
                 val rawSample = shownOf(viewModel.uiCurrentPosition).toFloat()
                 val raw = if (rawSample > totalDuration) 0f else rawSample
@@ -12943,12 +12943,12 @@ fun OldPlayerProgress(viewModel: PlayerViewModel, textColor: Color) {
         var lastSampleMs = anchorMs
         val playbackSpeed = viewModel.uiPlaybackSpeed
         while (true) {
-            // withFrameMillis' lambda is a plain (non-suspend) callback, so the suspend
+            // progressFrame's lambda is a plain (non-suspend) callback, so the suspend
             // snapTo() must NOT run inside it. The frame lambda computes the target and
             // returns it; snapTo() then runs in the LaunchedEffect coroutine, which is
             // resumed immediately after the same frame tick — per-frame behaviour is
             // identical, and the code compiles.
-            val frameTarget = withFrameMillis {
+            val frameTarget = progressFrame(viewModel.uiIsPlaying, isDragging, totalDuration) {
                 val now = System.currentTimeMillis()
                 val rawSample = shownOf(viewModel.uiCurrentPosition).toFloat()
                 val raw = if (rawSample > totalDuration) 0f else rawSample

@@ -1,5 +1,6 @@
 package com.alananasss.kittytune.ui.player.apple
 
+import com.alananasss.kittytune.ui.common.progressFrame
 import android.content.Context
 import android.content.SharedPreferences
 import android.media.AudioManager
@@ -90,7 +91,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -1819,7 +1819,7 @@ private fun rememberAppleProgressFraction(
         anchorPos = shownOf(viewModel.uiCurrentPosition)
         anchoredAt = System.currentTimeMillis()
         while (true) {
-            withFrameMillis {
+            progressFrame(viewModel.uiIsPlaying, dragging = false, totalDuration.toFloat()) {
                 val now = System.currentTimeMillis()
                 val reported = shownOf(viewModel.uiCurrentPosition)
                 if (reported != anchorPos) {

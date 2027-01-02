@@ -177,6 +177,8 @@ object SyncScheduler {
         val devices = SyncPeers.all().filter { it.canDial }
         // Signed out by SoundCloud: the devices wait for the account to be back.
         if (devices.isEmpty() || SyncLog.sessionPaused) return@withLock 0
+        // A paired device is on the same Wi-Fi or nowhere: away from it, every song had it looked for again.
+        if (reason != "button" && !ConnectPlatform.canUseLan() && !ConnectPlatform.vpnActive()) return@withLock 0
 
         _isSyncing.value = true
         SyncPlaylists.capture(force = true)

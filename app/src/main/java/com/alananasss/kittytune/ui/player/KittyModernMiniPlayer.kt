@@ -1,16 +1,13 @@
 package com.alananasss.kittytune.ui.player
 
+import com.alananasss.kittytune.ui.common.rememberSlowCycle
 import kotlinx.coroutines.flow.collectLatest
 
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -513,16 +510,7 @@ private fun MiniPlayerBackgroundLayer(
             } else {
                 listOf(fallbackColor, fallbackColor.copy(alpha = 0.6f))
             }
-            val transition = rememberInfiniteTransition(label = "miniGlow")
-            val progress by transition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 20_000, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "miniGlowProgress"
-            )
+            val progress by rememberSlowCycle(20_000)
             Box(
                 Modifier
                     .fillMaxSize()
@@ -574,16 +562,7 @@ private fun MiniPlayerBackgroundLayer(
         MiniPlayerBackgroundStyle.LIVE_MESH -> {
             // The "live mesh" verbatim: ONE artwork copy, saturation boost, 40 dp blur,
             // 60 s rotation, container scaled 1.5x, over a light black scrim.
-            val transition = rememberInfiniteTransition(label = "miniMesh")
-            val rotation by transition.animateFloat(
-                initialValue = 0f,
-                targetValue = 360f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 60_000, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "miniMeshRotation"
-            )
+            val turn by rememberSlowCycle(60_000)
             val saturation = remember {
                 ColorMatrix().apply { setToSaturation(1.6f) }
             }
@@ -604,7 +583,7 @@ private fun MiniPlayerBackgroundLayer(
                     modifier = Modifier
                         .fillMaxSize()
                         .blur(40.dp)
-                        .graphicsLayer { rotationZ = rotation }
+                        .graphicsLayer { rotationZ = 360f * turn }
                 )
                 Box(
                     Modifier
