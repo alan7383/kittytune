@@ -28,6 +28,16 @@ class Screen: XCTestCase {
         element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
+    /// A song among the results. The simulator sometimes checks no certificate for a minute, and nothing loads: then it is asked again.
+    func findSong(_ name: String) -> XCUIElement {
+        let song = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ AND NOT label BEGINSWITH 'Top result'", name)).firstMatch
+        for _ in 1...4 where !song.waitForExistence(timeout: 40) {
+            print("Nothing found yet: asked again")
+            app.switches["All"].tap(); pause(2); app.switches["Tracks"].tap()
+        }
+        return song
+    }
+
     func quiet(_ seconds: TimeInterval) {
         let clock = DateFormatter(); clock.dateFormat = "HH:mm:ss"
         pause(3); let from = clock.string(from: Date())
@@ -46,8 +56,7 @@ final class PlayTest: Screen {
         // The best match can be a playlist, even an empty one, so only songs are asked for.
         tap(app.switches["Tracks"], "tracks-filter")
         pause(3)
-        let song = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Invincible' AND NOT label BEGINSWITH 'Top result'")).firstMatch
-        _ = song.waitForExistence(timeout: 60)
+        let song = findSong("Invincible")
         keep("results")
         tap(song, "song", wait: 5)
         pause(15); keep("playing")
@@ -70,7 +79,7 @@ final class LookTest: Screen {
         pause(3); app.typeText("Cartoon On & On\n")
         tap(app.switches["Tracks"], "tracks-filter")
         pause(3)
-        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'On & On' AND NOT label BEGINSWITH 'Top result'")).firstMatch, "song")
+        tap(findSong("On & On"), "song")
         pause(12); at(0.35, 0.83).tap(); pause(6); keep("player")
         at(0.853, 0.816).tap(); pause(1); keep("skipping"); pause(6); keep("skipped")
         // Half-way between two covers, and back.
@@ -104,11 +113,11 @@ final class PadTest: Screen {
     func testShowsThePages() {
         let there = labelled("Search tracks").waitForExistence(timeout: 60)
         pause(12); keep("home"); XCTAssertTrue(there, "The home did not show")
-        tap(app.buttons["Library"].firstMatch, "library"); pause(5); keep("library")
-        tap(app.buttons["Home"].firstMatch, "home"); pause(2)
+        tap(tab("Library"), "library"); pause(5); keep("library")
+        tap(tab("Home"), "home"); pause(2)
         tap(labelled("Search tracks"), "search-field"); pause(3); app.typeText("Alan Walker Faded\n")
         tap(app.switches["Tracks"], "tracks-filter"); pause(4); keep("results")
-        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Faded' AND NOT label BEGINSWITH 'Top result'")).firstMatch, "song")
+        tap(findSong("Faded"), "song")
         pause(10); XCUIDevice.shared.orientation = .landscapeLeft; pause(5); keep("results-wide")
         XCUIDevice.shared.orientation = .portrait; pause(4)
         XCTAssertTrue(openPlayer(), "The app's folder was not found")
@@ -117,6 +126,9 @@ final class PadTest: Screen {
         XCUIDevice.shared.orientation = .portrait
         XCTAssertEqual(app.state, .runningForeground)
     }
+
+    /// With its name shown under it, a tab says that name twice.
+    private func tab(_ name: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", name, "\(name), \(name)")).firstMatch }
 
     /// Installing the app again can move its folder, so it is looked for beside the one it had.
     private func openPlayer() -> Bool {
