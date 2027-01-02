@@ -94,6 +94,10 @@ abstract class PortedSources : DefaultTask() {
             .replace(Regex("""add \{ shape ->\s+SettingsItem\(\s+shape = shape,\s+title = stringResource\(R\.string\.alarms_title\)[\s\S]*?\n        \}\n"""), "")
             .replace(Regex("""add\(\s+DockOptionItem\(\s+Icons\.Rounded\.Alarm,[\s\S]*?\n                \}\)"""), "")
             .replace("Tile(\"alarm\", R.string.alarm_wake_up_with),", "")
+            // The cat lives in the app only, where it is not announced as something for the home screen.
+            .replace("com.alananasss.kittytune.ui.widget.pet.PetConfig.shouldAnnounce(context, prefs.isSetupCompleted())", "false")
+            .replace("val pages = PetSetupPage.entries", "val pages = PetSetupPage.entries - PetSetupPage.WIDGET")
+            .replace(Regex("""\{ shape ->\s+SettingsItem\(\s+shape = shape,\s+title = stringResource\(R\.string\.pet_add_widget\)[\s\S]*?\n {24}\},"""), "")
             // The name of an Android version, looked up by reflection.
             .replace("Build.VERSION_CODES::class.java.fields.getOrNull(Build.VERSION.SDK_INT)?.name", "(null as String?)")
             // Items reached by reflection on the JVM share a parent here.
