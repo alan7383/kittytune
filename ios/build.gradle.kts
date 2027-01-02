@@ -74,6 +74,8 @@ abstract class PortedSources : DefaultTask() {
             // What moves all along a song does so at a calmer pace: see Calm.kt.
             .replace("import androidx.compose.animation.core.rememberInfiniteTransition\n", "import com.alananasss.kittytune.ui.modifiers.rememberInfiniteTransition\n")
             .replace("androidx.compose.animation.core.rememberInfiniteTransition(", "com.alananasss.kittytune.ui.modifiers.rememberInfiniteTransition(")
+            .replace("rememberInfiniteTransition(label = \"playing_bars\")", "rememberInfiniteTransition(\"playing_bars\", if (isPlaying) 100L else 5_000L)")
+            .replace("delay(FRAME_TICK_MS)", "delay(FRAME_TICK_MS); com.alananasss.kittytune.ui.modifiers.onScreen()")
             .replace("            withFrameNanos { now ->\n                shown.longValue = clock.step(", "            com.alananasss.kittytune.ui.modifiers.calmFrame(if (clock.isGliding) 16L else 66L) { now ->\n                shown.longValue = clock.step(")
             .replace("if (viewModel.uiIsPlaying) withFrameNanos { } else", "if (viewModel.uiIsPlaying) com.alananasss.kittytune.ui.modifiers.calmFrame { } else")
             .replace("            progress.animateTo(target, animationSpec = spec)", "            com.alananasss.kittytune.ui.modifiers.followSong(progress, target, spec)")
