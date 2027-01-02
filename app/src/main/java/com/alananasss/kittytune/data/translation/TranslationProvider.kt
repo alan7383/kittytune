@@ -99,6 +99,10 @@ data class TranslationProvider(
                 modelsDevId = "groq", keyUrl = "https://console.groq.com/keys",
             ),
             TranslationProvider(
+                "AIAPINetwork", "AI API (aiapi.network)", ProviderGroup.GATEWAY, endpoint = "https://api.aiapi.network/v1/chat/completions",
+                keyUrl = "https://aiapi.network/keys",
+            ),
+            TranslationProvider(
                 "OpenAI", "OpenAI", ProviderGroup.DIRECT, endpoint = "https://api.openai.com/v1/chat/completions",
                 modelsDevId = "openai", keyUrl = "https://platform.openai.com/api-keys",
             ),

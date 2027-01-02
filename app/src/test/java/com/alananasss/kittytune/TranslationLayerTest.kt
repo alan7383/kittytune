@@ -485,6 +485,19 @@ class TranslationLayerTest {
     }
 
     @Test
+    fun `AI API gets its own key and the smallest effort its model takes`() = runBlocking {
+        val provider = TranslationProvider.find("AIAPINetwork")
+        config = TranslationConfig(provider.id, apiKey = "k", endpoint = provider.endpoint)
+        service = { openAiAnswer(listOf("Hello")) }
+        assertEquals("Hello", engine.translate(listOf("Привет"), "en").lines["Привет"])
+        assertEquals("https://api.aiapi.network/v1/chat/completions", sent[0].url)
+        assertEquals("Bearer k", sent[0].request.header("Authorization"))
+        assertEquals("glm-5.3-flash", sent[0].json.get("model").asString)
+        assertEquals("low", sent[0].json.get("reasoning_effort").asString)
+        assertFalse(sent[0].json.has("reasoning"))
+    }
+
+    @Test
     fun `the Anthropic format steps down from a forced tool`() = runBlocking {
         config = TranslationConfig("Anthropic", apiKey = "k", endpoint = "https://api.anthropic.com/v1/messages")
         service = {

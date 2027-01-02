@@ -321,6 +321,21 @@ internal val aiCuratedModels: Map<String, List<CuratedAiModel>> =
                     reasoningEffort = "low",
                 ),
             ),
+        "AIAPINetwork" to
+            listOf(
+                CuratedAiModel(
+                    AiModelInfo(id = "glm-5.3-flash", name = "GLM 5.3 Flash"),
+                    structuredOutput = true,
+                    temperature = true,
+                    reasoningEffort = "low",
+                ),
+                CuratedAiModel(
+                    AiModelInfo(id = "gpt-6.1-terra", name = "GPT-6.1 Terra"),
+                    structuredOutput = true,
+                    temperature = false,
+                    reasoningEffort = "none",
+                ),
+            ),
         "OpenAI" to
             listOf(
                 CuratedAiModel(
