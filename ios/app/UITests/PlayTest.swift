@@ -115,15 +115,24 @@ final class PadTest: Screen {
         pause(12); keep("home"); XCTAssertTrue(there, "The home did not show")
         tap(tab("Library"), "library"); pause(5); keep("library")
         tap(tab("Home"), "home"); pause(2)
-        tap(labelled("Search tracks"), "search-field"); pause(3); app.typeText("Alan Walker Faded\n")
+        tap(labelled("Search tracks"), "search-field"); pause(3); app.typeText("DEAF KEV Invincible\n")
         tap(app.switches["Tracks"], "tracks-filter"); pause(4); keep("results")
-        tap(findSong("Faded"), "song")
-        pause(10); XCUIDevice.shared.orientation = .landscapeLeft; pause(5); keep("results-wide")
+        tap(findSong("Invincible"), "song")
+        pause(10); XCTAssertEqual(app.state, .runningForeground, "It closed once the song was chosen")
+        XCUIDevice.shared.orientation = .landscapeLeft; pause(5); keep("results-wide")
         XCUIDevice.shared.orientation = .portrait; pause(4)
         XCTAssertTrue(openPlayer(), "The app's folder was not found")
         pause(8); keep("player")
         XCUIDevice.shared.orientation = .landscapeLeft; pause(6); keep("player-wide")
         XCUIDevice.shared.orientation = .portrait
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// A song only FairPlay may decrypt, which no simulator does: the app says so, or plays another, and stays open.
+    func testStaysOpenWithAProtectedSong() {
+        tap(labelled("Search tracks"), "search-field"); pause(3); app.typeText("Alan Walker Faded\n")
+        tap(app.switches["Tracks"], "tracks-filter"); tap(findSong("Faded"), "song")
+        pause(20); keep("protected")
         XCTAssertEqual(app.state, .runningForeground)
     }
 

@@ -86,7 +86,6 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b > /dev/null
           xcrun simctl spawn "$UDID" "$PWD/model_check" "$PWD/model.tflite"
   measure:
-    needs: simulator
     runs-on: macos-26
     timeout-minutes: 150
     steps:
