@@ -180,4 +180,22 @@ class TrackTrimTest {
     fun `spans beyond the track are clamped when measuring`() {
         assertEquals(minute, keep(3 * minute to 10 * minute).playedDurationMs(track))
     }
+
+    @Test fun cutPollingAdaptsToSpeedAndSeek() {
+        val trim = TrackTrim.of(TrimMode.CUT, listOf(TrimSegment(10000L, 12000L)))
+        assertEquals(1000L, trim.nextCheckMs(0L, 1f))
+        assertEquals(900L, trim.nextCheckMs(9000L, 1f))
+        assertEquals(400L, trim.nextCheckMs(9000L, 2f))
+        assertEquals(20L, trim.nextCheckMs(9999L, 1f))
+        assertEquals(20L, trim.nextCheckMs(11000L, 1f))
+        assertEquals(1000L, trim.nextCheckMs(12000L, 1f))
+    }
+
+    @Test fun keepPollingTargetsTheEndOfTheKeptInterval() {
+        val trim = TrackTrim.of(TrimMode.KEEP, listOf(TrimSegment(1000L, 9000L)))
+        assertEquals(20L, trim.nextCheckMs(0L, 1f))
+        assertEquals(1000L, trim.nextCheckMs(1000L, 1f))
+        assertEquals(400L, trim.nextCheckMs(8500L, 1f))
+        assertEquals(20L, trim.nextCheckMs(9000L, 1f))
+    }
 }

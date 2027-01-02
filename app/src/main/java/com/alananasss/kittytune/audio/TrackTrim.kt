@@ -67,6 +67,16 @@ class TrackTrim private constructor(
 
     val isEmpty: Boolean get() = segments.isEmpty()
 
+    internal fun nextCheckMs(positionMs: Long, speed: Float): Long {
+        if (speed <= 0f || !speed.isFinite()) return 20L
+        val next = segments.firstOrNull { it.endMs > positionMs }
+            ?: return if (mode == TrimMode.CUT) 1000L else 20L
+        val inside = positionMs >= next.startMs
+        if (inside == (mode == TrimMode.CUT)) return 20L
+        val boundary = if (inside) next.endMs else next.startMs
+        return (((boundary - positionMs) / speed).toLong() - 100L).coerceIn(20L, 1000L)
+    }
+
     /**
      * Where playback should start.
      *

@@ -130,7 +130,7 @@ object SyncPlayback {
         // The player supplies an already validated immutable snapshot. Copy
         // only the transferable window, never the full tail of a long queue.
         val start = playbackWindowStart(queue.size, currentIndex, MAX_QUEUE)
-        val selectedQueue = queue.subList(start, minOf(queue.size, start + MAX_QUEUE)).toList()
+        val selectedQueue = queue.subList(start, minOf(queue.size, start + MAX_QUEUE))
         if ((selectedQueue as List<*>).any { it !is Track }) return null
         val selectedIndex = currentIndex - start
         val now = System.currentTimeMillis()
@@ -153,7 +153,7 @@ object SyncPlayback {
         val snapshot = PlaybackSnapshot(
             deviceId = SyncLog.deviceId,
             updatedAtMs = maxOf(now, (_latest.value?.updatedAtMs ?: 0L) + 1L),
-            queue = selectedQueue,
+            queue = selectedQueue.toList(),
             currentIndex = selectedIndex,
             positionMs = positionMs.coerceAtLeast(0L),
             isPlaying = isPlaying,
@@ -189,8 +189,8 @@ object SyncPlayback {
 
     fun current(): PlaybackSnapshot? = _latest.value?.sanitized()?.takeIf { enabled && isValid(it) }
 
-    private fun save(snapshot: PlaybackSnapshot) {
-        val safe = snapshot.sanitized() ?: return
+    // Both call sites validate the queue before it reaches persistence.
+    private fun save(safe: PlaybackSnapshot) {
         prefs.edit().putString(KEY, gson.toJson(safe)).apply()
         _latest.value = safe
     }
@@ -206,9 +206,8 @@ object SyncPlayback {
         }
     }.getOrNull()
 
-    private fun isValid(snapshot: PlaybackSnapshot?): Boolean = runCatching {
-        val safe = snapshot?.sanitized()
-        safe != null && safe.deviceId.isNotBlank() &&
+    private fun isValid(safe: PlaybackSnapshot): Boolean = runCatching {
+        safe.deviceId.isNotBlank() &&
             safe.queue.isNotEmpty() && safe.queue.size <= MAX_QUEUE &&
             safe.positionMs >= 0L && safe.updatedAtMs > 0L
     }.getOrDefault(false)

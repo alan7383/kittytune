@@ -73,11 +73,11 @@ object ExoCacheManager {
 
     @Synchronized
     fun getAnalysisCacheFactory(context: Context, upstream: DataSource.Factory): DataSource.Factory =
-        createTieredFactory(getDownloadCache(context), getAnalysisCache(context), upstream)
+        createTieredFactory(getDownloadCache(context), getAnalysisCache(context), getPlaybackCache(context), upstream)
 
     @Synchronized
     fun getPlaybackCacheFactory(context: Context, upstream: DataSource.Factory): DataSource.Factory =
-        createTieredFactory(getDownloadCache(context), getPlaybackCache(context), upstream)
+        createTieredFactory(getDownloadCache(context), getPlaybackCache(context), getAnalysisCache(context), upstream)
 
     private fun getAnalysisCache(context: Context): SimpleCache =
         analysisCache ?: SimpleCache(
@@ -89,11 +89,19 @@ object ExoCacheManager {
     private fun createTieredFactory(
         downloads: SimpleCache,
         transient: SimpleCache,
+        sibling: SimpleCache,
         upstream: DataSource.Factory,
     ): DataSource.Factory {
+        // Reuse exact-key spans without taking a write lock in the other cache.
+        // Never block the playback thread behind an in-flight analysis write.
+        val fallback = CacheDataSource.Factory()
+            .setCache(sibling)
+            .setCacheWriteDataSinkFactory(null)
+            .setUpstreamDataSourceFactory(upstream)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         val transientFactory = CacheDataSource.Factory()
             .setCache(transient)
-            .setUpstreamDataSourceFactory(upstream)
+            .setUpstreamDataSourceFactory(fallback)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         val offlineFactory = CacheDataSource.Factory()
             .setCache(downloads)
