@@ -18,7 +18,9 @@ xcrun simctl spawn "$UDID" defaults write "$data/whats_new" seen -string "$(sed 
 python3 - "$home/Documents/tone.wav" << 'PY'
 import math, struct, sys, wave
 w = wave.open(sys.argv[1], 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
-w.writeframes(b''.join(struct.pack('<hh', v, v) for v in (int(3000 * math.sin(i * 0.0627)) for i in range(44100 * 20)))); w.close()
+second = b''.join(struct.pack('<hh', v, v) for v in (int(3000 * math.sin(i * math.tau * 440 / 44100)) for i in range(44100)))
+for _ in range(600): w.writeframes(second)  # longer than the whole measurement: this app has nothing else in its queue
+w.close()
 PY
 spent() { ps -o cputime= -p "$pid" | awk -F: '{ s = 0; for (i = 1; i <= NF; i++) s = s * 60 + $i; print s }'; }
 cost() {  # NAME SECONDS: the Mac sees the app as one of its own, so it also knows how often it wakes the processor and what energy that takes
@@ -40,4 +42,4 @@ sleep 60; cost "the app with a song" 40; xcrun simctl io "$UDID" screenshot "$ou
 touch "$home/tmp/open-player"; sleep 20; cost "the player open" 40; xcrun simctl io "$UDID" screenshot "$out/player.png"
 xcrun simctl launch "$UDID" com.apple.Preferences > /dev/null; sleep 10; cost "behind another app" 90; sample "$pid" 8 -file "$out/away-sample.txt" > /dev/null 2>&1 || true
 grep -E 'plays [0-9]+ of' "$out/measure.err" | tail -15
-[ "$(grep -cE 'plays [1-9][0-9]{3,} of' "$out/measure.err")" -ge 8 ] || { echo "error: nothing played"; exit 1; }
+[ "$(grep -cE 'plays [1-9][0-9]{3,} of' "$out/measure.err")" -ge 22 ] || { echo "error: it did not play all along, so these figures are not those of a song"; exit 1; }
