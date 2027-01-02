@@ -50,6 +50,10 @@ abstract class PortedSources : DefaultTask() {
             .replace(Regex("""@(?:android\.webkit\.)?JavascriptInterface(\s+)fun (\w+)\(\)"""), "init { listen(\"$2\") { $2() } }$1fun $2()")
             .replace(Regex("""@(?:android\.webkit\.)?JavascriptInterface(\s+)fun (\w+)\((\w+: String\??)\)"""), "init { listen(\"$2\") { $2(it) } }$1fun $2($3)")
             .let { text -> if ("import android.webkit.WebView" !in text) text else text.replace(Regex("""\b(view|v|window): WebView\?(?=[,)])"""), "$1: WebView") }
+            // Here the text engine serves one thread: measured beside the screen's own text, a song's lines closed the app.
+            // They are measured on the main thread, one at a time, and the screen gets its turn between two.
+            .replace(Regex("""withContext\(Dispatchers\.Default\)( \{\s*val normalStyle = stableNormalTextStyle)"""), "withContext(Dispatchers.Main)$1")
+            .replace("val layout = measureSyllablesAndDetermineAnimation(", "kotlinx.coroutines.yield(); val layout = measureSyllablesAndDetermineAnimation(")
             // What is said of the device: an iPhone runs no Android.
             .replace(Regex("""listOf\(\s*"Model" to "[^"]*",[\s\S]*?SUPPORTED_ABIS\.joinToString\(", "\)\s*\)"""), "AppleDevice.facts()")
             .replace("\"Android \${android.os.Build.VERSION.RELEASE} (SDK \${android.os.Build.VERSION.SDK_INT})\"", "com.alananasss.kittytune.utils.AppleDevice.system")
