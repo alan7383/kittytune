@@ -98,3 +98,30 @@ final class SignInTest: Screen {
         XCTAssertEqual(app.state, .runningForeground)
     }
 }
+
+/// The main pages on an iPad, upright and on its side, for a person to look at.
+final class PadTest: Screen {
+    func testShowsThePages() {
+        XCTAssertTrue(labelled("Search tracks").waitForExistence(timeout: 60)); pause(12); keep("home")
+        tap(app.buttons["Library"].firstMatch, "library"); pause(5); keep("library")
+        tap(app.buttons["Home"].firstMatch, "home"); pause(2)
+        tap(labelled("Search tracks"), "search-field"); pause(3); app.typeText("Alan Walker Faded\n")
+        tap(app.switches["Tracks"], "tracks-filter"); pause(4); keep("results")
+        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Faded' AND NOT label BEGINSWITH 'Top result'")).firstMatch, "song")
+        pause(10); XCUIDevice.shared.orientation = .landscapeLeft; pause(5); keep("results-wide")
+        XCUIDevice.shared.orientation = .portrait; pause(4)
+        XCTAssertTrue(openPlayer(), "The app's folder was not found")
+        pause(8); keep("player")
+        XCUIDevice.shared.orientation = .landscapeLeft; pause(6); keep("player-wide")
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// Installing the app again can move its folder, so it is looked for beside the one it had.
+    private func openPlayer() -> Bool {
+        guard let home = ProcessInfo.processInfo.environment["HOME_OF_APP"] else { return false }
+        let all = URL(fileURLWithPath: home).deletingLastPathComponent(), files = FileManager.default
+        let ours = ((try? files.contentsOfDirectory(at: all, includingPropertiesForKeys: nil)) ?? []).filter { files.fileExists(atPath: $0.path + "/Library/Preferences/soundtune_auth.plist") }
+        return ours.map { files.createFile(atPath: $0.path + "/tmp/open-player", contents: nil) }.contains(true)
+    }
+}
