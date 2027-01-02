@@ -21,7 +21,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -199,9 +198,7 @@ fun TabletBottomDock(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
                     ),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clipToBounds()
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         Row(
@@ -344,7 +341,7 @@ fun TabletBottomDock(
                                 .fillMaxWidth()
                                 .height(3.dp)
                                 .align(Alignment.BottomCenter)
-                                .padding(horizontal = 24.dp),
+                                .padding(horizontal = 36.dp),
                             color = MaterialTheme.colorScheme.primary,
                             trackColor = Color.Transparent
                         )

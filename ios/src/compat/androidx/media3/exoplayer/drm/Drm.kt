@@ -76,7 +76,7 @@ class OfflineLicenseHelper(private val manager: DefaultDrmSessionManager, dispat
     fun downloadLicense(format: Format): ByteArray {
         val keyUri = format.drmInitData?.keyUri ?: throw IOException("No key named in the stream")
         val result = CompletableDeferred<ByteArray>()
-        val session = AVContentKeySession.contentKeySessionWithKeySystem(AVContentKeySystemFairPlayStreaming)
+        val session = fairPlaySession()
         val delegate = Persisting(manager.callback, result)
         session.setDelegate(delegate, dispatch_queue_create("com.alananasss.kittytune.fairplay.offline", null))
         session.processContentKeyRequestWithIdentifier(keyUri, null, null)
@@ -114,6 +114,12 @@ class OfflineLicenseHelper(private val manager: DefaultDrmSessionManager, dispat
     }
 }
 
+/** A simulator has no FairPlay: asked for it, the system closes the app, and nothing in Kotlin can catch that. */
+internal fun fairPlaySession(): AVContentKeySession {
+    if (platform.posix.getenv("SIMULATOR_UDID") != null) throw IOException("A simulator cannot play protected songs")
+    return AVContentKeySession.contentKeySessionWithKeySystem(AVContentKeySystemFairPlayStreaming)
+}
+
 /** One key request, from its SPC to the server's answer. Called on the session's own queue, so it may block. */
 internal fun answer(callback: MediaDrmCallback, request: AVContentKeyRequest, failed: (Exception) -> Unit, done: (ByteArray) -> Unit) {
     val asset = (request.identifier as? String)?.takeIf { it.startsWith("skd://") }?.removePrefix("skd://") ?: return failed(IOException("The playlist names no FairPlay key"))
@@ -128,10 +134,10 @@ internal fun answer(callback: MediaDrmCallback, request: AVContentKeyRequest, fa
 
 /** Opens a stream's keys while it plays, from the server or from what was kept with the download. */
 internal class PlaybackKeys(private val manager: DefaultDrmSessionManager, private val failed: (Exception) -> Unit) : NSObject(), AVContentKeySessionDelegateProtocol {
-    private val session = AVContentKeySession.contentKeySessionWithKeySystem(AVContentKeySystemFairPlayStreaming)
+    private val session = try { fairPlaySession() } catch (e: IOException) { failed(e); null }
     private val queue = dispatch_queue_create("com.alananasss.kittytune.fairplay", null)
-    fun open(asset: platform.AVFoundation.AVURLAsset) { session.setDelegate(this, queue); session.addContentKeyRecipient(asset as platform.AVFoundation.AVContentKeyRecipientProtocol) }
-    fun close() { session.setDelegate(null, null); session.expire() }
+    fun open(asset: platform.AVFoundation.AVURLAsset) { session ?: return; session.setDelegate(this, queue); session.addContentKeyRecipient(asset as platform.AVFoundation.AVContentKeyRecipientProtocol) }
+    fun close() { session?.setDelegate(null, null); session?.expire() }
 
     private fun refuse(request: AVContentKeyRequest, e: Exception) { request.processContentKeyResponseError(NSError.errorWithDomain("KittyTuneFairPlay", 1, null)); failed(e) }
     private fun serve(request: AVContentKeyRequest) {
