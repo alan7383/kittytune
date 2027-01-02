@@ -35,20 +35,21 @@ import platform.UIKit.UIViewController
 /** The whole app, as the one view controller the Swift side shows. */
 fun kittyTuneViewController(): UIViewController = ComposeUIViewController(configure = { KittyTuneApp.instance.start(); openForTesting() }) { AndroidEnvironment { KittyTuneRoot() } }
 
-/** Development builds open the address given as `-open ADDRESS`, as if another app had, say what plays and write their memory out: tools/ios/use.sh relies on both. */
+/** Development builds, and any in a simulator, open the address given as `-open ADDRESS`, as if another app had, and say what plays; the former write their memory out too. See tools/ios/use.sh and measure.sh. */
 @OptIn(kotlin.experimental.ExperimentalNativeApi::class, kotlin.native.runtime.NativeRuntimeApi::class)
 private fun openForTesting() {
-    if (!Platform.isDebugBinary) return
+    val development = Platform.isDebugBinary
+    if (!development && platform.posix.getenv("SIMULATOR_UDID") == null) return
     CoroutineScope(Dispatchers.Main).launch {
         while (true) {
-            delay(1_000)
-            kotlin.native.runtime.GC.lastGCInfo?.let { gc ->
+            delay(if (development) 1_000 else 10_000)
+            if (development) kotlin.native.runtime.GC.lastGCInfo?.let { gc ->
                 val pause = (gc.firstPauseEndTimeNs - gc.firstPauseRequestTimeNs) + ((gc.secondPauseEndTimeNs ?: 0) - (gc.secondPauseRequestTimeNs ?: 0))
                 android.util.Log.d("Memory", "collection ${gc.epoch}: paused ${pause / 1_000_000} ms, kept ${gc.memoryUsageAfter.values.sumOf { it.totalObjectsSizeBytes } / 1_048_576} MB")
             }
             java.io.File("${platform.Foundation.NSHomeDirectory()}/tmp/open-player").let { if (it.exists()) { it.delete(); AppLinks.player.value = true } }
             val ask = java.io.File("${platform.Foundation.NSHomeDirectory()}/tmp/dump-please")
-            if (ask.exists()) {
+            if (development && ask.exists()) {
                 ask.delete()
                 val to = platform.posix.open("${platform.Foundation.NSHomeDirectory()}/tmp/memory.dump", platform.posix.O_WRONLY or platform.posix.O_CREAT or platform.posix.O_TRUNC, 420)
                 @OptIn(kotlin.native.runtime.NativeRuntimeApi::class)

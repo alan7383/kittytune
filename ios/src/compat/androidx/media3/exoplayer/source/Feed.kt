@@ -38,11 +38,25 @@ internal fun DataSource.Factory.all(uri: Uri): ByteArray {
     } finally { source.close() }
 }
 
+/**
+ * Lets a download run until [full], then rest until little of it is left. A phone's radio stays awake for seconds after every
+ * answer: fetched piece by piece as it is heard, a song kept it awake from end to end.
+ */
+internal class Bursts(private val full: () -> Long, private val low: Long) {
+    @kotlin.concurrent.Volatile private var fetched = 0L
+    @kotlin.concurrent.Volatile private var used = 0L
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    fun took(amount: Long) { used += amount; wake.trySend(Unit) }
+    suspend fun got(amount: Long) { fetched += amount; if (fetched - used >= full()) while (fetched - used > low) wake.receive() }
+}
+
 /** An address read in order by one thread while another downloads ahead of it. */
 internal class Feed(private val factory: DataSource.Factory, private val uri: Uri) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private var chunks = Channel<ByteArray>(AHEAD)
+    private var bursts = bursts()
+    private fun bursts() = Bursts({ AHEAD.toLong() }, LOW)
     private var chunk = ByteArray(0)
     private var at = 0
     var position = 0L; private set
@@ -53,7 +67,7 @@ internal class Feed(private val factory: DataSource.Factory, private val uri: Ur
 
     fun open(from: Long) {
         job?.cancel(); chunks.cancel()
-        val into = Channel<ByteArray>(AHEAD); chunks = into; chunk = ByteArray(0); at = 0; position = from; loaded = from
+        val into = Channel<ByteArray>(AHEAD); chunks = into; val rests = bursts(); bursts = rests; chunk = ByteArray(0); at = 0; position = from; loaded = from
         job = scope.launch {
             var next = from
             try {
@@ -66,7 +80,7 @@ internal class Feed(private val factory: DataSource.Factory, private val uri: Ur
                             val buffer = ByteArray(CHUNK); var n = 0
                             while (n < CHUNK) { val got = source.read(buffer, n, CHUNK - n); if (got < 0) break; n += got; if (next == from && n >= 4096) break }
                             ensureActive()
-                            if (n > 0) { into.send(if (n == CHUNK) buffer else buffer.copyOf(n)); next += n; loaded = next }
+                            if (n > 0) { into.send(if (n == CHUNK) buffer else buffer.copyOf(n)); next += n; loaded = next; rests.got(1) }
                             else { if (length < 0) length = next; if (next < length) throw IOException("The connection ended early"); break }
                         }
                     } finally { source.close() }
@@ -76,7 +90,7 @@ internal class Feed(private val factory: DataSource.Factory, private val uri: Ur
         }
     }
     private fun fill(): Boolean {
-        while (at == chunk.size) { chunk = try { runBlocking { chunks.receive() } } catch (_: ClosedReceiveChannelException) { return false }; at = 0 }
+        while (at == chunk.size) { chunk = try { runBlocking { chunks.receive() } } catch (_: ClosedReceiveChannelException) { return false }; at = 0; bursts.took(1) }
         return true
     }
     /** Up to [n] bytes, fewer only at the end. */
@@ -96,5 +110,5 @@ internal class Feed(private val factory: DataSource.Factory, private val uri: Ur
         while (left > 0) { val n = upTo(minOf(left, 65536L).toInt()).size; if (n == 0) return; left -= n }
     }
     fun close() { scope.cancel(); chunks.cancel() }
-    private companion object { const val CHUNK = 65536; const val AHEAD = 48 }
+    private companion object { const val CHUNK = 65536; const val AHEAD = 48; const val LOW = 10L }
 }

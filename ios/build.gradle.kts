@@ -94,6 +94,9 @@ abstract class PortedSources : DefaultTask() {
             .replace(Regex("""add \{ shape ->\s+SettingsItem\(\s+shape = shape,\s+title = stringResource\(R\.string\.alarms_title\)[\s\S]*?\n        \}\n"""), "")
             .replace(Regex("""add\(\s+DockOptionItem\(\s+Icons\.Rounded\.Alarm,[\s\S]*?\n                \}\)"""), "")
             .replace("Tile(\"alarm\", R.string.alarm_wake_up_with),", "")
+            // A paired device is on the same Wi-Fi or nowhere: on a drive it was looked for at every song, thirty seconds each time.
+            .replace("if (devices.isEmpty() || SyncLog.sessionPaused) return@withLock 0", "if (devices.isEmpty() || SyncLog.sessionPaused || reason != \"button\" && !ConnectPlatform.canUseLan() && !ConnectPlatform.vpnActive()) return@withLock 0")
+            .replace("            http.newCall(request).execute().use { response ->\n                if (response.code == 401) {\n                    NetLog.w(\"sync\"", "            knock(targetHost, targetPort)\n            http.newCall(request).execute().use { response ->\n                if (response.code == 401) {\n                    NetLog.w(\"sync\"")
             // The cat lives in the app only, where it is not announced as something for the home screen.
             .replace("com.alananasss.kittytune.ui.widget.pet.PetConfig.shouldAnnounce(context, prefs.isSetupCompleted())", "false")
             .replace("val pages = PetSetupPage.entries", "val pages = PetSetupPage.entries - PetSetupPage.WIDGET")

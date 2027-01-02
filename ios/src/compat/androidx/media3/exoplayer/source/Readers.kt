@@ -275,10 +275,12 @@ internal class OggReader(private val feed: Feed, private val startUs: Long) : Re
 }
 internal fun opus(channels: Int, packet: ByteArray) = Codec(kAudioFormatOpus, 48000, channels, OggPackets.frames(packet), null, MimeTypes.AUDIO_OPUS)
 
-/** An unprotected HLS track: its segments are fetched a few ahead, whole. */
+/** An unprotected HLS track: its segments are fetched whole, a minute of them and, once it is listened to, all that is left or nearly. */
 internal class HlsReader(factory: DataSource.Factory, private val list: HlsMediaPlaylist, startUs: Long) : Reader {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val ready = Channel<Pair<HlsMediaPlaylist.Segment, ByteArray>>(4)
+    private val ready = Channel<Pair<HlsMediaPlaylist.Segment, ByteArray>>(Channel.UNLIMITED)
+    @kotlin.concurrent.Volatile private var heardUs = 0L
+    private val bursts = Bursts({ if (heardUs < 30_000_000) 60_000_000 else 300_000_000 }, 30_000_000)
     @kotlin.concurrent.Volatile override var bufferedUs = startUs; private set
     override val durationUs = list.segments.lastOrNull()?.let { it.relativeStartTimeUs + it.durationUs } ?: throw IOException("Empty playlist")
     private var track: Mp4.Track? = null; private var trackOf: String? = null
@@ -294,6 +296,7 @@ internal class HlsReader(factory: DataSource.Factory, private val list: HlsMedia
                 for (s in list.segments.drop(first)) {
                     s.initializationUrl?.let { url -> if (url !in inits) inits[url] = retrying { factory.all(Uri.parse(url)) } }
                     ready.send(s to retrying { factory.all(Uri.parse(s.url)) }); bufferedUs = s.relativeStartTimeUs + s.durationUs
+                    bursts.got(s.durationUs)
                 }
                 ready.close()
             } catch (e: Throwable) { ready.close(e) }
@@ -306,6 +309,7 @@ internal class HlsReader(factory: DataSource.Factory, private val list: HlsMedia
     private fun load(startUs: Long): Boolean {
         while (queue.isEmpty()) {
             val (segment, bytes) = try { runBlocking { ready.receive() } } catch (_: ClosedReceiveChannelException) { return false }
+            heardUs += segment.durationUs; bursts.took(segment.durationUs)
             val init = segment.initializationUrl
             if (init != null) {
                 if (trackOf != init) { track = Mp4.movie(inits.getValue(init)); trackOf = init }
